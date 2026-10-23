@@ -1,7 +1,4 @@
 """This module provides various utils and helpers for IASO"""
-
-from __future__ import annotations
-
 import json
 import re
 

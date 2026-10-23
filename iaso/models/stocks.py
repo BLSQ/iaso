@@ -30,7 +30,7 @@ class StockImpacts(models.TextChoices):
 
 
 class StockKeepingUnitQuerySet(QuerySet):
-    def filter_for_user(self, user: typing.Optional[typing.Union[User, AnonymousUser]]) -> Self:
+    def filter_for_user(self, user: User | AnonymousUser | None) -> Self:
         if not user or not user.is_authenticated:
             raise UserNotAuthError("User not Authenticated")
 
@@ -39,7 +39,7 @@ class StockKeepingUnitQuerySet(QuerySet):
             return self.none()
         return self.filter(account=account)
 
-    def filter_for_user_and_app_id(self, user: typing.Optional[typing.Union[User, AnonymousUser]], app_id: str) -> Self:
+    def filter_for_user_and_app_id(self, user: User | AnonymousUser | None, app_id: str) -> Self:
         project = Project.objects.get_for_user_and_app_id(user, app_id)
         return self.filter_for_project(project)
 
@@ -132,7 +132,7 @@ class StockKeepingUnitChildren(models.Model):
 
 
 class StockItemQuerySet(QuerySet):
-    def filter_for_user(self, user: typing.Optional[typing.Union[User, AnonymousUser]]):
+    def filter_for_user(self, user: User | AnonymousUser | None):
         if not user or not user.is_authenticated:
             raise UserNotAuthError("User not Authenticated")
 
@@ -167,14 +167,14 @@ class StockItem(models.Model):
 
 
 class StockLedgerItemQuerySet(QuerySet):
-    def filter_for_user(self, user: typing.Optional[typing.Union[User, AnonymousUser]]):
+    def filter_for_user(self, user: User | AnonymousUser | None):
         if not user or not user.is_authenticated:
             raise UserNotAuthError("User not Authenticated")
 
         profile = user.iaso_profile
         return self.filter(sku__account=profile.account)
 
-    def filter_for_user_and_app_id(self, user: typing.Optional[typing.Union[User, AnonymousUser]], app_id: str):
+    def filter_for_user_and_app_id(self, user: User | AnonymousUser | None, app_id: str):
         project = Project.objects.get_for_user_and_app_id(user, app_id)
         return self.filter_for_project(project)
 
@@ -229,14 +229,14 @@ class StockLedgerItem(models.Model):
 
 
 class StockItemRuleQuerySet(QuerySet):
-    def filter_for_user(self, user: typing.Optional[typing.Union[User, AnonymousUser]]):
+    def filter_for_user(self, user: User | AnonymousUser | None):
         if not user or not user.is_authenticated:
             raise UserNotAuthError("User not Authenticated")
 
         profile = user.iaso_profile
         return self.filter(sku__account=profile.account)
 
-    def filter_for_user_and_app_id(self, user: typing.Optional[typing.Union[User, AnonymousUser]], app_id: str):
+    def filter_for_user_and_app_id(self, user: User | AnonymousUser | None, app_id: str):
         project = Project.objects.get_for_user_and_app_id(user, app_id)
         return self.filter_for_project(project)
 
@@ -278,7 +278,7 @@ class StockItemRule(models.Model):
 
 
 class StockRulesVersionQuerySet(QuerySet):
-    def filter_for_user(self, user: typing.Optional[typing.Union[User, AnonymousUser]]) -> Self:
+    def filter_for_user(self, user: User | AnonymousUser | None) -> Self:
         if not user or not user.is_authenticated:
             raise UserNotAuthError("User not Authenticated")
 
@@ -287,7 +287,7 @@ class StockRulesVersionQuerySet(QuerySet):
             return self.none()
         return self.filter(account=account)
 
-    def filter_for_user_and_app_id(self, user: typing.Optional[typing.Union[User, AnonymousUser]], app_id: str) -> Self:
+    def filter_for_user_and_app_id(self, user: User | AnonymousUser | None, app_id: str) -> Self:
         project = Project.objects.get_for_user_and_app_id(user, app_id)
         return self.filter_for_project(project)
 

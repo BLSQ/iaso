@@ -1,7 +1,6 @@
 import copy
 
 from dataclasses import dataclass
-from typing import Optional
 
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
@@ -37,7 +36,7 @@ def is_superuser_or_staff(user: User) -> bool:
 class TenantUserManager(models.Manager):
     def create_user_or_tenant_user(
         self, data: UserCreationData, allow_link: bool = False
-    ) -> tuple[Optional[User], Optional[User], Optional[User]]:
+    ) -> tuple[User | None, User | None, User | None]:
         """
         Creates a user or a tenant user.
 
@@ -154,7 +153,7 @@ class TenantUser(models.Model):
         return f"{self.main_user} -- {self.account_user} ({account_name})"
 
     @property
-    def account(self) -> Optional[Account]:
+    def account(self) -> Account | None:
         try:
             return self.account_user.iaso_profile.account
         except User.iaso_profile.RelatedObjectDoesNotExist:

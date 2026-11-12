@@ -21,6 +21,8 @@ from iaso.test import TestCase
 from iaso.utils import iaso_api_client
 from iaso.utils.encryption import PasswordCipher
 
+from django.contrib.auth.models import User
+from django.test import TestCase, override_settings
 
 PASSWORD = "supersecret"
 DNS_DOMAIN = "iaso.test"
@@ -189,7 +191,7 @@ class FakeIasoServer:
         self._json("/api/mobile/workflows/", {"workflows": []})
 
 
-@override_settings(DNS_DOMAIN=DNS_DOMAIN)
+@override_settings(USE_S3=True, AWS_S3_REGION_NAME="eu-test-1", AWS_STORAGE_BUCKET_NAME="iaso-test")
 class ExportMobileAppSetupTestCase(TestCase):
     @classmethod
     def setUpTestData(cls):

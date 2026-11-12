@@ -2,7 +2,7 @@ import json
 import logging
 import os
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import responses
 
@@ -231,9 +231,7 @@ class DataValueExporterTests(TestCase):
         instance = Instance()
         instance.export_id = "EVENT_DHIS2_UID"
 
-        instance.source_created_at = datetime.strptime("2018-02-16 11:00 AM", "%Y-%m-%d %I:%M %p").replace(
-            tzinfo=timezone.utc
-        )
+        instance.source_created_at = datetime.strptime("2018-02-16 11:00 AM", "%Y-%m-%d %I:%M %p").replace(tzinfo=UTC)
         instance.org_unit = self.org_unit
         instance.json = json
         instance.json["version"] = self.form_version.version_id
@@ -246,9 +244,7 @@ class DataValueExporterTests(TestCase):
         instance.save()
         # force to past creation date
         # looks the first save don't take it
-        instance.source_created_at = datetime.strptime("2018-02-16 11:00 AM", "%Y-%m-%d %I:%M %p").replace(
-            tzinfo=timezone.utc
-        )
+        instance.source_created_at = datetime.strptime("2018-02-16 11:00 AM", "%Y-%m-%d %I:%M %p").replace(tzinfo=UTC)
         instance.save()
         return instance
 

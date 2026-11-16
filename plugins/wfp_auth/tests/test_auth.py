@@ -185,7 +185,7 @@ class WFPAuthTestCase(APITestCase):
         access_token = data["access"]
         payload = jwt.decode(access_token, settings.SECRET_KEY, algorithms=["HS256"])
         token_user_id = payload["user_id"]
-        self.assertEqual(token_user_id, tenant_user.id)  # It should be the tenant user.
+        self.assertEqual(token_user_id, str(tenant_user.id))  # It should be the tenant user.
 
     def test_web_callback_cancelled_login_does_not_crash(self):
         """Cancelling WFP login must redirect, not 500, even when SSO_PROVIDERS is empty.

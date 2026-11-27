@@ -617,8 +617,8 @@ class InstancesViewSet(viewsets.ViewSet):
                 only_question_names=only_question_names,
                 exclude_question_names=exclude_question_names,
             )
-        except ValueError as error:
-            raise serializers.ValidationError({"error": str(error)})
+        except parquet.UnknownQuestionNamesError as error:
+            raise serializers.ValidationError({"error": str(error)}) from error
 
         tmp = tempfile.NamedTemporaryFile(suffix=".parquet", delete=False)
 

@@ -10,6 +10,7 @@ import {
     FilterValues,
     getClearedFilterValues,
     removeFilterFromValues,
+    Select,
     useRedirectTo,
     useSafeIntl,
 } from 'bluesquare-components';
@@ -155,12 +156,29 @@ export const PromptnessFilters: FunctionComponent<Props> = ({
             {
                 key: 'formId',
                 label: MESSAGES.form,
-                type: 'select',
+                type: 'custom',
+                // Kept to display the form name in the active filters bar
                 options: forms ?? [],
-                loading: isFetchingForms,
-                placeholder: formatMessage(MESSAGES.selectForm),
                 required: true,
-                errors: getFormErrors(findForm(forms, params.formId)),
+                // Custom to validate the form being picked in the drawer, not the applied one
+                renderCustom: ({
+                    value,
+                    onChange,
+                }: FilterFieldRenderContext) => (
+                    <Select
+                        keyValue="formId"
+                        label={formatMessage(MESSAGES.form)}
+                        options={forms ?? []}
+                        loading={isFetchingForms}
+                        placeholder={formatMessage(MESSAGES.selectForm)}
+                        value={value}
+                        onChange={onChange}
+                        errors={getFormErrors(findForm(forms, value))}
+                        dataTestId="filter-formId"
+                        clearable
+                        required
+                    />
+                ),
             },
             {
                 key: 'period',
@@ -309,7 +327,6 @@ export const PromptnessFilters: FunctionComponent<Props> = ({
             renderStatusTags,
             orgUnitTypes,
             isFetchingTypes,
-            params.formId,
             params.orgUnitTypeIds,
         ],
     );

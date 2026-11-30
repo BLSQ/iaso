@@ -8,7 +8,7 @@ from iaso.models import OpenHEXAInstance, OpenHEXAWorkspace
 class OpenHEXAInstanceAdminForm(forms.ModelForm):
     class Meta:
         model = OpenHEXAInstance
-        fields = ("name", "url", "token", "description", "created_at", "updated_at")
+        fields = ("name", "url", "token", "description")
         widgets = {
             "token": forms.PasswordInput(render_value=True),
         }

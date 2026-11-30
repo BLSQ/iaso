@@ -18,7 +18,7 @@ class PasswordRevealInput(PasswordInput):
 class StoragePasswordForm(ModelForm):
     class Meta:
         model = StoragePassword
-        fields = ("password", "is_compromised", "project", "created_at", "updated_at")
+        fields = ("password", "is_compromised", "project")
         widgets = {"password": PasswordRevealInput()}
 
 

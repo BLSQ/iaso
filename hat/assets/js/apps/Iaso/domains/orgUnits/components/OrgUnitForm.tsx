@@ -107,7 +107,12 @@ export const OrgUnitForm: FunctionComponent<Props> = ({
             error => {
                 if (error.status === 400) {
                     error.details.forEach(entry => {
-                        setFieldErrors(entry.errorKey, [entry.errorMessage]);
+                        // the API names the parent "parent_id", the form "parent"
+                        const fieldName =
+                            entry.errorKey === 'parent_id'
+                                ? 'parent'
+                                : entry.errorKey;
+                        setFieldErrors(fieldName, [entry.errorMessage]);
                     });
                 }
             },

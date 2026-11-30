@@ -8,6 +8,8 @@
 import * as zod from 'zod';
 
 export const ApiMicroplanningPlanningsOrgUnitTreeListParams = zod.strictObject({
+    include_new_ou: zod.boolean().optional(),
+    include_rejected_ou: zod.boolean().optional(),
     level: zod.number().optional(),
     max_depth: zod.number().optional(),
 });

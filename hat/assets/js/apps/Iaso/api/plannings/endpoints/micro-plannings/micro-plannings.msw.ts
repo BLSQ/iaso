@@ -16,6 +16,7 @@ import {
     MissionTypeDa2Enum,
 } from '../../models';
 import type {
+    LevelOrgUnitCountResponse,
     OrgUnitTree,
     OrgUnitTreeWithGeom,
     PaginatedMobilePlanningList,
@@ -694,6 +695,17 @@ export const getApiMicroplanningPlanningsConfigsBulkUpdateResponseMock = (
     ]),
     ...overrideResponse,
 });
+
+export const getApiMicroplanningPlanningsLevelsOrgUnitCountCreateResponseMock =
+    (): LevelOrgUnitCountResponse[] =>
+        Array.from(
+            { length: faker.number.int({ min: 1, max: 10 }) },
+            (_, i) => i + 1,
+        ).map(() => ({
+            level: faker.number.int(),
+            depth: faker.number.int(),
+            count: faker.number.int(),
+        }));
 
 export const getApiMicroplanningPlanningsMissionsListResponsePlanningMissionFormListTypedMock =
     (
@@ -1753,6 +1765,39 @@ export const getApiMicroplanningPlanningsConfigsBulkUpdateMockHandler = (
     );
 };
 
+export const getApiMicroplanningPlanningsLevelsOrgUnitCountCreateMockHandler = (
+    overrideResponse?:
+        | LevelOrgUnitCountResponse[]
+        | ((
+              info: Parameters<Parameters<typeof http.post>[1]>[0],
+          ) =>
+              | Promise<LevelOrgUnitCountResponse[]>
+              | LevelOrgUnitCountResponse[]),
+    options?: RequestHandlerOptions,
+) => {
+    return http.post(
+        '*/api/microplanning/plannings/:id/levels/org-unit-count/',
+        async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+            await delay(
+                (() =>
+                    process.env?.MSW_DELAY
+                        ? parseInt(process.env.MSW_DELAY)
+                        : 0)(),
+            );
+
+            return HttpResponse.json(
+                overrideResponse !== undefined
+                    ? typeof overrideResponse === 'function'
+                        ? await overrideResponse(info)
+                        : overrideResponse
+                    : getApiMicroplanningPlanningsLevelsOrgUnitCountCreateResponseMock(),
+                { status: 200 },
+            );
+        },
+        options,
+    );
+};
+
 export const getApiMicroplanningPlanningsMissionsListMockHandler = (
     overrideResponse?:
         | PaginatedPlanningMissionPolymorphicListList
@@ -1956,6 +2001,7 @@ export const getMicroPlanningsMock = () => [
     getApiMicroplanningPlanningsDestroyMockHandler(),
     getApiMicroplanningPlanningsConfigsListMockHandler(),
     getApiMicroplanningPlanningsConfigsBulkUpdateMockHandler(),
+    getApiMicroplanningPlanningsLevelsOrgUnitCountCreateMockHandler(),
     getApiMicroplanningPlanningsMissionsListMockHandler(),
     getApiMicroplanningPlanningsOrgUnitTreeListMockHandler(),
     getApiMicroplanningPlanningsOrgUnitTreeWithGeomListMockHandler(),

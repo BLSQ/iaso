@@ -1,4 +1,5 @@
 import React, { FC } from 'react';
+import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined';
 import CategoryOutlinedIcon from '@mui/icons-material/CategoryOutlined';
 import DoneAllIcon from '@mui/icons-material/DoneAll';
 import FilterAltOutlinedIcon from '@mui/icons-material/FilterAltOutlined';
@@ -55,6 +56,7 @@ type Props = {
     levelNumber: number;
     selectedTypes: LevelOrgUnitType[];
     counts: LevelOrgUnitCounts;
+    treeCount?: number;
     hasGroups: boolean;
     rootOrgUnitName: string;
 };
@@ -63,9 +65,13 @@ export const LevelCountBreakdown: FC<Props> = ({
     levelNumber,
     selectedTypes,
     counts,
+    treeCount,
     hasGroups,
     rootOrgUnitName,
 }) => {
+    const total = treeCount ?? counts.total;
+    // Can be negative for a moment, while one of the counts is refetched.
+    const outsideLevelAboveCount = counts.total - total;
     const { formatMessage } = useSafeIntl();
     const steps: Step[] = selectedTypes.map(type => {
         const count = counts.countByTypeId.get(type.id) ?? 0;
@@ -86,14 +92,24 @@ export const LevelCountBreakdown: FC<Props> = ({
             value: `−${counts.typesTotal - counts.total}`,
         });
     }
+    if (outsideLevelAboveCount > 0) {
+        steps.push({
+            Icon: AccountTreeOutlinedIcon,
+            label: formatMessage(
+                MESSAGES.outsideLevelAbove,
+                numericValues({ number: levelNumber - 1 }),
+            ),
+            value: `−${outsideLevelAboveCount}`,
+        });
+    }
     steps.push({
         Icon: DoneAllIcon,
         label: formatMessage(
             MESSAGES.assignableAtLevel,
             numericValues({ number: levelNumber }),
         ),
-        value: `${counts.total}`,
-        isEmpty: counts.total === 0,
+        value: `${total}`,
+        isEmpty: total === 0,
         isTotal: true,
     });
 
@@ -102,7 +118,7 @@ export const LevelCountBreakdown: FC<Props> = ({
             <Typography variant="caption" sx={styles.header}>
                 {formatMessage(
                     MESSAGES.howCountIsComputed,
-                    numericValues({ count: counts.total }),
+                    numericValues({ count: total }),
                 )}
             </Typography>
             {React.Children.toArray(

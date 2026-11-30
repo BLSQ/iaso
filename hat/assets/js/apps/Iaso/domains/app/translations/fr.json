@@ -1688,6 +1688,7 @@
     "iaso.plannings.label.orgUnitsOffMap": "{count, plural, one {# unité d'organisation n'a ni forme ni point. Elle n'est pas sur la carte mais apparaît dans la liste.} other {# unités d'organisation n'ont ni forme ni point. Elles ne sont pas sur la carte mais apparaissent dans la liste.}}",
     "iaso.plannings.label.orgUnitsToAssign": "Unités d'organisation à assigner",
     "iaso.plannings.label.orgUnitTypes": "Types d'unités d'organisation",
+    "iaso.plannings.label.outsideLevelAbove": "Hors des unités d'org. du niveau {number}",
     "iaso.plannings.label.planningDetails": "Détails du planning",
     "iaso.plannings.label.readOnlyPlanning": "Ce planning est en lecture seule.",
     "iaso.plannings.label.relinkMission": "Annuler la suppression du lien",

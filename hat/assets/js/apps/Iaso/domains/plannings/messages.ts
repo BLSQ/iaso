@@ -983,6 +983,10 @@ const MESSAGES = defineMessages({
         defaultMessage: 'Not in the selected groups',
         id: 'iaso.plannings.label.notInSelectedGroups',
     },
+    outsideLevelAbove: {
+        defaultMessage: 'Outside the org units of level {number}',
+        id: 'iaso.plannings.label.outsideLevelAbove',
+    },
     assignableAtLevel: {
         defaultMessage: 'Assignable at level {number}',
         id: 'iaso.plannings.label.assignableAtLevel',

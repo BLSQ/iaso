@@ -19,6 +19,7 @@ import { LevelMembersChips } from './LevelMembersChips';
 import { LevelRow } from './LevelRow';
 import { PlanningLevel } from './types';
 import { useGetDescendantOrgUnitTypes } from './useGetDescendantOrgUnitTypes';
+import { usePlanningLevelsOrgUnitCounts } from './usePlanningLevelsOrgUnitCounts';
 import {
     EMPTY_LEVEL,
     getLevelMembers,
@@ -48,13 +49,18 @@ const ROOT_LEVEL_MEMBERS = { teamsCount: 1, usersCount: 0 };
 
 export const OrgUnitLevelsSection: FC = () => {
     const { formatMessage } = useSafeIntl();
-    const { formik, isReadOnly } = usePlanningContext();
+    const { planning, formik, isReadOnly } = usePlanningContext();
     const { selectedOrgUnit, selectedTeam, levels = [] } = formik.values;
     const { setFieldValue } = formik;
 
     const { data: rootOrgUnit } = useGetPlanningRootOrgUnit(selectedOrgUnit);
     const { data: types = [] } = useGetDescendantOrgUnitTypes(selectedOrgUnit);
     const { data: teamTree } = useGetTeamTree(selectedTeam);
+    const { data: treeCountByLevel } = usePlanningLevelsOrgUnitCounts({
+        planningId: planning?.id,
+        levels,
+        enabled: planning?.org_unit_details?.id === selectedOrgUnit,
+    });
 
     const levelMembers = useMemo(
         () => (teamTree ? getLevelMembers(teamTree) : []),
@@ -185,6 +191,8 @@ export const OrgUnitLevelsSection: FC = () => {
                             rootOrgUnitId={selectedOrgUnit}
                             rootOrgUnitName={rootOrgUnit.name}
                             levelAbove={levels[index - 1]}
+                            treeCount={treeCountByLevel?.get(index + 1)}
+                            levelAboveTreeCount={treeCountByLevel?.get(index)}
                             onChange={updateLevel}
                             disabled={isReadOnly}
                         />

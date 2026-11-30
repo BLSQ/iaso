@@ -1689,6 +1689,7 @@
     "iaso.plannings.label.orgUnitsOffMap": "{count, plural, one {# org unit has no shape or point. It is not on the map but appears in the list.} other {# org units have no shape or point. They are not on the map but appear in the list.}}",
     "iaso.plannings.label.orgUnitsToAssign": "Org units to assign",
     "iaso.plannings.label.orgUnitTypes": "Org unit types",
+    "iaso.plannings.label.outsideLevelAbove": "Outside the org units of level {number}",
     "iaso.plannings.label.planningDetails": "Planning details",
     "iaso.plannings.label.readOnlyPlanning": "This planning is read only.",
     "iaso.plannings.label.relinkMission": "Undo unlink",

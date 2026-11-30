@@ -61,6 +61,9 @@ type Props = {
     rootOrgUnitId?: number;
     rootOrgUnitName: string;
     levelAbove?: PlanningLevel;
+    // Org units under the org units of the level above, when the API can count them.
+    treeCount?: number;
+    levelAboveTreeCount?: number;
     onChange: (index: number, changes: Partial<PlanningLevel>) => void;
     disabled?: boolean;
 };
@@ -76,6 +79,8 @@ export const LevelRow: FC<Props> = ({
     rootOrgUnitId,
     rootOrgUnitName,
     levelAbove,
+    treeCount,
+    levelAboveTreeCount,
     onChange,
     disabled = false,
 }) => {
@@ -95,6 +100,7 @@ export const LevelRow: FC<Props> = ({
         index > 0 && !levelAbove?.orgUnitTypeIds.length;
     const hasGroups = level.groups.length > 0;
     const levelCounts = hasTypes ? counts : undefined;
+    const total = treeCount ?? levelCounts?.total;
     const selectedTypes = useMemo(
         () =>
             typeOptions.filter(type => level.orgUnitTypeIds.includes(type.id)),
@@ -107,10 +113,17 @@ export const LevelRow: FC<Props> = ({
                       selectedTypes,
                       counts: levelCounts,
                       hasGroups,
-                      levelAboveCount: levelAboveCounts?.total,
+                      levelAboveCount:
+                          levelAboveTreeCount ?? levelAboveCounts?.total,
                   })
                 : [],
-        [levelCounts, selectedTypes, hasGroups, levelAboveCounts],
+        [
+            levelCounts,
+            selectedTypes,
+            hasGroups,
+            levelAboveTreeCount,
+            levelAboveCounts,
+        ],
     );
     const hasDetails = issues.length > 0;
     const { data: levelGroupOptions } = useGetGroupDropdown(
@@ -240,7 +253,7 @@ export const LevelRow: FC<Props> = ({
                     />
                 </TableCell>
                 <TableCell align="right">
-                    {levelCounts ? (
+                    {levelCounts && total !== undefined ? (
                         <Tooltip
                             slotProps={{ tooltip: { sx: styles.countTooltip } }}
                             title={
@@ -248,6 +261,7 @@ export const LevelRow: FC<Props> = ({
                                     levelNumber={index + 1}
                                     selectedTypes={selectedTypes}
                                     counts={levelCounts}
+                                    treeCount={treeCount}
                                     hasGroups={hasGroups}
                                     rootOrgUnitName={rootOrgUnitName}
                                 />
@@ -261,11 +275,10 @@ export const LevelRow: FC<Props> = ({
                                 <Typography
                                     sx={[
                                         styles.count,
-                                        levelCounts.total === 0 &&
-                                            styles.emptyCount,
+                                        total === 0 && styles.emptyCount,
                                     ]}
                                 >
-                                    {levelCounts.total}
+                                    {total}
                                 </Typography>
                                 {hasGroups && (
                                     <Typography

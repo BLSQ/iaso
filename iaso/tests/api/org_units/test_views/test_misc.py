@@ -2202,30 +2202,45 @@ class OrgUnitAPITestCase(APITestCase):
 
         self.assertNotEqual(ou.updated_at, old_modification_date)
 
+    def create_belgium_pyramid(self) -> dict[str, m.OrgUnit]:
+        """Belgium > Brussels > Ixelles > Flagey, Belgium > Flanders"""
+        belgium = m.OrgUnit.objects.create(name="Belgium", org_unit_type=self.jedi_council, version=self.sw_version_1)
+        pyramid = {"Belgium": belgium}
+        for name, parent_name in [
+            ("Brussels", "Belgium"),
+            ("Flanders", "Belgium"),
+            ("Ixelles", "Brussels"),
+            ("Flagey", "Ixelles"),
+        ]:
+            pyramid[name] = m.OrgUnit.objects.create(
+                name=name, org_unit_type=self.jedi_squad, version=self.sw_version_1, parent=pyramid[parent_name]
+            )
+        return pyramid
+
+    def assertPaths(self, pyramid: dict[str, m.OrgUnit], expected_paths: dict[str, list[str]]):
+        """Compare the paths of the pyramid's org units, as names, with `expected_paths`"""
+        names = {str(org_unit.pk): name for name, org_unit in pyramid.items()}
+        paths = m.OrgUnit.objects.filter(pk__in=[ou.pk for ou in pyramid.values()]).values_list("name", "path")
+        self.assertEqual({name: [names[pk] for pk in path] for name, path in paths}, expected_paths)
+
+    BELGIUM_PATHS = {
+        "Belgium": ["Belgium"],
+        "Brussels": ["Belgium", "Brussels"],
+        "Flanders": ["Belgium", "Flanders"],
+        "Ixelles": ["Belgium", "Brussels", "Ixelles"],
+        "Flagey": ["Belgium", "Brussels", "Ixelles", "Flagey"],
+    }
+
     def test_edit_org_unit_partial_update_parent_in_own_subtree_fail(self):
         """Moving an org unit under itself or one of its descendants is refused (it was a RecursionError, 500)"""
-        belgium = m.OrgUnit.objects.create(name="Belgium", org_unit_type=self.jedi_council, version=self.sw_version_1)
-        brussels = m.OrgUnit.objects.create(
-            name="Brussels", org_unit_type=self.jedi_squad, version=self.sw_version_1, parent=belgium
-        )
-        ixelles = m.OrgUnit.objects.create(
-            name="Ixelles", org_unit_type=self.jedi_squad, version=self.sw_version_1, parent=brussels
-        )
-        flagey = m.OrgUnit.objects.create(
-            name="Flagey", org_unit_type=self.jedi_squad, version=self.sw_version_1, parent=ixelles
-        )
-        expected_paths = {
-            "Belgium": [str(belgium.pk)],
-            "Brussels": [str(belgium.pk), str(brussels.pk)],
-            "Ixelles": [str(belgium.pk), str(brussels.pk), str(ixelles.pk)],
-            "Flagey": [str(belgium.pk), str(brussels.pk), str(ixelles.pk), str(flagey.pk)],
-        }
+        pyramid = self.create_belgium_pyramid()
+        brussels = pyramid["Brussels"]
         self.client.force_authenticate(self.yoda)
 
-        for new_parent in [brussels, ixelles, flagey]:
-            with self.subTest(new_parent=new_parent.name):
+        for new_parent in ["Brussels", "Ixelles", "Flagey"]:
+            with self.subTest(new_parent=new_parent):
                 response = self.client.patch(
-                    f"/api/orgunits/{brussels.id}/", format="json", data={"parent_id": new_parent.id}
+                    f"/api/orgunits/{brussels.id}/", format="json", data={"parent_id": pyramid[new_parent].id}
                 )
 
                 errors = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
@@ -2239,36 +2254,128 @@ class OrgUnitAPITestCase(APITestCase):
                     ],
                 )
                 brussels.refresh_from_db()
-                self.assertEqual(brussels.parent, belgium)
-                paths = m.OrgUnit.objects.filter(path__descendants=belgium.path).values_list("name", "path")
-                self.assertEqual({name: list(path) for name, path in paths}, expected_paths)
+                self.assertEqual(brussels.parent, pyramid["Belgium"])
+                self.assertPaths(pyramid, self.BELGIUM_PATHS)
                 self.assertFalse(Modification.objects.filter(object_id=brussels.id).exists())
 
     def test_edit_org_unit_partial_update_parent(self):
         """Moving an org unit under another branch updates its parent and the paths of its subtree"""
-        belgium = m.OrgUnit.objects.create(name="Belgium", org_unit_type=self.jedi_council, version=self.sw_version_1)
-        brussels = m.OrgUnit.objects.create(
-            name="Brussels", org_unit_type=self.jedi_squad, version=self.sw_version_1, parent=belgium
-        )
-        flanders = m.OrgUnit.objects.create(
-            name="Flanders", org_unit_type=self.jedi_squad, version=self.sw_version_1, parent=belgium
-        )
-        ixelles = m.OrgUnit.objects.create(
-            name="Ixelles", org_unit_type=self.jedi_squad, version=self.sw_version_1, parent=brussels
-        )
-        flagey = m.OrgUnit.objects.create(
-            name="Flagey", org_unit_type=self.jedi_squad, version=self.sw_version_1, parent=ixelles
-        )
+        pyramid = self.create_belgium_pyramid()
+        ixelles = pyramid["Ixelles"]
         self.client.force_authenticate(self.yoda)
 
-        response = self.client.patch(f"/api/orgunits/{ixelles.id}/", format="json", data={"parent_id": flanders.id})
+        response = self.client.patch(
+            f"/api/orgunits/{ixelles.id}/", format="json", data={"parent_id": pyramid["Flanders"].id}
+        )
 
         self.assertJSONResponse(response, status.HTTP_200_OK)
         ixelles.refresh_from_db()
-        flagey.refresh_from_db()
-        self.assertEqual(ixelles.parent, flanders)
-        self.assertEqual(list(ixelles.path), [str(belgium.pk), str(flanders.pk), str(ixelles.pk)])
-        self.assertEqual(list(flagey.path), [str(belgium.pk), str(flanders.pk), str(ixelles.pk), str(flagey.pk)])
+        self.assertEqual(ixelles.parent, pyramid["Flanders"])
+        self.assertPaths(
+            pyramid,
+            {
+                **self.BELGIUM_PATHS,
+                "Ixelles": ["Belgium", "Flanders", "Ixelles"],
+                "Flagey": ["Belgium", "Flanders", "Ixelles", "Flagey"],
+            },
+        )
+
+    def test_edit_org_unit_partial_update_parent_not_accessible(self):
+        """The new parent must be an org unit the user can access: of their account and in their restriction"""
+        pyramid = self.create_belgium_pyramid()
+        france_account = m.Account.objects.create(name="France")
+        france_version = m.SourceVersion.objects.create(
+            data_source=m.DataSource.objects.create(name="France pyramid"), number=1
+        )
+        france_account.default_version = france_version
+        france_account.save()
+        france = m.OrgUnit.objects.create(name="France", org_unit_type=self.jedi_council, version=france_version)
+        brussels_user = self.create_user_with_profile(
+            username="brussels_user",
+            account=self.star_wars,
+            permissions=[CORE_ORG_UNITS_PERMISSION],
+            org_units=[pyramid["Brussels"]],
+        )
+        ixelles = pyramid["Ixelles"]
+
+        for user, new_parent in [(self.yoda, france), (brussels_user, pyramid["Flanders"])]:
+            with self.subTest(user=user.username, new_parent=new_parent.name):
+                self.client.force_authenticate(user)
+
+                response = self.client.patch(
+                    f"/api/orgunits/{ixelles.id}/", format="json", data={"parent_id": new_parent.id}
+                )
+
+                self.assertJSONResponse(response, status.HTTP_404_NOT_FOUND)
+                ixelles.refresh_from_db()
+                self.assertEqual(ixelles.parent, pyramid["Brussels"])
+                self.assertPaths(pyramid, self.BELGIUM_PATHS)
+
+    def test_edit_org_unit_partial_update_remove_parent(self):
+        """Without a parent, the org unit becomes a root of the pyramid"""
+        pyramid = self.create_belgium_pyramid()
+        brussels = pyramid["Brussels"]
+        self.client.force_authenticate(self.yoda)
+
+        response = self.client.patch(f"/api/orgunits/{brussels.id}/", format="json", data={"parent_id": None})
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        brussels.refresh_from_db()
+        self.assertIsNone(brussels.parent)
+        self.assertPaths(
+            pyramid,
+            {
+                **self.BELGIUM_PATHS,
+                "Brussels": ["Brussels"],
+                "Ixelles": ["Brussels", "Ixelles"],
+                "Flagey": ["Brussels", "Ixelles", "Flagey"],
+            },
+        )
+
+    def test_edit_org_unit_partial_update_restricted_user_remove_parent_fail(self):
+        """A user restricted to a part of the pyramid cannot turn an org unit into a root"""
+        pyramid = self.create_belgium_pyramid()
+        ixelles = pyramid["Ixelles"]
+        brussels_user = self.create_user_with_profile(
+            username="brussels_user",
+            account=self.star_wars,
+            permissions=[CORE_ORG_UNITS_PERMISSION],
+            org_units=[pyramid["Brussels"]],
+        )
+        self.client.force_authenticate(brussels_user)
+
+        response = self.client.patch(f"/api/orgunits/{ixelles.id}/", format="json", data={"parent_id": None})
+
+        errors = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            errors, [{"errorKey": "parent_id", "errorMessage": "You cannot create an Org Unit without a parent"}]
+        )
+        ixelles.refresh_from_db()
+        self.assertEqual(ixelles.parent, pyramid["Brussels"])
+        self.assertPaths(pyramid, self.BELGIUM_PATHS)
+
+    def test_edit_org_unit_partial_update_restricted_user_root_unchanged_parent(self):
+        """A restricted user can edit their root org unit: its parent, out of their reach, is sent back unchanged"""
+        pyramid = self.create_belgium_pyramid()
+        brussels = pyramid["Brussels"]
+        brussels_user = self.create_user_with_profile(
+            username="brussels_user",
+            account=self.star_wars,
+            permissions=[CORE_ORG_UNITS_PERMISSION],
+            org_units=[brussels],
+        )
+        self.client.force_authenticate(brussels_user)
+
+        response = self.client.patch(
+            f"/api/orgunits/{brussels.id}/",
+            format="json",
+            data={"name": "Bruxelles", "parent_id": pyramid["Belgium"].id},
+        )
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        brussels.refresh_from_db()
+        self.assertEqual(brussels.name, "Bruxelles")
+        self.assertEqual(brussels.parent, pyramid["Belgium"])
 
     def test_edit_with_apply_directly_instance_gps_into_org_unit(self):
         """Retrieve an orgunit data and push instance_gps_to_org_unit"""

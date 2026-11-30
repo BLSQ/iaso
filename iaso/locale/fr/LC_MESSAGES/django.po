@@ -476,6 +476,12 @@ msgid "You cannot create an Org Unit without a parent"
 msgstr "Vous ne pouvez pas créer une unité organisationnelle sans parent"
 
 #: iaso/api/org_units/views.py
+msgid "An org unit cannot be moved under itself or one of its descendants"
+msgstr ""
+"Une unité organisationnelle ne peut pas être déplacée sous elle-même ou sous "
+"l'un de ses descendants"
+
+#: iaso/api/org_units/views.py
 msgid "Group must be in the same source version"
 msgstr "Le groupe doit être dans la même version source"
 

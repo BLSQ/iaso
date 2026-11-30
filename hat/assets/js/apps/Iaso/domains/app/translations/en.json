@@ -1672,6 +1672,7 @@
     "iaso.plannings.label.noMissionLinkedDescription": "Link an existing mission or create a new one to define what agents collect on the field.",
     "iaso.plannings.label.noOrgUnitInGroups": "The selected groups contain none of these org units. Nothing will be assigned at this level.",
     "iaso.plannings.label.noOrgUnitOfType": "No org unit of type {type} under {orgUnit}. Remove it or pick a deeper type.",
+    "iaso.plannings.label.noOrgUnitUnderLevelAbove": "None of these org units is under the org units of the level above. Nothing will be assigned at this level.",
     "iaso.plannings.label.noOrgUnitsToAssign": "No org units to assign on this level",
     "iaso.plannings.label.notDirectlyBelowLevelAbove": "Org unit types must be directly below the level above",
     "iaso.plannings.label.notInSelectedGroups": "Not in the selected groups",

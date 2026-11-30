@@ -32,7 +32,8 @@ export type LevelOrgUnitCounts = {
 export type LevelIssue =
     | { type: 'noOrgUnitOfType'; typeName: string }
     | { type: 'noOrgUnitInGroups' }
-    | { type: 'emptyLevelAbove' };
+    | { type: 'emptyLevelAbove' }
+    | { type: 'noOrgUnitUnderLevelAbove' };
 
 export type LevelTypeError =
     | 'requiredField'

@@ -56,10 +56,13 @@ export const OrgUnitLevelsSection: FC = () => {
     const { data: rootOrgUnit } = useGetPlanningRootOrgUnit(selectedOrgUnit);
     const { data: types = [] } = useGetDescendantOrgUnitTypes(selectedOrgUnit);
     const { data: teamTree } = useGetTeamTree(selectedTeam);
+    // The API counts from the saved root org unit, the org unit search is used until it is saved.
+    const isTreeCounted =
+        Boolean(planning) && planning?.org_unit_details?.id === selectedOrgUnit;
     const { data: treeCountByLevel } = usePlanningLevelsOrgUnitCounts({
         planningId: planning?.id,
         levels,
-        enabled: planning?.org_unit_details?.id === selectedOrgUnit,
+        enabled: isTreeCounted,
     });
 
     const levelMembers = useMemo(
@@ -191,6 +194,7 @@ export const OrgUnitLevelsSection: FC = () => {
                             rootOrgUnitId={selectedOrgUnit}
                             rootOrgUnitName={rootOrgUnit.name}
                             levelAbove={levels[index - 1]}
+                            isTreeCounted={isTreeCounted}
                             treeCount={treeCountByLevel?.get(index + 1)}
                             levelAboveTreeCount={treeCountByLevel?.get(index)}
                             onChange={updateLevel}

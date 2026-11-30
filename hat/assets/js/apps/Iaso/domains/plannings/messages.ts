@@ -971,6 +971,11 @@ const MESSAGES = defineMessages({
             'The level above has no org unit, so these org units have no parent to be assigned from.',
         id: 'iaso.plannings.label.emptyLevelAbove',
     },
+    noOrgUnitUnderLevelAbove: {
+        defaultMessage:
+            'None of these org units is under the org units of the level above. Nothing will be assigned at this level.',
+        id: 'iaso.plannings.label.noOrgUnitUnderLevelAbove',
+    },
     howCountIsComputed: {
         defaultMessage: 'How {count} org units are computed',
         id: 'iaso.plannings.label.howCountIsComputed',

@@ -46,6 +46,12 @@ const getIssueDisplay = (
                 color: 'warning.dark',
                 message: MESSAGES.emptyLevelAbove,
             };
+        case 'noOrgUnitUnderLevelAbove':
+            return {
+                Icon: ErrorIcon,
+                color: 'error.main',
+                message: MESSAGES.noOrgUnitUnderLevelAbove,
+            };
     }
 };
 

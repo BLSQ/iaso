@@ -1671,6 +1671,7 @@
     "iaso.plannings.label.noMissionLinkedDescription": "Liez une mission existante ou créez-en une nouvelle pour définir ce que les agents collectent sur le terrain.",
     "iaso.plannings.label.noOrgUnitInGroups": "Les groupes sélectionnés ne contiennent aucune de ces unités d'organisation. Rien ne sera assigné à ce niveau.",
     "iaso.plannings.label.noOrgUnitOfType": "Aucune unité d'organisation de type {type} sous {orgUnit}. Retirez-le ou choisissez un type plus profond.",
+    "iaso.plannings.label.noOrgUnitUnderLevelAbove": "Aucune de ces unités d'organisation n'est sous les unités d'organisation du niveau supérieur. Rien ne sera assigné à ce niveau.",
     "iaso.plannings.label.noOrgUnitsToAssign": "Aucune unité d'organisation à assigner à ce niveau",
     "iaso.plannings.label.notDirectlyBelowLevelAbove": "Les types d'unités d'organisation doivent être directement sous le niveau supérieur",
     "iaso.plannings.label.notInSelectedGroups": "Hors des groupes sélectionnés",

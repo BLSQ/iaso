@@ -13,6 +13,7 @@ type SearchCountsResponse = {
 type Params = {
     rootOrgUnitId?: number;
     level: PlanningLevel;
+    enabled?: boolean;
 };
 
 const toCountMap = (
@@ -26,6 +27,7 @@ const toCountMap = (
 export const useGetLevelOrgUnitCounts = ({
     rootOrgUnitId,
     level,
+    enabled = true,
 }: Params): UseQueryResult<LevelOrgUnitCounts, Error> => {
     const { orgUnitTypeIds } = level;
     const groupIds = getGroupIds(level);
@@ -65,7 +67,8 @@ export const useGetLevelOrgUnitCounts = ({
                 }),
             ),
         options: {
-            enabled: Boolean(rootOrgUnitId) && orgUnitTypeIds.length > 0,
+            enabled:
+                enabled && Boolean(rootOrgUnitId) && orgUnitTypeIds.length > 0,
             keepPreviousData: true,
             select: ({ counts }: SearchCountsResponse) => {
                 const [levelCount, ...otherCounts] = counts;

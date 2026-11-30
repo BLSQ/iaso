@@ -1,4 +1,5 @@
-import React, { FC, useCallback, useMemo } from 'react';
+import React, { FC, useCallback, useMemo, useState } from 'react';
+import CircularProgress from '@mui/material/CircularProgress/CircularProgress';
 import Stack from '@mui/material/Stack/Stack';
 import TableBody from '@mui/material/TableBody/TableBody';
 import TableCell from '@mui/material/TableCell/TableCell';
@@ -61,7 +62,8 @@ type Props = {
     rootOrgUnitId?: number;
     rootOrgUnitName: string;
     levelAbove?: PlanningLevel;
-    // Org units under the org units of the level above, when the API can count them.
+    // Counted under the org units of the level above, instead of under the root org unit.
+    isTreeCounted: boolean;
     treeCount?: number;
     levelAboveTreeCount?: number;
     onChange: (index: number, changes: Partial<PlanningLevel>) => void;
@@ -79,28 +81,44 @@ export const LevelRow: FC<Props> = ({
     rootOrgUnitId,
     rootOrgUnitName,
     levelAbove,
+    isTreeCounted,
     treeCount,
     levelAboveTreeCount,
     onChange,
     disabled = false,
 }) => {
     const { formatMessage } = useSafeIntl();
+    const hasTypes = level.orgUnitTypeIds.length > 0;
+    const isLevelAboveMissingTypes =
+        index > 0 && !levelAbove?.orgUnitTypeIds.length;
+    const hasGroups = level.groups.length > 0;
+    // The tree count alone is enough for a single type without groups,
+    // its breakdown is only fetched when the tooltip opens.
+    const needsCounts =
+        !isTreeCounted || level.orgUnitTypeIds.length > 1 || hasGroups;
+    const [isBreakdownRequested, setIsBreakdownRequested] = useState(false);
+    const handleCountTooltipOpen = useCallback(
+        () => setIsBreakdownRequested(true),
+        [],
+    );
     const { data: counts } = useGetLevelOrgUnitCounts({
         rootOrgUnitId,
         level,
+        enabled: needsCounts || isBreakdownRequested,
     });
 
     // Same query as the row above, served from the cache.
     const { data: levelAboveCounts } = useGetLevelOrgUnitCounts({
         rootOrgUnitId,
         level: levelAbove ?? EMPTY_LEVEL,
+        enabled: !isTreeCounted,
     });
-    const hasTypes = level.orgUnitTypeIds.length > 0;
-    const isLevelAboveMissingTypes =
-        index > 0 && !levelAbove?.orgUnitTypeIds.length;
-    const hasGroups = level.groups.length > 0;
     const levelCounts = hasTypes ? counts : undefined;
-    const total = treeCount ?? levelCounts?.total;
+    const issueCounts = needsCounts ? levelCounts : undefined;
+    const total = isTreeCounted ? treeCount : levelCounts?.total;
+    const levelAboveCount = isTreeCounted
+        ? levelAboveTreeCount
+        : levelAboveCounts?.total;
     const selectedTypes = useMemo(
         () =>
             typeOptions.filter(type => level.orgUnitTypeIds.includes(type.id)),
@@ -108,21 +126,25 @@ export const LevelRow: FC<Props> = ({
     );
     const issues = useMemo(
         () =>
-            levelCounts
+            hasTypes && total !== undefined && (!needsCounts || issueCounts)
                 ? getLevelIssues({
                       selectedTypes,
-                      counts: levelCounts,
+                      counts: issueCounts,
+                      total,
                       hasGroups,
-                      levelAboveCount:
-                          levelAboveTreeCount ?? levelAboveCounts?.total,
+                      isFirstLevel: index === 0,
+                      levelAboveCount,
                   })
                 : [],
         [
-            levelCounts,
+            hasTypes,
+            total,
+            needsCounts,
+            issueCounts,
             selectedTypes,
             hasGroups,
-            levelAboveTreeCount,
-            levelAboveCounts,
+            index,
+            levelAboveCount,
         ],
     );
     const hasDetails = issues.length > 0;
@@ -253,18 +275,26 @@ export const LevelRow: FC<Props> = ({
                     />
                 </TableCell>
                 <TableCell align="right">
-                    {levelCounts && total !== undefined ? (
+                    {hasTypes && total !== undefined ? (
                         <Tooltip
                             slotProps={{ tooltip: { sx: styles.countTooltip } }}
+                            onOpen={handleCountTooltipOpen}
                             title={
-                                <LevelCountBreakdown
-                                    levelNumber={index + 1}
-                                    selectedTypes={selectedTypes}
-                                    counts={levelCounts}
-                                    treeCount={treeCount}
-                                    hasGroups={hasGroups}
-                                    rootOrgUnitName={rootOrgUnitName}
-                                />
+                                levelCounts ? (
+                                    <LevelCountBreakdown
+                                        levelNumber={index + 1}
+                                        selectedTypes={selectedTypes}
+                                        counts={levelCounts}
+                                        treeCount={treeCount}
+                                        hasGroups={hasGroups}
+                                        rootOrgUnitName={rootOrgUnitName}
+                                    />
+                                ) : (
+                                    <CircularProgress
+                                        size={16}
+                                        color="inherit"
+                                    />
+                                )
                             }
                         >
                             <Stack
@@ -280,7 +310,7 @@ export const LevelRow: FC<Props> = ({
                                 >
                                     {total}
                                 </Typography>
-                                {hasGroups && (
+                                {hasGroups && levelCounts && (
                                     <Typography
                                         variant="caption"
                                         color="text.secondary"

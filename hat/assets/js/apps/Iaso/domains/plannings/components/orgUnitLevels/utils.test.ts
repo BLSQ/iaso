@@ -241,14 +241,19 @@ const makeCounts = (
 
 describe('getLevelIssues', () => {
     const [zone, area] = TYPES;
+    const baseParams = {
+        hasGroups: false,
+        isFirstLevel: false,
+        levelAboveCount: 1,
+    };
 
     it('returns no issue when every type has org units and no group filters them out', () => {
         expect(
             getLevelIssues({
+                ...baseParams,
                 selectedTypes: [zone],
                 counts: makeCounts(4, [[zone.id, 4]]),
-                hasGroups: false,
-                levelAboveCount: 1,
+                total: 4,
             }),
         ).toEqual([]);
     });
@@ -256,12 +261,13 @@ describe('getLevelIssues', () => {
     it('flags each selected type without org units under the target geography', () => {
         expect(
             getLevelIssues({
+                ...baseParams,
                 selectedTypes: [zone, area],
                 counts: makeCounts(3, [
                     [zone.id, 3],
                     [area.id, 0],
                 ]),
-                hasGroups: false,
+                total: 3,
             }),
         ).toEqual([{ type: 'noOrgUnitOfType', typeName: 'Area' }]);
     });
@@ -269,8 +275,10 @@ describe('getLevelIssues', () => {
     it('reports no issue when groups only exclude some of the level org units', () => {
         expect(
             getLevelIssues({
+                ...baseParams,
                 selectedTypes: [zone],
                 counts: makeCounts(3, [[zone.id, 10]]),
+                total: 3,
                 hasGroups: true,
             }),
         ).toEqual([]);
@@ -279,8 +287,10 @@ describe('getLevelIssues', () => {
     it('reports groups that contain none of the level org units', () => {
         expect(
             getLevelIssues({
+                ...baseParams,
                 selectedTypes: [zone],
                 counts: makeCounts(0, [[zone.id, 10]]),
+                total: 0,
                 hasGroups: true,
             }),
         ).toEqual([{ type: 'noOrgUnitInGroups' }]);
@@ -289,11 +299,57 @@ describe('getLevelIssues', () => {
     it('warns when the level above has no org unit to assign from', () => {
         expect(
             getLevelIssues({
+                ...baseParams,
                 selectedTypes: [area],
                 counts: makeCounts(5, [[area.id, 5]]),
-                hasGroups: false,
+                total: 0,
                 levelAboveCount: 0,
             }),
         ).toEqual([{ type: 'emptyLevelAbove' }]);
+    });
+
+    it('warns about an empty level above without counts, as the tree total is 0 anyway', () => {
+        expect(
+            getLevelIssues({
+                ...baseParams,
+                selectedTypes: [area],
+                total: 0,
+                levelAboveCount: 0,
+            }),
+        ).toEqual([{ type: 'emptyLevelAbove' }]);
+    });
+
+    it('reports org units of the groups that are all outside the org units of the level above', () => {
+        expect(
+            getLevelIssues({
+                ...baseParams,
+                selectedTypes: [area],
+                counts: makeCounts(21, [[area.id, 45]]),
+                total: 0,
+                hasGroups: true,
+            }),
+        ).toEqual([{ type: 'noOrgUnitUnderLevelAbove' }]);
+    });
+
+    it('reports an empty level below a non empty level above without counts', () => {
+        expect(
+            getLevelIssues({
+                ...baseParams,
+                selectedTypes: [area],
+                total: 0,
+            }),
+        ).toEqual([{ type: 'noOrgUnitUnderLevelAbove' }]);
+    });
+
+    it('flags the type of an empty first level without counts', () => {
+        expect(
+            getLevelIssues({
+                ...baseParams,
+                selectedTypes: [zone],
+                total: 0,
+                isFirstLevel: true,
+                levelAboveCount: undefined,
+            }),
+        ).toEqual([{ type: 'noOrgUnitOfType', typeName: 'Zone' }]);
     });
 });

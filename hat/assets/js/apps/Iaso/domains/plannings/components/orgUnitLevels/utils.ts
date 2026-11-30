@@ -158,26 +158,50 @@ export const getPlanningConfigChanges = (
 
 type LevelIssuesParams = {
     selectedTypes: LevelOrgUnitType[];
-    counts: LevelOrgUnitCounts;
+    // Counts under the root org unit. Without them, the issues are guessed from the total only.
+    counts?: LevelOrgUnitCounts;
+    total: number;
     hasGroups: boolean;
+    isFirstLevel: boolean;
     levelAboveCount?: number;
+};
+
+const toNoOrgUnitOfTypeIssue = (type: LevelOrgUnitType): LevelIssue => ({
+    type: 'noOrgUnitOfType',
+    typeName: type.name,
+});
+
+const getCountsIssues = (
+    selectedTypes: LevelOrgUnitType[],
+    counts: LevelOrgUnitCounts,
+    hasGroups: boolean,
+): LevelIssue[] => {
+    const issues = selectedTypes
+        .filter(type => !counts.countByTypeId.get(type.id))
+        .map(toNoOrgUnitOfTypeIssue);
+    if (hasGroups && counts.typesTotal > 0 && counts.total === 0) {
+        issues.push({ type: 'noOrgUnitInGroups' });
+    }
+    return issues;
 };
 
 export const getLevelIssues = ({
     selectedTypes,
     counts,
+    total,
     hasGroups,
+    isFirstLevel,
     levelAboveCount,
 }: LevelIssuesParams): LevelIssue[] => {
-    const issues: LevelIssue[] = selectedTypes
-        .filter(type => !counts.countByTypeId.get(type.id))
-        .map(type => ({ type: 'noOrgUnitOfType', typeName: type.name }));
-    const { total, typesTotal } = counts;
-    if (hasGroups && typesTotal > 0 && total === 0) {
-        issues.push({ type: 'noOrgUnitInGroups' });
+    const issues = counts
+        ? getCountsIssues(selectedTypes, counts, hasGroups)
+        : [];
+    if (levelAboveCount === 0) {
+        const hasOrgUnits = counts ? counts.total > 0 : true;
+        return hasOrgUnits ? [...issues, { type: 'emptyLevelAbove' }] : issues;
     }
-    if (levelAboveCount === 0 && total > 0) {
-        issues.push({ type: 'emptyLevelAbove' });
-    }
-    return issues;
+    if (total > 0 || issues.length > 0) return issues;
+    // Level 1 org units are the children of the root org unit, the level above can't filter them out.
+    if (isFirstLevel) return selectedTypes.map(toNoOrgUnitOfTypeIssue);
+    return [{ type: 'noOrgUnitUnderLevelAbove' }];
 };

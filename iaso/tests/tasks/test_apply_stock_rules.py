@@ -1,8 +1,13 @@
 import datetime
+import json
 
+from unittest import mock
+
+from django.test import override_settings
 from django.utils import timezone
 from rest_framework import status
 
+from beanstalk_worker.services import TaskService
 from iaso import models as m
 from iaso.models import ERRORED, QUEUED, SUCCESS, Task
 from iaso.permissions.core_permissions import CORE_STOCK_MANAGEMENT_PERMISSION
@@ -744,3 +749,142 @@ class ApplyStockRulesAPITestCase(TaskAPITestCase):
             set(m.StockLedgerItem.objects.filter(sku=self.sku).values_list("submission_id", flat=True)),
             {inst_old.id, inst_new.id},
         )
+
+
+class _SQSTestTaskService(TaskService):
+    def get_queryset(self):
+        return m.Task.objects.using("default")
+
+
+@override_settings(BEANSTALK_SQS_REGION="eu-central-1", BEANSTALK_SQS_URL="https://sqs.test/queue")
+@mock.patch("beanstalk_worker.services.boto3.client")
+class ApplyStockRulesConcurrencyTestCase(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.account, _, cls.source_version, cls.project = cls.create_account_datasource_version_project(
+            "source", "account", "project"
+        )
+        cls.user, _, _ = cls.create_base_users(cls.account, [CORE_STOCK_MANAGEMENT_PERMISSION])
+        cls.ou_type = m.OrgUnitType.objects.create(name="Clinic", short_name="CL")
+        cls.ou_type.projects.add(cls.project)
+        cls.org_unit = m.OrgUnit.objects.create(
+            name="Clinic 1",
+            org_unit_type=cls.ou_type,
+            version=cls.source_version,
+            validation_status=m.OrgUnit.VALIDATION_VALID,
+        )
+        cls.form = m.Form.objects.create(name="Stock Form")
+        cls.form.projects.add(cls.project)
+
+        cls.sku_1 = m.StockKeepingUnit.objects.create(
+            name="SKU 1", short_name="S1", account=cls.account, created_by=cls.user
+        )
+        cls.sku_1.projects.set([cls.project])
+        cls.sku_1.org_unit_types.set([cls.ou_type])
+
+        cls.sku_2 = m.StockKeepingUnit.objects.create(
+            name="SKU 2", short_name="S2", account=cls.account, created_by=cls.user
+        )
+        cls.sku_2.projects.set([cls.project])
+        cls.sku_2.org_unit_types.set([cls.ou_type])
+
+        cls.published_version = m.StockRulesVersion.objects.create(
+            account=cls.account,
+            name="Published v1",
+            status=m.StockRulesVersionsStatus.PUBLISHED,
+            created_by=cls.user,
+        )
+        m.StockItemRule.objects.create(
+            sku=cls.sku_1,
+            form=cls.form,
+            version=cls.published_version,
+            question="qty_sku_1",
+            impact=m.StockImpacts.ADD,
+            order=1,
+        )
+        m.StockItemRule.objects.create(
+            sku=cls.sku_2,
+            form=cls.form,
+            version=cls.published_version,
+            question="qty_sku_2",
+            impact=m.StockImpacts.ADD,
+            order=2,
+        )
+
+    def setUp(self):
+        self.service = _SQSTestTaskService()
+
+    def _enqueue(self, boto_client, *args, **kwargs):
+        boto_client.return_value.send_message.return_value = {}
+        with mock.patch("beanstalk_worker.task_service", self.service):
+            task = apply_stock_rules(*args, user=self.user, **kwargs)
+        body = boto_client.return_value.send_message.call_args.kwargs["MessageBody"]
+        return task, body
+
+    def test_limits_to_one_concurrent_run_per_sku(self, boto_client):
+        m.Instance.objects.create(
+            form=self.form,
+            org_unit=self.org_unit,
+            project=self.project,
+            created_by=self.user,
+            source_created_at=datetime.datetime(2025, 1, 10, 12, 0, tzinfo=datetime.timezone.utc),
+            json={"qty_sku_1": "10", "qty_sku_2": "20"},
+        )
+
+        task_1, body_1 = self._enqueue(boto_client, sku_id=self.sku_1.id)
+        task_same_sku, body_same_sku = self._enqueue(boto_client, sku_id=self.sku_1.id)
+        task_other_sku, body_other_sku = self._enqueue(boto_client, sku_id=self.sku_2.id)
+        boto_client.return_value.send_message.reset_mock()
+
+        # While task_1 is running and holds its TaskLease, try to start:
+        # - another run for the same SKU (must be deferred)
+        # - a run for a different SKU (must run and succeed concurrently)
+        original_report_progress = Task.report_progress_and_stop_if_killed
+        concurrent_runs_triggered = False
+        leases_during_task_1 = []
+
+        def run_concurrent_tasks(task_self, *args, **kwargs):
+            nonlocal concurrent_runs_triggered
+            original_report_progress(task_self, *args, **kwargs)
+            if task_self.id == task_1.id and not concurrent_runs_triggered:
+                concurrent_runs_triggered = True
+                leases_during_task_1.extend(
+                    m.TaskLease.objects.filter(task=task_1).values_list("throttle_keys", flat=True)
+                )
+                self.service.run_task(body_same_sku)
+                self.service.run_task(body_other_sku)
+
+        with mock.patch.object(
+            Task, "report_progress_and_stop_if_killed", autospec=True, side_effect=run_concurrent_tasks
+        ):
+            self.service.run_task(body_1)
+
+        self.assertTrue(concurrent_runs_triggered)
+        self.assertEqual(len(leases_during_task_1), 1)
+        self.assertIn(f"apply_stock_rules:sku:{self.sku_1.id}", leases_during_task_1[0])
+
+        task_1.refresh_from_db()
+        task_same_sku.refresh_from_db()
+        task_other_sku.refresh_from_db()
+
+        self.assertEqual(task_1.status, SUCCESS)
+        self.assertEqual(task_other_sku.status, SUCCESS)
+        self.assertEqual(task_same_sku.status, QUEUED)
+        self.assertIn(f"sku limit of 1 reached for {self.sku_1.id}", task_same_sku.progress_message)
+        self.assertFalse(m.TaskLease.objects.exists())
+
+        # Deferred message was re-enqueued to SQS with incremented throttle_attempt
+        [deferred_call] = boto_client.return_value.send_message.call_args_list
+        deferred_body = deferred_call.kwargs["MessageBody"]
+        parsed_deferred = json.loads(deferred_body)
+        self.assertEqual(parsed_deferred["task_id"], task_same_sku.id)
+        self.assertEqual(parsed_deferred["throttle_attempt"], 1)
+        self.assertGreaterEqual(deferred_call.kwargs["DelaySeconds"], 1)
+
+        # Once task_1 finishes and releases its lease, the deferred task runs and succeeds
+        self.service.run_task(deferred_body)
+        task_same_sku.refresh_from_db()
+        self.assertEqual(task_same_sku.status, SUCCESS)
+
+        self.assertEqual(m.StockItem.objects.get(sku=self.sku_1, org_unit=self.org_unit).value, 10)
+        self.assertEqual(m.StockItem.objects.get(sku=self.sku_2, org_unit=self.org_unit).value, 20)

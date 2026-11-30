@@ -8,6 +8,7 @@ from django.db.models import Exists, OuterRef
 from django.db.models.functions import Coalesce
 
 from beanstalk_worker import task_decorator
+from beanstalk_worker.throttle import Concurrency, Throttle
 from iaso.api.stocks.use_cases import compute_new_stock_item_value
 from iaso.models import (
     Instance,
@@ -70,7 +71,19 @@ def _parse_question_value(raw_value: Any) -> Optional[int]:
     return int_value
 
 
-@task_decorator(task_name="apply_stock_rules")
+def _sku_key(task, sku_id=None, **kwargs):
+    """Throttle key: the target SKU id (from kwargs, or positional args fallback)."""
+    if sku_id is not None:
+        return sku_id
+    args = (task.params or {}).get("args") or []
+    return args[0] if args else None
+
+
+@task_decorator(
+    task_name="apply_stock_rules",
+    # one run per sku: concurrent runs can't see each other's uncommitted ledger items and would conflict
+    throttle=Throttle(concurrency=[Concurrency("sku", limit=1, key=_sku_key)]),
+)
 def apply_stock_rules(
     sku_id: int,
     start_date: Optional[str] = None,

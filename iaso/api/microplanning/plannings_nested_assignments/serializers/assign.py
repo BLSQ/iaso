@@ -130,7 +130,7 @@ class AssignSerializer(serializers.ModelSerializer):
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         team, user = attrs.get("team"), attrs.get("user")
         # equivalent to bool(team) == bool(user) but arguably more readable
-        if team and user or (not team and not user):
+        if (team and user) or (not team and not user):
             raise serializers.ValidationError(_("Exactly one of team or user must be set."))
         self._validate_assignee_is_member(attrs["org_unit_ids"], team, user)
         return attrs

@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithThemeAndIntlProvider } from '../../../../../tests/helpers';
-import { OrgUnitForm } from './OrgUnitForm';
+import { adaptIfNeededParentErrors, OrgUnitForm } from './OrgUnitForm';
 
 // The real OrgUnitInfos needs a lot of requests and heavy inputs: this stub
 // only exposes the save button and the errors of the fields under test.
@@ -75,5 +75,18 @@ describe('OrgUnitForm', () => {
             'Name is required',
         );
         expect(screen.getByTestId('parent-errors').textContent).toBe('');
+    });
+});
+
+describe('adaptIfNeededParentErrors', () => {
+    it('maps the parent_id error key of the API to the parent field', () => {
+        expect(adaptIfNeededParentErrors('parent_id')).toBe('parent');
+    });
+
+    it('keeps the other error keys', () => {
+        expect(adaptIfNeededParentErrors('name')).toBe('name');
+        expect(adaptIfNeededParentErrors('org_unit_type_id')).toBe(
+            'org_unit_type_id',
+        );
     });
 });

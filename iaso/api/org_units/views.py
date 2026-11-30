@@ -979,8 +979,8 @@ class OrgUnitViewSet(viewsets.ViewSet):
         """This endpoint is used by mobile app"""
         try:
             new_org_units = import_org_units(request.data, request.user, request.query_params.get("app_id"))
-        except Project.DoesNotExist:
-            raise Http404 from None
+        except Project.DoesNotExist as e:
+            raise Http404 from e
         return Response([org_unit.as_dict() for org_unit in new_org_units])
 
     def retrieve(self, request, pk=None):

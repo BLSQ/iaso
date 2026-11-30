@@ -187,8 +187,8 @@ class MobileOrgUnitViewSet(ModelViewSet):
         data = sorted(request.data, key=lambda ou: float(ou["created_at"]))
         try:
             new_org_units = import_org_units(data, request.user, self.get_app_id())
-        except Project.DoesNotExist:
-            raise Http404 from None
+        except Project.DoesNotExist as e:
+            raise Http404 from e
         return Response([org_unit.as_dict() for org_unit in new_org_units])
 
     @action(detail=False, methods=["GET"])

@@ -412,7 +412,7 @@ class Entity(SoftDeletableModel):
         self.delete()  # soft delete
         log_modification(original, self, audit_source, user=user)
 
-        for instance in set(filter(None, [self.attributes] + list(self.instances.all()))):
+        for instance in set(filter(None, [self.attributes, *list(self.instances.all())])):
             if instance.deleted:
                 # Already deleted: skip it, so that `restore_with_instances` doesn't restore it.
                 continue
@@ -442,7 +442,7 @@ class Entity(SoftDeletableModel):
         deleted_at = self.deleted_at
         deleted_instances = {
             instance.pk: instance
-            for instance in filter(None, [self.attributes] + list(self.instances.filter(deleted=True)))
+            for instance in filter(None, [self.attributes, *list(self.instances.filter(deleted=True))])
             if instance.deleted
         }
         deleted_with_entity_ids = set(

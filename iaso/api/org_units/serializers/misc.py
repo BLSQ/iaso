@@ -107,7 +107,7 @@ class OrgUnitImportSerializer(ModelSerializer):
                 except OrgUnit.DoesNotExist:
                     raise serializers.ValidationError(
                         {"parent_id": f"Parent OrgUnit with uuid {parent_lookup} not found."}
-                    )
+                    ) from None
 
         org_unit_type_id = data.pop("org_unit_type_id_lookup", None)
         if org_unit_type_id is not None:
@@ -117,8 +117,8 @@ class OrgUnitImportSerializer(ModelSerializer):
         if timestamp:
             try:
                 data["source_created_at"] = timestamp_to_utc_datetime(int(timestamp))
-            except (ValueError, TypeError):
-                raise serializers.ValidationError({"created_at": "Invalid timestamp."})
+            except (ValueError, TypeError) as e:
+                raise serializers.ValidationError({"created_at": "Invalid timestamp."}) from e
 
         mission = data.get("mission")
         user = self.context.get("user", None)

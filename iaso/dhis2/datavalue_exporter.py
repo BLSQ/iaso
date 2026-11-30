@@ -268,7 +268,7 @@ class AggregateHandler(BaseHandler):
             for export_status in export_statuses:
                 self.export_log_on(ERRORED, export_status, [export_log])
 
-            raise exception or dhis2_exception
+            raise exception or dhis2_exception from None
 
 
 class EventHandler(BaseHandler):

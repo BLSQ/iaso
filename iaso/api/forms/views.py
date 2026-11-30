@@ -23,13 +23,15 @@ from iaso.models import Form, FormAttachment, Instance, Mapping, OrgUnit, Projec
 from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION
 from iaso.utils.date_and_time import timestamp_to_datetime
 
+from ...utils.doc import format_doc
 from .permissions import HasFormPermission
 from .serializers import FormDropdownSerializer, FormSerializer
 
 
 @extend_schema(tags=["Forms"])
+@format_doc(CORE_FORMS_PERMISSION=CORE_FORMS_PERMISSION)
 class FormsViewSet(ModelViewSet):
-    f"""Forms API
+    """Forms API
 
     Read-only methods are accessible to anonymous users. All other actions are restricted to authenticated users
     having the "{CORE_FORMS_PERMISSION}" permission.

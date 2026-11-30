@@ -186,15 +186,6 @@ ignore = [
     "ARG002",  # unused-method-argument
     "ARG004",  # unused-static-method-argument
     "ARG005",  # unused-lambda-argument
-    # flake8-bugbear (B).
-    "B006",    # mutable-argument-default
-    "B007",    # unused-loop-control-variable
-    "B011",    # assert-false
-    "B018",    # useless-expression
-    "B020",    # loop-variable-overrides-iterator
-    "B021",    # f-string-docstring
-    "B032",    # unintentional-type-annotation
-    "B904",    # raise-without-from-inside-except
     # flake8-comprehensions (C4).
     "C400",    # unnecessary-generator-list
     "C401",    # unnecessary-generator-set
@@ -263,6 +254,9 @@ quote-style = "double"
 combine-as-imports = true
 lines-after-imports = 2
 lines-between-types = 1
+
+[tool.ruff.lint.per-file-ignores]
+"iaso/tests/*" = ["B021"]
 
 [tool.coverage.run]
 omit = [

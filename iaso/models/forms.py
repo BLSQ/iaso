@@ -405,7 +405,7 @@ class FormVersion(models.Model):
     def repeat_groups(self):
         questions = self.questions_by_name()
         repeats = []
-        for key, value in questions.items():
+        for value in questions.values():
             if value["type"] == "repeat":
                 repeats.append(value)
 

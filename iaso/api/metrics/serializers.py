@@ -154,8 +154,8 @@ class ImportMetricValuesSerializer(serializers.Serializer):
             header_line = value.readline().decode("utf-8", errors="ignore")
             value.seek(0)  # Reset file pointer after reading for dialect inference
             dialect = csv.Sniffer().sniff(header_line, delimiters=";,|\t")
-        except csv.Error:
-            raise serializers.ValidationError(_("Unable to determine the CSV delimiter."))
+        except csv.Error as e:
+            raise serializers.ValidationError(_("Unable to determine the CSV delimiter.")) from e
         df = pd.read_csv(value, sep=dialect.delimiter)
         self.context["metric_values_df"] = df  # Store the DataFrame for use in the save method
         header_errors = get_missing_headers(df, REQUIRED_METRIC_VALUES_HEADERS)
@@ -212,7 +212,7 @@ class ImportMetricValuesSerializer(serializers.Serializer):
         existing_metric_types_map = self.context["existing_metric_types_map"]
         year = self.validated_data.get("year", None)
         metric_values = []
-        for index, row in df.iterrows():
+        for _index, row in df.iterrows():
             org_unit_id = row["ADM2_ID"]
             for code in existing_metric_types_map.keys():
                 value = row.get(code)
@@ -324,7 +324,9 @@ class ExportMetricValuesSerializer(serializers.Serializer):
         try:
             requested_ids = list(dict.fromkeys(int(mt_id) for mt_id in value.split(",") if mt_id))
         except ValueError:
-            raise serializers.ValidationError(_("metric_type_ids must be a comma-separated list of integers."))
+            raise serializers.ValidationError(
+                _("metric_type_ids must be a comma-separated list of integers.")
+            ) from None
         if not requested_ids:
             raise serializers.ValidationError(_("metric_type_ids must be a comma-separated list of integers."))
         return requested_ids

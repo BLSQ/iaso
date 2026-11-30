@@ -245,7 +245,7 @@ class PaymentLotsViewSet(ModelViewSet):
         try:
             potential_payment_ids = [int(pp_id) for pp_id in potential_payment_ids]
         except ValueError:
-            raise ValidationError("Expecting `potential_payments` to be a list of IDs.")
+            raise ValidationError("Expecting `potential_payments` to be a list of IDs.") from None
 
         if not potential_payment_ids:
             raise ValidationError("At least one potential payment required.")

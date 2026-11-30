@@ -334,7 +334,7 @@ class EntityDuplicatePostSerializer(serializers.Serializer):
             entity1 = Entity.objects_include_deleted.get(pk=data["entity1_id"], account=account)
         except Entity.DoesNotExist:
             logger.exception(f"Entity merge failed: entity 1 does not exist: {data}")
-            raise serializers.ValidationError("Entity 1 does not exist")
+            raise serializers.ValidationError("Entity 1 does not exist") from None
 
         if entity1.deleted_at is not None:
             raise serializers.ValidationError("Entity 1 is already deleted or merged")
@@ -343,7 +343,7 @@ class EntityDuplicatePostSerializer(serializers.Serializer):
             entity2 = Entity.objects_include_deleted.get(pk=data["entity2_id"], account=account)
         except Entity.DoesNotExist:
             logger.exception(f"Entity merge failed: entity 2 does not exist: {data}")
-            raise serializers.ValidationError("Entity 2 does not exist")
+            raise serializers.ValidationError("Entity 2 does not exist") from None
 
         if entity2.deleted_at is not None:
             raise serializers.ValidationError("Entity 2 is already deleted or merged")
@@ -395,7 +395,7 @@ class EntityDuplicatePostSerializer(serializers.Serializer):
             try:
                 ed = EntityDuplicate.objects.filter_for_account(account).select_for_update().get(entity2=e1, entity1=e2)
             except EntityDuplicate.DoesNotExist:
-                raise serializers.ValidationError("This duplicate does not exist for your account")
+                raise serializers.ValidationError("This duplicate does not exist for your account") from None
 
         if ed.validation_status != ValidationStatus.PENDING:
             raise serializers.ValidationError("This duplicate has already been validated or ignored")
@@ -562,10 +562,10 @@ class EntityDuplicateViewSet(ModelViewSet):
             entities = request.GET.get("entities", "").split(",")
             entity1_id = int(entities[0])
             entity2_id = int(entities[1])
-        except (ValueError, IndexError):
+        except (ValueError, IndexError) as e:
             raise ValidationError(
                 "Entities parameter is required and must be a comma separated list of 2 entities IDs."
-            )
+            ) from e
 
         duplicate = (
             self.get_queryset()

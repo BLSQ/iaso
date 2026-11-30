@@ -37,7 +37,7 @@ class AnalyzePostBodySerializer(serializers.Serializer):
         try:
             e_type = EntityType.objects.select_related("reference_form").get(pk=data["entity_type_id"])
         except EntityType.DoesNotExist:
-            raise serializers.ValidationError("Entity type does not exist.")
+            raise serializers.ValidationError("Entity type does not exist.") from None
 
         possible_fields = e_type.reference_form.possible_fields
 

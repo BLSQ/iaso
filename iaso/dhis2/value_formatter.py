@@ -68,7 +68,7 @@ def format_value(data_element, raw_value, orgunit_resolver):
                 return float(translated_value)
             return int(translated_value)
         except Exception:
-            raise Exception("Bad value for float '" + str(raw_value) + "'", data_element)
+            raise Exception("Bad value for float '" + str(raw_value) + "'", data_element) from None
 
     if (
         data_element_type == "INTEGER_ZERO_OR_POSITIVE"
@@ -82,7 +82,7 @@ def format_value(data_element, raw_value, orgunit_resolver):
         try:
             return int(translated_value)
         except:
-            raise Exception("Bad value for int '" + str(raw_value) + "'", data_element)
+            raise Exception("Bad value for int '" + str(raw_value) + "'", data_element) from None
 
     if data_element_type == "ORGANISATION_UNIT":
         if translated_value is None:

@@ -13,6 +13,7 @@ from iaso.permissions.core_permissions import (
     CORE_SOURCE_PERMISSION,
 )
 
+from ..utils.doc import format_doc
 from .common import HasPermission, ModelViewSet
 from .source_versions_serializers import DiffSerializer, ExportSerializer
 from .tasks.serializers import TaskSerializer
@@ -84,8 +85,14 @@ class SourceVersionsDropdownSerializer(serializers.ModelSerializer):
 
 
 @extend_schema(tags=["Source versions"])
+@format_doc(
+    CORE_MAPPINGS_PERMISSION=CORE_MAPPINGS_PERMISSION,
+    CORE_ORG_UNITS_PERMISSION=CORE_ORG_UNITS_PERMISSION,
+    CORE_ORG_UNITS_READ_PERMISSION=CORE_ORG_UNITS_READ_PERMISSION,
+    CORE_LINKS_PERMISSION=CORE_LINKS_PERMISSION,
+)
 class SourceVersionViewSet(ModelViewSet):
-    f"""Data source API
+    """Data source API
 
     This API is restricted to authenticated users having at least one of the "{CORE_MAPPINGS_PERMISSION}",
     "{CORE_ORG_UNITS_PERMISSION}","{CORE_ORG_UNITS_READ_PERMISSION}", and "{CORE_LINKS_PERMISSION}" permissions

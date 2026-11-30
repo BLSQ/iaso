@@ -60,25 +60,25 @@ class BulkCreateUserSerializerFileMixin(serializers.Serializer):
             self.dialect = csv.Sniffer().sniff(decoded, delimiters=";,|")
 
         except UnicodeDecodeError:
-            raise serializers.ValidationError("Invalid file encoding")
-        except csv.Error:
-            raise serializers.ValidationError("Invalid CSV file")
+            raise serializers.ValidationError("Invalid file encoding") from None
+        except csv.Error as e:
+            raise serializers.ValidationError("Invalid CSV file") from e
 
     @staticmethod
     def _validate_file_xlsx(value):
         try:
             pd.read_excel(value, nrows=5)
             value.seek(0)
-        except ValueError:
-            raise serializers.ValidationError("Invalid Excel file")
+        except ValueError as e:
+            raise serializers.ValidationError("Invalid Excel file") from e
 
         except ImportError as e:
             log.error(f"Excel support is not installed {e!s}")
-            raise serializers.ValidationError("Invalid Excel file")
+            raise serializers.ValidationError("Invalid Excel file") from e
 
         except Exception as e:
             log.error(f"Exception while {e!s} parsing xlsx file")
-            raise serializers.ValidationError("Invalid Excel file")
+            raise serializers.ValidationError("Invalid Excel file") from e
 
     def _validate_file_xls(self, value):
         self._validate_file_xlsx(value)

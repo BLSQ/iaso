@@ -707,7 +707,16 @@ class OrgUnitViewSet(viewsets.ViewSet):
                 #  Since the can't access the parent it 404ed
                 if parent_id:
                     parent_org_unit = get_object_or_404(self.get_queryset(), id=parent_id)
-                    org_unit.parent = parent_org_unit
+                    # The path of the new parent contains the org unit if it is the org unit or one of its descendants
+                    if str(org_unit.pk) in (parent_org_unit.path or []):
+                        errors.append(
+                            {
+                                "errorKey": "parent_id",
+                                "errorMessage": _("An org unit cannot be moved under itself or one of its descendants"),
+                            }
+                        )
+                    else:
+                        org_unit.parent = parent_org_unit
                 else:
                     # User that are restricted to parts of the hierarchy cannot create root orgunit
                     if profile.org_units.all():

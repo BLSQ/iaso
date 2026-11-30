@@ -2244,6 +2244,32 @@ class OrgUnitAPITestCase(APITestCase):
                 self.assertEqual({name: list(path) for name, path in paths}, expected_paths)
                 self.assertFalse(Modification.objects.filter(object_id=brussels.id).exists())
 
+    def test_edit_org_unit_partial_update_parent(self):
+        """Moving an org unit under another branch updates its parent and the paths of its subtree"""
+        belgium = m.OrgUnit.objects.create(name="Belgium", org_unit_type=self.jedi_council, version=self.sw_version_1)
+        brussels = m.OrgUnit.objects.create(
+            name="Brussels", org_unit_type=self.jedi_squad, version=self.sw_version_1, parent=belgium
+        )
+        flanders = m.OrgUnit.objects.create(
+            name="Flanders", org_unit_type=self.jedi_squad, version=self.sw_version_1, parent=belgium
+        )
+        ixelles = m.OrgUnit.objects.create(
+            name="Ixelles", org_unit_type=self.jedi_squad, version=self.sw_version_1, parent=brussels
+        )
+        flagey = m.OrgUnit.objects.create(
+            name="Flagey", org_unit_type=self.jedi_squad, version=self.sw_version_1, parent=ixelles
+        )
+        self.client.force_authenticate(self.yoda)
+
+        response = self.client.patch(f"/api/orgunits/{ixelles.id}/", format="json", data={"parent_id": flanders.id})
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        ixelles.refresh_from_db()
+        flagey.refresh_from_db()
+        self.assertEqual(ixelles.parent, flanders)
+        self.assertEqual(list(ixelles.path), [str(belgium.pk), str(flanders.pk), str(ixelles.pk)])
+        self.assertEqual(list(flagey.path), [str(belgium.pk), str(flanders.pk), str(ixelles.pk), str(flagey.pk)])
+
     def test_edit_with_apply_directly_instance_gps_into_org_unit(self):
         """Retrieve an orgunit data and push instance_gps_to_org_unit"""
         org_unit = self.jedi_council_corruscant

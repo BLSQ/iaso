@@ -2202,6 +2202,48 @@ class OrgUnitAPITestCase(APITestCase):
 
         self.assertNotEqual(ou.updated_at, old_modification_date)
 
+    def test_edit_org_unit_partial_update_parent_in_own_subtree_fail(self):
+        """Moving an org unit under itself or one of its descendants is refused (it was a RecursionError, 500)"""
+        belgium = m.OrgUnit.objects.create(name="Belgium", org_unit_type=self.jedi_council, version=self.sw_version_1)
+        brussels = m.OrgUnit.objects.create(
+            name="Brussels", org_unit_type=self.jedi_squad, version=self.sw_version_1, parent=belgium
+        )
+        ixelles = m.OrgUnit.objects.create(
+            name="Ixelles", org_unit_type=self.jedi_squad, version=self.sw_version_1, parent=brussels
+        )
+        flagey = m.OrgUnit.objects.create(
+            name="Flagey", org_unit_type=self.jedi_squad, version=self.sw_version_1, parent=ixelles
+        )
+        expected_paths = {
+            "Belgium": [str(belgium.pk)],
+            "Brussels": [str(belgium.pk), str(brussels.pk)],
+            "Ixelles": [str(belgium.pk), str(brussels.pk), str(ixelles.pk)],
+            "Flagey": [str(belgium.pk), str(brussels.pk), str(ixelles.pk), str(flagey.pk)],
+        }
+        self.client.force_authenticate(self.yoda)
+
+        for new_parent in [brussels, ixelles, flagey]:
+            with self.subTest(new_parent=new_parent.name):
+                response = self.client.patch(
+                    f"/api/orgunits/{brussels.id}/", format="json", data={"parent_id": new_parent.id}
+                )
+
+                errors = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(
+                    errors,
+                    [
+                        {
+                            "errorKey": "parent_id",
+                            "errorMessage": "An org unit cannot be moved under itself or one of its descendants",
+                        }
+                    ],
+                )
+                brussels.refresh_from_db()
+                self.assertEqual(brussels.parent, belgium)
+                paths = m.OrgUnit.objects.filter(path__descendants=belgium.path).values_list("name", "path")
+                self.assertEqual({name: list(path) for name, path in paths}, expected_paths)
+                self.assertFalse(Modification.objects.filter(object_id=brussels.id).exists())
+
     def test_edit_with_apply_directly_instance_gps_into_org_unit(self):
         """Retrieve an orgunit data and push instance_gps_to_org_unit"""
         org_unit = self.jedi_council_corruscant

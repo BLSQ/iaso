@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import logging
 import operator
 import typing
@@ -41,7 +43,7 @@ User = get_user_model()
 logger = logging.getLogger(__name__)
 
 
-def get_or_create_org_unit_type(name: str, depth: int, account: "Account", preferred_project: Project) -> "OrgUnitType":
+def get_or_create_org_unit_type(name: str, depth: int, account: Account, preferred_project: Project) -> OrgUnitType:
     """
     Get or create the OUT (in the scope of the account).
 
@@ -86,7 +88,7 @@ class OrgUnitTypeQuerySet(models.QuerySet):
         return self.filter(category="COUNTRY")
 
     def filter_for_user_and_app_id(
-        self, user: typing.Union[User, AnonymousUser, None], app_id: typing.Optional[str] = None, distinct: bool = False
+        self, user: User | AnonymousUser | None, app_id: str | None = None, distinct: bool = False
     ):
         """
         Filter the org unit types by user and app_id.
@@ -178,13 +180,13 @@ class OrgUnitType(models.Model):
 
 # noinspection PyTypeChecker
 class OrgUnitQuerySet(django_cte.CTEQuerySet):
-    def children(self, org_unit: "OrgUnit") -> "OrgUnitQuerySet":
+    def children(self, org_unit: OrgUnit) -> OrgUnitQuerySet:
         """Only the direct descendants"""
         # We need to cast PathValue instances to strings - this could be fixed upstream
         # (https://github.com/mariocesar/django-ltree/issues/8)
         return self.filter(path__descendants=str(org_unit.path), path__depth=len(org_unit.path) + 1)
 
-    def hierarchy(self, org_unit: typing.Union[list["OrgUnit"], "QuerySet[OrgUnit]", "OrgUnit"]) -> "OrgUnitQuerySet":
+    def hierarchy(self, org_unit: list[OrgUnit] | QuerySet[OrgUnit] | OrgUnit) -> OrgUnitQuerySet:
         """The OrgunitS and all their descendants"""
         # We need to cast PathValue instances to strings - this could be fixed upstream
         # (https://github.com/mariocesar/django-ltree/issues/8)
@@ -201,7 +203,7 @@ class OrgUnitQuerySet(django_cte.CTEQuerySet):
 
         return self.filter(query)
 
-    def descendants(self, org_unit: "OrgUnit") -> "OrgUnitQuerySet":
+    def descendants(self, org_unit: OrgUnit) -> OrgUnitQuerySet:
         """All the descendent, org unit or not"""
         # We need to cast PathValue instances to strings - this could be fixed upstream
         # (https://github.com/mariocesar/django-ltree/issues/8)
@@ -219,12 +221,12 @@ class OrgUnitQuerySet(django_cte.CTEQuerySet):
         )
         return queryset.filter(version_id__in=version_ids)
 
-    def filter_for_user(self, user: User) -> "OrgUnitQuerySet":
+    def filter_for_user(self, user: User) -> OrgUnitQuerySet:
         return self.filter_for_user_and_app_id(user, None)
 
     def filter_for_user_and_app_id(
-        self, user: typing.Union[User, AnonymousUser, None], app_id: typing.Optional[str] = None
-    ) -> "OrgUnitQuerySet":
+        self, user: User | AnonymousUser | None, app_id: str | None = None
+    ) -> OrgUnitQuerySet:
         try:
             project = Project.objects.get_for_user_and_app_id(user, app_id) if app_id is not None else None
             return self.filter_for_user_and_project(user, project)
@@ -232,8 +234,8 @@ class OrgUnitQuerySet(django_cte.CTEQuerySet):
             return self.none()
 
     def filter_for_user_and_project(
-        self, user: typing.Union[User, AnonymousUser, None], project: typing.Optional[Project] = None
-    ) -> "OrgUnitQuerySet":
+        self, user: User | AnonymousUser | None, project: Project | None = None
+    ) -> OrgUnitQuerySet:
         """Restrict to the orgunits the User can see, used mainly in the API"""
         if user and user.is_anonymous and project is None:
             return self.none()
@@ -365,13 +367,15 @@ class OrgUnit(MissionArtefact, TreeModel):
     def source_created_at_with_fallback(self):
         return self.source_created_at if self.source_created_at else self.created_at
 
-    def root(self):
+    def root(self) -> OrgUnitQuerySet | None:
         if self.path is not None and len(self.path) > 1:
             return self.ancestors().exclude(id=self.id).first()
+        return None
 
-    def country_ancestors(self):
+    def country_ancestors(self) -> OrgUnitQuerySet | None:
         if self.path is not None:
             return self.ancestors().filter(org_unit_type__category="COUNTRY")
+        return None
 
     def clean(self, *args, **kwargs) -> None:
         if self.extra_fields is None:
@@ -400,7 +404,7 @@ class OrgUnit(MissionArtefact, TreeModel):
                 super().save(*args, **kwargs)
                 OrgUnit.objects.bulk_update(self.calculate_paths(force_recalculate=force_recalculate), ["path"])
 
-    def calculate_paths(self, force_recalculate: bool = False) -> list["OrgUnit"]:
+    def calculate_paths(self, force_recalculate: bool = False) -> list[OrgUnit]:
         """Calculate the path for this org unit and all its children.
 
         This method will check if this org unit path should change. If it is the case (or if force_recalculate is

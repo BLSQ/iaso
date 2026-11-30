@@ -222,15 +222,15 @@ class PaymentLotsViewSet(ModelViewSet):
             if not mark_as_sent:
                 audit_logger.log_modification(instance=instance, old_data_dump=old_data, request_user=request.user)
                 return Response(serializer.data)
+
             # the mark_as_sent query_param is used to only update related_payments' statuses, so we don't perform any other update when it's true
-            if mark_as_sent:
-                task = mark_payments_as_read(payment_lot_id=instance.pk, api=PAYMENT_LOT_API, user=request.user)
-                instance.task = task
-                instance.save()
-                return Response(
-                    {"task": TaskSerializer(instance=task).data},
-                    status=status.HTTP_201_CREATED,
-                )
+            task = mark_payments_as_read(payment_lot_id=instance.pk, api=PAYMENT_LOT_API, user=request.user)
+            instance.task = task
+            instance.save()
+            return Response(
+                {"task": TaskSerializer(instance=task).data},
+                status=status.HTTP_201_CREATED,
+            )
 
     @extend_schema(
         request=PaymentLotCreateSerializer,

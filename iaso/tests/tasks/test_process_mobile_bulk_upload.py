@@ -2282,9 +2282,13 @@ class ProcessMobileBulkUploadTest(TestCase):
                 "balance": 7,
             },
         )
-        # Queries, for each movement: is it already imported (1), saved - its `save()` checks again (2), then the
-        # balance computed from the ledger: last reset, then sum (2)
-        self.assertEqual(profiler.table_counts()["iaso_stockledgeritem"], 2 * 5)
+        # Queries on the ledger, for each movement (6):
+        # - import: is it already imported, by id, scoped to the project (1)
+        # - serializer validation: is (sku, submission, question) unique - DRF validator generated from the model's
+        #   `UniqueConstraint` (1)
+        # - save: `StockLedgerItem.save()` checks the id doesn't exist, then the INSERT (2)
+        # - stock item balance: last RESET movement, then the sum of movements since it (2)
+        self.assertEqual(profiler.table_counts()["iaso_stockledgeritem"], 2 * 6)
 
     def test_stock_ledger_item_sent_again(self):
         """A stock movement already imported, sent again in another zip: it's skipped, the balance doesn't change."""

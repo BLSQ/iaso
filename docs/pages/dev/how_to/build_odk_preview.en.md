@@ -34,22 +34,22 @@ npm ci
 npm run dev
 ```
 
-The dev server starts on port 8009. To point the Form AI iframe at it instead of the committed static bundle, temporarily change `ODK_PREVIEW_BASE` in `hat/assets/js/apps/Iaso/domains/formAI/components/FormPreview.tsx`:
+The dev server starts on port 8009. To point the Form AI iframe at it instead of the committed static bundle, temporarily change the iframe `src` in `hat/assets/js/apps/Iaso/domains/formAI/components/FormPreview.tsx`:
 
-```ts
-const ODK_PREVIEW_BASE = 'http://localhost:8009/';
+```tsx
+src="http://localhost:8009/"
 ```
 
 Remember to revert this change before committing.
 
 ## Updating `@getodk/web-forms`
 
-`package.json` currently pins `@getodk/web-forms` to `latest`. To update:
+`package.json` pins `@getodk/web-forms` to a 1.x range. Since 1.0 the package is released from [getodk/central-frontend](https://github.com/getodk/central-frontend/blob/master/packages/web-forms/CHANGELOG.md); check its changelog for changes to the `OdkWebForm` props, events and CSS classes. The preview's `App.vue` greys out the submit button by targeting the footer's CSS classes, so check that it still applies after an update.
 
 ```bash
 cd docker/odk-preview
-npm install @getodk/web-forms@latest
+npm install @getodk/web-forms@<version>
 npm run build
-git add package.json package-lock.json iaso/static/odk-preview/
+git add package.json package-lock.json ../../iaso/static/odk-preview/
 git commit -m "update @getodk/web-forms to <version>"
 ```

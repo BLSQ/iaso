@@ -157,3 +157,26 @@ CREATE_EXAMPLES = [
         },
     ),
 ]
+
+INSTANCE_EXAMPLE = {
+    "id": 456,
+    "uuid": UUID,
+    "form_id": 12,
+    "project_id": 3,
+    "org_unit_id": 123,
+    "period": "202611",
+    "source_created_at": "2026-11-08T09:30:00Z",
+    "location": {"latitude": 50.85, "longitude": 4.35, "altitude": 30.0, "accuracy": "5.00"},
+    "updated_at": "2026-11-08T10:00:00.123456Z",
+    "deleted": False,
+    "content": {
+        "head_name": "Alice",
+        "population": "7",
+        "double_population": "14",
+        "child": [{"child_name": "Bob", "child_age": "4"}],
+        "_version": "2026110801",
+        "instanceID": f"uuid:{UUID}",
+    },
+}
+
+RETRIEVE_EXAMPLES = [OpenApiExample("Instance", response_only=True, status_codes=["200"], value=INSTANCE_EXAMPLE)]

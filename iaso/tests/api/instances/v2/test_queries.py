@@ -7,7 +7,7 @@ import uuid
 from django.core.files.base import ContentFile
 from rest_framework import status
 
-from iaso.tests.api.instances.v2.fixtures import InstancesV2TestCase, requires_odk_cli
+from iaso.tests.api.instances.v2.fixtures import URL, InstancesV2TestCase, requires_odk_cli
 from iaso.tests.utils.query_profiler import QueryProfiler
 
 
@@ -114,3 +114,14 @@ class InstancesV2QueriesTestCase(InstancesV2TestCase):
                 PER_REQUEST["iaso_instance"] + 1 + 10 * PER_INSTANCE["iaso_instance"],
                 "one query for the 10 uuids sent, not one each",
             )
+
+    def test_get_reads_no_file(self):
+        instance = self.create()
+
+        with QueryProfiler() as profiler:
+            response = self.client.get(f"{URL}{instance.id}/")
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        with profiler.report_on_failure("instances_get.md"):
+            profiler.assertLessEqualQueryCount({"iaso_instance": 1, "iaso_orgunit": 1}, exclude=PERMISSIONS)
+            profiler.assertStorageCounts({}, exclude=())

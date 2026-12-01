@@ -6,7 +6,16 @@ from django.http import HttpRequest
 
 from iaso.admin.base import IasoJSONEditorWidget
 
-from .models import Beneficiary, Dhis2SyncResults, Journey, MonthlyStatistics, ScreeningData, Step, Visit
+from .models import (
+    Beneficiary,
+    BeneficiaryStatus,
+    Dhis2SyncResults,
+    Journey,
+    MonthlyStatistics,
+    ScreeningData,
+    Step,
+    Visit,
+)
 from .tasks import (
     clean_up_duplicate_instances,
     clean_up_duplicate_instances_dry_run,
@@ -171,7 +180,18 @@ class JourneyAdmin(admin.ModelAdmin):
 
 @admin.register(Visit)
 class VisitAdmin(admin.ModelAdmin):
-    list_display = ("id", "date", "number", "entry_point", "oedema", "muac_size", "whz_color", "org_unit", "journey")
+    list_display = (
+        "id",
+        "date",
+        "number",
+        "entry_point",
+        "status",
+        "oedema",
+        "muac_size",
+        "whz_color",
+        "org_unit",
+        "journey",
+    )
     raw_id_fields = ("org_unit", "journey")
     list_filter = (
         "date",
@@ -329,3 +349,14 @@ class ScreeningDataAdmin(admin.ModelAdmin):
         "month__icontains",
         "year__icontains",
     )
+
+
+@admin.register(BeneficiaryStatus)
+class BeneficiaryStatusAdmin(admin.ModelAdmin):
+    """The options of the "Home visit" and "Referral" filters of the Beneficiary Extraction page, by account."""
+
+    fields = ["account", "type", "programme", "programme_type", "key", "label"]
+    list_display = ("id", "account", "type", "programme", "programme_type", "key", "label")
+    list_display_links = ("id", "label")
+    list_filter = ("account", "type", "programme", "programme_type")
+    search_fields = ("key", "label")

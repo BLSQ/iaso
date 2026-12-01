@@ -242,12 +242,23 @@ class CategoryFilterTestCase(BeneficiariesTestData, APITestCase):
         params = {**self.MAY_10_TO_20, "category": "existing_followups"}
         self.assertEqual(self._entity_ids(self.user, params), [])
 
+    def test_several_categories(self):
+        both = "new_admissions,existing_followups"
+        expected = [self.entity.id, self.rubkona_entity.id]
+        self.assertEqual(self._entity_ids(self.user, {**self.MAY_1_TO_20, "category": both}), expected)
+        self.assertEqual(self._entity_ids(self.user, {**self.MAY_10_TO_20, "category": both}), expected)
+        self.assertEqual(self._entity_ids(self.user, {"category": both}), expected)
+        # admitted before the period, without a followup in it: in none of them
+        params = {"visit_date_after": "2026-05-16", "visit_date_before": "2026-05-20", "category": both}
+        self.assertEqual(self._entity_ids(self.user, params), [])
+
     def test_invalid_category(self):
         self.client.force_authenticate(self.user)
         for url in (BENEFICIARIES_URL, CODA_EXPORT_URL):
-            with self.subTest(url=url):
-                response = self.client.get(url, {"category": "unknown"})
-                self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+            for value in ("unknown", "new_admissions,unknown"):
+                with self.subTest(url=url, value=value):
+                    response = self.client.get(url, {"category": value})
+                    self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
 
 
 class OutcomeFiltersTestCase(BeneficiariesTestData, APITestCase):

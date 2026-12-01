@@ -1,18 +1,15 @@
 import React, { FC, useCallback } from 'react';
-import CreateOutlinedIcon from '@mui/icons-material/CreateOutlined';
 import LinkOffOutlinedIcon from '@mui/icons-material/LinkOffOutlined';
 import LinkOutlinedIcon from '@mui/icons-material/LinkOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
-import {
-    Card,
-    Chip,
-    IconButton,
-    Stack,
-    Tooltip,
-    Typography,
-} from '@mui/material';
+import Card from '@mui/material/Card/Card';
+import Chip from '@mui/material/Chip/Chip';
+import IconButton from '@mui/material/IconButton/IconButton';
+import Stack from '@mui/material/Stack/Stack';
+import Tooltip from '@mui/material/Tooltip/Tooltip';
+import Typography from '@mui/material/Typography/Typography';
 import { LinkWithLocation, useSafeIntl } from 'bluesquare-components';
-import { MissionPolymorphicList } from 'Iaso/api/missions';
+import { MissionPolymorphicList } from 'Iaso/api/missions/models/missionPolymorphicList.zod';
 import { baseUrls } from 'Iaso/constants/urls';
 import { MissionInfoCaption } from 'Iaso/domains/missions/components/chips/MissionInfoCaption';
 import { MissionTypeChip } from 'Iaso/domains/missions/components/chips/MissionTypeChip';
@@ -20,6 +17,7 @@ import { SxStyles } from 'Iaso/types/general';
 import { usePlanningContext } from '../../contexts/PlanningContext';
 import MESSAGES from '../../messages';
 import { planningPanelStyles } from '../shared/styles';
+import { EditMissionDialog } from './EditMissionDialog';
 
 export type MissionLinkStatus = 'linked' | 'added' | 'unlinked';
 
@@ -99,16 +97,7 @@ export const MissionItem: FC<Props> = ({ mission, status }) => {
                     </IconButton>
                     {!isReadOnly && (
                         <>
-                            <IconButton
-                                size="small"
-                                component={LinkWithLocation}
-                                to={`/${baseUrls.missionsEdit}/id/${mission.id}`}
-                            >
-                                <CreateOutlinedIcon
-                                    color="primary"
-                                    sx={planningPanelStyles.smallIcon}
-                                />
-                            </IconButton>
+                            <EditMissionDialog missionId={mission.id} />
                             {isUnlinked ? (
                                 <Tooltip
                                     title={formatMessage(

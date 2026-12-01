@@ -1,17 +1,22 @@
 import React, { FunctionComponent, useMemo } from 'react';
-import { Box, Divider, Grid } from '@mui/material';
-import { makeStyles } from '@mui/styles';
+import Alert from '@mui/material/Alert/Alert';
+import Box from '@mui/material/Box/Box';
+import Divider from '@mui/material/Divider/Divider';
+import Grid from '@mui/material/Grid/Grid';
+import makeStyles from '@mui/styles/makeStyles/makeStyles';
 import {
     commonStyles,
     LoadingSpinner,
     useGoBack,
     useSafeIntl,
 } from 'bluesquare-components';
+import { PiiRestrictedBanner } from 'Iaso/components/PiiRestrictedBanner';
 import TopBar from '../../components/nav/TopBarComponent';
 import WidgetPaper from '../../components/papers/WidgetPaperComponent';
 import { TableWithDeepLink } from '../../components/tables/TableWithDeepLink';
 import { baseUrls } from '../../constants/urls';
 import { useParamsObject } from '../../routing/hooks/useParamsObject';
+import { EntityRestoreButton } from './components/EntityActions';
 import { EntityBaseInfo } from './components/EntityBaseInfo';
 import { useEntitiesDetailsColumns } from './config';
 import { useGetEntity, useGetSubmissions } from './hooks/requests';
@@ -68,13 +73,28 @@ export const Details: FunctionComponent = () => {
             {isLoading && <LoadingSpinner />}
             {!isLoading && (
                 <Box className={`${classes.containerFullHeightNoTabPadded}`}>
+                    <PiiRestrictedBanner sx={{ mb: 2 }} />
+                    {entity.deleted_at && (
+                        <Alert
+                            severity="warning"
+                            sx={{ mb: 2 }}
+                            data-testid="entity-deleted-alert"
+                            action={<EntityRestoreButton entity={entity} />}
+                        >
+                            {formatMessage(MESSAGES.deletedEntity)}
+                        </Alert>
+                    )}
                     <Grid container spacing={2} alignItems="flex-start">
                         <Grid item xs={12} md={4}>
                             <EntityBaseInfo
                                 entity={entity}
                                 fields={entityFields}
-                                hasDuplicates={duplicates.length > 0}
+                                hasDuplicates={
+                                    !entity.deleted_at && duplicates.length > 0
+                                }
                                 duplicateUrl={duplicateUrl}
+                                withActionsMenu
+                                onDeleted={goBack}
                             />
                         </Grid>
 

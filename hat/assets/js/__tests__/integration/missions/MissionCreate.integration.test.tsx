@@ -7,11 +7,11 @@ import { setupServer } from 'msw/node';
 import { Route, Routes } from 'react-router';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
-import { MissionTypeDa2Enum } from 'Iaso/api/missions';
 import {
     getApiMicroplanningMissionsCreateMockHandler,
     getApiMicroplanningMissionsMissionTypesDropdownListMockHandler,
 } from 'Iaso/api/missions/endpoints/missions/missions.msw';
+import { MissionTypeDa2Enum } from 'Iaso/api/missions/models/missionTypeDa2Enum.zod';
 import { baseUrls } from 'Iaso/constants/urls';
 import { MissionCreate } from 'Iaso/domains/missions/create';
 import MESSAGES from 'Iaso/domains/missions/messages';
@@ -1123,15 +1123,5 @@ describe('Mission create integration test', () => {
 
         expect(mockGoBack).toHaveBeenCalled();
         expect(mockUseGoBack).toHaveBeenCalledWith(baseUrls.missions);
-    });
-
-    it('falls back to the planning details url including accountId when created from a planning', () => {
-        act(() => {
-            renderCreate('planningId/262/planningMode/edit');
-        });
-
-        expect(mockUseGoBack).toHaveBeenCalledWith(
-            `${baseUrls.planningDetails}/accountId/1/planningId/262/mode/edit`,
-        );
     });
 });

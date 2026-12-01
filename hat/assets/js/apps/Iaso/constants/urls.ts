@@ -65,6 +65,7 @@ export const baseRouteConfigs: Record<string, RouteConfig> = {
             'planning',
             'orgUnitTypeIds',
             'projectsIds',
+            'validationWorkflowIds',
             'fields',
             ...paginationPathParams,
         ],
@@ -449,6 +450,7 @@ export const baseRouteConfigs: Record<string, RouteConfig> = {
             'locationLimit',
             'groups',
             'fieldsSearch',
+            'showDeleted',
             'isSearchActive',
             // pagination params
             'order',
@@ -529,7 +531,6 @@ export const baseRouteConfigs: Record<string, RouteConfig> = {
             'accountId',
             'planningId',
             'mode',
-            'newMissionId',
             'tab',
             ...paginationPathParams,
         ],
@@ -554,7 +555,7 @@ export const baseRouteConfigs: Record<string, RouteConfig> = {
     },
     missionsCreate: {
         url: 'planning/missions/create',
-        params: ['accountId', 'planningId', 'planningMode'],
+        params: ['accountId'],
     },
     assignments: {
         url: 'planning/assignments',
@@ -565,7 +566,9 @@ export const baseRouteConfigs: Record<string, RouteConfig> = {
             'mode',
             'view',
             'onlyUnassigned',
+            'onlyAssignable',
             'focusOrgUnitId',
+            'assignee',
         ],
     },
     teams: {

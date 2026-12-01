@@ -31,13 +31,16 @@ from iaso.mcp.raw import (
 from iaso.mcp.reattach import apply_plan, plan_reattach, summarize_plan
 from iaso.mcp.recipes.fill_account.apply import connection_prompt, current_account
 from iaso.mcp.serialize import (
+    ORG_UNIT_DETAIL_ONLY_FIELDS,
+    ORG_UNIT_MOST_DETAILS_FIELDS,
     clamp_limit,
+    org_unit_fields,
+    org_unit_result,
     page_meta,
     slim_form,
     slim_form_version,
     slim_instance,
     slim_instance_file,
-    slim_org_unit,
     slim_org_unit_type,
     slim_org_unit_type_hierarchy,
 )
@@ -67,7 +70,12 @@ def _write_target() -> dict[str, Any]:
 
 
 def _filters(**kwargs: Any) -> dict[str, Any]:
-    return {key: value for key, value in kwargs.items() if value is not None}
+    """Drop unset filters; booleans as "true"/"false", the form the API compares against."""
+    return {
+        key: str(value).lower() if isinstance(value, bool) else value
+        for key, value in kwargs.items()
+        if value is not None
+    }
 
 
 @tool()
@@ -104,33 +112,57 @@ def list_org_units(
     parent_id: int | None = None,
     org_unit_type_id: int | None = None,
     source_id: int | None = None,
+    with_most_details: bool = False,
+    with_ancestors: bool = False,
     page: int = 1,
     limit: int = 10,
 ) -> dict[str, Any]:
-    """List one page of org units. validation_status: NEW, VALID, REJECTED."""
+    """List one page of org units: id, name, validation_status, parent_id, parent_name, org_unit_type_id,
+    org_unit_type_name, source.
+
+    validation_status: NEW, VALID, REJECTED, a comma-separated list or all (default VALID). source_id: data source id.
+    with_most_details: also code, aliases, source_id, source_ref, sub_source, groups [{id, name, source_ref}],
+    latitude, longitude, altitude, has_geo_json, created_at, updated_at, creator
+    (never instances_count: too slow on big accounts).
+    with_ancestors: add ancestors, [{id, name, org_unit_type_id, org_unit_type_name}] from the root to the direct parent.
+    No shape: get_org_unit with with_geo_json.
+    """
     limit = clamp_limit(limit)
     response = get_client().org_units_list_page(
         page=page,
         limit=limit,
+        fields=org_unit_fields(ORG_UNIT_MOST_DETAILS_FIELDS, with_most_details, with_ancestors),
         **_filters(
             search=search,
             validation_status=validation_status,
             parent_id=parent_id,
-            org_unit_type_id=org_unit_type_id,
-            source_id=source_id,
+            orgUnitTypeId=org_unit_type_id,
+            source=source_id,
         ),
     )
     return {
         **page_meta(response),
-        "org_units": [slim_org_unit(item) for item in response.get("orgunits") or []],
+        "org_units": [
+            org_unit_result(item, with_most_details, with_ancestors) for item in response.get("orgunits") or []
+        ],
     }
 
 
 @tool()
-def get_org_unit(org_unit_id: int) -> dict[str, Any]:
-    """Retrieve one org unit by id (slim fields, no geometry)."""
-    detail = get_client().org_units_retrieve(org_unit_id=org_unit_id)
-    return slim_org_unit(dict(detail))
+def get_org_unit(
+    org_unit_id: int, with_most_details: bool = False, with_ancestors: bool = False, with_geo_json: bool = False
+) -> dict[str, Any]:
+    """Retrieve one org unit by id: the list_org_units fields.
+
+    with_most_details: the list_org_units with_most_details fields, plus version, version_id, source_url,
+    opening_date, closed_date, default_image_id.
+    with_ancestors: add ancestors, [{id, name, org_unit_type_id, org_unit_type_name}] from the root to the direct parent.
+    with_geo_json: add geo_json, the shape (can be large).
+    """
+    most_details_fields = ORG_UNIT_MOST_DETAILS_FIELDS + ORG_UNIT_DETAIL_ONLY_FIELDS
+    fields = org_unit_fields(most_details_fields, with_most_details, with_ancestors, with_geo_json)
+    detail = dict(get_client().org_units_retrieve(org_unit_id=org_unit_id, fields=fields))
+    return org_unit_result(detail, with_most_details, with_ancestors, with_geo_json)
 
 
 @tool()
@@ -175,12 +207,12 @@ def list_forms(
     page: int = 1,
     limit: int = 10,
 ) -> dict[str, Any]:
-    """List one page of forms."""
+    """List one page of forms. org_unit_id: forms with submissions on that org unit."""
     limit = clamp_limit(limit)
     response = get_client().forms_list_page(
         page=page,
         limit=limit,
-        **_filters(search=search, org_unit_id=org_unit_id, org_unit_type_id=org_unit_type_id),
+        **_filters(search=search, orgUnitId=org_unit_id, orgUnitTypeId=org_unit_type_id),
     )
     return {**page_meta(response), "forms": [slim_form(item) for item in response.get("forms") or []]}
 
@@ -237,12 +269,12 @@ def list_instances(
         page=page,
         limit=limit,
         **_filters(
-            org_unit_id=org_unit_id,
+            orgUnitId=org_unit_id,
             form_id=form_id,
             org_unit_status=org_unit_status,
             status=status,
             search=search,
-            show_deleted=show_deleted,
+            showDeleted=show_deleted,
         ),
     )
     return {
@@ -269,24 +301,23 @@ def list_instance_files(
     page: int = 1,
     limit: int = 10,
 ) -> dict[str, Any]:
-    """List one page of instances (attachments live on instance detail)."""
+    """List one page of submission attachments (files)."""
     limit = clamp_limit(limit)
     response = get_client().instance_files_list_page(
         page=page,
         limit=limit,
         **_filters(
             form_id=form_id,
-            org_unit_id=org_unit_id,
+            orgUnitId=org_unit_id,
             search=search,
             image_only=image_only,
             video_only=video_only,
             document_only=document_only,
         ),
     )
-    items = response.get("results") or response.get("instances") or []
     return {
         **page_meta(response),
-        "instance_files": [slim_instance_file(item) if "file" in item else slim_instance(item) for item in items],
+        "instance_files": [slim_instance_file(item) for item in response.get("results") or []],
     }
 
 
@@ -297,7 +328,7 @@ def count_instance_files(
     search: str | None = None,
 ) -> dict[str, Any]:
     """Return instance counts for the given filters."""
-    return dict(get_client().instance_files_count(**_filters(form_id=form_id, org_unit_id=org_unit_id, search=search)))
+    return dict(get_client().instance_files_count(**_filters(form_id=form_id, orgUnitId=org_unit_id, search=search)))
 
 
 @tool()

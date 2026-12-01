@@ -26,6 +26,7 @@ from .missions import (
 from .openhexa import OpenHEXAInstance, OpenHEXAWorkspace
 from .org_unit import OrgUnit, OrgUnitChangeRequest, OrgUnitReferenceInstance, OrgUnitType
 from .org_unit_change_request_configuration import OrgUnitChangeRequestConfiguration
+from .organization import Organization
 from .pages import IFRAME, POWERBI, RAW, SUPERSET, TEXT, Page
 from .payments import Payment, PaymentLot, PotentialPayment
 from .project import Project
@@ -103,6 +104,7 @@ __all__ = [
     "OrgUnitChangeRequestConfiguration",
     "OrgUnitReferenceInstance",
     "OrgUnitType",
+    "Organization",
     "Page",
     "Payment",
     "PaymentLot",

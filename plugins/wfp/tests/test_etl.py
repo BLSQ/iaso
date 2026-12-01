@@ -7,7 +7,14 @@ from django.test import TestCase
 from django.utils import timezone
 
 from iaso import models as m
-from plugins.wfp.common import ETL, extract_bangladesh_exit_type, extract_exit_type, extract_form_visit_date
+from plugins.wfp.common import (
+    ETL,
+    extract_bangladesh_exit_type,
+    extract_bangladesh_referral,
+    extract_bangladesh_visit_status,
+    extract_exit_type,
+    extract_form_visit_date,
+)
 from plugins.wfp.models import *
 
 
@@ -825,6 +832,103 @@ class BangladeshJourneysTestCase(TestCase):
         self.assertEqual(admission_criteria, "muac")
 
 
+class BangladeshReferralTestCase(TestCase):
+    """The referral of a Bangladesh visit."""
+
+    CONFIRMED = {"confirm_referral_complications__bool__": "1"}
+
+    def test_child_referred_to_sc_when_the_referral_is_confirmed_at_the_medical_step(self):
+        anthro = {"muac": "11.0"}
+        for field in ("confirm_referral_complications__bool__", "confirm_referral_medical_first__bool__"):
+            with self.subTest(field):
+                self.assertEqual(extract_bangladesh_referral("U5", anthro, [anthro, {field: "1"}]), "sc")
+                self.assertIsNone(extract_bangladesh_referral("U5", anthro, [anthro, {field: "0"}]))
+        self.assertIsNone(extract_bangladesh_referral("U5", anthro, [anthro]))
+
+    def test_child_referral_is_not_read_from_the_anthropometric_answer(self):
+        anthro = {"sc_phc_otp_referral": "phc"}
+        self.assertIsNone(extract_bangladesh_referral("U5", anthro, [anthro]))
+
+    def test_woman_referred_to_sc_or_phc_at_the_anthropometric_step(self):
+        for value in ("sc", "phc"):
+            with self.subTest(value):
+                anthro = {"sc_phc_otp_referral": value}
+                self.assertEqual(extract_bangladesh_referral("PLW", anthro, [anthro]), value)
+
+    def test_woman_not_referred(self):
+        for anthro in ({}, {"sc_phc_otp_referral": ""}, {"sc_phc_otp_referral": "otp"}):
+            with self.subTest(anthro):
+                self.assertIsNone(extract_bangladesh_referral("PLW", anthro, [anthro, self.CONFIRMED]))
+
+
+class BangladeshVisitStatusTestCase(TestCase):
+    """The status of a Bangladesh visit: its referral, else no weight gain."""
+
+    NO_WEIGHT_GAIN = {"weight_loss_2_visits_or_no_weight_gain_in_3_visits__int__": "1"}
+
+    def test_no_weight_gain_at_the_anthropometric_step(self):
+        for program_type in ("U5", "PLW"):
+            with self.subTest(program_type):
+                anthro = dict(self.NO_WEIGHT_GAIN)
+                self.assertEqual(extract_bangladesh_visit_status(program_type, anthro, [anthro]), "no_weight_gain")
+                anthro = {"weight_loss_2_visits_or_no_weight_gain_in_3_visits__int__": "0"}
+                self.assertIsNone(extract_bangladesh_visit_status(program_type, anthro, [anthro]))
+
+    def test_no_weight_gain_is_not_read_from_the_other_forms_of_the_visit(self):
+        anthro = {"muac": "11.0"}
+        self.assertIsNone(extract_bangladesh_visit_status("U5", anthro, [anthro, self.NO_WEIGHT_GAIN]))
+
+    def test_the_referral_comes_first(self):
+        anthro = {**self.NO_WEIGHT_GAIN, "sc_phc_otp_referral": "phc"}
+        self.assertEqual(extract_bangladesh_visit_status("PLW", anthro, [anthro]), "phc")
+        medical = {"confirm_referral_complications__bool__": "1"}
+        self.assertEqual(
+            extract_bangladesh_visit_status("U5", self.NO_WEIGHT_GAIN, [self.NO_WEIGHT_GAIN, medical]), "sc"
+        )
+
+
+class BangladeshVisitStatusJourneysTestCase(BangladeshJourneysTestCase):
+    """The status is stored on the visit of the forms giving it, for Bangladesh only."""
+
+    CHILD_REGISTRATION = ("wfp_coda_child_registration", {"gender": "F", "actual_birthday__date__": "2025-10-15"})
+
+    def test_child_referred_at_the_medical_step_of_a_visit(self):
+        submissions = self._submissions(
+            self.CHILD_REGISTRATION,
+            ("Anthropometric visit child_U6", {"_programme": "TSFP", "muac": "12.0"}),
+            ("child_antropometric_followUp_tsfp_2", {"_programme": "TSFP", "muac": "11.4"}),
+            ("medical_follow_up_u6", {"confirm_referral_complications__bool__": "1"}),
+        )
+        _journeys, visits = self._process("bangladesh_under5", "U5", submissions)
+        self.assertEqual([visit.status for visit in visits], [None, "sc"])
+
+    def test_woman_referred_at_the_anthropometric_step(self):
+        visit = {"_programme": "TSFP", "pregnant": "yes", "muac": "22.0"}
+        submissions = self._submissions(
+            self.PBWG_REGISTRATION,
+            ("wfp_coda_pbwg_anthropometric", {**visit, "sc_phc_otp_referral": "phc"}),
+            ("wfp_coda_pbwg_followup_anthro", {**visit, "sc_phc_otp_referral": "sc"}),
+            (
+                "wfp_coda_pbwg_followup_anthro",
+                {**visit, "weight_loss_2_visits_or_no_weight_gain_in_3_visits__int__": "1"},
+            ),
+            ("wfp_coda_pbwg_followup_anthro", visit),
+        )
+        _journeys, visits = self._process("bangladesh_pbwg", "PLW", submissions)
+        self.assertEqual([visit.status for visit in visits], ["phc", "sc", "no_weight_gain", None])
+
+    def test_other_countries_have_no_status(self):
+        submissions = self._submissions(
+            self.PBWG_REGISTRATION,
+            (
+                "wfp_coda_pbwg_anthropometric",
+                {"_programme": "TSFP", "pregnant": "yes", "muac": "22.0", "sc_phc_otp_referral": "sc"},
+            ),
+        )
+        _journeys, visits = self._process("south_sudan_pbwg", "PLW", submissions)
+        self.assertEqual([visit.status for visit in visits], [None])
+
+
 class ETLFormScopingTestCase(TestCase):
     """Bangladesh BSFP forms must only be recognized for Bangladesh."""
 
@@ -867,3 +971,35 @@ class ETLGetAccountTestCase(TestCase):
 
     def test_returns_none_for_unknown_entity_type_code(self):
         self.assertIsNone(ETL("bangladesh_under5").get_account())
+
+
+class PlannedVisitDateTestCase(TestCase):
+    """`Visit.next_visit_date`: `new_next_visit__date__` of the last form of the visit answering it."""
+
+    def test_new_next_visit_date_of_the_last_form_answering_it(self):
+        submissions = [
+            {"form__form_id": "child_assistance_follow_up", "json": {"new_next_visit__date__": "2026-05-10"}},
+            # any form of the visit, with the date as answered whatever its timezone
+            {
+                "form__form_id": "Anthropometric_BSFP_child_2",
+                "json": {"new_next_visit__date__": "2026-05-15T00:00:00.000+06:00"},
+            },
+            # not answered, or another field: ignored
+            {"form__form_id": "child_assistance_follow_up", "json": {"new_next_visit__date__": ""}},
+            {"form__form_id": "child_assistance_follow_up", "json": {"next_visit__date__": "2026-06-01"}},
+        ]
+        self.assertEqual(
+            ETL("bangladesh_under5")._extract_planned_visit_date(submissions),
+            datetime(2026, 5, 15, tzinfo=dt_timezone.utc).date(),
+        )
+
+    def test_none_without_a_valid_planned_date(self):
+        etl = ETL("bangladesh_under5")
+        for data in (
+            {},
+            {"new_next_visit__date__": ""},
+            {"next_visit__date__": "2026-05-10"},
+            {"new_next_visit__date__": "not a date"},
+        ):
+            with self.subTest(data=data):
+                self.assertIsNone(etl._extract_planned_visit_date([{"form__form_id": "assistance", "json": data}]))

@@ -66,6 +66,12 @@ class InstancesV2CreateMultipartSerializer(serializers.Serializer):
     payload = serializers.JSONField(help_text='The JSON body: {"instances": [...]}')
 
 
+class InstanceV2PatchMultipartSerializer(serializers.Serializer):
+    """With files: the JSON in `payload`, then one part per file, named as the binary answers name them."""
+
+    payload = serializers.JSONField(help_text='The JSON body: {"content": {...}, ...}')
+
+
 class InstanceV2ErrorSerializer(serializers.Serializer):
     """A problem (or a warning) of an instance or of the request."""
 
@@ -135,6 +141,30 @@ class InstanceV2Serializer(serializers.ModelSerializer):
         if instance.location is None:
             return None
         return InstanceV2LocationSerializer(instance).data
+
+
+class InstanceV2PatchSerializer(StrictSerializer):
+    org_unit_id = serializers.IntegerField(required=False)
+    period = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    content = serializers.DictField(
+        required=False,
+        help_text="JSON Merge Patch on the flat content: a name sent is set, null clears it, a name absent is "
+        "untouched; a repeat's list gives its instances by position, {} leaves one as it is",
+    )
+    expected_updated_at = serializers.DateTimeField(
+        required=False, help_text="`updated_at` as read: refused if the instance changed since"
+    )
+
+    def validate(self, attrs):
+        if not {"org_unit_id", "period", "content"} & set(attrs):
+            raise serializers.ValidationError("Nothing to change: org_unit_id, period or content")
+        return attrs
+
+
+class InstanceV2PatchResponseSerializer(serializers.Serializer):
+    instance = InstanceV2Serializer()
+    warnings = InstanceV2ErrorSerializer(many=True)
+    import_id = serializers.IntegerField(help_text="The request, as kept for the audit (`APIImport`)")
 
 
 class InstanceV2ErrorsResponseSerializer(serializers.Serializer):

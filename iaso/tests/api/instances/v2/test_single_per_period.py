@@ -6,7 +6,7 @@ from rest_framework import status
 
 from iaso import models as m
 from iaso.api.instances.v2.creation import recheck_under_lock
-from iaso.tests.api.instances.v2.fixtures import InstancesV2TestCase, requires_odk_cli
+from iaso.tests.api.instances.v2.fixtures import URL, InstancesV2TestCase, requires_odk_cli
 
 
 @requires_odk_cli
@@ -62,6 +62,24 @@ class InstancesV2SinglePerPeriodTestCase(InstancesV2TestCase):
 
         self.assertEqual(self.errors(response), [("CONFLICT", "period")])
         self.assertEqual(m.Instance.objects.get().json["population"], "4", "only the first")
+
+    def test_patch_into_a_taken_slot(self):
+        first = self.create()
+        other = self.create(period="202612")
+
+        for body, field in (({"period": "202611"}, "period"), ({"org_unit_id": self.antwerp.id}, "org_unit_id")):
+            with self.subTest(body=body):
+                instance = other if field == "period" else self.create(org_unit_id=self.brussels.id)
+                response = self.client.patch(f"{URL}{instance.id}/", body, format="json")
+                data = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(
+                    [(e["code"], e["field"], e["message"].split(" ")[1]) for e in data["errors"]],
+                    [("CONFLICT", field, str(first.id))],
+                )
+        # a free slot
+        self.assertJSONResponse(
+            self.client.patch(f"{URL}{other.id}/", {"period": "202610"}, format="json"), status.HTTP_200_OK
+        )
 
     def test_other_forms_take_several(self):
         self.form.single_per_period = False

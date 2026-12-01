@@ -115,6 +115,43 @@ class InstancesV2QueriesTestCase(InstancesV2TestCase):
                 "one query for the 10 uuids sent, not one each",
             )
 
+    def test_patch(self):
+        instance = self.create()
+        original_xml = instance.file.name
+
+        with QueryProfiler() as profiler:
+            response = self.client.patch(f"{URL}{instance.id}/", {"content": {"head_name": "Alicia"}}, format="json")
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        instance.refresh_from_db()
+        with profiler.report_on_failure("instances_patch.md", title="PATCH /api/v2/instances/{id}/"):
+            profiler.assertLessEqualQueryCount(
+                {
+                    # the instance locked (`select_for_update ... OF`), its locks, then saved
+                    "iaso_instance": 2,
+                    "OF": 1,
+                    "iaso_instancelock": 1,
+                    # the user's access: profile, account, org units, project
+                    "auth_user": 1,
+                    "iaso_profile": 1,
+                    "iaso_account": 1,
+                    "iaso_orgunit": 1,
+                    "iaso_project": 1,
+                    # the version, the form's CSVs
+                    "iaso_formversion": 2,
+                    "iaso_formattachment": 1,
+                    "audit_modification": 1,
+                    "vector_control_apiimport": 2,
+                },
+                exclude=PERMISSIONS,
+            )
+            # read: the instance's XML only, the XForm's local copy made when it was created; a new XML saved next to
+            # the old one
+            profiler.assertStorageCalls({"_open": [original_xml]}, exclude=("_save", "exists"))
+            profiler.assertStorageCounts({"_open": 1, "_save": 1, "exists": 2})
+            self.assertEqual(profiler.storage_names("_save"), [instance.file.name])
+            profiler.assertFilesOpened([original_xml])
+
     def test_get_reads_no_file(self):
         instance = self.create()
 

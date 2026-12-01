@@ -1,4 +1,4 @@
-"""Every `POST` of `/api/v2/instances/` is kept in an `APIImport`, refused or not: what was sent, and why it
+"""Every `POST` and `PATCH` of `/api/v2/instances/` is kept in an `APIImport`, refused or not: what was sent, and why it
 was refused, so support can see it and the client can point at it (`import_id`). Written outside the request's transaction, so a
 refusal's rollback keeps it.
 
@@ -21,8 +21,13 @@ from iaso.models import Project
 IMPORT_TYPE = "instancesV2"
 
 
-def start_audit(request: Request, data: Any, files: dict[str, UploadedFile]) -> APIImport:
+def start_audit(
+    request: Request, data: Any, files: dict[str, UploadedFile], instance_id: Optional[str] = None
+) -> APIImport:
+    """`instance_id`: the one a `PATCH` is about (from its URL)."""
     body = data if isinstance(data, dict) else {"body": data}
+    if instance_id is not None:
+        body = {"instance_id": instance_id, **body}
     if files:
         body = {**body, "attachments": [_describe(name, file) for name, file in files.items()]}
     return APIImport.objects.create(

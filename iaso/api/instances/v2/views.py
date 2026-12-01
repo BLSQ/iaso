@@ -1,5 +1,6 @@
 from collections.abc import Iterable
-from typing import Any
+from copy import copy
+from typing import Any, Optional
 
 from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
@@ -19,11 +20,14 @@ from iaso.api.instances.v2.creation import (
     save_instances,
     sent_uuids,
 )
+from iaso.api.instances.v2.edition import PreparedPatch, prepare_patch, save_patch
 from iaso.api.instances.v2.permissions import HasInstancesReadPermission, HasInstancesUpdatePermission
 from iaso.api.instances.v2.schema import (
     CREATE_EXAMPLES,
     CREATE_MULTIPART,
     DRY_RUN_PARAMETER,
+    PATCH_EXAMPLES,
+    PATCH_MULTIPART,
     RETRIEVE_EXAMPLES,
 )
 from iaso.api.instances.v2.serializers import (
@@ -32,6 +36,9 @@ from iaso.api.instances.v2.serializers import (
     InstancesV2CreateSerializer,
     InstanceV2CreateSerializer,
     InstanceV2ErrorsResponseSerializer,
+    InstanceV2PatchMultipartSerializer,
+    InstanceV2PatchResponseSerializer,
+    InstanceV2PatchSerializer,
     InstanceV2Serializer,
 )
 from iaso.models import Instance
@@ -78,6 +85,68 @@ class InstancesV2ViewSet(viewsets.GenericViewSet):
         """An instance in the shape `POST` and `PATCH` take: `content` is its flat content (`Instance.json`), with
         `_version`; `updated_at`, to detect a concurrent change."""
         return Response(self.get_serializer(self.get_object()).data)
+
+    @extend_schema(
+        request={
+            "application/json": InstanceV2PatchSerializer,
+            "multipart/form-data": PATCH_MULTIPART,
+        },
+        parameters=[DRY_RUN_PARAMETER],
+        responses={
+            200: OpenApiResponse(
+                InstanceV2PatchResponseSerializer, description="Saved; dry_run: the instance as it would be"
+            ),
+            400: OpenApiResponse(InstanceV2ErrorsResponseSerializer, description="Refused: nothing was saved"),
+            401: NOT_AUTHENTICATED,
+            403: OpenApiResponse(description="Without the permission to edit submissions, or the instance is locked"),
+            404: OpenApiResponse(description="No such instance for this user"),
+        },
+        examples=PATCH_EXAMPLES,
+    )
+    def partial_update(self, request: Request, pk=None) -> Response:
+        """Changes an instance's org unit, period and content (a merge patch on its flat content), checked by odk_cli
+        as an edit in ODK Collect: the instance must be valid afterwards, but for the problems it already had on
+        questions the patch doesn't answer (reported in `warnings`).
+
+        With files: as for `POST`; a binary answer can also name a file the instance has."""
+        dry_run, data, files, errors = _read_request(request, InstanceV2PatchMultipartSerializer)
+        if errors:
+            return _refused_request(errors)
+        api_import = start_audit(request, data, files, instance_id=pk)
+        response, instance = self._partial_update(request, pk, data, files, dry_run)
+        finish_audit(api_import, response, instance.project if instance else None)
+        response.data["import_id"] = api_import.id
+        return response
+
+    def _partial_update(
+        self, request: Request, pk, data: Any, files: dict[str, UploadedFile], dry_run: bool
+    ) -> tuple[Response, Optional[Instance]]:
+        """The response, and the instance when found."""
+        body = InstanceV2PatchSerializer(data=data)
+        if not body.is_valid():
+            return _refused_request(_serializer_errors(body.errors)), None
+
+        with transaction.atomic():
+            queryset = self.get_queryset().select_related("form", "form_version", "org_unit", "project")
+            instance = queryset.select_for_update(of=("self",)).filter(pk=pk).first()
+            if instance is None:
+                return Response({"detail": "No such instance"}, status=status.HTTP_404_NOT_FOUND), None
+            if not instance.can_user_modify(request.user):
+                locked = Response(
+                    {"detail": "This instance is locked by a higher level"}, status=status.HTTP_403_FORBIDDEN
+                )
+                return locked, instance
+            try:
+                patch, errors = prepare_patch(request.user, instance, body.validated_data, files)
+            except InstanceEditorUnavailable as failure:
+                return _refused_request([not_checked(failure)]), instance
+            if errors:
+                return _refused_request(errors), instance
+            warnings = [warning.as_json() for warning in patch.warnings]
+            if dry_run:
+                return Response({"instance": _preview(patch), "warnings": warnings}), instance
+            instance = save_patch(patch, request.user)
+        return Response({"instance": self.get_serializer(instance).data, "warnings": warnings}), instance
 
     @extend_schema(
         request={
@@ -200,6 +269,18 @@ def _read_request(
 
 def _refused_request(errors: Iterable[InstanceError]) -> Response:
     return Response({"errors": [error.as_json() for error in errors]}, status=status.HTTP_400_BAD_REQUEST)
+
+
+def _preview(patch: PreparedPatch) -> dict[str, Any]:
+    """The instance as the patch would save it, nothing saved."""
+    instance = copy(patch.instance)
+    if patch.org_unit is not None:
+        instance.org_unit = patch.org_unit
+    if patch.period_changed:
+        instance.period = patch.period
+    if patch.json is not None:
+        instance.json = patch.json
+    return InstanceV2Serializer(instance).data
 
 
 def _result(prepared_instance: PreparedInstance) -> dict[str, Any]:

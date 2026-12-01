@@ -53,6 +53,7 @@
     "iaso.wfp.beneficiaries.openSubmission": "Ouvrir la soumission",
     "iaso.wfp.beneficiaries.periodRequired": "Sélectionner la période des visites (visité depuis et visité jusqu'au) et rechercher pour télécharger",
     "iaso.wfp.beneficiaries.programme": "Programme",
+    "iaso.wfp.beneficiaries.programmeTooltip": "Le programme des parcours : il donne les références à choisir",
     "iaso.wfp.beneficiaries.progressId": "Id Progress",
     "iaso.wfp.beneficiaries.rawData": "les données brutes",
     "iaso.wfp.beneficiaries.referenceFormSubmission": "Formulaire de référence · soumission {id}",

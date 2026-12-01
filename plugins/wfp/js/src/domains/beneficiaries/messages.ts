@@ -13,6 +13,11 @@ const MESSAGES = defineMessages({
         id: 'iaso.wfp.beneficiaries.programme',
         defaultMessage: 'Programme',
     },
+    programmeTooltip: {
+        id: 'iaso.wfp.beneficiaries.programmeTooltip',
+        defaultMessage:
+            'The programme of the journeys: it gives the referrals to choose from',
+    },
     cooperationPartner: {
         id: 'iaso.wfp.beneficiaries.cooperationPartner',
         defaultMessage: 'Cooperation partner',

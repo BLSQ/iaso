@@ -1,19 +1,16 @@
 import React, {
     FunctionComponent,
-    ReactNode,
     useCallback,
     useMemo,
     useState,
 } from 'react';
-import InfoIcon from '@mui/icons-material/Info';
 import Box from '@mui/material/Box';
-import Grid from '@mui/material/Grid';
-import Tooltip from '@mui/material/Tooltip';
 import { InputWithInfos, useSafeIntl } from 'bluesquare-components';
 import DatesRange from 'Iaso/components/filters/DatesRange';
 import InputComponent from 'Iaso/components/forms/InputComponent';
 import { SearchButton } from 'Iaso/components/SearchButton';
 import { useFilterState } from 'Iaso/hooks/useFilterState';
+import { SxStyles } from 'Iaso/types/general';
 import MESSAGES from './../messages';
 import { useGetBeneficiaryOptions, useGetFacilityOptions } from './../requests';
 import { Filters, Params } from './../types';
@@ -29,50 +26,25 @@ type Props = {
 const asStrings = (options?: { value: string | number; label: string }[]) =>
     (options ?? []).map(option => ({ ...option, value: `${option.value}` }));
 
-const INFO_WIDTH = '32px';
-const DATES_GAP = '16px';
-
-const VisitDatesBox: FunctionComponent<{
-    children: [ReactNode, ReactNode];
-}> = ({ children: [first, second] }) => (
-    <Box
-        display="flex"
-        flexDirection={{ xs: 'column', sm: 'row' }}
-        columnGap={DATES_GAP}
-    >
-        <Box
-            width={{
-                xs: '100%',
-                sm: `calc((100% - ${INFO_WIDTH} - ${DATES_GAP}) / 2)`,
-            }}
-        >
-            {first}
-        </Box>
-        <Box flexGrow={1}>{second}</Box>
-    </Box>
-);
-
-const WithInfoIcon: FunctionComponent<{
-    infos: string;
-    children: ReactNode;
-}> = ({ infos, children }) => (
-    <Box display="flex">
-        <Box flexGrow={1} minWidth={0}>
-            {children}
-        </Box>
-        <Box
-            width={INFO_WIDTH}
-            flexShrink={0}
-            display="flex"
-            justifyContent="flex-end"
-            mt={4}
-        >
-            <Tooltip title={infos} arrow>
-                <InfoIcon color="primary" sx={{ cursor: 'pointer' }} />
-            </Tooltip>
-        </Box>
-    </Box>
-);
+const styles: SxStyles = {
+    columns: {
+        display: 'grid',
+        gridTemplateColumns: {
+            xs: '1fr',
+            sm: 'repeat(2, minmax(0, 1fr))',
+            md: 'repeat(4, minmax(0, 1fr))',
+        },
+        columnGap: 2,
+    },
+    column: {
+        minWidth: 0,
+    },
+    searchButton: {
+        display: 'flex',
+        justifyContent: 'flex-end',
+        mt: 2,
+    },
+};
 
 export const BeneficiaryFilters: FunctionComponent<Props> = ({
     baseUrl,
@@ -160,9 +132,34 @@ export const BeneficiaryFilters: FunctionComponent<Props> = ({
         [filters, setFilters, options],
     );
 
+    const programmeInput = (
+        <InputComponent
+            type="select"
+            keyValue="programme"
+            onChange={handleChangeProgramme}
+            value={filters.programme}
+            label={MESSAGES.programme}
+            options={choices.programmes}
+            loading={isFetching}
+        />
+    );
+
+    const categoryInput = (
+        <InputComponent
+            type="select"
+            multi
+            keyValue="category"
+            onChange={handleChange}
+            value={filters.category}
+            label={MESSAGES.category}
+            options={choices.categories}
+            loading={isFetching}
+        />
+    );
+
     return (
-        <Grid container spacing={2}>
-            <Grid item xs={12} sm={6} md={3}>
+        <Box sx={styles.columns}>
+            <Box sx={styles.column}>
                 <InputComponent
                     keyValue="search"
                     onChange={handleChange}
@@ -173,8 +170,6 @@ export const BeneficiaryFilters: FunctionComponent<Props> = ({
                     onErrorChange={setTextSearchError}
                     blockForbiddenChars
                 />
-            </Grid>
-            <Grid item xs={12} sm={6} md={3}>
                 <InputComponent
                     type="select"
                     keyValue="entity_type"
@@ -184,31 +179,9 @@ export const BeneficiaryFilters: FunctionComponent<Props> = ({
                     options={choices.entityTypes}
                     loading={isFetching}
                 />
-            </Grid>
-            <Grid item xs={12} md={6}>
-                <VisitDatesBox>
-                    <InputComponent
-                        type="select"
-                        multi
-                        keyValue="category"
-                        onChange={handleChange}
-                        value={filters.category}
-                        label={MESSAGES.category}
-                        options={choices.categories}
-                        loading={isFetching}
-                    />
-                    <InputComponent
-                        type="select"
-                        keyValue="programme"
-                        onChange={handleChangeProgramme}
-                        value={filters.programme}
-                        label={MESSAGES.programme}
-                        options={choices.programmes}
-                        loading={isFetching}
-                    />
-                </VisitDatesBox>
-            </Grid>
-            <Grid item xs={12} sm={6} md={3}>
+                {withOutcomeFilters && categoryInput}
+            </Box>
+            <Box sx={styles.column}>
                 <InputWithInfos
                     infos={formatMessage(MESSAGES.cooperationPartnerTooltip)}
                 >
@@ -222,8 +195,6 @@ export const BeneficiaryFilters: FunctionComponent<Props> = ({
                         loading={isFetching}
                     />
                 </InputWithInfos>
-            </Grid>
-            <Grid item xs={12} sm={6} md={3}>
                 <InputWithInfos
                     infos={formatMessage(
                         MESSAGES.integratedNutritionFacilityTooltip,
@@ -240,15 +211,60 @@ export const BeneficiaryFilters: FunctionComponent<Props> = ({
                         disabled={!filters.org_unit_group}
                     />
                 </InputWithInfos>
-            </Grid>
-            <Grid item xs={12} md={6}>
-                <WithInfoIcon infos={formatMessage(MESSAGES.visitDateTooltip)}>
+                {withOutcomeFilters && (
+                    <InputWithInfos
+                        infos={formatMessage(MESSAGES.homeVisitTooltip)}
+                    >
+                        <InputComponent
+                            type="select"
+                            keyValue="home_visit"
+                            onChange={handleChange}
+                            value={filters.home_visit}
+                            label={MESSAGES.homeVisit}
+                            options={homeVisits}
+                            loading={isFetching}
+                        />
+                    </InputWithInfos>
+                )}
+            </Box>
+            <Box sx={styles.column}>
+                {withOutcomeFilters ? (
+                    <InputWithInfos
+                        infos={formatMessage(MESSAGES.programmeTooltip)}
+                    >
+                        {programmeInput}
+                    </InputWithInfos>
+                ) : (
+                    programmeInput
+                )}
+                {withOutcomeFilters && (
+                    <InputWithInfos
+                        infos={formatMessage(MESSAGES.referralTooltip)}
+                    >
+                        <InputComponent
+                            type="select"
+                            keyValue="referral"
+                            onChange={handleChange}
+                            value={filters.referral}
+                            label={MESSAGES.referral}
+                            options={referrals}
+                            loading={isFetching}
+                            disabled={referrals.length === 0}
+                        />
+                    </InputWithInfos>
+                )}
+                {!withOutcomeFilters && categoryInput}
+            </Box>
+            <Box sx={styles.column}>
+                <InputWithInfos
+                    infos={formatMessage(MESSAGES.visitDateTooltip)}
+                >
                     <NoFutureDates>
                         <DatesRange
                             xs={12}
-                            sm={6}
-                            md={6}
-                            lg={6}
+                            sm={12}
+                            md={12}
+                            lg={12}
                             keyDateFrom="visit_date_after"
                             keyDateTo="visit_date_before"
                             onChangeDate={handleChange}
@@ -258,49 +274,14 @@ export const BeneficiaryFilters: FunctionComponent<Props> = ({
                             labelTo={MESSAGES.visitDateTo}
                         />
                     </NoFutureDates>
-                </WithInfoIcon>
-            </Grid>
-            {withOutcomeFilters && (
-                <>
-                    <Grid item xs={12} sm={6} md={3}>
-                        <InputWithInfos
-                            infos={formatMessage(MESSAGES.homeVisitTooltip)}
-                        >
-                            <InputComponent
-                                type="select"
-                                keyValue="home_visit"
-                                onChange={handleChange}
-                                value={filters.home_visit}
-                                label={MESSAGES.homeVisit}
-                                options={homeVisits}
-                                loading={isFetching}
-                            />
-                        </InputWithInfos>
-                    </Grid>
-                    <Grid item xs={12} sm={6} md={3}>
-                        <InputWithInfos
-                            infos={formatMessage(MESSAGES.referralTooltip)}
-                        >
-                            <InputComponent
-                                type="select"
-                                keyValue="referral"
-                                onChange={handleChange}
-                                value={filters.referral}
-                                label={MESSAGES.referral}
-                                options={referrals}
-                                loading={isFetching}
-                                disabled={referrals.length === 0}
-                            />
-                        </InputWithInfos>
-                    </Grid>
-                </>
-            )}
-            <Grid container item xs={12} justifyContent="flex-end">
-                <SearchButton
-                    disabled={textSearchError || !filtersUpdated}
-                    onSearch={handleSearch}
-                />
-            </Grid>
-        </Grid>
+                </InputWithInfos>
+                <Box sx={styles.searchButton}>
+                    <SearchButton
+                        disabled={textSearchError || !filtersUpdated}
+                        onSearch={handleSearch}
+                    />
+                </Box>
+            </Box>
+        </Box>
     );
 };

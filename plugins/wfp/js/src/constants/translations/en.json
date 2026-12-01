@@ -53,6 +53,7 @@
     "iaso.wfp.beneficiaries.openSubmission": "Open submission",
     "iaso.wfp.beneficiaries.periodRequired": "Select the visit period (visited from and visited until) and search to download",
     "iaso.wfp.beneficiaries.programme": "Programme",
+    "iaso.wfp.beneficiaries.programmeTooltip": "The programme of the journeys: it gives the referrals to choose from",
     "iaso.wfp.beneficiaries.progressId": "Progress id",
     "iaso.wfp.beneficiaries.rawData": "raw data",
     "iaso.wfp.beneficiaries.referenceFormSubmission": "Reference form · submission {id}",

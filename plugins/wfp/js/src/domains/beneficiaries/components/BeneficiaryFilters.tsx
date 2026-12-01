@@ -16,7 +16,7 @@ import { SearchButton } from 'Iaso/components/SearchButton';
 import { useFilterState } from 'Iaso/hooks/useFilterState';
 import MESSAGES from './../messages';
 import { useGetBeneficiaryOptions, useGetFacilityOptions } from './../requests';
-import { Params } from './../types';
+import { Filters, Params } from './../types';
 import { NoFutureDates } from './NoFutureDates';
 
 type Props = {
@@ -80,8 +80,10 @@ export const BeneficiaryFilters: FunctionComponent<Props> = ({
     withOutcomeFilters = false,
 }) => {
     const { formatMessage } = useSafeIntl();
-    const { filters, handleSearch, handleChange, filtersUpdated, setFilters } =
-        useFilterState({ baseUrl, params });
+    const filterState = useFilterState({ baseUrl, params });
+    const { handleSearch, handleChange, filtersUpdated, setFilters } =
+        filterState;
+    const filters = filterState.filters as Filters;
     const [textSearchError, setTextSearchError] = useState<boolean>(false);
     const { data: options, isFetching } = useGetBeneficiaryOptions();
     const choices = useMemo(
@@ -187,6 +189,7 @@ export const BeneficiaryFilters: FunctionComponent<Props> = ({
                 <VisitDatesBox>
                     <InputComponent
                         type="select"
+                        multi
                         keyValue="category"
                         onChange={handleChange}
                         value={filters.category}

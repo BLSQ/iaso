@@ -38,7 +38,8 @@ ORG_UNIT_SLIM_FIELDS = [
 # with_most_details=True: the same fields from the list and the detail (never instances_count, reference_instances,
 # catchment, nor the type's projects: a type-less org unit crashes the list). `parent` (nested up to the root)
 # only with with_ancestors, returned flattened as `ancestors`.
-ORG_UNIT_MOST_DETAILS_FIELDS = ORG_UNIT_SLIM_FIELDS + [
+ORG_UNIT_MOST_DETAILS_FIELDS = [
+    *ORG_UNIT_SLIM_FIELDS,
     "code",
     "aliases",
     "source_id",

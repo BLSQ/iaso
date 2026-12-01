@@ -91,12 +91,32 @@ onUnmounted(() => {
 
 <style>
 /*
+ * Keep Next / Back / Send at the bottom of the iframe instead of following the page height:
+ * the wrapper fills the screen so short pages push the footer down, sticky handles long pages.
+ */
+.odk-form .form-wrapper {
+    box-sizing: border-box;
+    min-height: 100vh;
+}
+
+.odk-form .form-wrapper .form-footer {
+    margin-top: auto;
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding: var(--odk-spacing-xl) var(--odk-spacing-xxl);
+    border-top: 1px solid var(--odk-border-color);
+    box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.06);
+    background: var(--odk-base-background-color);
+}
+
+/*
  * Submit is always disabled in the preview; tooltip on hover (message via --preview-submit-tooltip from FormPreview).
  * The footer also holds the pagination buttons: Next is outlined and Back is .back-button,
  * so the submit button is the only non-outlined .align-right one.
+ * The sticky footer is the tooltip's containing block.
  */
 .odk-form .form-footer:has(> .align-right:not(.p-button-outlined)) {
-    position: relative;
     cursor: not-allowed;
 }
 
@@ -108,7 +128,7 @@ onUnmounted(() => {
 .odk-form .form-footer:has(> .align-right:not(.p-button-outlined)):hover::after {
     content: var(--preview-submit-tooltip);
     position: absolute;
-    right: 0;
+    right: var(--odk-spacing-xxl);
     bottom: calc(100% + 6px);
     z-index: 1000;
     max-width: 280px;

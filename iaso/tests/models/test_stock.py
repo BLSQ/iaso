@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from django.db import IntegrityError
 
@@ -42,7 +42,7 @@ class StockLedgerItemModelTestCase(TestCase):
             submission=cls.submission,
             question="question",
             value=10,
-            created_at=datetime.now(tz=timezone.utc),
+            created_at=datetime.now(tz=UTC),
             created_by=cls.user,
             impact=m.StockImpacts.ADD,
         )
@@ -52,7 +52,7 @@ class StockLedgerItemModelTestCase(TestCase):
             submission=None,
             question="",
             value=20,
-            created_at=datetime.now(tz=timezone.utc),
+            created_at=datetime.now(tz=UTC),
             created_by=cls.user,
             impact=m.StockImpacts.RESET,
         )
@@ -65,7 +65,7 @@ class StockLedgerItemModelTestCase(TestCase):
                 submission=self.submission,
                 question="question",
                 value=20,
-                created_at=datetime.now(tz=timezone.utc),
+                created_at=datetime.now(tz=UTC),
                 created_by=self.user,
             )
 
@@ -76,7 +76,7 @@ class StockLedgerItemModelTestCase(TestCase):
             submission=self.submission,
             question="question2",
             value=20,
-            created_at=datetime.now(tz=timezone.utc),
+            created_at=datetime.now(tz=UTC),
             created_by=self.user,
         )
 
@@ -87,7 +87,7 @@ class StockLedgerItemModelTestCase(TestCase):
             submission=None,
             question="",
             value=40,
-            created_at=datetime.now(tz=timezone.utc),
+            created_at=datetime.now(tz=UTC),
             created_by=self.user,
             impact=m.StockImpacts.RESET,
         )

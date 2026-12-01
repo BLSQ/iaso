@@ -1,10 +1,11 @@
 from django.conf import settings
 from django.core.validators import MinLengthValidator
-from django.db import models
+from django.db import models, transaction
 from django.db.models import QuerySet
 from django.utils.text import slugify
 
 from iaso.models.common import CreatedAndUpdatedModel
+from iaso.models.organization import Organization
 from iaso.modules import MODULES, IasoModule
 from iaso.permissions.base import IasoPermission
 from iaso.utils.models.choice_array_field import ChoiceArrayField
@@ -62,6 +63,18 @@ class Account(CreatedAndUpdatedModel):
     anthropic_api_key = EncryptedTextField(null=True, blank=True, help_text="Anthropic API key used by the Form AI")
 
     objects = models.Manager.from_queryset(AccountQuerySet)()
+
+    def save(self, *args, **kwargs):
+        organization_not_loaded = "organization_id" in self.get_deferred_fields()
+        if organization_not_loaded or self.organization_id is not None:
+            return super().save(*args, **kwargs)
+
+        with transaction.atomic():
+            self.organization = Organization.objects.create_with_unique_name(self.name)
+            update_fields = kwargs.get("update_fields")
+            if update_fields is not None:
+                kwargs["update_fields"] = {*update_fields, "organization"}
+            return super().save(*args, **kwargs)
 
     @property
     def short_sanitized_name(self):

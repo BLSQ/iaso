@@ -19,11 +19,12 @@ from iaso.api.instances.v2.creation import (
     save_instances,
     sent_uuids,
 )
-from iaso.api.instances.v2.permissions import HasInstancesUpdatePermission
+from iaso.api.instances.v2.permissions import HasInstancesReadPermission, HasInstancesUpdatePermission
 from iaso.api.instances.v2.schema import (
     CREATE_EXAMPLES,
     CREATE_MULTIPART,
     DRY_RUN_PARAMETER,
+    RETRIEVE_EXAMPLES,
 )
 from iaso.api.instances.v2.serializers import (
     InstancesV2CreateMultipartSerializer,
@@ -31,7 +32,9 @@ from iaso.api.instances.v2.serializers import (
     InstancesV2CreateSerializer,
     InstanceV2CreateSerializer,
     InstanceV2ErrorsResponseSerializer,
+    InstanceV2Serializer,
 )
+from iaso.models import Instance
 from iaso.odk.instance_editor import InstanceEditorUnavailable
 
 
@@ -49,7 +52,32 @@ class InstancesV2ViewSet(viewsets.GenericViewSet):
     XML is built and checked by odk_cli, as ODK Collect would. The guide: `write_instances_with_the_api_v2` in the docs."""
 
     permission_classes = [permissions.IsAuthenticated, HasInstancesUpdatePermission]
+    serializer_class = InstanceV2Serializer
     renderer_classes = [JSONRenderer]
+
+    def get_permissions(self):
+        if self.action == "retrieve":
+            return [permissions.IsAuthenticated(), HasInstancesReadPermission()]
+        return super().get_permissions()
+
+    def get_queryset(self):
+        user = self.request.user
+        # without its content (a mobile upload half done), an instance has nothing to read back
+        return Instance.objects.filter_for_user(user).filter_on_user_projects(user).filter(json__isnull=False)
+
+    @extend_schema(
+        responses={
+            200: InstanceV2Serializer,
+            401: NOT_AUTHENTICATED,
+            403: OpenApiResponse(description="Without the permission to read submissions"),
+            404: OpenApiResponse(description="No such instance for this user"),
+        },
+        examples=RETRIEVE_EXAMPLES,
+    )
+    def retrieve(self, request: Request, pk=None) -> Response:
+        """An instance in the shape `POST` and `PATCH` take: `content` is its flat content (`Instance.json`), with
+        `_version`; `updated_at`, to detect a concurrent change."""
+        return Response(self.get_serializer(self.get_object()).data)
 
     @extend_schema(
         request={

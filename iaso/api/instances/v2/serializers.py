@@ -1,6 +1,8 @@
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from iaso.api.instances.v2.schema import ERROR_CODE_CHOICES, ERROR_CODES
+from iaso.models import Instance
 
 
 #: per request: odk_cli runs once per instance
@@ -96,6 +98,43 @@ class InstanceV2CreateResultSerializer(serializers.Serializer):
 class InstancesV2CreateResponseSerializer(serializers.Serializer):
     results = InstanceV2CreateResultSerializer(many=True)
     import_id = serializers.IntegerField(help_text="The request, as kept for the audit (`APIImport`)")
+
+
+class InstanceV2LocationSerializer(serializers.Serializer):
+    latitude = serializers.FloatField(source="location.y")
+    longitude = serializers.FloatField(source="location.x")
+    altitude = serializers.FloatField(source="location.z", allow_null=True)
+    accuracy = serializers.DecimalField(max_digits=7, decimal_places=2, allow_null=True)
+
+
+class InstanceV2Serializer(serializers.ModelSerializer):
+    """An instance in the shape `POST` and `PATCH` take: what is read can be sent back as is."""
+
+    location = serializers.SerializerMethodField()
+    content = serializers.JSONField(source="json")
+
+    class Meta:
+        model = Instance
+        fields = [
+            "id",
+            "uuid",
+            "form_id",
+            "project_id",
+            "org_unit_id",
+            "period",
+            "source_created_at",
+            "location",
+            "updated_at",
+            "deleted",
+            "content",
+        ]
+        read_only_fields = fields
+
+    @extend_schema_field(InstanceV2LocationSerializer(allow_null=True))
+    def get_location(self, instance: Instance):
+        if instance.location is None:
+            return None
+        return InstanceV2LocationSerializer(instance).data
 
 
 class InstanceV2ErrorsResponseSerializer(serializers.Serializer):

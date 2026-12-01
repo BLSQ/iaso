@@ -3,6 +3,7 @@ from iaso.test import APITestCase, SwaggerTestCaseMixin
 
 
 COLLECTION = "/api/v2/instances/"
+DETAIL = "/api/v2/instances/{id}/"
 
 #: per operation: its responses, its parameters (name: type), its examples, whether it takes files
 OPERATIONS = {
@@ -11,6 +12,12 @@ OPERATIONS = {
         "parameters": {"dry_run": "boolean"},
         "examples": 6,
         "multipart": True,
+    },
+    (DETAIL, "get"): {
+        "responses": {"200", "401", "403", "404"},
+        "parameters": {"id": "integer"},
+        "examples": 1,
+        "multipart": False,
     },
 }
 

@@ -38,6 +38,7 @@ import {
 } from '../hooks/requests/useSaveTeam';
 import MESSAGES from '../messages';
 import { Team } from '../types/team';
+import { canHaveSubTeams } from '../utils';
 import { useTeamValidation } from '../validation';
 
 type ModalMode = 'create' | 'edit';
@@ -182,7 +183,7 @@ const CreateEditTeam: FunctionComponent<Props> = ({
         () =>
             teamsDropdown.filter(
                 team =>
-                    team.type === TeamType.enum.TEAM_OF_TEAMS &&
+                    canHaveSubTeams(team) &&
                     !values?.subTeams?.includes(team.value),
             ),
         [teamsDropdown, values?.subTeams],

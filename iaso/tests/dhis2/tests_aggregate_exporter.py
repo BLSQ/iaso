@@ -3,7 +3,7 @@ import logging
 import os
 
 from collections import namedtuple
-from datetime import datetime
+from datetime import UTC, datetime
 
 import responses
 

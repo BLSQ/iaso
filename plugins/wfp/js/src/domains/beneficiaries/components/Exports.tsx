@@ -9,6 +9,7 @@ import {
 import MESSAGES from './../messages';
 import { exportUrl } from './../requests';
 import { ExportKind, Filters } from './../types';
+import { SingleExportButton } from './SingleExportButton';
 
 type Props = {
     kinds: ExportKind[];
@@ -53,10 +54,17 @@ export const Exports: FunctionComponent<Props> = ({
                 arrow
             >
                 <span>
-                    <DownloadMenuButton
-                        options={options}
-                        disabled={disabled || missingPeriod}
-                    />
+                    {options.length === 1 ? (
+                        <SingleExportButton
+                            option={options[0]}
+                            disabled={disabled || missingPeriod}
+                        />
+                    ) : (
+                        <DownloadMenuButton
+                            options={options}
+                            disabled={disabled || missingPeriod}
+                        />
+                    )}
                 </span>
             </Tooltip>
         </Box>

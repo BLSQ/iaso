@@ -33,6 +33,7 @@ class GPKGImport(TestCase):
 
         self.assertEqual(3, Modification.objects.filter(content_type__model="orgunit").count())
         self.assertEqual(2, Modification.objects.filter(content_type__model="group").count())
+        self.assertFalse(OrgUnitType.objects.exclude(organization=self.account.organization).exists())
 
         root = OrgUnit.objects.get(parent=None)
         self.assertEqual(root.name, "District Betare Oya")

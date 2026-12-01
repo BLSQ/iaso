@@ -86,12 +86,14 @@ class SetupAccountApiTestCase(APITestCase):
         data_source = created_data_source.first()
         project_data_sources = project.data_sources.filter(pk=data_source.id)
         self.assertEqual(project_data_sources.first(), data_source)
+        self.assertEqual(data_source.organization, created_account.organization)
 
         org_unit_type = m.OrgUnitType.objects.filter(name="Main org unit type").first()
         self.assertIsNotNone(org_unit_type)
         self.assertEqual(org_unit_type.short_name, "Main ou type")
         self.assertEqual(org_unit_type.depth, 0)
         self.assertIn(org_unit_type, project.unit_types.all())
+        self.assertEqual(org_unit_type.organization, created_account.organization)
 
         org_unit = m.OrgUnit.objects.filter(name="Main org unit").first()
         self.assertIsNotNone(org_unit)

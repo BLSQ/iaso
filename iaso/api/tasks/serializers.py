@@ -1,5 +1,3 @@
-from typing import Optional
-
 from django.utils import timezone
 from django.utils.text import slugify
 from drf_spectacular.utils import extend_schema_field
@@ -45,7 +43,7 @@ class TaskSerializer(serializers.ModelSerializer):
     )
 
     @extend_schema_field(serializers.FloatField(allow_null=True))
-    def get_heartbeat_at(self, task) -> Optional[float]:
+    def get_heartbeat_at(self, task) -> float | None:
         lease = getattr(task, "lease", None)
         return lease.heartbeat_at.timestamp() if lease else None
 

@@ -19,6 +19,12 @@ OPERATIONS = {
         "examples": 1,
         "multipart": False,
     },
+    (DETAIL, "patch"): {
+        "responses": {"200", "400", "401", "403", "404"},
+        "parameters": {"id": "integer", "dry_run": "boolean"},
+        "examples": 6,
+        "multipart": True,
+    },
 }
 
 

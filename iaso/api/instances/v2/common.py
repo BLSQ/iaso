@@ -263,3 +263,11 @@ def form_csvs(form: Form) -> dict[str, str]:
         attachment.name: local_copy(attachment.file)
         for attachment in form.attachments.filter(name__iendswith=".csv").order_by("id")
     }
+
+
+def read_file(file) -> bytes:
+    file.open("rb")
+    try:
+        return file.read()
+    finally:
+        file.close()

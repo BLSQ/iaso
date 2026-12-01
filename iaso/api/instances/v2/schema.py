@@ -52,6 +52,7 @@ def multipart_schema(payload_description: str) -> dict:
 
 
 CREATE_MULTIPART = multipart_schema('The JSON body as text: {"instances": [...]}')
+PATCH_MULTIPART = multipart_schema('The JSON body as text: {"content": {...}, ...}')
 
 UUID = "6f1c4a1e-0d3b-4b8e-9d1a-2a9f0c6b1e01"
 
@@ -180,3 +181,69 @@ INSTANCE_EXAMPLE = {
 }
 
 RETRIEVE_EXAMPLES = [OpenApiExample("Instance", response_only=True, status_codes=["200"], value=INSTANCE_EXAMPLE)]
+
+PATCH_EXAMPLES = [
+    OpenApiExample(
+        "Change answers",
+        description="`null` clears an answer; in a repeat, `{}` leaves an instance as it is, a longer list adds some",
+        request_only=True,
+        media_type="application/json",
+        value={
+            "content": {"population": "8", "child": [{}, {"child_name": "Eve"}]},
+            "expected_updated_at": "2026-11-08T10:00:00.123456Z",
+        },
+    ),
+    OpenApiExample(
+        "Remove a repeat instance",
+        description="The first child removed: the second one becomes the first",
+        request_only=True,
+        media_type="application/json",
+        value={"content": {"child": [None, {"child_age": "3"}]}},
+    ),
+    OpenApiExample(
+        "Move to another form version",
+        description="The answers of questions that version doesn't have are dropped (`DROPPED` warnings)",
+        request_only=True,
+        media_type="application/json",
+        value={"content": {"_version": "2026120101", "phone": "+32 2 123 45 67"}},
+    ),
+    OpenApiExample(
+        "Change the org unit and period",
+        request_only=True,
+        media_type="application/json",
+        value={"org_unit_id": 124, "period": "202612"},
+    ),
+    OpenApiExample(
+        "Saved",
+        response_only=True,
+        status_codes=["200"],
+        value={
+            "instance": {**INSTANCE_EXAMPLE, "content": {**INSTANCE_EXAMPLE["content"], "population": "8"}},
+            "warnings": [
+                {
+                    "code": "CONSTRAINT",
+                    "field": "content.child[1].child_age",
+                    "question": "child/child_age",
+                    "message": "Already in the instance, left as it is: Under 5 only",
+                    "answer": "7",
+                }
+            ],
+            "import_id": 9815,
+        },
+    ),
+    OpenApiExample(
+        "Refused",
+        response_only=True,
+        status_codes=["400"],
+        value={
+            "errors": [
+                {
+                    "code": "CONFLICT",
+                    "field": "expected_updated_at",
+                    "message": "The instance changed since: read it again",
+                }
+            ],
+            "import_id": 9816,
+        },
+    ),
+]

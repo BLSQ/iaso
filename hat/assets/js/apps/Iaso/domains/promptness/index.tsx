@@ -30,9 +30,13 @@ import { useGetOrgUnit } from '../orgUnits/components/TreeView/requests';
 import { useGetOrgUnitTypesDropdownOptions } from '../orgUnits/orgUnitTypes/hooks/useGetOrgUnitTypesDropdownOptions';
 import { useFormatPeriod } from '../periods/utils';
 import { DeadlineBanner } from './components/DeadlineBanner';
-import { EmptyState, RequiredFilterStep } from './components/EmptyState';
+import { EmptyState } from './components/EmptyState';
 import { OrgUnitPath } from './components/OrgUnitPath';
 import { PromptnessFilters } from './components/PromptnessFilters';
+import {
+    RequiredFilterStep,
+    RequiredFilterStepStatus,
+} from './components/RequiredFilterStepRow';
 import { TotalsCards } from './components/TotalsCards';
 import { DEFAULT_PAGE_SIZE, ORG_UNIT_FIELDS } from './constants';
 import {
@@ -165,7 +169,7 @@ export const Promptness: FunctionComponent = () => {
     const requiredSteps: RequiredFilterStep[] = useMemo(() => {
         const formHasGracePeriod =
             typeof selectedForm?.promptness_grace_period_days === 'number';
-        const getFormStatus = (): RequiredFilterStep['status'] => {
+        const getFormStatus = (): RequiredFilterStepStatus => {
             if (!selectedForm) return 'required';
             return formHasGracePeriod ? 'done' : 'error';
         };

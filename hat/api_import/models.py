@@ -14,6 +14,7 @@ IMPORT_TYPE = (
     ("instance", "Form instance"),
     ("bulk", "Bulk Org Units and Instances"),
     ("storageLog", "Storage logs"),
+    ("instancesV2", "Instances (API v2)"),
 )
 
 

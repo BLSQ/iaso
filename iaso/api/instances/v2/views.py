@@ -1,0 +1,205 @@
+from collections.abc import Iterable
+from typing import Any
+
+from django.core.files.uploadedfile import UploadedFile
+from django.db import transaction
+from drf_spectacular.utils import OpenApiResponse, PolymorphicProxySerializer, extend_schema
+from rest_framework import permissions, serializers, status, viewsets
+from rest_framework.renderers import JSONRenderer
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from hat.api_import.models import APIImport
+from iaso.api.instances.v2.audit import finish_audit, start_audit
+from iaso.api.instances.v2.common import Batch, InstanceError, not_checked
+from iaso.api.instances.v2.creation import (
+    PreparedInstance,
+    prepare_instance,
+    recheck_under_lock,
+    save_instances,
+    sent_uuids,
+)
+from iaso.api.instances.v2.permissions import HasInstancesUpdatePermission
+from iaso.api.instances.v2.schema import (
+    CREATE_EXAMPLES,
+    CREATE_MULTIPART,
+    DRY_RUN_PARAMETER,
+)
+from iaso.api.instances.v2.serializers import (
+    InstancesV2CreateMultipartSerializer,
+    InstancesV2CreateResponseSerializer,
+    InstancesV2CreateSerializer,
+    InstanceV2CreateSerializer,
+    InstanceV2ErrorsResponseSerializer,
+)
+from iaso.odk.instance_editor import InstanceEditorUnavailable
+
+
+class DryRunSerializer(serializers.Serializer):
+    dry_run = serializers.BooleanField(default=False)
+
+
+NOT_AUTHENTICATED = OpenApiResponse(description="Not authenticated")
+NO_PERMISSION = OpenApiResponse(description="Without the permission to edit submissions")
+
+
+@extend_schema(tags=["Instances", "v2"])
+class InstancesV2ViewSet(viewsets.GenericViewSet):
+    """Instances (form submissions) written from their flat content (`Instance.json` shape) instead of their XML: the
+    XML is built and checked by odk_cli, as ODK Collect would. The guide: `write_instances_with_the_api_v2` in the docs."""
+
+    permission_classes = [permissions.IsAuthenticated, HasInstancesUpdatePermission]
+    renderer_classes = [JSONRenderer]
+
+    @extend_schema(
+        request={
+            "application/json": InstancesV2CreateSerializer,
+            "multipart/form-data": CREATE_MULTIPART,
+        },
+        parameters=[DRY_RUN_PARAMETER],
+        responses={
+            201: OpenApiResponse(InstancesV2CreateResponseSerializer, description="Created"),
+            200: OpenApiResponse(InstancesV2CreateResponseSerializer, description="dry_run: every instance is valid"),
+            400: OpenApiResponse(
+                PolymorphicProxySerializer(
+                    component_name="InstancesV2CreateRefused",
+                    serializers=[InstancesV2CreateResponseSerializer, InstanceV2ErrorsResponseSerializer],
+                    resource_type_field_name=None,
+                ),
+                description="Refused, nothing was saved: `results` gives every instance's problems, `errors` the "
+                "request's own (its body, its files)",
+            ),
+            401: NOT_AUTHENTICATED,
+            403: NO_PERMISSION,
+        },
+        examples=CREATE_EXAMPLES,
+    )
+    def create(self, request: Request) -> Response:
+        """Creates 1 to 100 instances, all or none: one refused instance refuses the whole request. Each one is
+        checked by odk_cli as ODK Collect would: required questions, constraints, relevance, choices; the form's
+        calculations are computed by the server.
+
+        With files (images, documents...): multipart, the JSON in a `payload` part, one part per file; a binary
+        question's answer is the name of its part.
+
+        The same `uuid` sent again with the same content answers `unchanged` (a retry after a timeout is safe).
+        Every request is kept, refused or not, as an API import (`import_id`)."""
+        dry_run, data, files, errors = _read_request(request, InstancesV2CreateMultipartSerializer)
+        if errors:
+            return _refused_request(errors)
+        api_import = start_audit(request, data, files)
+        batch = Batch(request.user, files)
+        response = self._create(request, batch, data, dry_run, api_import)
+        finish_audit(api_import, response, batch.project)
+        response.data["import_id"] = api_import.id
+        return response
+
+    def _create(self, request: Request, batch: Batch, data: Any, dry_run: bool, api_import: APIImport) -> Response:
+        body = InstancesV2CreateSerializer(data=data)
+        if not body.is_valid():
+            return _refused_request(_serializer_errors(body.errors))
+        results: list[dict[str, Any]] = []
+        prepared: list[PreparedInstance] = []
+        batch.prefetch_instances(sent_uuids(body.validated_data["instances"]))
+        for index, item in enumerate(body.validated_data["instances"]):
+            ref = item["ref"] if isinstance(item.get("ref"), str) else str(index)
+            envelope = InstanceV2CreateSerializer(data=item)
+            if not envelope.is_valid():
+                results.append(_refused(ref, list(_serializer_errors(envelope.errors))))
+                continue
+            try:
+                prepared_instance, errors = prepare_instance(batch, ref, envelope.validated_data)
+            except InstanceEditorUnavailable as failure:
+                # the next ones aren't checked: odk_cli would most likely fail on them too
+                results.append(_refused(ref, [not_checked(failure)]))
+                break
+            if errors:
+                results.append(_refused(ref, errors))
+                continue
+            prepared.append(prepared_instance)
+            results.append({"ref": ref, "status": "valid"})
+
+        if len(prepared) < len(results):
+            return Response({"results": results}, status=status.HTTP_400_BAD_REQUEST)
+        if batch.unused_files():
+            # every file sent must be one of an instance: a typo in an answer mustn't lose it silently
+            return _refused_request(
+                InstanceError("INVALID", name, "Not the answer of any instance") for name in batch.unused_files()
+            )
+        if dry_run:
+            return Response(
+                {"results": [_result(prepared_instance) for prepared_instance in prepared]}, status=status.HTTP_200_OK
+            )
+
+        with transaction.atomic():
+            problems = recheck_under_lock(batch, prepared)
+            if problems:
+                # saved meanwhile by another request with another content: refused as if it had been first
+                results = [
+                    _refused(prepared_instance.ref, problems[prepared_instance.ref])
+                    if prepared_instance.ref in problems
+                    else _result(prepared_instance)
+                    for prepared_instance in prepared
+                ]
+                return Response({"results": results}, status=status.HTTP_400_BAD_REQUEST)
+            instances = save_instances(prepared, request.user, api_import, batch.form_versions_cache)
+        return Response(
+            {
+                "results": [
+                    {**_result(prepared_instance), "status": prepared_instance.status, "id": instance.id}
+                    for prepared_instance, instance in zip(prepared, instances)
+                ]
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+def _read_request(
+    request: Request, multipart_serializer
+) -> tuple[bool, Any, dict[str, UploadedFile], list[InstanceError]]:
+    """`dry_run`, the JSON body and the files by name (multipart: the JSON in a `payload` part), or the problems."""
+    query = DryRunSerializer(data=request.query_params)
+    if not query.is_valid():
+        return False, None, {}, list(_serializer_errors(query.errors))
+    dry_run = query.validated_data["dry_run"]
+    if not request.content_type.startswith("multipart/"):
+        return dry_run, request.data, {}, []
+    multipart = multipart_serializer(data=request.data)
+    if not multipart.is_valid():
+        return dry_run, None, {}, list(_serializer_errors(multipart.errors))
+    return dry_run, multipart.validated_data["payload"], {name: request.FILES[name] for name in request.FILES}, []
+
+
+def _refused_request(errors: Iterable[InstanceError]) -> Response:
+    return Response({"errors": [error.as_json() for error in errors]}, status=status.HTTP_400_BAD_REQUEST)
+
+
+def _result(prepared_instance: PreparedInstance) -> dict[str, Any]:
+    result = {
+        "ref": prepared_instance.ref,
+        "status": "valid",
+        "uuid": prepared_instance.uuid,
+        "form_version": prepared_instance.form_version.version_id,
+    }
+    if prepared_instance.entity:
+        result["entity_uuid"] = prepared_instance.entity[0]
+    if prepared_instance.warnings:
+        result["warnings"] = [warning.as_json() for warning in prepared_instance.warnings]
+    return result
+
+
+def _refused(ref: str, errors: list[InstanceError]) -> dict[str, Any]:
+    return {"ref": ref, "status": "refused", "errors": [error.as_json() for error in errors]}
+
+
+def _serializer_errors(errors: Any, prefix: str = ""):
+    """DRF's nested errors as `InstanceError`s, `field` as a dotted path (`location.latitude`)."""
+    if isinstance(errors, dict):
+        for name, value in errors.items():
+            yield from _serializer_errors(value, f"{prefix}.{name}" if prefix else name)
+    elif isinstance(errors, list):
+        for value in errors:
+            if isinstance(value, (dict, list)):
+                yield from _serializer_errors(value, prefix)
+            else:
+                yield InstanceError("INVALID", prefix or None, str(value))

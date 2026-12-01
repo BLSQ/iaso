@@ -90,18 +90,22 @@ onUnmounted(() => {
 </script>
 
 <style>
-/* Always disabled; tooltip on hover (message via --preview-submit-tooltip from FormPreview) */
-.odk-form .form-wrapper .footer {
+/*
+ * Submit is always disabled in the preview; tooltip on hover (message via --preview-submit-tooltip from FormPreview).
+ * The footer also holds the pagination buttons: Next is outlined and Back is .back-button,
+ * so the submit button is the only non-outlined .align-right one.
+ */
+.odk-form .form-footer:has(> .align-right:not(.p-button-outlined)) {
     position: relative;
     cursor: not-allowed;
 }
 
-.odk-form .form-wrapper .footer button {
+.odk-form .form-footer > .align-right:not(.p-button-outlined) {
     opacity: 0.45;
     pointer-events: none;
 }
 
-.odk-form .form-wrapper .footer:hover::after {
+.odk-form .form-footer:has(> .align-right:not(.p-button-outlined)):hover::after {
     content: var(--preview-submit-tooltip);
     position: absolute;
     right: 0;

@@ -320,7 +320,7 @@ describe('Validation workflow list UI integration test', () => {
         });
     });
 
-    it('duplicates a workflow from the row menu', async () => {
+    it('duplicates a workflow from the row menu once confirmed', async () => {
         server.use(
             getApiValidationWorkflowsListMockHandler(
                 listResponse([malariaCheck]),
@@ -339,11 +339,51 @@ describe('Validation workflow list UI integration test', () => {
             );
         });
 
+        // Nothing is created before the confirmation
+        const dialog = await screen.findByRole('dialog');
+        expect(mockDuplicate).not.toHaveBeenCalled();
+        await act(async () => {
+            await user.click(
+                within(dialog).getByRole('button', { name: 'Duplicate' }),
+            );
+        });
+
         await waitFor(() => {
             expect(mockDuplicate).toHaveBeenCalledWith(
                 expect.objectContaining({ slug: 'malaria-check' }),
             );
         });
+    });
+
+    it('does not duplicate a workflow when the confirmation is cancelled', async () => {
+        server.use(
+            getApiValidationWorkflowsListMockHandler(
+                listResponse([malariaCheck]),
+            ),
+        );
+        const user = userEvent.setup();
+        mockUserHasOneOfPermissions.mockReturnValue(true);
+
+        renderList();
+        await waitForLoaded();
+
+        await openRowMenu(user);
+        await act(async () => {
+            await user.click(
+                screen.getByRole('menuitem', { name: 'Duplicate' }),
+            );
+        });
+        const dialog = await screen.findByRole('dialog');
+        await act(async () => {
+            await user.click(
+                within(dialog).getByRole('button', { name: 'Cancel' }),
+            );
+        });
+
+        await waitFor(() => {
+            expect(screen.queryByRole('dialog')).toBeNull();
+        });
+        expect(mockDuplicate).not.toHaveBeenCalled();
     });
 
     it('uses the correct parameters for searching', async () => {

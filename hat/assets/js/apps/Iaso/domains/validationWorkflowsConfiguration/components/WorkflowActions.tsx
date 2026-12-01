@@ -7,7 +7,14 @@ import React, {
 import Delete from '@mui/icons-material/Delete';
 import Edit from '@mui/icons-material/Edit';
 import FileCopy from '@mui/icons-material/FileCopy';
-import { ActionsCell, TableAction, useRedirectTo } from 'bluesquare-components';
+import Typography from '@mui/material/Typography/Typography';
+import {
+    ActionsCell,
+    ConfirmCancelModal,
+    TableAction,
+    useRedirectTo,
+    useSafeIntl,
+} from 'bluesquare-components';
 import {
     useApiValidationWorkflowsDuplicateCreate,
     ValidationWorkflowList,
@@ -32,6 +39,9 @@ export const WorkflowActions: FunctionComponent<Props> = ({
 }) => {
     // Bumped to open a fresh delete dialog from the menu
     const [deleteDialogKey, setDeleteDialogKey] = useState(0);
+    // Duplicating creates a workflow: confirmed first, as it is easy to misclick in the menu
+    const [isDuplicateOpen, setIsDuplicateOpen] = useState(false);
+    const { formatMessage } = useSafeIntl();
     const redirectTo = useRedirectTo();
     const { mutate: duplicateWorkflow, isLoading: isDuplicating } =
         useApiValidationWorkflowsDuplicateCreate({
@@ -45,7 +55,16 @@ export const WorkflowActions: FunctionComponent<Props> = ({
             },
         });
 
-    const { slug } = workflow;
+    const { slug, name } = workflow;
+    const openDuplicateDialog = useCallback(() => setIsDuplicateOpen(true), []);
+    const closeDuplicateDialog = useCallback(
+        () => setIsDuplicateOpen(false),
+        [],
+    );
+    const handleDuplicate = useCallback(
+        () => duplicateWorkflow({ slug }),
+        [duplicateWorkflow, slug],
+    );
     const handleDelete = useCallback(() => onDelete(slug), [onDelete, slug]);
     const openDeleteDialog = useCallback(
         () => setDeleteDialogKey(key => key + 1),
@@ -66,7 +85,7 @@ export const WorkflowActions: FunctionComponent<Props> = ({
                 icon: <FileCopy />,
                 menu: true,
                 disabled: isDuplicating,
-                onClick: () => duplicateWorkflow({ slug }),
+                onClick: openDuplicateDialog,
             },
             { type: 'divider' },
             {
@@ -78,12 +97,33 @@ export const WorkflowActions: FunctionComponent<Props> = ({
                 onClick: openDeleteDialog,
             },
         ],
-        [slug, duplicateWorkflow, isDuplicating, openDeleteDialog],
+        [slug, isDuplicating, openDuplicateDialog, openDeleteDialog],
     );
 
     return (
         <>
             <ActionsCell actions={actions} maxInline={1} />
+            <ConfirmCancelModal
+                open={isDuplicateOpen}
+                onClose={closeDuplicateDialog}
+                closeDialog={closeDuplicateDialog}
+                onCancel={closeDuplicateDialog}
+                onConfirm={handleDuplicate}
+                id={`duplicate-workflow-${slug}`}
+                dataTestId="duplicate-workflow-modal"
+                maxWidth="xs"
+                titleMessage={formatMessage(MESSAGES.duplicateWorkflow)}
+                confirmMessage={MESSAGES.duplicate}
+                cancelMessage={MESSAGES.cancel}
+            >
+                <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ overflowWrap: 'anywhere' }}
+                >
+                    {formatMessage(MESSAGES.duplicateWorkflowInfo, { name })}
+                </Typography>
+            </ConfirmCancelModal>
             {deleteDialogKey > 0 && (
                 <DeleteDialog
                     key={deleteDialogKey}

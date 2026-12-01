@@ -2289,6 +2289,8 @@
     "iaso.workflows.dialog.deleteFollowUp": "Êtes-vous certain de vouloir effacer ce suivi?",
     "iaso.workflows.dialog.deleteTitle": "Êtes-vous certain de vouloir effacer version du workflow ?",
     "iaso.workflows.duplicate": "Dupliquer",
+    "iaso.workflows.duplicateWorkflow": "Dupliquer le workflow",
+    "iaso.workflows.duplicateWorkflowInfo": "Une copie de « {name} » sera créée et ouverte, pour que vous puissiez la modifier et la lier à des formulaires.",
     "iaso.workflows.editChange": "Editer un changement",
     "iaso.workflows.editFollowUp": "Editer un suivi",
     "iaso.workflows.followUps": "Suivis",

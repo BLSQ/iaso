@@ -5,7 +5,15 @@ import { ValidationWorkflowList } from 'Iaso/api/validationWorkflows';
 import { convertToDate } from 'Iaso/components/Cells/DateTimeCell';
 import { baseUrls } from 'Iaso/constants/urls';
 import { numericValues } from 'Iaso/domains/instances/utils/intl';
+import { SxStyles } from 'Iaso/types/general';
 import MESSAGES from '../messages';
+
+// Long names (workflow, roles, users) wrap instead of widening the table
+const styles = {
+    wrap: {
+        overflowWrap: 'anywhere',
+    },
+} satisfies SxStyles;
 
 type CellProps = { workflow: ValidationWorkflowList };
 
@@ -13,14 +21,14 @@ export const WorkflowNameCell: FC<CellProps> = ({ workflow }) => {
     const { formatMessage } = useSafeIntl();
     return (
         <>
-            <Typography variant="body2">
+            <Typography variant="body2" sx={styles.wrap}>
                 <LinkWithLocation
                     to={`/${baseUrls.validationWorkflowsConfigurationDetail}/slug/${workflow.slug}`}
                 >
                     {workflow.name}
                 </LinkWithLocation>
             </Typography>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" color="text.secondary" sx={styles.wrap}>
                 {formatMessage(
                     MESSAGES.linkedFormsCount,
                     numericValues({ count: workflow.linked_forms_count }),
@@ -42,14 +50,18 @@ export const WorkflowStepsCell: FC<CellProps> = ({ workflow }) => {
         .join(' → ');
     return (
         <>
-            <Typography variant="body2">
+            <Typography variant="body2" sx={styles.wrap}>
                 {formatMessage(
                     MESSAGES.stepsCount,
                     numericValues({ count: workflow.steps.length }),
                 )}
             </Typography>
             {chain && (
-                <Typography variant="body2" color="text.secondary">
+                <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={styles.wrap}
+                >
                     {chain}
                 </Typography>
             )}
@@ -59,10 +71,10 @@ export const WorkflowStepsCell: FC<CellProps> = ({ workflow }) => {
 
 export const WorkflowLastUpdatedCell: FC<CellProps> = ({ workflow }) => (
     <>
-        <Typography variant="body2">
+        <Typography variant="body2" sx={styles.wrap}>
             {convertToDate(workflow.updated_at)}
         </Typography>
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" color="text.secondary" sx={styles.wrap}>
             {workflow.updated_by ?? workflow.created_by}
         </Typography>
     </>

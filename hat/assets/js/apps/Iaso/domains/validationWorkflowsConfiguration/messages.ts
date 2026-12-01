@@ -57,6 +57,15 @@ const MESSAGES = defineMessages({
         id: 'iaso.workflows.duplicate',
         defaultMessage: 'Duplicate',
     },
+    duplicateWorkflow: {
+        id: 'iaso.workflows.duplicateWorkflow',
+        defaultMessage: 'Duplicate workflow',
+    },
+    duplicateWorkflowInfo: {
+        id: 'iaso.workflows.duplicateWorkflowInfo',
+        defaultMessage:
+            'A copy of "{name}" will be created and opened, so you can edit it and link it to forms.',
+    },
     search: {
         defaultMessage: 'Search',
         id: 'iaso.search',

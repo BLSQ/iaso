@@ -2291,6 +2291,8 @@
     "iaso.workflows.dialog.deleteFollowUp": "Are you sure you want to delete this follow up?",
     "iaso.workflows.dialog.deleteTitle": "Are you sure you want to delete this workflow version?",
     "iaso.workflows.duplicate": "Duplicate",
+    "iaso.workflows.duplicateWorkflow": "Duplicate workflow",
+    "iaso.workflows.duplicateWorkflowInfo": "A copy of \"{name}\" will be created and opened, so you can edit it and link it to forms.",
     "iaso.workflows.editChange": "Edit change",
     "iaso.workflows.editFollowUp": "Edit follow up",
     "iaso.workflows.followUps": "Follow ups",

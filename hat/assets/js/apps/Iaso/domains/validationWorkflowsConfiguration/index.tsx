@@ -134,7 +134,8 @@ export const ValidationWorkflowsConfiguration = () => {
                             : tableStyles.withoutActions
                     }
                 >
-                    <TableToolbar count={count} />
+                    {/* Without results, the toolbar would be an empty strip above the table */}
+                    {count > 0 && <TableToolbar count={count} />}
                     <TableWithDeepLink
                         marginTop={false}
                         elevation={0}

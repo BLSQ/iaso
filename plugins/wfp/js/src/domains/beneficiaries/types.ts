@@ -67,7 +67,7 @@ export type Filters = {
 };
 
 // new admitted / existing followups: admitted / followed up in the visit period
-export type BeneficiaryCategory = | 'new_admissions' | 'existing_followups';
+export type BeneficiaryCategory = 'new_admissions' | 'existing_followups';
 
 export type Params = Filters & {
     accountId?: string;

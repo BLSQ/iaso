@@ -25,6 +25,12 @@ WFP_BENEFICIARY_EXPORT_PERMISSION = WfpPermission(
     module=MODULE_ENTITIES,
     ui_group=PERMISSION_GROUP_ENTITIES,
 )
+WFP_BENEFICIARY_EXTRACTION_PERMISSION = WfpPermission(
+    codename="iaso_wfp_beneficiary_extraction",
+    label=_("Extract WFP beneficiaries data"),
+    module=MODULE_ENTITIES,
+    ui_group=PERMISSION_GROUP_ENTITIES,
+)
 
 permissions = {
     perm.codename: perm

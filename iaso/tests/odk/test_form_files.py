@@ -5,6 +5,7 @@ from django.core.files.base import ContentFile
 from django.test import override_settings
 
 from iaso import models as m
+from iaso.api.instances.v2.common import form_csvs
 from iaso.odk.form_files import local_copy
 from iaso.test import TestCase
 from iaso.tests.utils.query_profiler import QueryProfiler
@@ -67,3 +68,20 @@ class LocalCopyTestCase(TestCase):
         other = local_copy(version.file)
 
         self.assertNotEqual(other, path)
+
+    def test_the_forms_csv_attachments(self):
+        """`pulldata()`'s files, by name: local copies too. Only the CSVs."""
+        for name, content in (("districts.csv", b"code,name\nBXL,Brussels-Capital\n"), ("logo.png", b"\x89PNG")):
+            attachment = m.FormAttachment(form=self.form, name=name, md5="0" * 32)
+            attachment.file.save(name, ContentFile(content))
+            self.addCleanup(attachment.file.delete, save=False)
+
+        with QueryProfiler() as first:
+            paths = form_csvs(self.form)
+        with QueryProfiler() as again:
+            self.assertEqual(form_csvs(self.form), paths)
+
+        self.assertEqual(list(paths), ["districts.csv"])
+        self.assertEqual(self.read(paths["districts.csv"]), b"code,name\nBXL,Brussels-Capital\n")
+        first.assertFilesOpened([self.form.attachments.get(name="districts.csv").file.name])
+        again.assertFilesOpened([])

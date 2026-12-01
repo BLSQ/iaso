@@ -1,3 +1,5 @@
+import itertools
+
 from django.db import transaction
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
@@ -66,7 +68,7 @@ class ValidationNodeTemplateBulkCreateListSerializer(serializers.ListSerializer)
             ValidationNodeTemplate.next_node_templates.through(
                 from_validationnodetemplate_id=prev.id, to_validationnodetemplate_id=curr.id
             )
-            for prev, curr in zip(instances, instances[1:], strict=False)
+            for prev, curr in itertools.pairwise(instances)
         ]
 
         if next_links:

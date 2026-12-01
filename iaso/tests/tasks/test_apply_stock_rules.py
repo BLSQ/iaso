@@ -223,9 +223,9 @@ class ApplyStockRulesTaskTestCase(TestCase):
         return instance
 
     def test_applies_published_rules_and_updates_stock_items(self):
-        t1 = datetime.datetime(2025, 1, 10, 8, 0, tzinfo=datetime.timezone.utc)
-        t2 = datetime.datetime(2025, 1, 15, 12, 0, tzinfo=datetime.timezone.utc)
-        t3 = datetime.datetime(2025, 1, 20, 9, 30, tzinfo=datetime.timezone.utc)
+        t1 = datetime.datetime(2025, 1, 10, 8, 0, tzinfo=datetime.UTC)
+        t2 = datetime.datetime(2025, 1, 15, 12, 0, tzinfo=datetime.UTC)
+        t3 = datetime.datetime(2025, 1, 20, 9, 30, tzinfo=datetime.UTC)
 
         # Clinic 1: RESET 50, then ADD 20 & SUBTRACT 5 -> 65
         inst_reset = self._create_instance(
@@ -305,9 +305,9 @@ class ApplyStockRulesTaskTestCase(TestCase):
         self.assertEqual(stock_ou1.value, 65)
 
     def test_excludes_ineligible_instances(self):
-        in_range = datetime.datetime(2025, 1, 15, 10, 0, tzinfo=datetime.timezone.utc)
-        before_range = datetime.datetime(2024, 12, 31, 23, 59, 59, tzinfo=datetime.timezone.utc)
-        after_range = datetime.datetime(2025, 2, 1, 0, 0, 0, tzinfo=datetime.timezone.utc)
+        in_range = datetime.datetime(2025, 1, 15, 10, 0, tzinfo=datetime.UTC)
+        before_range = datetime.datetime(2024, 12, 31, 23, 59, 59, tzinfo=datetime.UTC)
+        after_range = datetime.datetime(2025, 2, 1, 0, 0, 0, tzinfo=datetime.UTC)
 
         # 1. Wrong org unit type
         self._create_instance(org_unit=self.ou_wrong_type, source_created_at=in_range, json={"qty_received": "10"})
@@ -351,13 +351,13 @@ class ApplyStockRulesTaskTestCase(TestCase):
         real_device = m.Device.objects.create(installation_id="real-install", test_device=False)
         eligible_start_boundary = self._create_instance(
             org_unit=self.ou_1,
-            source_created_at=datetime.datetime(2025, 1, 1, 0, 0, 0, tzinfo=datetime.timezone.utc),
+            source_created_at=datetime.datetime(2025, 1, 1, 0, 0, 0, tzinfo=datetime.UTC),
             device=real_device,
             json={"qty_received": "7"},
         )
         eligible_end_boundary = self._create_instance(
             org_unit=self.ou_1,
-            source_created_at=datetime.datetime(2025, 1, 31, 23, 59, 59, tzinfo=datetime.timezone.utc),
+            source_created_at=datetime.datetime(2025, 1, 31, 23, 59, 59, tzinfo=datetime.UTC),
             json={"qty_received": "4"},
         )
         m.StockLedgerItem.objects.create(
@@ -386,7 +386,7 @@ class ApplyStockRulesTaskTestCase(TestCase):
         self.assertEqual(stock_item.value, 21)
 
     def test_skips_none_zero_and_invalid_values(self):
-        in_range = datetime.datetime(2025, 1, 15, 10, 0, tzinfo=datetime.timezone.utc)
+        in_range = datetime.datetime(2025, 1, 15, 10, 0, tzinfo=datetime.UTC)
         self._create_instance(
             org_unit=self.ou_1,
             source_created_at=in_range,
@@ -417,15 +417,15 @@ class ApplyStockRulesTaskTestCase(TestCase):
         # Instance received in Feb (created_at) but recorded on device in Jan (source_created_at) -> INCLUDED
         inst_device_in_jan = self._create_instance(
             org_unit=self.ou_1,
-            source_created_at=datetime.datetime(2025, 1, 15, 10, 0, tzinfo=datetime.timezone.utc),
-            created_at=datetime.datetime(2025, 2, 5, 10, 0, tzinfo=datetime.timezone.utc),
+            source_created_at=datetime.datetime(2025, 1, 15, 10, 0, tzinfo=datetime.UTC),
+            created_at=datetime.datetime(2025, 2, 5, 10, 0, tzinfo=datetime.UTC),
             json={"qty_received": "15"},
         )
         # Instance received in Jan (created_at) but recorded on device in Dec (source_created_at) -> EXCLUDED
         self._create_instance(
             org_unit=self.ou_1,
-            source_created_at=datetime.datetime(2024, 12, 20, 10, 0, tzinfo=datetime.timezone.utc),
-            created_at=datetime.datetime(2025, 1, 5, 10, 0, tzinfo=datetime.timezone.utc),
+            source_created_at=datetime.datetime(2024, 12, 20, 10, 0, tzinfo=datetime.UTC),
+            created_at=datetime.datetime(2025, 1, 5, 10, 0, tzinfo=datetime.UTC),
             json={"qty_received": "99"},
         )
 
@@ -440,17 +440,17 @@ class ApplyStockRulesTaskTestCase(TestCase):
     def test_optional_start_and_end_dates(self):
         inst_old = self._create_instance(
             org_unit=self.ou_1,
-            source_created_at=datetime.datetime(2024, 6, 1, 10, 0, tzinfo=datetime.timezone.utc),
+            source_created_at=datetime.datetime(2024, 6, 1, 10, 0, tzinfo=datetime.UTC),
             json={"qty_received": "3"},
         )
         inst_mid = self._create_instance(
             org_unit=self.ou_1,
-            source_created_at=datetime.datetime(2025, 1, 15, 10, 0, tzinfo=datetime.timezone.utc),
+            source_created_at=datetime.datetime(2025, 1, 15, 10, 0, tzinfo=datetime.UTC),
             json={"qty_received": "5"},
         )
         inst_new = self._create_instance(
             org_unit=self.ou_1,
-            source_created_at=datetime.datetime(2025, 6, 1, 10, 0, tzinfo=datetime.timezone.utc),
+            source_created_at=datetime.datetime(2025, 6, 1, 10, 0, tzinfo=datetime.UTC),
             json={"qty_received": "7"},
         )
 
@@ -637,7 +637,7 @@ class ApplyStockRulesAPITestCase(TaskAPITestCase):
             org_unit=self.org_unit,
             project=self.project,
             created_by=self.user,
-            source_created_at=datetime.datetime(2025, 1, 10, 12, 0, tzinfo=datetime.timezone.utc),
+            source_created_at=datetime.datetime(2025, 1, 10, 12, 0, tzinfo=datetime.UTC),
             json={"stock_in": "25"},
         )
 
@@ -667,7 +667,7 @@ class ApplyStockRulesAPITestCase(TaskAPITestCase):
             org_unit=self.org_unit,
             project=self.project,
             created_by=self.user,
-            source_created_at=datetime.datetime(2024, 3, 1, 12, 0, tzinfo=datetime.timezone.utc),
+            source_created_at=datetime.datetime(2024, 3, 1, 12, 0, tzinfo=datetime.UTC),
             json={"stock_in": "10"},
         )
         inst_2 = m.Instance.objects.create(
@@ -675,7 +675,7 @@ class ApplyStockRulesAPITestCase(TaskAPITestCase):
             org_unit=self.org_unit,
             project=self.project,
             created_by=self.user,
-            source_created_at=datetime.datetime(2025, 8, 1, 12, 0, tzinfo=datetime.timezone.utc),
+            source_created_at=datetime.datetime(2025, 8, 1, 12, 0, tzinfo=datetime.UTC),
             json={"stock_in": "15"},
         )
 
@@ -702,7 +702,7 @@ class ApplyStockRulesAPITestCase(TaskAPITestCase):
             org_unit=self.org_unit,
             project=self.project,
             created_by=self.user,
-            source_created_at=datetime.datetime(2024, 3, 1, 12, 0, tzinfo=datetime.timezone.utc),
+            source_created_at=datetime.datetime(2024, 3, 1, 12, 0, tzinfo=datetime.UTC),
             json={"stock_in": "10"},
         )
         inst_new = m.Instance.objects.create(
@@ -710,7 +710,7 @@ class ApplyStockRulesAPITestCase(TaskAPITestCase):
             org_unit=self.org_unit,
             project=self.project,
             created_by=self.user,
-            source_created_at=datetime.datetime(2025, 8, 1, 12, 0, tzinfo=datetime.timezone.utc),
+            source_created_at=datetime.datetime(2025, 8, 1, 12, 0, tzinfo=datetime.UTC),
             json={"stock_in": "15"},
         )
 
@@ -827,7 +827,7 @@ class ApplyStockRulesConcurrencyTestCase(TestCase):
             org_unit=self.org_unit,
             project=self.project,
             created_by=self.user,
-            source_created_at=datetime.datetime(2025, 1, 10, 12, 0, tzinfo=datetime.timezone.utc),
+            source_created_at=datetime.datetime(2025, 1, 10, 12, 0, tzinfo=datetime.UTC),
             json={"qty_sku_1": "10", "qty_sku_2": "20"},
         )
 

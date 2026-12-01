@@ -4,8 +4,8 @@ import io
 import json
 import uuid
 
-from datetime import UTC, timedelta
 from copy import copy
+from datetime import UTC, timedelta
 
 import time_machine
 

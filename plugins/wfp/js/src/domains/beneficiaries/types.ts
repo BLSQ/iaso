@@ -18,6 +18,10 @@ export type Visit = {
     whz_color: string | null;
     oedema: number | null;
     entry_point: string | null;
+    // Bangladesh only: what is noticed about the beneficiary at the visit
+    status: 'sc' | 'phc' | 'no_weight_gain' | null;
+    // the next visit planned at this visit (YYYY-MM-DD)
+    next_visit_date: string | null;
     instance_id: number | null;
     steps: Step[];
 };
@@ -59,7 +63,14 @@ export type Filters = {
     search?: string;
     visit_date_after?: string;
     visit_date_before?: string;
+    category?: BeneficiaryCategory;
+    // Beneficiary Extraction page only: `referral` is one of the referrals of `programme`
+    home_visit?: string;
+    referral?: string;
 };
+
+// new admitted / existing followups: admitted / followed up in the visit period
+export type BeneficiaryCategory = 'new_admissions' | 'existing_followups';
 
 export type Params = Filters & {
     accountId?: string;
@@ -71,7 +82,12 @@ export type Params = Filters & {
 export type BeneficiaryOptions = {
     entity_types: DropdownOptions<number>[];
     programmes: DropdownOptions<string>[];
+    categories: DropdownOptions<BeneficiaryCategory>[];
     org_unit_groups: DropdownOptions<number>[];
+    // the home visits of a programme (null: of all the programmes)
+    home_visits: (DropdownOptions<string> & { programme: string | null })[];
+    // the referrals of each programme having some, as configured by the API
+    referrals: Record<string, DropdownOptions<string>[]>;
 };
 
 export type ExportKind = 'coda' | 'raw' | 'eligible';

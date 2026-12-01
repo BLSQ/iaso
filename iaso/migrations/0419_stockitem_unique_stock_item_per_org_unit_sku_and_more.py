@@ -94,7 +94,9 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.RunSQL("SET CONSTRAINTS ALL IMMEDIATE", reverse_sql="SET CONSTRAINTS ALL DEFERRED"),
-        migrations.RunPython(merge_duplicate_stock_ledger_items_and_stock_items, migrations.RunPython.noop),
+        migrations.RunPython(
+            merge_duplicate_stock_ledger_items_and_stock_items, migrations.RunPython.noop, elidable=True
+        ),
         migrations.RunSQL("SET CONSTRAINTS ALL DEFERRED", reverse_sql="SET CONSTRAINTS ALL IMMEDIATE"),
         migrations.AddConstraint(
             model_name="stockitem",

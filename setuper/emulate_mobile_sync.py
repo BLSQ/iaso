@@ -12,8 +12,8 @@ in iaso-mobile-app
   - GET /api/mobile/orgunits/?app_id=...&limit=25000&page=N&shapes=true|false, starting at page 1,
     following `has_next` (`roots` only on page 1). `shapes` is true when the app has the
     SHOW_DETAIL_MAP_ON_MOBILE or MOBILE_ORG_UNIT_REGISTRY feature flag (read from /api/apps/<app_id>/),
-    the server then caps the page at 1000 org units. Always by page number: no cursor on org units
-    (measured: 6 pages of 25k without shapes, the count/offset it would save are negligible)
+    the server then caps the page at 1000 org units: a big pyramid takes many pages (145 on iaso-prod),
+    the cursor (see below) saves their OFFSET and COUNT
 Then the entities:
   - GET /api/mobile/entities/?app_id=...&page=N[&limit_date=...], starting at page 1
   - pagination is driven ONLY by `has_next` in the response body -- the client never
@@ -43,7 +43,7 @@ support returns no `next_cursor`, so the script keeps paging (and counting) by p
 The summary gives, per stage, the median, p90 and max time (with the slowest page) of the pages 1, 2-10, 11-40, 41-80 and 81+: paging by
 page number is an OFFSET, a deep page costs more than the first ones (iaso-prod, 145 pages of 1000 org units with
 shapes: ~0.75s for page 1, ~3s past page 40). The server caches each org unit page for 5 minutes (per app, page,
-shapes and user roots): run it twice within 5 minutes and the second run measures the cache, not the queries.
+shapes, cursor and user roots): run it twice within 5 minutes and the second run measures the cache, not the queries.
 
 Usage:
     uv run setuper/emulate_mobile_sync.py --app-id myaccount
@@ -252,11 +252,14 @@ def main():
     if args.shapes is None or args.stock is None:
         feature_flags = get_feature_flags(args.server, headers, args.app_id)
 
+    count_kind = "cursor when the server supports it" if args.cursor else "page numbers, count on every page"
     if not args.skip_pyramid:
         shapes = args.shapes
         if shapes is None:
             shapes = bool(feature_flags & {"SHOW_DETAIL_MAP_ON_MOBILE", "MOBILE_ORG_UNIT_REGISTRY"})
-        print(f"\n=== Pyramid sync emulation: app_id={args.app_id} (limit={ORG_UNITS_LIMIT}, shapes={shapes}) ===")
+        print(
+            f"\n=== Pyramid sync emulation: app_id={args.app_id} (limit={ORG_UNITS_LIMIT}, shapes={shapes}, {count_kind}) ==="
+        )
         timings["org units"] = sync_paginated(
             args.server,
             headers,
@@ -265,12 +268,12 @@ def main():
             {"app_id": args.app_id, "limit": ORG_UNITS_LIMIT, "shapes": str(shapes).lower()},
             "org units",
             max_pages=args.max_pages,
+            use_cursor=args.cursor,
             results_key="orgUnits",
         )
 
     if not args.skip_entities:
         sync_kind = f"limit_date={args.since}" if args.since else "limit_date omitted -- first/full sync"
-        count_kind = "cursor when the server supports it" if args.cursor else "page numbers, count on every page"
         print(f"\n=== Entity sync emulation: app_id={args.app_id} ({sync_kind}, {count_kind}) ===")
 
         entity_params = {"app_id": args.app_id}

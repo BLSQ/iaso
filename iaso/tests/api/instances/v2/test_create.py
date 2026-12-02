@@ -2,6 +2,7 @@ import uuid
 
 from unittest import mock
 
+from django.core.files.base import ContentFile
 from django.test import override_settings
 from lxml import etree
 from rest_framework import status
@@ -11,7 +12,14 @@ from iaso import models as m
 from iaso.api.instances.v2.creation import recheck_under_lock
 from iaso.odk.instance_editor import InstanceEditorBusy
 from iaso.permissions.core_permissions import CORE_SUBMISSIONS_PERMISSION, CORE_SUBMISSIONS_UPDATE_PERMISSION
-from iaso.tests.api.instances.v2.fixtures import URL, VERSION, InstancesV2TestCase, requires_odk_cli
+from iaso.tests.api.instances.v2.fixtures import (
+    LOOKUP_SURVEY,
+    URL,
+    VERSION,
+    InstancesV2TestCase,
+    create_form_version,
+    requires_odk_cli,
+)
 
 
 class InstancesV2CreateTestCase(InstancesV2TestCase):
@@ -156,6 +164,30 @@ class InstancesV2CreateTestCase(InstancesV2TestCase):
         self.assertEqual(
             (data["results"][0]["errors"][0]["answer"], data["results"][0]["errors"][0]["expected"]), ("7", "6")
         )
+
+    @requires_odk_cli
+    def test_pulldata_reads_the_forms_csv_attachment(self):
+        """`pulldata('districts', ...)` reads the form's `districts.csv`, as Collect does."""
+        form = m.Form.objects.create(name="Lookup", period_type="MONTH")
+        form.projects.add(self.project)
+        form.org_unit_types.add(self.district)
+        create_form_version(form, LOOKUP_SURVEY)
+        attachment = m.FormAttachment(form=form, name="districts.csv", md5="0" * 32)
+        attachment.file.save("districts.csv", ContentFile(b"code,name\nBXL,Brussels-Capital\n"))
+        self.addCleanup(attachment.file.delete, save=False)
+
+        response = self.post(
+            {
+                "ref": "row-1",
+                "form_id": form.id,
+                "org_unit_id": self.antwerp.id,
+                "period": "202611",
+                "content": {"district_code": "BXL"},
+            }
+        )
+
+        self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        self.assertEqual(m.Instance.objects.get().json["district_name"], "Brussels-Capital")
 
     @requires_odk_cli
     def test_volatile_calculates_are_only_reported(self):

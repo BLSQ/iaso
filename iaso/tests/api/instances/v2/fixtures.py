@@ -79,6 +79,23 @@ HOUSEHOLD_SURVEY = {
     ],
 }
 
+#: a lookup in the form's CSV attachment `districts.csv`
+LOOKUP_SURVEY = {
+    "type": "survey",
+    "name": "data",
+    "id_string": "lookup",
+    "title": "Lookup",
+    "version": VERSION,
+    "children": [
+        {"type": "text", "name": "district_code", "label": "District code"},
+        {
+            "type": "calculate",
+            "name": "district_name",
+            "bind": {"calculate": "pulldata('districts', 'name', 'code', ${district_code})"},
+        },
+    ],
+}
+
 requires_odk_cli = skipUnless(
     os.path.exists(settings.ODK_CLI_PATH), f"odk_cli isn't installed at {settings.ODK_CLI_PATH} (ODK_CLI_PATH)"
 )

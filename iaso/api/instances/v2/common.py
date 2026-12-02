@@ -258,9 +258,10 @@ def org_unit_context(org_unit: OrgUnit, form_names: set) -> dict[str, str]:
 
 
 def form_csvs(form: Form) -> dict[str, str]:
-    """The paths of local copies of the form's CSV attachments, by name, for `pulldata()`."""
+    """The paths of local copies of the form's CSV attachments, for `pulldata()`: by the name it takes, the file's
+    without `.csv` (`pulldata('districts', ...)` reads `districts.csv`, as in Collect)."""
     return {
-        attachment.name: local_copy(attachment.file)
+        attachment.name[: -len(".csv")]: local_copy(attachment.file)
         for attachment in form.attachments.filter(name__iendswith=".csv").order_by("id")
     }
 

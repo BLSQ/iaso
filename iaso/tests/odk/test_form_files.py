@@ -70,7 +70,7 @@ class LocalCopyTestCase(TestCase):
         self.assertNotEqual(other, path)
 
     def test_the_forms_csv_attachments(self):
-        """`pulldata()`'s files, by name: local copies too. Only the CSVs."""
+        """`pulldata()`'s files, by the name it takes (without `.csv`): local copies too. Only the CSVs."""
         for name, content in (("districts.csv", b"code,name\nBXL,Brussels-Capital\n"), ("logo.png", b"\x89PNG")):
             attachment = m.FormAttachment(form=self.form, name=name, md5="0" * 32)
             attachment.file.save(name, ContentFile(content))
@@ -81,7 +81,7 @@ class LocalCopyTestCase(TestCase):
         with QueryProfiler() as again:
             self.assertEqual(form_csvs(self.form), paths)
 
-        self.assertEqual(list(paths), ["districts.csv"])
-        self.assertEqual(self.read(paths["districts.csv"]), b"code,name\nBXL,Brussels-Capital\n")
+        self.assertEqual(list(paths), ["districts"])
+        self.assertEqual(self.read(paths["districts"]), b"code,name\nBXL,Brussels-Capital\n")
         first.assertFilesOpened([self.form.attachments.get(name="districts.csv").file.name])
         again.assertFilesOpened([])

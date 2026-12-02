@@ -21,4 +21,6 @@ def _parse_date(date_str: str, key: str) -> date:
     try:
         return date.fromisoformat(date_str)
     except ValueError:
-        raise ValidationError(f"Parameter '{key}' must be a valid ISO date (yyyy-MM-dd), received '{date_str}'") from None
+        raise ValidationError(
+            f"Parameter '{key}' must be a valid ISO date (yyyy-MM-dd), received '{date_str}'"
+        ) from None

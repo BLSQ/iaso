@@ -1,10 +1,11 @@
+from typing import Self
+
 from django.contrib.auth.models import AnonymousUser, User
 from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q, QuerySet
 from django.utils.translation import gettext_lazy as _
-from typing_extensions import Self
 
 from iaso.models.entity import UserNotAuthError
 from iaso.utils.models.soft_deletable import (

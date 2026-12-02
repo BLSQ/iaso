@@ -229,6 +229,28 @@ class McpEndpointAuthTest(TestCase):
         self.assertEqual(response.status_code, 400, response.content)
         self.assertNotIn(b"evil.example/cb?code=", response.content)
 
+    def test_consent_buttons_come_before_the_tool_list(self):
+        self.client.force_login(self.user)
+        response = self.client.get(
+            "/oauth/authorize/",
+            {
+                "response_type": "code",
+                "client_id": self.app.client_id,
+                "redirect_uri": CURSOR_REDIRECT,
+                "scope": MCP_SCOPE,
+                "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+                "code_challenge_method": "S256",
+            },
+        )
+        self.assertEqual(response.status_code, 200, response.content[:300])
+        body = response.content.decode()
+        positions = {
+            marker: body.find(marker)
+            for marker in ('class="btn btn-secondary">Cancel<', 'name="allow"', "This application will be able to call")
+        }
+        self.assertNotIn(-1, positions.values(), f"missing on the consent page: {positions}")
+        self.assertEqual(list(positions.values()), sorted(positions.values()), f"wrong order: {positions}")
+
     def test_authorize_requires_login(self):
         response = self.client.get(
             "/oauth/authorize/",

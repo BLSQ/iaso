@@ -15,10 +15,24 @@
 {% endblock %}
 
 {% block body %}
+  {% if navigate_away %}
+    <meta http-equiv="refresh" content="0;url={{ redirect_uri }}" />
+  {% endif %}
   <div>
     <h2>Authorization successful</h2>
-    <p class="subtitle">{% if tools %}Enabling tools for your session…{% else %}You can close this tab.{% endif %}</p>
+    <p class="subtitle">
+      {% if navigate_away %}
+        Returning to Claude…
+      {% elif tools %}
+        Enabling tools for your session…
+      {% else %}
+        You can close this tab.
+      {% endif %}
+    </p>
     <p class="nav-links">
+      {% if navigate_away %}
+        <a href="{{ redirect_uri }}">Continue</a>
+      {% endif %}
       <a href="/mcp/">MCP tools</a>
       <a href="/">Back to IASO</a>
     </p>
@@ -45,7 +59,7 @@
 {% block scripts %}
 <script>
   var redirectUri = "{{ redirect_uri|escapejs }}";
-  fetch(redirectUri, { mode: "no-cors" }).then(function () {
+  function enableTools() {
     var items = document.querySelectorAll(".scopes li");
     items.forEach(function (item, i) {
       setTimeout(function () { item.classList.add("enabled"); }, (i + 1) * 150);
@@ -56,8 +70,16 @@
         if (subtitle) subtitle.textContent = "All tools enabled. You can close this tab, or continue below.";
       }, (items.length + 1) * 150);
     }
-  }).catch(function () {
+  }
+  {% if navigate_away %}
+  window.location.replace(redirectUri);
+  {% elif claude_web %}
+  fetch(redirectUri, { mode: "no-cors" }).then(enableTools).catch(function () {
     window.location.href = redirectUri;
   });
+  {% else %}
+  window.location.href = redirectUri;
+  enableTools();
+  {% endif %}
 </script>
 {% endblock %}

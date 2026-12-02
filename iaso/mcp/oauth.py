@@ -201,6 +201,14 @@ class OAuthAuthorizeView(AuthorizationView):
         next_url = self.request.get_full_path()
         return f"{self.login_url}?next={next_url}"
 
+    def get(self, request, *args, **kwargs):
+        # Claude on the web opens this page from claude.ai. Desktop opens the
+        # system browser with no referrer. Remember that across the login hop.
+        host = urlparse(request.META.get("HTTP_REFERER") or "").hostname
+        if host in {"claude.ai", "www.claude.ai"}:
+            request.session["mcp_oauth_claude_web"] = True
+        return super().get(request, *args, **kwargs)
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         scopes = (self.request.GET.get("scope") or self.request.POST.get("scope") or "").split()
@@ -209,9 +217,18 @@ class OAuthAuthorizeView(AuthorizationView):
         return context
 
     def redirect(self, redirect_to, application):
+        claude_web = bool(self.request.session.pop("mcp_oauth_claude_web", False))
+        scheme = urlparse(redirect_to).scheme
+        # Web keeps the success page and pings the callback. Desktop must load it.
+        navigate_away = scheme in {"http", "https"} and not claude_web
         html = render_to_string(
             "oauth2_provider/authorized.html",
-            {"redirect_uri": redirect_to, "tools": mcp_tools()},
+            {
+                "redirect_uri": redirect_to,
+                "tools": mcp_tools(),
+                "claude_web": claude_web,
+                "navigate_away": navigate_away,
+            },
             request=self.request,
         )
         return HttpResponse(html)

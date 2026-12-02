@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 
 from datetime import timedelta
@@ -16,6 +18,12 @@ from iaso.test import TestCase
 
 
 CURSOR_REDIRECT = "cursor://anysphere.cursor-mcp/oauth/callback"
+CLAUDE_REDIRECT = "https://claude.ai/api/mcp/auth_callback"
+
+
+def _code_challenge(verifier: str) -> str:
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
+    return base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
 
 
 class RedirectUriAllowlistTest(TestCase):
@@ -130,6 +138,79 @@ class McpEndpointAuthTest(TestCase):
             expires=timezone.now() + timedelta(hours=1),
             scope=MCP_SCOPE,
         )
+
+    def _authorize(self, redirect_uri: str):
+        self.client.force_login(self.user)
+        verifier = "a" * 64
+        return self.client.post(
+            "/oauth/authorize/",
+            {
+                "allow": "Authorize",
+                "response_type": "code",
+                "client_id": self.app.client_id,
+                "redirect_uri": redirect_uri,
+                "scope": MCP_SCOPE,
+                "state": "mcp-state",
+                "code_challenge": _code_challenge(verifier),
+                "code_challenge_method": "S256",
+            },
+        )
+
+    def test_desktop_https_callback_navigates(self):
+        self.app.redirect_uris = CLAUDE_REDIRECT
+        self.app.save(update_fields=["redirect_uris"])
+        response = self._authorize(CLAUDE_REDIRECT)
+        self.assertEqual(response.status_code, 200, response.content)
+        body = response.content.decode()
+        self.assertIn("window.location.replace", body)
+        self.assertIn('http-equiv="refresh"', body)
+        self.assertNotIn("no-cors", body)
+        self.assertIn(CLAUDE_REDIRECT, body)
+        self.assertIn("code=", body)
+
+    def test_claude_web_keeps_the_success_page(self):
+        self.app.redirect_uris = CLAUDE_REDIRECT
+        self.app.save(update_fields=["redirect_uris"])
+        self.client.force_login(self.user)
+        verifier = "b" * 64
+        params = {
+            "response_type": "code",
+            "client_id": self.app.client_id,
+            "redirect_uri": CLAUDE_REDIRECT,
+            "scope": MCP_SCOPE,
+            "code_challenge": _code_challenge(verifier),
+            "code_challenge_method": "S256",
+        }
+        opened = self.client.get("/oauth/authorize/", params, HTTP_REFERER="https://claude.ai/new")
+        self.assertEqual(opened.status_code, 200, opened.content)
+        form_html = opened.content.decode()
+        self.assertLess(form_html.find('name="allow"'), form_html.find("This application will be able to call"))
+        self.assertTrue(self.client.session.get("mcp_oauth_claude_web"))
+        response = self.client.post(
+            "/oauth/authorize/",
+            {
+                "allow": "Authorize",
+                "state": "mcp-state",
+                **params,
+            },
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        body = response.content.decode()
+        self.assertIn("Enabling tools for your session", body)
+        self.assertIn('mode: "no-cors"', body)
+        self.assertNotIn("window.location.replace", body)
+        self.assertNotIn('http-equiv="refresh"', body)
+        self.assertNotIn(">Continue<", body)
+        self.assertFalse(self.client.session.get("mcp_oauth_claude_web"))
+
+    def test_custom_scheme_callback_is_a_navigation(self):
+        response = self._authorize(CURSOR_REDIRECT)
+        self.assertEqual(response.status_code, 200, response.content)
+        body = response.content.decode()
+        self.assertIn("window.location.href", body)
+        self.assertIn("anysphere.cursor\\u002Dmcp/oauth/callback", body)
+        self.assertNotIn("no-cors", body)
+        self.assertNotIn("window.location.replace", body)
 
     def test_authorize_requires_login(self):
         response = self.client.get(

@@ -212,7 +212,7 @@ class OrgUnitQuerySet(QuerySet):
         """All the descendent, org unit or not"""
         return self.filter(path__descendants=org_unit.path, path__depth__gt=len(org_unit.path))
 
-    def ancestors(self, org_unit: "OrgUnit") -> "OrgUnitQuerySet":
+    def ancestors(self, org_unit: OrgUnit) -> OrgUnitQuerySet:
         """The OrgUnit + all its ancestors"""
         return self.filter(path__ancestors=org_unit.path)
 
@@ -386,7 +386,7 @@ class OrgUnit(MissionArtefact):
         """The direct children of this org unit"""
         return OrgUnit.objects.children(self)
 
-    def root(self) | None:
+    def root(self) -> OrgUnitQuerySet | None:
         if self.path is not None and len(self.path) > 1:
             # if root was createed after the pyramid and then placed on top, the previous ordering would fail
             # so we order by depth to get the real root

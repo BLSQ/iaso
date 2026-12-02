@@ -15,10 +15,8 @@ import {
     useRedirectTo,
     useSafeIntl,
 } from 'bluesquare-components';
-import {
-    useApiValidationWorkflowsDuplicateCreate,
-    ValidationWorkflowList,
-} from 'Iaso/api/validationWorkflows';
+import { useApiValidationWorkflowsDuplicateCreate } from 'Iaso/api/validationWorkflows/endpoints/validation-workflows/validation-workflows';
+import { ValidationWorkflowList } from 'Iaso/api/validationWorkflows/models/validationWorkflowList.zod';
 import DeleteDialog from 'Iaso/components/dialogs/DeleteDialogComponent';
 import { baseUrls } from 'Iaso/constants/urls';
 import MESSAGES from '../messages';

@@ -324,15 +324,20 @@ class ValidationWorkflow(CreatedAndUpdatedModel, SoftDeletableModel):
             for field in self._meta.concrete_fields
             if field.name not in self.DUPLICATE_EXCLUDED_FIELDS
         }
-        for attempt in range(self.DUPLICATE_MAX_ATTEMPTS):
+
+        def create():
+            with transaction.atomic():  # savepoint, so the outer transaction survives a failed insert
+                return ValidationWorkflow.objects.create(
+                    **copied_fields, name=self.get_duplicate_name(), created_by=user
+                )
+
+        for _ in range(self.DUPLICATE_MAX_ATTEMPTS - 1):
             try:
-                with transaction.atomic():  # savepoint, so the outer transaction survives a failed insert
-                    return ValidationWorkflow.objects.create(
-                        **copied_fields, name=self.get_duplicate_name(), created_by=user
-                    )
+                return create()
             except IntegrityError:
-                if attempt == self.DUPLICATE_MAX_ATTEMPTS - 1:
-                    raise
+                continue
+        # Last attempt: a remaining conflict is raised to the caller
+        return create()
 
     @transaction.atomic
     def duplicate(self, user):

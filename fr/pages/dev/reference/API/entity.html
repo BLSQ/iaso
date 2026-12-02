@@ -1813,7 +1813,7 @@ submission</p>
 
         <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">instances</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
             <span class="n">instances</span><span class="p">[</span><span class="s2">"uuid"</span><span class="p">]</span> <span class="o">=</span> <span class="n">i</span><span class="o">.</span><span class="n">uuid</span>
-            <span class="n">instances</span><span class="p">[</span><span class="s2">"file_name"</span><span class="p">]:</span> <span class="n">i</span><span class="o">.</span><span class="n">file_name</span>
+            <span class="n">instances</span><span class="p">[</span><span class="s2">"file_name"</span><span class="p">]</span> <span class="o">=</span> <span class="n">i</span><span class="o">.</span><span class="n">file_name</span>
             <span class="n">instances</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">i</span><span class="o">.</span><span class="n">name</span><span class="p">)]</span> <span class="o">=</span> <span class="n">i</span><span class="o">.</span><span class="n">name</span>
 
         <span class="k">return</span> <span class="p">{</span>
@@ -2473,8 +2473,8 @@ on its own before the entity was deleted stays deleted.</p>
         <span class="k">if</span> <span class="n">limit_date</span><span class="p">:</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="n">queryset</span> <span class="o">=</span> <span class="n">queryset</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">Exists</span><span class="p">(</span><span class="n">instances</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">updated_at__gte</span><span class="o">=</span><span class="n">limit_date</span><span class="p">)))</span>
-            <span class="k">except</span> <span class="n">ValidationError</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">InvalidLimitDateError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Invalid limit date </span><span class="si">{</span><span class="n">limit_date</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">except</span> <span class="n">ValidationError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">InvalidLimitDateError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Invalid limit date </span><span class="si">{</span><span class="n">limit_date</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
 
         <span class="k">return</span> <span class="n">queryset</span>
 
@@ -2560,8 +2560,8 @@ on its own before the entity was deleted stays deleted.</p>
                 <span class="n">q</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">jsonlogic_to_q</span><span class="p">(</span><span class="n">jsonlogic</span><span class="o">=</span><span class="n">json_logic</span><span class="p">,</span> <span class="n">field_prefix</span><span class="o">=</span><span class="s2">"attributes__json__"</span><span class="p">)</span>  <span class="c1"># type: ignore</span>
                 <span class="n">queryset</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">annotate_suffixed_json_fields</span><span class="p">(</span><span class="n">queryset</span><span class="p">,</span> <span class="n">json_logic</span><span class="p">,</span> <span class="s2">"attributes__json"</span><span class="p">)</span>
                 <span class="n">queryset</span> <span class="o">=</span> <span class="n">queryset</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">q</span><span class="p">)</span>
-            <span class="k">except</span> <span class="n">ValidationError</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">InvalidJsonContentError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Invalid Json Content </span><span class="si">{</span><span class="n">json_content</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">except</span> <span class="n">ValidationError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">InvalidJsonContentError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Invalid Json Content </span><span class="si">{</span><span class="n">json_content</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
 
         <span class="n">p</span> <span class="o">=</span> <span class="n">Prefetch</span><span class="p">(</span>
             <span class="s2">"instances"</span><span class="p">,</span>
@@ -2611,7 +2611,7 @@ on its own before the entity was deleted stays deleted.</p>
             <span class="p">)</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">entity_type_id__in</span><span class="o">=</span><span class="n">entity_type_ids</span><span class="p">)</span>
         <span class="k">except</span> <span class="n">Project</span><span class="o">.</span><span class="n">DoesNotExist</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">ProjectNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Project Not Found for app_id </span><span class="si">{</span><span class="n">app_id</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">ProjectNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Project Not Found for app_id </span><span class="si">{</span><span class="n">app_id</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">filter_for_user_and_app_id</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>

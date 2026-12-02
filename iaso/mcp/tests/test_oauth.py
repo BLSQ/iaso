@@ -6,6 +6,7 @@ from datetime import timedelta
 
 from django.test import override_settings
 from django.utils import timezone
+from django.utils.html import escape
 from oauth2_provider.models import AccessToken, Application
 
 from iaso.mcp.client import IasoClient, IasoHTTPError
@@ -17,6 +18,7 @@ from iaso.test import TestCase
 
 CURSOR_REDIRECT = "cursor://anysphere.cursor-mcp/oauth/callback"
 CLAUDE_REDIRECT = "https://claude.ai/api/mcp/auth_callback"
+LOOPBACK_REDIRECT = "http://127.0.0.1:8787/oauth/callback"
 # Each one passes a host check on urlparse(uri).hostname, yet would hand the code to another host.
 AMBIGUOUS_REDIRECTS = [
     "https://evil.example\\@claude.ai/api/mcp/auth_callback",  # browsers read \ as /
@@ -191,10 +193,33 @@ class McpEndpointAuthTest(TestCase):
             },
         )
 
-    def test_authorize_hands_the_code_to_the_registered_redirect(self):
+    def assertNavigatesToCallback(self, response, redirect_uri: str):
+        """The success page loads the callback in the browser, which is how desktop apps get the code."""
+        self.assertEqual(response.status_code, 200, response.content[:300])
+        callback = response.context["redirect_uri"]
+        self.assertTrue(callback.startswith(f"{redirect_uri}?code="), callback)
+        body = response.content.decode()
+        self.assertTrue("window.location.replace(redirectUri);" in body, "the page does not navigate to the callback")
+        self.assertFalse("fetch(" in body, "the callback must be a navigation, not a background fetch")
+        continue_link = f'<a href="{escape(callback)}">Continue</a>'
+        self.assertTrue(continue_link in body, f"no Continue link to {callback}")
+
+    def test_authorize_navigates_to_a_custom_scheme_callback(self):
         response = self._authorize(CURSOR_REDIRECT)
-        self.assertEqual(response.status_code, 200, response.content)
-        self.assertTrue(response.context["redirect_uri"].startswith(f"{CURSOR_REDIRECT}?code="))
+        self.assertNavigatesToCallback(response, CURSOR_REDIRECT)
+
+    def test_authorize_navigates_to_an_https_callback(self):
+        # Claude web and the Claude desktop app share this callback.
+        self.app.redirect_uris = CLAUDE_REDIRECT
+        self.app.save(update_fields=["redirect_uris"])
+        response = self._authorize(CLAUDE_REDIRECT)
+        self.assertNavigatesToCallback(response, CLAUDE_REDIRECT)
+
+    def test_authorize_navigates_to_a_loopback_callback(self):
+        self.app.redirect_uris = LOOPBACK_REDIRECT
+        self.app.save(update_fields=["redirect_uris"])
+        response = self._authorize(LOOPBACK_REDIRECT)
+        self.assertNavigatesToCallback(response, LOOPBACK_REDIRECT)
 
     def test_authorize_refuses_a_redirect_smuggled_in_before_validation(self):
         # A client registered before the DCR check: the space makes it two URIs.

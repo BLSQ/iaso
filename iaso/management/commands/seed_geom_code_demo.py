@@ -32,7 +32,6 @@ import json
 from django.conf import settings
 from django.contrib.gis.geos import GEOSGeometry, MultiPolygon, Polygon
 
-from iaso.management.commands.command_logger import CommandLogger
 from iaso.models import DataSource, DataSourceVersionsSynchronization, OrgUnit, SourceVersion
 
 
@@ -285,7 +284,7 @@ def run_demo_sync_and_report(datasource, source_version, demo_version, swapped_p
     )
 
     field_names = ["name", "geometry", "code", "opening_date", "closed_date"]
-    sync.create_json_diff(field_names=field_names, logger_to_use=CommandLogger(stdout))
+    sync.create_json_diff(field_names=field_names)
     print(f"  Diff computed: {sync.count_update} updates, {sync.count_create} creations")
 
     sync.synchronize_source_versions()

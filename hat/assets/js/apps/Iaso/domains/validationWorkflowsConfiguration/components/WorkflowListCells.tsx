@@ -1,7 +1,7 @@
 import React, { FC } from 'react';
-import { Typography } from '@mui/material';
+import Typography from '@mui/material/Typography';
 import { LinkWithLocation, useSafeIntl } from 'bluesquare-components';
-import { ValidationWorkflowList } from 'Iaso/api/validationWorkflows';
+import { ValidationWorkflowList } from 'Iaso/api/validationWorkflows/models/validationWorkflowList.zod';
 import { convertToDate } from 'Iaso/components/Cells/DateTimeCell';
 import { baseUrls } from 'Iaso/constants/urls';
 import { numericValues } from 'Iaso/domains/instances/utils/intl';

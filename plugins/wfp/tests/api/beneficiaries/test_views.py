@@ -4,9 +4,10 @@ from rest_framework import status
 
 from iaso import models as m
 from iaso.test import APITestCase
-from plugins.wfp.models import Beneficiary, Journey, Step, Visit
-from plugins.wfp.permissions import WFP_BENEFICIARY_EXPORT_PERMISSION
+from plugins.wfp.models import Beneficiary, BeneficiaryStatus, Journey, Step, Visit
+from plugins.wfp.permissions import WFP_BENEFICIARY_EXPORT_PERMISSION, WFP_BENEFICIARY_EXTRACTION_PERMISSION
 from plugins.wfp.tests.api.beneficiaries.common import (
+    ALL_PERMISSIONS,
     BENEFICIARIES_URL,
     CODA_EXPORT_URL,
     RAW_EXPORT_URL,
@@ -28,8 +29,52 @@ class BeneficiaryViewSetTestCase(BeneficiariesTestData, APITestCase):
     def test_requires_the_export_permission(self):
         user = self.create_user_with_profile(username="no_permission", account=self.account)
         self.client.force_authenticate(user)
-        for path in ["", "options/", "export/coda/", "export/raw/"]:
+        for path in ["", "options/", "export/coda/", "export/raw/", "export/eligible/"]:
             self.assertEqual(self.client.get(f"{BENEFICIARIES_URL}{path}").status_code, status.HTTP_403_FORBIDDEN)
+
+    def _status_codes(self, permission):
+        user = self.create_user_with_profile(
+            username=permission.codename, account=self.account, permissions=[permission]
+        )
+        self.client.force_authenticate(user)
+        paths = [
+            "",
+            "options/",
+            "export/eligible/",
+            "export/coda/",
+            "export/raw/",
+            f"{self.entity.id}/data/",
+            f"submissions/{self.rubkona_instance.id}/fields/",
+        ]
+        return {path: self.client.get(f"{BENEFICIARIES_URL}{path}").status_code for path in paths}
+
+    def test_the_export_page_only_has_the_eligible_export(self):
+        self.assertEqual(
+            self._status_codes(WFP_BENEFICIARY_EXPORT_PERMISSION),
+            {
+                "": status.HTTP_200_OK,
+                "options/": status.HTTP_200_OK,
+                "export/eligible/": status.HTTP_200_OK,
+                "export/coda/": status.HTTP_403_FORBIDDEN,
+                "export/raw/": status.HTTP_403_FORBIDDEN,
+                f"{self.entity.id}/data/": status.HTTP_403_FORBIDDEN,
+                f"submissions/{self.rubkona_instance.id}/fields/": status.HTTP_403_FORBIDDEN,
+            },
+        )
+
+    def test_the_extraction_page_has_the_raw_and_coda_exports_and_the_beneficiary_data(self):
+        self.assertEqual(
+            self._status_codes(WFP_BENEFICIARY_EXTRACTION_PERMISSION),
+            {
+                "": status.HTTP_200_OK,
+                "options/": status.HTTP_200_OK,
+                "export/eligible/": status.HTTP_403_FORBIDDEN,
+                "export/coda/": status.HTTP_200_OK,
+                "export/raw/": status.HTTP_200_OK,
+                f"{self.entity.id}/data/": status.HTTP_200_OK,
+                f"submissions/{self.rubkona_instance.id}/fields/": status.HTTP_200_OK,
+            },
+        )
 
     def test_list_has_the_journeys_and_visits_of_the_account(self):
         data = self._beneficiaries(self.user)
@@ -65,11 +110,55 @@ class BeneficiaryViewSetTestCase(BeneficiariesTestData, APITestCase):
         self.assertEqual(data["entity_types"], [{"value": self.entity.entity_type_id, "label": "Child"}])
         self.assertIn({"value": "TSFP", "label": "TSFP"}, data["programmes"])
         self.assertEqual(
+            data["categories"],
+            [
+                {"value": "new_admissions", "label": "New admitted"},
+                {"value": "existing_followups", "label": "Existing followups"},
+            ],
+        )
+        self.assertEqual(
             data["org_unit_groups"],
             [
                 {"value": self.group.id, "label": "Friendship (South Sudan - 1)"},
                 {"value": self.rubkona_group.id, "label": "Rubkona (South Sudan - 1)"},
             ],
+        )
+        # none created for the account
+        self.assertEqual(data["home_visits"], [])
+        self.assertEqual(data["referrals"], {})
+
+    def test_options_of_the_beneficiary_statuses_of_the_account(self):
+        def create(account, type_, programme, key, label, programme_type=""):
+            BeneficiaryStatus.objects.create(
+                account=account, type=type_, programme=programme, programme_type=programme_type, key=key, label=label
+            )
+
+        create(self.account, "home_visit", "", "missed_visit", "Absent")
+        create(self.account, "home_visit", "TSFP", "defaulter", "Defaulter TSFP")
+        create(self.account, "referral", "NSEP", "transfer_to_tsfp", "To TSFP")
+        # the same label: one option
+        create(self.account, "referral", "NSEP", "transferred_out", "Transferred")
+        create(self.account, "referral", "NSEP", "transfer_to_bsfp", "Transferred")
+        create(self.account, "referral", "NSEP", "transfer_to_otp", "To OTP")
+        create(self.other_account, "referral", "TSFP", "transfer_to_otp", "Other")
+        self.client.force_authenticate(self.user)
+        data = self.assertJSONResponse(self.client.get(f"{BENEFICIARIES_URL}options/"), status.HTTP_200_OK)
+        self.assertEqual(
+            data["home_visits"],
+            [
+                {"value": "missed_visit", "label": "Absent", "programme": None},
+                {"value": "defaulter", "label": "Defaulter TSFP", "programme": "TSFP"},
+            ],
+        )
+        self.assertEqual(
+            data["referrals"],
+            {
+                "NSEP": [
+                    {"value": "transfer_to_tsfp", "label": "To TSFP"},
+                    {"value": "transfer_to_bsfp,transferred_out", "label": "Transferred"},
+                    {"value": "transfer_to_otp", "label": "To OTP"},
+                ]
+            },
         )
 
     def test_options_of_another_account(self):
@@ -179,9 +268,7 @@ class BeneficiaryNestedDataTestCase(APITestCase):
         cls.other_entity_type = m.EntityType.objects.create(
             name="Other child", reference_form=cls.form, account=cls.other_account
         )
-        cls.user = cls.create_user_with_profile(
-            username="user", account=cls.account, permissions=[WFP_BENEFICIARY_EXPORT_PERMISSION]
-        )
+        cls.user = cls.create_user_with_profile(username="user", account=cls.account, permissions=ALL_PERMISSIONS)
 
         cls.reference = m.Instance.objects.create(form=cls.form, json={"first_name": "Amina", "household": {"size": 5}})
         cls.entity = m.Entity.objects.create(entity_type=cls.entity_type, account=cls.account, attributes=cls.reference)
@@ -227,6 +314,13 @@ class BeneficiaryNestedDataTestCase(APITestCase):
         self.assertEqual(visit["id"], self.visit.id)
         self.assertEqual(visit["instance_id"], self.visit_instance.id)
         self.assertEqual([(s["assistance_type"], s["quantity_given"]) for s in visit["steps"]], [("lns", 14.0)])
+
+    def test_visits_show_their_status_and_next_visit_date(self):
+        [visit] = self._beneficiaries()["results"][0]["journeys"][0]["visits"]
+        self.assertEqual((visit["status"], visit["next_visit_date"]), (None, None))
+        Visit.objects.filter(id=self.visit.id).update(status="no_weight_gain", next_visit_date=date(2026, 5, 15))
+        [visit] = self._beneficiaries()["results"][0]["journeys"][0]["visits"]
+        self.assertEqual((visit["status"], visit["next_visit_date"]), ("no_weight_gain", "2026-05-15"))
 
     def test_beneficiary_data_shows_reference_and_submissions(self):
         self.client.force_authenticate(self.user)

@@ -16,6 +16,17 @@ from iaso.test import TestCase
 
 
 CURSOR_REDIRECT = "cursor://anysphere.cursor-mcp/oauth/callback"
+CLAUDE_REDIRECT = "https://claude.ai/api/mcp/auth_callback"
+# Each one passes a host check on urlparse(uri).hostname, yet would hand the code to another host.
+AMBIGUOUS_REDIRECTS = [
+    "https://evil.example\\@claude.ai/api/mcp/auth_callback",  # browsers read \ as /
+    "https://evil.example@claude.ai/api/mcp/auth_callback",
+    "https://user:pass@claude.ai/api/mcp/auth_callback",
+    f"{CLAUDE_REDIRECT} https://evil.example/cb",  # stored space-separated, so this registers 2 URIs
+    f"{CLAUDE_REDIRECT}\nhttps://evil.example/cb",
+    f"{CLAUDE_REDIRECT}#fragment",
+    "https://claude.ai\\api/mcp/auth_callback",  # any \ is refused, even without the userinfo trick
+]
 
 
 class RedirectUriAllowlistTest(TestCase):
@@ -32,6 +43,14 @@ class RedirectUriAllowlistTest(TestCase):
     def test_rejects_http_on_public_host(self):
         error = redirect_uri_error("http://claude.ai/callback")
         self.assertIn("loopback", error or "")
+
+    def test_rejects_uris_a_browser_would_open_elsewhere(self):
+        for uri in AMBIGUOUS_REDIRECTS:
+            with self.subTest(uri=uri):
+                self.assertEqual(redirect_uri_error(uri), "Redirect URI is malformed")
+
+    def test_rejects_non_string(self):
+        self.assertEqual(redirect_uri_error(["https://claude.ai/cb"]), "Redirect URI is malformed")
 
 
 class WellKnownMetadataTest(TestCase):
@@ -78,6 +97,31 @@ class DynamicClientRegistrationTest(TestCase):
         )
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["error"], "invalid_redirect_uri")
+
+    def test_rejects_ambiguous_redirect_uris(self):
+        for uri in AMBIGUOUS_REDIRECTS:
+            with self.subTest(uri=uri):
+                response = self.client.post(
+                    "/oauth/register/",
+                    data=json.dumps({"client_name": "Claude", "redirect_uris": [CLAUDE_REDIRECT, uri]}),
+                    content_type="application/json",
+                )
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(
+                    response.json(),
+                    {"error": "invalid_redirect_uri", "error_description": "Redirect URI is malformed"},
+                )
+        self.assertFalse(Application.objects.exists(), "no client is registered from a rejected request")
+
+    def test_rejects_redirect_uris_that_are_not_a_list(self):
+        response = self.client.post(
+            "/oauth/register/",
+            data=json.dumps({"redirect_uris": CLAUDE_REDIRECT}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(response.json()["error"], "invalid_client_metadata")
+        self.assertFalse(Application.objects.exists())
 
     @override_settings(
         CACHES={
@@ -130,6 +174,35 @@ class McpEndpointAuthTest(TestCase):
             expires=timezone.now() + timedelta(hours=1),
             scope=MCP_SCOPE,
         )
+
+    def _authorize(self, redirect_uri: str):
+        self.client.force_login(self.user)
+        return self.client.post(
+            "/oauth/authorize/",
+            {
+                "allow": "Authorize",
+                "response_type": "code",
+                "client_id": self.app.client_id,
+                "redirect_uri": redirect_uri,
+                "scope": MCP_SCOPE,
+                "state": "mcp-state",
+                "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+                "code_challenge_method": "S256",
+            },
+        )
+
+    def test_authorize_hands_the_code_to_the_registered_redirect(self):
+        response = self._authorize(CURSOR_REDIRECT)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertTrue(response.context["redirect_uri"].startswith(f"{CURSOR_REDIRECT}?code="))
+
+    def test_authorize_refuses_a_redirect_smuggled_in_before_validation(self):
+        # A client registered before the DCR check: the space makes it two URIs.
+        self.app.redirect_uris = f"{CLAUDE_REDIRECT} https://evil.example/cb"
+        self.app.save(update_fields=["redirect_uris"])
+        response = self._authorize("https://evil.example/cb")
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertNotIn(b"evil.example/cb?code=", response.content)
 
     def test_authorize_requires_login(self):
         response = self.client.get(

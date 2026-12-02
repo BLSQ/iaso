@@ -127,6 +127,9 @@ class StockKeepingUnitChildren(models.Model):
     class Meta:
         ordering = ["id"]
 
+    def __str__(self) -> str:
+        return f"{self.parent} - {self.child}"
+
 
 class StockItemQuerySet(QuerySet):
     def filter_for_user(self, user: typing.Optional[typing.Union[User, AnonymousUser]]):
@@ -142,11 +145,6 @@ class StockItem(models.Model):
     The number of items in a stock for a particular SKU and OrgUnit.
     """
 
-    class Meta:
-        constraints = [
-            models.UniqueConstraint(fields=["org_unit", "sku"], name="unique_stock_item_per_org_unit_sku"),
-        ]
-
     org_unit = models.ForeignKey(
         "OrgUnit", related_name="stock_items", null=False, blank=False, on_delete=models.CASCADE
     )
@@ -158,6 +156,14 @@ class StockItem(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     objects = models.Manager.from_queryset(StockItemQuerySet)()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["org_unit", "sku"], name="unique_stock_item_per_org_unit_sku"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.sku} - {self.org_unit}"
 
 
 class StockLedgerItemQuerySet(QuerySet):
@@ -184,13 +190,6 @@ class StockLedgerItem(models.Model):
     An action that changed the stock item value based on a StockItemRule.
     """
 
-    class Meta:
-        constraints = [
-            models.UniqueConstraint(
-                fields=["sku", "submission", "question"], name="unique_stock_ledger_item_per_sku_submission_question"
-            ),
-        ]
-
     id = models.UUIDField(primary_key=True, auto_created=True, default=uuid.uuid4, editable=False)
     sku = models.ForeignKey(
         "StockKeepingUnit", related_name="ledger_items", null=False, blank=False, on_delete=models.CASCADE
@@ -212,6 +211,16 @@ class StockLedgerItem(models.Model):
     received_at = models.DateTimeField(auto_now_add=True)
 
     objects = models.Manager.from_queryset(StockLedgerItemQuerySet)()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["sku", "submission", "question"], name="unique_stock_ledger_item_per_sku_submission_question"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.sku} - {self.org_unit} ({self.created_at:%Y-%m-%d %H:%M:%S})"
 
     def save(self, *args, **kwargs):
         if StockLedgerItem.objects.filter(id=self.id).exists():
@@ -263,6 +272,9 @@ class StockItemRule(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     objects = models.Manager.from_queryset(StockItemRuleQuerySet)()
+
+    def __str__(self) -> str:
+        return f"{self.sku} - {self.form} - {self.question}"
 
 
 class StockRulesVersionQuerySet(QuerySet):

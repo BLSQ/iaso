@@ -1394,9 +1394,9 @@ Do you wish to continue with CodeCommit? (y/N) (default is n): n
 <p>To avoid long/failing deployment, we commit the production assets in the repository</p>
 <pre><code>git checkout development
 git pull
-rm hat/assets/webpack/*
-npm run webpack-prod
-git add hat/assets/webpack/
+rm hat/assets/frontend/*
+npm run build:prod
+git add hat/assets/frontend/
 git commit -m 'Committing assets'
 git push
 </code></pre>

@@ -1676,31 +1676,31 @@ for status monitoring), you can set the environment variable <code>MAINTENANCE_M
 </thead>
 <tbody>
 <tr>
-<td>WEBPACK_HOST</td>
+<td>VITE_HOST</td>
 <td>true</td>
 <td><code>localhost</code></td>
-<td>Host for the development server</td>
+<td>Host for the Vite development server</td>
 </tr>
 <tr>
-<td>WEBPACK_PORT</td>
+<td>VITE_PORT</td>
 <td>true</td>
 <td><code>3000</code></td>
-<td>Port for the development server</td>
+<td>Port for the Vite development server</td>
 </tr>
 <tr>
-<td>WEBPACK_PROTOCOL</td>
+<td>VITE_PROTOCOL</td>
 <td>true</td>
 <td><code>http</code></td>
-<td>Protocol for the development server</td>
+<td>Protocol for the Vite development server</td>
 </tr>
 <tr>
-<td>WEBPACK_PATH</td>
+<td>VITE_OUT_DIR</td>
 <td>true</td>
-<td><code>./assets/webpack/</code></td>
-<td>Path for webpack output files</td>
+<td><code>hat/assets/frontend</code></td>
+<td>Directory for built frontend assets and bundle stats</td>
 </tr>
 <tr>
-<td>WEBPACK_POLL</td>
+<td>VITE_POLL</td>
 <td>true</td>
 <td><code>false</code></td>
 <td>Poll for file changes (needed in Docker bind mounts; slower, leave off on host)</td>
@@ -1717,8 +1717,22 @@ for status monitoring), you can set the environment variable <code>MAINTENANCE_M
 <td><code>false</code></td>
 <td>Use local bluesquare-components for development</td>
 </tr>
+<tr>
+<td>ORVAL_API_BASE_URL</td>
+<td>true</td>
+<td><code>''</code></td>
+<td>Base URL for Orval-generated API clients (inlined into the bundle via <code>hat/vite.config.ts</code> <code>define</code>)</td>
+</tr>
 </tbody>
 </table>
+<h3 id="vite-and-the-shared-env">Vite and the shared <code>.env</code><a class="headerlink" href="#vite-and-the-shared-env" title="Permanent link">#</a></h3>
+<p>Django and the Vite toolchain read the <strong>same</strong> repo-root <code>.env</code> (see <code>docker-compose.yml</code>).</p>
+<ul>
+<li><strong><code>envDir</code></strong> in <code>hat/vite.config.ts</code> points at the repo root. Vite loads <code>.env</code>, <code>.env.local</code>, and mode-specific files (<code>.env.development</code>, <code>.env.production</code>, …) and exposes only variables prefixed with <strong><code>VITE_</code></strong> to application code through <code>import.meta.env</code> (plus built-ins such as <code>import.meta.env.DEV</code>). See the <a href="https://vite.dev/guide/env-and-mode">Vite env and mode guide</a>.</li>
+<li><strong><code>dotenv.config</code></strong> at the top of <code>hat/vite.config.ts</code> is <strong>not</strong> redundant: the config module runs in Node <strong>before</strong> Vite applies <code>envDir</code> to that file, so we load <code>.env</code> early for options read while building the config (<code>VITE_PORT</code>, <code>LIVE_COMPONENTS</code>, <code>ORVAL_API_BASE_URL</code>, …).</li>
+<li><strong>Browser bundle:</strong> prefer <code>VITE_*</code> and <code>import.meta.env</code>. Do not rely on non-<code>VITE_</code> names in client code unless they are explicitly mapped in <code>define</code> (current exceptions: <code>process.env.ORVAL_API_BASE_URL</code> for Orval output, <code>__LOCALE</code> for formatjs, and dev-only <code>import.meta.env.VITE_PDF_WORKER_URL</code> for PDF.js).</li>
+<li>A separate frontend-only <code>.env</code> is possible but not required; splitting files can be a follow-up if we want stricter FE/BE separation.</li>
+</ul>
 <h3 id="language-settings">Language Settings<a class="headerlink" href="#language-settings" title="Permanent link">#</a></h3>
 <table>
 <thead>

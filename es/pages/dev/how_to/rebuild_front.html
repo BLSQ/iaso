@@ -1378,10 +1378,10 @@
 <h1 id="rebuilding-the-frontend">Rebuilding the Frontend<a class="headerlink" href="#rebuilding-the-frontend" title="Permanent link">#</a></h1>
 <h2 id="docker">Docker<a class="headerlink" href="#docker" title="Permanent link">#</a></h2>
 <h3 id="removing-existing-docker-images">Removing Existing Docker Images:<a class="headerlink" href="#removing-existing-docker-images" title="Permanent link">#</a></h3>
-<pre><code>docker rmi -f iaso-webpack:latest
+<pre><code>docker rmi -f iaso-frontend:latest
 </code></pre>
 <h3 id="build-the-new-docker-image">Build the new Docker image:<a class="headerlink" href="#build-the-new-docker-image" title="Permanent link">#</a></h3>
-<pre><code>docker compose build --no-cache webpack
+<pre><code>docker compose build --no-cache frontend
 </code></pre>
 <h2 id="local">Local<a class="headerlink" href="#local" title="Permanent link">#</a></h2>
 <h3 id="removing-node_modules">Removing node_modules:<a class="headerlink" href="#removing-node_modules" title="Permanent link">#</a></h3>

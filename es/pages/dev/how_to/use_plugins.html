@@ -1376,7 +1376,7 @@
 
 
 <h1 id="using-plugins-in-iaso-frontend">Using Plugins in Iaso Frontend<a class="headerlink" href="#using-plugins-in-iaso-frontend" title="Permanent link">#</a></h1>
-<p>Iaso uses Webpack's Module Federation to dynamically load plugins at runtime. This guide explains how the plugin system works and how to create new plugins.</p>
+<p>Iaso loads plugins at build time via Vite (generated <code>IasoModules/*</code> bundles and aliases in <code>hat/vite.config.ts</code>). This guide explains how the plugin system works and how to create new plugins.</p>
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">#</a></h2>
 <p>The plugin system allows you to:
 - Add new features to Iaso without modifying the core codebase
@@ -1390,7 +1390,7 @@
 <li>Scans the <code>/plugins</code> directory for valid plugin folders</li>
 <li>Looks for plugin configuration files (<code>config.tsx</code>)</li>
 <li>Generates combined configuration files</li>
-<li>Makes these files available through Module Federation</li>
+<li>Exposes them as <code>IasoModules/*</code> imports resolved by Vite</li>
 </ol>
 <h3 id="generated-files">Generated Files<a class="headerlink" href="#generated-files" title="Permanent link">#</a></h3>
 <p>The system generates several files in the <code>hat/assets/js/apps/Iaso/bundle/generated/</code> directory:</p>
@@ -1398,24 +1398,14 @@
 <li><code>combinedPluginConfigs.js</code> - Combined configurations from all plugins</li>
 <li><code>pluginKeys.js</code> - List of available plugin identifiers</li>
 </ul>
-<h3 id="module-federation">Module Federation<a class="headerlink" href="#module-federation" title="Permanent link">#</a></h3>
-<p>Iaso exposes these generated files through Webpack's ModuleFederationPlugin:</p>
-<pre><code class="language-javascript">new ModuleFederationPlugin({
-    name: 'IasoModules',
-    filename: 'remoteEntry.js',
-    exposes: {
-        './plugins/configs': combinedConfigPath,
-        './plugins/keys': pluginKeysPath,
+<h3 id="vite-aliases-iasomodules">Vite aliases (<code>IasoModules</code>)<a class="headerlink" href="#vite-aliases-iasomodules" title="Permanent link">#</a></h3>
+<p>The main app imports generated plugin files through aliases (see <code>hat/vite.config.ts</code>):</p>
+<pre><code class="language-typescript">resolve: {
+    alias: {
+        'IasoModules/plugins/configs': combinedConfigPath,
+        'IasoModules/plugins/keys': pluginKeysPath,
     },
-    shared: {
-        // Shared dependencies between plugins and main app
-        react: { singleton: true, eager: true },
-        'react-dom': { singleton: true, eager: true },
-        'react-intl': { singleton: true, eager: true },
-        '@mui/material': { singleton: true, eager: true },
-        'bluesquare-components': { singleton: true, eager: true },
-    },
-})
+},
 </code></pre>
 <h2 id="plugin-structure">Plugin Structure<a class="headerlink" href="#plugin-structure" title="Permanent link">#</a></h2>
 <p>A valid plugin must follow this structure:</p>
@@ -1600,13 +1590,13 @@ export default {
 <p><code>tasks.rowAction</code> is an extra control on a task row. <code>groups.dialogField</code> is an extra field in the org-unit group create/edit dialog. <code>topbar.disclaimer</code> is a single line in the top bar; a later plugin replaces an earlier one.</p>
 <h2 id="development-vs-production">Development vs Production<a class="headerlink" href="#development-vs-production" title="Permanent link">#</a></h2>
 <h3 id="development-mode">Development Mode<a class="headerlink" href="#development-mode" title="Permanent link">#</a></h3>
-<p>In development (<code>webpack.dev.js</code>):
+<p>In development (<code>hat/vite.config.ts</code>):
 - Files are generated on-the-fly when changes are detected
 - Hot Module Replacement (HMR) is enabled for quick development
 - Source maps are available for debugging
 - Plugin changes are automatically detected and reloaded</p>
 <h3 id="production-mode">Production Mode<a class="headerlink" href="#production-mode" title="Permanent link">#</a></h3>
-<p>In production (<code>webpack.prod.js</code>):
+<p>In production (<code>hat/vite.config.ts</code>):
 - Files are generated once during the build process
 - Code is minified and optimized
 - Dead code elimination is performed

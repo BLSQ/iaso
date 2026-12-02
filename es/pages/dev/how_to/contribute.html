@@ -1558,18 +1558,12 @@ docker compose up
 </code></pre>
 <h3 id="testing-prod-js-assets-in-development">Testing prod js assets in development<a class="headerlink" href="#testing-prod-js-assets-in-development" title="Permanent link">#</a></h3>
 <p>During local development, by default, the Javascript and CSS will be loaded from
-a webpack server with live reloading of the code. To locally test the compiled
-version as it is in production ( minified and with the same compilation option).
-You can launch docker compose with the <code>TEST_PROD=true</code> environment variable
-set.</p>
-<p>e.g <code>TEST_PROD=true docker compose up</code></p>
-<p>This can be useful to reproduce production only bugs. Please also test with this
-configuration whenever you modify webpack.prod.js to validate your changes.</p>
-<p>Alternatively this can be done outside of docker by running:</p>
+a Vite dev server with live reloading. To locally test the compiled production
+assets, launch docker compose with <code>TEST_PROD=true</code> (e.g. <code>TEST_PROD=true docker compose up</code>).</p>
+<p>Test with this mode when you change <code>hat/vite.config.ts</code>. Outside Docker:</p>
 <ol>
-<li><code>npm run webpack-prod</code> to do the build</li>
-<li>Launching the django server with <code>TEST_PROD</code>
-   e.g. <code>TEST_PROD=true python manage.py runserver</code>.</li>
+<li><code>npm run build:prod</code></li>
+<li><code>TEST_PROD=true python manage.py runserver</code></li>
 </ol>
 
 

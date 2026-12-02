@@ -1400,48 +1400,18 @@
 <li><code>combinedConfig.js</code> - Combined configuration for plugins</li>
 <li><code>pluginKeys.js</code> - Keys for plugin integration</li>
 </ul>
-<h3 id="module-federation">Module Federation<a class="headerlink" href="#module-federation" title="Permanent link">#</a></h3>
-<p>Iaso exposes these generated files through Webpack's ModuleFederationPlugin:</p>
-<pre><code class="language-javascript">new ModuleFederationPlugin({
-    name: 'IasoModules',
-    filename: 'remoteEntry.js',
-    library: { type: 'self', name: 'IasoModules' },
-    exposes: {
-        './plugins/configs': combinedConfigPath,
-        './plugins/keys': pluginKeysPath,
-        './translations/configs': combinedTranslationsPath,
-        './language/configs': languageConfigsPath,
+<h3 id="vite-aliases-iasomodules">Vite aliases (<code>IasoModules</code>)<a class="headerlink" href="#vite-aliases-iasomodules" title="Permanent link">#</a></h3>
+<p>Generated translation and plugin bundles are imported via Vite aliases (<code>hat/vite.config.ts</code>):</p>
+<pre><code class="language-typescript">resolve: {
+    alias: {
+        'IasoModules/plugins/configs': combinedConfigPath,
+        'IasoModules/plugins/keys': pluginKeysPath,
+        'IasoModules/translations/configs': combinedTranslationsPath,
+        'IasoModules/language/configs': languageConfigsPath,
     },
-    shared: {
-        react: {
-            singleton: true,
-            eager: true,
-            requiredVersion: false,
-        },
-        'react-dom': {
-            singleton: true,
-            eager: true,
-            requiredVersion: false,
-        },
-        'react-intl': {
-            singleton: true,
-            eager: true,
-            requiredVersion: false,
-        },
-        '@mui/material': {
-            singleton: true,
-            eager: true,
-            requiredVersion: false,
-        },
-        'bluesquare-components': {
-            singleton: true,
-            eager: true,
-            requiredVersion: false,
-        },
-    },
-});
+},
 </code></pre>
-<p>Additionally, the webpack configuration includes aliases for these exposed modules:</p>
+<p>Aliases in <code>hat/vite.config.ts</code> (same pattern):</p>
 <pre><code class="language-javascript">resolve: {
     alias: {
         'react/jsx-runtime': 'react/jsx-runtime.js',
@@ -1524,14 +1494,14 @@ export default {
 </ul>
 <h2 id="development-vs-production">Development vs Production<a class="headerlink" href="#development-vs-production" title="Permanent link">#</a></h2>
 <h3 id="development-mode">Development Mode<a class="headerlink" href="#development-mode" title="Permanent link">#</a></h3>
-<p>In development (<code>webpack.dev.js</code>):</p>
+<p>In development (<code>hat/vite.config.ts</code>):</p>
 <ul>
 <li>Translation files are generated on-the-fly when changes are detected</li>
 <li>Hot Module Replacement (HMR) is enabled for quick development</li>
 <li>Changes to translation files are automatically detected and reloaded</li>
 </ul>
 <h3 id="production-mode">Production Mode<a class="headerlink" href="#production-mode" title="Permanent link">#</a></h3>
-<p>In production (<code>webpack.prod.js</code>):</p>
+<p>In production (<code>hat/vite.config.ts</code>):</p>
 <ul>
 <li>Translation files are generated once during the build process</li>
 <li>Translations are optimized and minified</li>

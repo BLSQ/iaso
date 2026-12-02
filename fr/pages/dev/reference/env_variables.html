@@ -1624,31 +1624,31 @@
 </thead>
 <tbody>
 <tr>
-<td style="text-align: left;"><code>WEBPACK_HOST</code></td>
+<td style="text-align: left;"><code>VITE_HOST</code></td>
 <td style="text-align: left;">true</td>
 <td style="text-align: left;"><code>localhost</code></td>
-<td style="text-align: left;">Hôte du serveur de développement.</td>
+<td style="text-align: left;">Hôte du serveur de développement Vite.</td>
 </tr>
 <tr>
-<td style="text-align: left;"><code>WEBPACK_PORT</code></td>
+<td style="text-align: left;"><code>VITE_PORT</code></td>
 <td style="text-align: left;">true</td>
 <td style="text-align: left;"><code>3000</code></td>
-<td style="text-align: left;">Port du serveur de développement.</td>
+<td style="text-align: left;">Port du serveur de développement Vite.</td>
 </tr>
 <tr>
-<td style="text-align: left;"><code>WEBPACK_PROTOCOL</code></td>
+<td style="text-align: left;"><code>VITE_PROTOCOL</code></td>
 <td style="text-align: left;">true</td>
 <td style="text-align: left;"><code>http</code></td>
-<td style="text-align: left;">Protocole du serveur de développement.</td>
+<td style="text-align: left;">Protocole du serveur de développement Vite.</td>
 </tr>
 <tr>
-<td style="text-align: left;"><code>WEBPACK_PATH</code></td>
+<td style="text-align: left;"><code>VITE_OUT_DIR</code></td>
 <td style="text-align: left;">true</td>
-<td style="text-align: left;"><code>./assets/webpack/</code></td>
-<td style="text-align: left;">Chemin des fichiers de sortie webpack.</td>
+<td style="text-align: left;"><code>hat/assets/frontend</code></td>
+<td style="text-align: left;">Répertoire des assets frontend compilés et des bundle stats.</td>
 </tr>
 <tr>
-<td style="text-align: left;"><code>WEBPACK_POLL</code></td>
+<td style="text-align: left;"><code>VITE_POLL</code></td>
 <td style="text-align: left;">true</td>
 <td style="text-align: left;"><code>false</code></td>
 <td style="text-align: left;">Polling des fichiers (nécessaire sous Docker ; plus lent, à laisser désactivé en local).</td>
@@ -1665,8 +1665,16 @@
 <td style="text-align: left;"><code>false</code></td>
 <td style="text-align: left;">Utilise les composants <code>bluesquare-components</code> locaux pour le développement.</td>
 </tr>
+<tr>
+<td style="text-align: left;"><code>ORVAL_API_BASE_URL</code></td>
+<td style="text-align: left;">true</td>
+<td style="text-align: left;"><code>''</code></td>
+<td style="text-align: left;">URL de base des clients API générés par Orval (injectée via <code>define</code> dans <code>hat/vite.config.ts</code>).</td>
+</tr>
 </tbody>
 </table>
+<h3 id="vite-et-le-env-partage">Vite et le <code>.env</code> partagé<a class="headerlink" href="#vite-et-le-env-partage" title="Permanent link">#</a></h3>
+<p>Django et Vite lisent le <strong>même</strong> <code>.env</code> à la racine du dépôt. Voir la section équivalente en anglais dans <code>env_variables.en.md</code> (<code>Vite and the shared .env</code>) : <code>envDir</code>, préfixe <code>VITE_*</code>, rôle de <code>dotenv.config</code> dans <code>hat/vite.config.ts</code>, et <a href="https://vite.dev/guide/env-and-mode">guide Vite env/mode</a>.</p>
 <h3 id="parametres-de-langue">Paramètres de langue<a class="headerlink" href="#parametres-de-langue" title="Permanent link">#</a></h3>
 <table>
 <thead>

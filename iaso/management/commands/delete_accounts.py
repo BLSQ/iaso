@@ -435,7 +435,7 @@ class Command(BaseCommand):
             )
         deleted_count, _ = (
             queryset.delete_hard()
-            if isinstance(queryset, (DefaultSoftDeletableQuerySet, IncludeDeletedSoftDeletableQuerySet))
+            if isinstance(queryset, DefaultSoftDeletableQuerySet | IncludeDeletedSoftDeletableQuerySet)
             else queryset.delete()
         )
         self._log(f"  {label}: {deleted_count} deleted")
@@ -477,7 +477,7 @@ class Command(BaseCommand):
                 self._log(f"  {label}: _raw_delete failed ({exc!r}), falling back to .delete()")
                 _, counts = (
                     chunk_qs.delete_hard()
-                    if isinstance(chunk_qs, (DefaultSoftDeletableQuerySet, IncludeDeletedSoftDeletableQuerySet))
+                    if isinstance(chunk_qs, DefaultSoftDeletableQuerySet | IncludeDeletedSoftDeletableQuerySet)
                     else chunk_qs.delete()
                 )
                 deleted = counts.get(model._meta.label, 0)

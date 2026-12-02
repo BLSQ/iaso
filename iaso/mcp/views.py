@@ -120,5 +120,5 @@ def frontend_mark(request: HttpRequest) -> FileResponse:
     except Exception:
         target = Path(__file__).resolve().parent / "static" / "mcp" / "iaso-mark.png"
         if not target.is_file():
-            raise Http404()
+            raise Http404() from None
         return FileResponse(target.open("rb"), content_type="image/png")

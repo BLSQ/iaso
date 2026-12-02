@@ -150,6 +150,9 @@ class OrgUnitTypeViewSetV2(ModelViewSet):
                 ),
                 "sub_unit_types",
             )
+        elif self.action == "dropdown":
+            # The dropdown serializer only outputs the ids of `sub_unit_types`
+            queryset = queryset.prefetch_related(Prefetch("sub_unit_types", queryset=OrgUnitType.objects.only("id")))
 
         project = self.request.query_params.get(PROJECT, None)
         if project:
@@ -175,7 +178,7 @@ class OrgUnitTypeViewSetV2(ModelViewSet):
     def dropdown(self, request, *args):
         queryset = self.get_queryset()
 
-        filterset = OrgUnitTypeDropdownFilter(request.GET, queryset=queryset)
+        filterset = OrgUnitTypeDropdownFilter(request.GET, queryset=queryset, request=request)
         if not filterset.is_valid():
             return Response(filterset.errors, status=status.HTTP_400_BAD_REQUEST)
         queryset = filterset.qs
@@ -227,8 +230,8 @@ class OrgUnitTypeViewSetV2(ModelViewSet):
         """
         try:
             org_unit_id = int(request.query_params["orgUnitId"])
-        except (KeyError, ValueError):
-            raise serializers.ValidationError({"orgUnitId": "A valid org unit id is required"})
+        except (KeyError, ValueError) as e:
+            raise serializers.ValidationError({"orgUnitId": "A valid org unit id is required"}) from e
         parent = OrgUnit.objects.filter_for_user(request.user).filter(pk=org_unit_id).first()
         if not parent:
             return Response({"error": "Org unit not found"}, status=status.HTTP_404_NOT_FOUND)

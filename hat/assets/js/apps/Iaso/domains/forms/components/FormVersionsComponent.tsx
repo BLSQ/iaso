@@ -1,9 +1,11 @@
 import React, { FunctionComponent } from 'react';
-import { Box, Button } from '@mui/material';
+import Box from '@mui/material/Box/Box';
+import Button from '@mui/material/Button/Button';
 import {
     useSafeIntl,
     AddButton as AddButtonComponent,
 } from 'bluesquare-components';
+import { djangoStaticUrl } from 'Iaso/utils/djangoStaticUrl';
 import { baseUrls } from '../../../constants/urls';
 import { PERIOD_TYPE_DAY } from '../../periods/constants';
 import MESSAGES from '../messages';
@@ -25,9 +27,7 @@ const FormVersionsComponent: FunctionComponent<Props> = ({
 }) => {
     const { formatMessage } = useSafeIntl();
     if (!formId) return null;
-    const templateUrl = `${
-        window.STATIC_URL ?? '/static/'
-    }templates/XLSForm_Template.xlsx`;
+    const templateUrl = djangoStaticUrl('templates/XLSForm_Template.xlsx');
     return (
         <Box>
             <Box

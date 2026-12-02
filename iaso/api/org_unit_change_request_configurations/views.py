@@ -75,7 +75,7 @@ class OrgUnitChangeRequestConfigurationViewSet(viewsets.ModelViewSet):
             permission_classes = [HasOrgUnitsChangeRequestConfigurationFullPermission]
         return [permission() for permission in permission_classes]
 
-    def get_serializer_class(self):
+    def get_serializer_class(self) -> type[serializers.BaseSerializer]:
         if self.action == "create":
             return OrgUnitChangeRequestConfigurationWriteSerializer
         if self.action == "list":
@@ -84,6 +84,7 @@ class OrgUnitChangeRequestConfigurationViewSet(viewsets.ModelViewSet):
             return OrgUnitChangeRequestConfigurationRetrieveSerializer
         if self.action == "partial_update":
             return OrgUnitChangeRequestConfigurationUpdateSerializer
+        return serializers.Serializer
 
     @action(detail=False, permission_classes=[HasOrgUnitsChangeRequestConfigurationFullPermission])
     def check_availability(self, request, *args, **kwargs):

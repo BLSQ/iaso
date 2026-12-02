@@ -230,8 +230,8 @@ class AnalyzeFilterBackend(filters.BaseFilterBackend):
 
         try:
             analyze_id = int(analyze_id)
-        except (ValueError, TypeError):
-            raise ValidationError("The `analyze_id` parameter must be an integer.")
+        except (ValueError, TypeError) as e:
+            raise ValidationError("The `analyze_id` parameter must be an integer.") from e
 
         return queryset.filter(analyze_id=analyze_id)
 

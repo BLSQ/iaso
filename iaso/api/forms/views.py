@@ -23,13 +23,15 @@ from iaso.models import Form, FormAttachment, Instance, Mapping, OrgUnit, Projec
 from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION
 from iaso.utils.date_and_time import timestamp_to_datetime
 
+from ...utils.doc import format_doc
 from .permissions import HasFormPermission
 from .serializers import FormDropdownSerializer, FormSerializer
 
 
 @extend_schema(tags=["Forms"])
+@format_doc(CORE_FORMS_PERMISSION=CORE_FORMS_PERMISSION)
 class FormsViewSet(ModelViewSet):
-    f"""Forms API
+    """Forms API
 
     Read-only methods are accessible to anonymous users. All other actions are restricted to authenticated users
     having the "{CORE_FORMS_PERMISSION}" permission.
@@ -82,6 +84,14 @@ class FormsViewSet(ModelViewSet):
         org_unit_id = self.request.query_params.get("orgUnitId", None)
         if org_unit_id:
             queryset = queryset.filter(instances__org_unit__id=org_unit_id)
+
+        # Comma separated validation workflow ids. Non numeric values are ignored.
+        validation_workflow_ids = self.request.query_params.get("validationWorkflowIds")
+        if validation_workflow_ids:
+            workflow_ids = validation_workflow_ids.split(",")
+            valid_workflow_ids = [workflow_id for workflow_id in workflow_ids if workflow_id.strip().isdigit()]
+
+            queryset = queryset.filter(validation_workflow_id__in=valid_workflow_ids)
 
         mission_ids = self.request.query_params.get("mission", None)
         if mission_ids:

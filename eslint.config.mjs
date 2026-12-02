@@ -29,7 +29,7 @@ const compat = new FlatCompat({
     allConfig: js.configs.all,
 });
 
-// Webpack Module Federation virtual modules (see hat/webpack.dev.js aliases)
+// Vite-generated IasoModules/* imports (see hat/vite.config.ts)
 const IASO_MODULES_IMPORT_ORDER_PATH_GROUPS = [
     {
         pattern: 'react',
@@ -392,8 +392,11 @@ export default defineConfig([
         rules: {
             // Orval-generated files: disable rules that fire on generated code.
             // eslint-disable in orval headers breaks models/index.ts merge (orval #346).
+            // no-continue: orval's withQueryKey helper uses continue. Can be fixed
+            // later in the generator; silencing it here keeps CI clean.
             'max-len': 'off',
             'no-nested-ternary': 'off',
+            'no-continue': 'off',
         },
     },
     {
@@ -405,6 +408,41 @@ export default defineConfig([
         },
         rules: {
             'no-process-env': 'off',
+        },
+    },
+    {
+        files: ['hat/vite.config.ts', 'hat/vite/**/*.ts', 'vitest.config.ts'],
+        languageOptions: {
+            parser: tsParser,
+            ecmaVersion: 'latest',
+            sourceType: 'module',
+            globals: {
+                ...globals.node,
+            },
+        },
+    },
+    {
+        files: lintedJsPaths,
+        ignores: ['**/Iaso/api/**', '**/Iaso/api/**/*'],
+        rules: {
+            'no-restricted-imports': [
+                'error',
+                {
+                    patterns: [
+                        // as recommended by mui itself : https://mui.com/material-ui/guides/minimizing-bundle-size/?#enforce-best-practices-with-eslint
+                        { "regex": "^@mui/[^/]+$" },
+                        {
+                          regex: "^\\.\\.?/.*Iaso/api(?:/|$)",
+                          message:
+                            "Do not use relative imports for 'Iaso/api'. Use the 'Iaso/api/...' alias instead.",
+                        },
+                        {
+                            regex: "^Iaso/api/(?![^/]+/(?:endpoints|models)/(?:[^/]+/(?!index(?:\\.|$))[^/]+|(?!index\\.zod$)[^/]+\\.zod)$).*",
+                            message: 'Import API modules through their endpoint or models files.',
+                        },
+                    ],
+                },
+            ],
         },
     },
 ]);

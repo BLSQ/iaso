@@ -253,7 +253,6 @@ INSTALLED_APPS += [
     "rest_framework",
     "rest_framework_api_key",
     "rest_framework_gis",
-    "webpack_loader",
     "django_ltree",
     "hat",
     "hat.sync",
@@ -277,6 +276,9 @@ INSTALLED_APPS += [
 
 if USE_CELERY:
     INSTALLED_APPS.extend(["django_celery_beat", "django_celery_results"])
+
+if IN_TESTS:
+    INSTALLED_APPS.extend(["iaso.tests.base_app"])
 
 # needed because we customize the comment model
 # see https://django-contrib-comments.readthedocs.io/en/latest/custom.htm
@@ -475,15 +477,10 @@ LOCALE_PATHS = [
 ]
 
 if os.path.exists("/var/app"):
-    LOCALE_PATHS = [
-        "/var/app/current/hat/locale/",
-        "/opt/app/hat/locale/",
-    ] + LOCALE_PATHS
+    LOCALE_PATHS = ["/var/app/current/hat/locale/", "/opt/app/hat/locale/", *LOCALE_PATHS]
 
 if os.path.exists("/opt/app"):
-    LOCALE_PATHS = [
-        "/opt/app/iaso/locale/",
-    ] + LOCALE_PATHS
+    LOCALE_PATHS = ["/opt/app/iaso/locale/", *LOCALE_PATHS]
 
 TIME_ZONE = "UTC"
 
@@ -670,7 +667,7 @@ else:
 
 STATICFILES_DIRS = [
     os.path.join(BASE_DIR, "iaso/static"),
-    os.path.join(BASE_DIR, "hat/assets/webpack"),
+    os.path.join(BASE_DIR, "hat/assets/frontend"),
 ]
 for plugin_name in PLUGINS:
     plugin_name = (plugin_name or "").strip()
@@ -680,17 +677,17 @@ for plugin_name in PLUGINS:
     if os.path.isdir(plugin_static):
         STATICFILES_DIRS.append(plugin_static)
 
-# Javascript/CSS Files:
-WEBPACK_LOADER = {
+# Vite writes bundle-stats*.json; iaso.frontend_bundles renders script/link tags in templates.
+FRONTEND_BUNDLE_LOADER = {
     "DEFAULT": {
         "BUNDLE_DIR_NAME": "",  # used in prod
         "STATS_FILE": os.path.join(
             PROJECT_ROOT,
-            "assets/webpack",
+            "assets/frontend",
             (
-                "webpack-stats.json"
+                "bundle-stats.json"
                 if (DEBUG and not env.bool("TEST_PROD", default=False) and not USE_S3)
-                else "webpack-stats-prod.json"
+                else "bundle-stats-prod.json"
             ),
         ),
     },
@@ -887,8 +884,8 @@ if SSO_WHO_CLIENT_ID:
         raise ImproperlyConfigured("need SSO_WHO_TENANT_ID when SSO_WHO_CLIENT_ID is set")
     try:
         sso_who_account = env.int("SSO_WHO_ACCOUNT")
-    except EnvError:
-        raise ImproperlyConfigured("need SSO_WHO_ACCOUNT to associate a tenant to the WHO auth server")
+    except EnvError as exc:
+        raise ImproperlyConfigured("need SSO_WHO_ACCOUNT to associate a tenant to the WHO auth server") from exc
 
     SSO_PROVIDERS["who"] = {
         "name": "WHO",
@@ -974,8 +971,8 @@ for plugin_name in PLUGINS:
         if hasattr(plugin_settings, "STATICFILES_DIRS"):
             STATICFILES_DIRS.extend(plugin_settings.STATICFILES_DIRS)
 
-        if hasattr(plugin_settings, "WEBPACK_LOADER"):
-            WEBPACK_LOADER |= plugin_settings.WEBPACK_LOADER
+        if hasattr(plugin_settings, "FRONTEND_BUNDLE_LOADER"):
+            FRONTEND_BUNDLE_LOADER |= plugin_settings.FRONTEND_BUNDLE_LOADER
 
         if hasattr(plugin_settings, "DEFAULT_THROTTLE_RATES"):
             REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"].update(plugin_settings.DEFAULT_THROTTLE_RATES)

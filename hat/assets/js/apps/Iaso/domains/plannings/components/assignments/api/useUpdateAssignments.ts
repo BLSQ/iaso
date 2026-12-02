@@ -1,10 +1,10 @@
 import { useCallback, useMemo } from 'react';
 import { useQueryClient } from 'react-query';
 import {
-    PaginatedAssignmentOrgUnitListOutput,
-    apiMicroplanningPlanningsAssignmentsAssignCreate,
-    apiMicroplanningPlanningsAssignmentsUnassignCreate,
-} from 'Iaso/api/assignments';
+    apiMicroplanningPlanningsAssignmentsAssignUpdate,
+    apiMicroplanningPlanningsAssignmentsUnassignUpdate,
+} from 'Iaso/api/assignments/endpoints/assignments/assignments';
+import { PaginatedAssignmentOrgUnitListOutput } from 'Iaso/api/assignments/models/paginatedAssignmentOrgUnitList.zod';
 import { useSnackMutation } from 'Iaso/libs/apiHooks';
 import { Assignment } from '../mainPanel/types';
 import {
@@ -56,11 +56,11 @@ export const useUpdateAssignments = (planningId: number): UpdateAssignments => {
         mutationFn: async ({ changes }: MutationVariables) => {
             for (const { orgUnitIds, assignee } of changes) {
                 await (assignee
-                    ? apiMicroplanningPlanningsAssignmentsAssignCreate(
+                    ? apiMicroplanningPlanningsAssignmentsAssignUpdate(
                           `${planningId}`,
                           { org_unit_ids: orgUnitIds, ...assignee },
                       )
-                    : apiMicroplanningPlanningsAssignmentsUnassignCreate(
+                    : apiMicroplanningPlanningsAssignmentsUnassignUpdate(
                           `${planningId}`,
                           { org_unit_ids: orgUnitIds },
                       ));

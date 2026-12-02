@@ -4,32 +4,25 @@ import React, {
     useCallback,
     useState,
 } from 'react';
-import { NavigateBefore, NavigateNext } from '@mui/icons-material';
-import {
-    Box,
-    Button,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    IconButton,
-} from '@mui/material';
+import NavigateBefore from '@mui/icons-material/NavigateBefore';
+import NavigateNext from '@mui/icons-material/NavigateNext';
+import Box from '@mui/material/Box/Box';
+import Button from '@mui/material/Button/Button';
+import Dialog from '@mui/material/Dialog/Dialog';
+import DialogActions from '@mui/material/DialogActions/DialogActions';
+import DialogContent from '@mui/material/DialogContent/DialogContent';
+import IconButton from '@mui/material/IconButton/IconButton';
 import { LoadingSpinner, useSafeIntl } from 'bluesquare-components';
 import { Document, Page, pdfjs } from 'react-pdf';
 import { useNavigate } from 'react-router-dom';
 import { fileScanResultInfected } from 'Iaso/constants/fileScanResults';
 import { SxStyles } from 'Iaso/types/general';
+import { configurePdfWorker } from './configurePdfWorker';
 import { FileScanHeader } from './FileScanHeader';
 import { FileScanStatusOpenButton } from './FileScanStatusOpenButton';
 import MESSAGES from './messages';
 
-// Set the workerSrc for pdfjs to enable the use of Web Workers.
-// Web Workers allow the PDF.js library to process PDF files in a separate thread,
-// keeping the main thread responsive and ensuring smooth UI interactions.
-// Note: The PDF file itself is not transferred to the worker; only the processing is offloaded.
-// This is necessary for the react-pdf library to function correctly.
-if (!pdfjs.GlobalWorkerOptions.workerSrc) {
-    pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
-}
+configurePdfWorker(pdfjs);
 
 type PdfPreviewProps = {
     pdf?: string | { path: string; name: string };

@@ -476,6 +476,12 @@ msgid "You cannot create an Org Unit without a parent"
 msgstr "Vous ne pouvez pas créer une unité organisationnelle sans parent"
 
 #: iaso/api/org_units/views.py
+msgid "An org unit cannot be moved under itself or one of its descendants"
+msgstr ""
+"Une unité organisationnelle ne peut pas être déplacée sous elle-même ou sous "
+"l'un de ses descendants"
+
+#: iaso/api/org_units/views.py
 msgid "Group must be in the same source version"
 msgstr "Le groupe doit être dans la même version source"
 
@@ -695,6 +701,10 @@ msgstr "Impossible de créer une boucle dans l’arborescence des équipes"
 #: iaso/api/validation_workflow_instances/filters.py
 msgid "Org unit IDs (comma-separated)"
 msgstr "IDs des unités organisationnelles (séparés par des virgules)"
+
+#: iaso/api/validation_workflows_node_templates/serializers/update.py
+msgid "The first step can't skip previous steps."
+msgstr "La première étape ne peut pas ignorer les étapes précédentes."
 
 #: iaso/auth/forms.py
 msgid "Too many login attempts. Please try again later."
@@ -1236,6 +1246,10 @@ msgstr "Écrire dans le stockage de données"
 #: iaso/permissions/core_permissions.py
 msgid "Tâches"
 msgstr "Tâches"
+
+#: iaso/permissions/core_permissions.py
+msgid "Write entities"
+msgstr "Écrire les entités"
 
 #: iaso/permissions/core_permissions.py
 msgid "Write entity type"

@@ -1,7 +1,10 @@
 import React, { FC, SyntheticEvent, useCallback } from 'react';
 import ListIcon from '@mui/icons-material/List';
 import MapIcon from '@mui/icons-material/Map';
-import { Paper, Stack, Tab, Tabs } from '@mui/material';
+import Paper from '@mui/material/Paper/Paper';
+import Stack from '@mui/material/Stack/Stack';
+import Tab from '@mui/material/Tab/Tab';
+import Tabs from '@mui/material/Tabs/Tabs';
 import { useSafeIntl } from 'bluesquare-components';
 import { SxStyles } from 'Iaso/types/general';
 import { useAssignmentsContext } from '../../../contexts/AssignmentsContext';
@@ -12,6 +15,7 @@ import { BulkAssignButton } from '../assign/BulkAssignButton';
 import { EmptyAreaButton } from '../assign/EmptyAreaButton';
 import { FindOrgUnitField } from '../findOrgUnit/FindOrgUnitField';
 import { AssignmentsMap } from './AssignmentsMap';
+import { OnlyAssignableToggle } from './OnlyAssignableToggle';
 import { OnlyUnassignedToggle } from './OnlyUnassignedToggle';
 import { OrgUnitsTable } from './OrgUnitsTable';
 
@@ -79,6 +83,9 @@ export const AssignmentsMainPanel: FC = () => {
                             <BulkAssignButton />
                             <EmptyAreaButton />
                         </>
+                    )}
+                    {isAssignMode && view === 'list' && (
+                        <OnlyAssignableToggle />
                     )}
                     <OnlyUnassignedToggle />
                     <FindOrgUnitField />

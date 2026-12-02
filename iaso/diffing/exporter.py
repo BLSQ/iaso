@@ -52,6 +52,9 @@ def to_dhis2_feature_type(type):
     if type == "MultiPolygon":
         return "MULTI_POLYGON"
 
+    # todo : keeping default behavior here, but might be better to raise a ValueError
+    return None
+
 
 def dhis2_group_contains(dhis2_group, org_unit):
     for ou in dhis2_group["organisationUnits"]:

@@ -1,4 +1,4 @@
-import typing
+from __future__ import annotations
 
 from logging import getLogger
 
@@ -74,6 +74,9 @@ class RecordType(models.Model):
     description = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
 
+    def __str__(self) -> str:
+        return self.name
+
 
 class Record(models.Model):
     value = models.DecimalField(max_digits=19, decimal_places=10)
@@ -81,6 +84,9 @@ class Record(models.Model):
     org_unit = models.ForeignKey("OrgUnit", null=True, blank=True, on_delete=models.CASCADE)
     record_type = models.ForeignKey(RecordType, on_delete=models.CASCADE, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"{self.record_type} - {self.org_unit}"
 
 
 class MatchingAlgorithm(models.Model):
@@ -266,9 +272,7 @@ class Group(models.Model):
 
 
 class GroupSetQuerySet(models.QuerySet):
-    def filter_for_user_and_app_id(
-        self, user: typing.Union[User, AnonymousUser, None], app_id: typing.Optional[str] = None
-    ):
+    def filter_for_user_and_app_id(self, user: User | AnonymousUser | None, app_id: str | None = None):
         queryset = self
         if user and user.is_anonymous and app_id is None:
             return self.none()
@@ -421,12 +425,12 @@ class ExternalCredentials(models.Model):
     password = models.TextField()
     url = models.TextField()
 
+    def __str__(self) -> str:
+        return f"{self.name} - {self.login} - {self.url} ({self.account})"
+
     @property
     def is_valid(self) -> bool:
         return bool(self.url and self.password and self.login)
-
-    def __str__(self):
-        return f"{self.name} - {self.login} - {self.url} ({self.account})"
 
     def as_dict(self):
         return {
@@ -619,7 +623,7 @@ class Profile(models.Model):
         return ids_in_user_profile.union(ids_in_user_roles)
 
     def has_org_unit_write_permission(
-        self, org_unit_type_id: int, prefetched_editable_org_unit_type_ids: set[int] = None
+        self, org_unit_type_id: int, prefetched_editable_org_unit_type_ids: set[int] | None = None
     ) -> bool:
         editable_org_unit_type_ids = prefetched_editable_org_unit_type_ids or self.get_editable_org_unit_type_ids()
         if not editable_org_unit_type_ids:

@@ -11,15 +11,13 @@ import { Route, Routes } from 'react-router';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, describe, vi } from 'vitest';
 import {
-    ApiValidationWorkflowsListParams,
-    ValidationWorkflowList,
-} from 'Iaso/api/validationWorkflows';
-import {
     getApiValidationWorkflowsDestroyMockHandler,
     getApiValidationWorkflowsDuplicateCreateMockHandler,
     getApiValidationWorkflowsListMockHandler,
     getApiValidationWorkflowsListResponseMock,
 } from 'Iaso/api/validationWorkflows/endpoints/validation-workflows/validation-workflows.msw';
+import { ApiValidationWorkflowsListParams } from 'Iaso/api/validationWorkflows/models/apiValidationWorkflowsListParams.zod';
+import { ValidationWorkflowList } from 'Iaso/api/validationWorkflows/models/validationWorkflowList.zod';
 import { baseUrls } from 'Iaso/constants/urls';
 import { ValidationWorkflowsConfiguration } from 'Iaso/domains/validationWorkflowsConfiguration';
 import {

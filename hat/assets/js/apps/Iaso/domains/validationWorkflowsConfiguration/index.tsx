@@ -1,7 +1,11 @@
 import React, { useMemo } from 'react';
 import Add from '@mui/icons-material/Add';
-import { Box, Paper, Theme, Typography } from '@mui/material';
-import { makeStyles } from '@mui/styles';
+
+import Box from '@mui/material/Box/Box';
+import Paper from '@mui/material/Paper/Paper';
+import type { Theme } from '@mui/material/styles';
+import Typography from '@mui/material/Typography/Typography';
+import makeStyles from '@mui/styles/makeStyles/makeStyles';
 import {
     commonStyles,
     getOrderArray,
@@ -10,7 +14,7 @@ import {
     UrlParams,
     useSafeIntl,
 } from 'bluesquare-components';
-import { useApiValidationWorkflowsList } from 'Iaso/api/validationWorkflows';
+import { useApiValidationWorkflowsList } from 'Iaso/api/validationWorkflows/endpoints/validation-workflows/validation-workflows';
 import TopBar from 'Iaso/components/nav/TopBarComponent';
 import { TableWithDeepLink } from 'Iaso/components/tables/TableWithDeepLink';
 import { baseUrls } from 'Iaso/constants/urls';

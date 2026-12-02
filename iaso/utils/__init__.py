@@ -1,7 +1,12 @@
 """This module provides various utils and helpers for IASO"""
 
+from __future__ import annotations
+
+import json
+import re
+
 from collections.abc import Iterable
-from typing import Any, Optional
+from typing import Any
 
 from bs4 import BeautifulSoup as Soup  # type: ignore
 from django.utils.text import slugify
@@ -57,7 +62,7 @@ def extract_form_version_id(soup):
     return None
 
 
-def flat_parse_xml_soup(soup: Soup, repeat_groups: list[Any], allowed_paths: Optional[Iterable[str]]) -> dict[str, Any]:
+def flat_parse_xml_soup(soup: Soup, repeat_groups: list[Any], allowed_paths: Iterable[str] | None) -> dict[str, Any]:
     """
     Parse XML data in a BeautifulSoup and return a flattened JSON-serializable representation of the data.
 
@@ -75,10 +80,6 @@ def flat_parse_xml_soup(soup: Soup, repeat_groups: list[Any], allowed_paths: Opt
 
 def slugify_underscore(filename):
     return slugify(filename).replace("-", "_")
-
-
-import json
-import re
 
 
 sql_injection_geom_regex = re.compile(r"[^a-zA-Z0-9_]")
@@ -99,7 +100,7 @@ def parse_json_field(data, field_name, default_value=None):
     return data
 
 
-def geojson_queryset(queryset, geometry_field, pk_field="id", fields=[]):
+def geojson_queryset(queryset, geometry_field, pk_field="id", fields: list[str] | None = None):
     # FIXME: the "fields" (not currently used by consuming code) parameter probably doesn't work as expected (see https://florimond.dev/en/posts/2018/08/python-mutable-defaults-are-the-source-of-all-evil/)
     """
     This method is a faster way to serialize to GeoJSON a queryset. The regular serializer is extremely slow and will
@@ -112,6 +113,10 @@ def geojson_queryset(queryset, geometry_field, pk_field="id", fields=[]):
 
     :return: a GeoJSON FeatureCollection with the requested data.
     """
+
+    if fields is None:
+        fields = []
+
     all_fields = [pk_field, *fields, "geojson_queryset_result"]
     # Try to avoid SQL injection in the geom_field name
     if sql_injection_geom_regex.match(geometry_field):

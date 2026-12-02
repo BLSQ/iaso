@@ -1,5 +1,6 @@
 import React, { FC, SyntheticEvent, useCallback } from 'react';
-import { Tab, Tabs } from '@mui/material';
+import Tab from '@mui/material/Tab/Tab';
+import Tabs from '@mui/material/Tabs/Tabs';
 import { useSafeIntl } from 'bluesquare-components';
 import {
     GREY_PAGE_BODY_PADDING_Y,
@@ -31,6 +32,7 @@ const styles = {
         // Sticky offsets start below the scroll container's padding.
         top: theme => theme.spacing(-GREY_PAGE_BODY_PADDING_Y),
         zIndex: 'appBar',
+        zIndex: 2,
         // Opaque so the scrolled content doesn't show through.
         backgroundColor: theme => theme.palette.primary.background,
     },

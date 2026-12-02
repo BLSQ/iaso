@@ -75,6 +75,7 @@ from iaso.models.forms import CR_MODE_IF_REFERENCE_FORM
 from iaso.models.instances import resolve_status_form_ids
 from iaso.models.missions import Mission, MissionType
 from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION, CORE_STORAGE_PERMISSION
+from iaso.utils.doc import format_doc
 from iaso.utils.models.common import check_instance_bulk_gps_push, check_instance_reference_bulk_link
 from iaso.utils.pii import (
     ensure_fields_allowed,
@@ -99,8 +100,9 @@ class LockAnnotation(TypedDict):
 
 
 @extend_schema(tags=["Instances"])
+@format_doc(CORE_FORMS_PERMISSION=CORE_FORMS_PERMISSION)
 class InstancesViewSet(viewsets.ViewSet):
-    f"""Instances API
+    """Instances API
 
     Posting instances can be done anonymously (if the project allows it), all other methods are restricted
     to authenticated users having the "{CORE_FORMS_PERMISSION}" permission.
@@ -154,8 +156,9 @@ class InstancesViewSet(viewsets.ViewSet):
             )
         return queryset.filter(form__deleted_at__isnull=True)
 
+    @format_doc(CORE_STORAGE_PERMISSION=CORE_STORAGE_PERMISSION)
     def _filter_response_for_permissions(self, response):
-        f"""Remove nfc_cards from entity data if user doesn't have "{CORE_STORAGE_PERMISSION}" ."""
+        """Remove nfc_cards from entity data if user doesn't have "{CORE_STORAGE_PERMISSION}" ."""
         account = self.request.user.iaso_profile.account
         has_module = "EXTERNAL_STORAGE" in account.modules
         has_perms = self.request.user.has_perm(CORE_STORAGE_PERMISSION.full_name())
@@ -1142,8 +1145,11 @@ def import_data(instances, user, app_id, api_import=None, cache: Optional[Instan
         if existing_instances:
             if all(
                 existing_instance.general_validation_status
-                in [ValidationWorkflowArtefactStatus.REJECTED, ValidationWorkflowArtefactStatus.PENDING]
-                + Instance._meta.get_field("general_validation_status").empty_values
+                in [
+                    ValidationWorkflowArtefactStatus.REJECTED,
+                    ValidationWorkflowArtefactStatus.PENDING,
+                    *Instance._meta.get_field("general_validation_status").empty_values,
+                ]
                 for existing_instance in existing_instances
             ):
                 rtn_instances.append(existing_instances[0])

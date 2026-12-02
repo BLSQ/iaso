@@ -2,7 +2,7 @@
 name = "Iaso"
 readme = "README.md"
 requires-python = ">=3.9,<3.10"
-version = "2026.12.1.dev0"
+version = "2026.12.15.dev0"
 dependencies = [
     "anthropic==0.52.0", # https://github.com/anthropics/anthropic-sdk-python/tags
     "azure-storage-blob==12.19.0",
@@ -10,6 +10,7 @@ dependencies = [
     "boto3==1.42.44", # https://github.com/boto/boto3/tags
     "celery==5.3.6", # https://github.com/celery/celery/tags
     "clamav-client==0.6.3", # https://github.com/artefactual-labs/clamav-client/tags
+    "cmr-emulator==0.1.0", # https://pypi.org/project/cmr-emulator/ - SwissTPH impact emulator (SNT plugin)
     "cryptography==45.0.7", # https://github.com/pyca/cryptography
     "dateparser==1.2.0", # https://github.com/scrapinghub/dateparser/tags
     "dhis2-py==2.3.0", # https://github.com/davidhuser/dhis2.py/tags
@@ -40,7 +41,6 @@ dependencies = [
     "django-storages==1.14.2", # https://github.com/jschneier/django-storages/tags
     "django-stubs-ext==4.2.7", # https://github.com/typeddjango/django-stubs/tags
     "django-translated-fields==0.12.0", # https://github.com/matthiask/django-translated-fields/tags
-    "django-webpack-loader",
     "django-xlsform-validator",
     "djangorestframework==3.14.0", # https://github.com/encode/django-rest-framework/tags
     "djangorestframework-csv==3.0.2", # https://github.com/mjumbewu/django-rest-framework-csv/tags
@@ -141,7 +141,6 @@ exclude = [
     "dist",
     "locust",
     "node_modules",
-    "src/django-webpack-loader",
 ]
 indent-width = 4
 line-length = 120
@@ -168,12 +167,13 @@ select = [
     "T10", # flake8-print
     "UP",  # pyupgrade
     "W",   # pycodestyle warnings
+    "PLC", # pylint
     # Disabled rules.
     # "C90", # mccabe complexity
     # "G",   # flake8-logging-format
     # "PT",  # flake8-pytest-style
     # "PTH", # flake8-use-pathlib
-    # "RUF", # ruff-specific rules
+     "RUF", # ruff-specific rules
     # "TCH", # flake8-type-checking
     # "TRY", # tryceratops
 ]
@@ -184,15 +184,6 @@ ignore = [
     "ARG002",  # unused-method-argument
     "ARG004",  # unused-static-method-argument
     "ARG005",  # unused-lambda-argument
-    # flake8-bugbear (B).
-    "B006",    # mutable-argument-default
-    "B007",    # unused-loop-control-variable
-    "B011",    # assert-false
-    "B018",    # useless-expression
-    "B020",    # loop-variable-overrides-iterator
-    "B021",    # f-string-docstring
-    "B032",    # unintentional-type-annotation
-    "B904",    # raise-without-from-inside-except
     # flake8-comprehensions (C4).
     "C400",    # unnecessary-generator-list
     "C401",    # unnecessary-generator-set
@@ -205,11 +196,7 @@ ignore = [
     "C419",    # unnecessary-comprehension-in-call
     # flake8-django (DJ).
     "DJ001",   # django-nullable-model-string-field
-    "DJ007",   # django-all-with-model-form
-    "DJ008",   # django-model-without-dunder-str
-    "DJ012",   # django-unordered-body-content-in-model
     # Error (E).
-    "E402",    # module-import-not-at-top-of-file
     "E501",    # line-too-long
     "E711",    # none-comparison
     "E712",    # true-false-comparison
@@ -238,8 +225,8 @@ ignore = [
     "N818",    # error-suffix-on-exception-name
     "N999",    # invalid-module-name
     # flake8-return (RET).
-    "RET503",  # implicit-return
     "RET504",  # unnecessary-assign
+    "RUF012", # mutable-class-default does not play nicely with django atm
     # flake8-simplify (SIM).
     "SIM102",  # collapsible-if
     "SIM103",  # needless-bool
@@ -265,6 +252,9 @@ combine-as-imports = true
 lines-after-imports = 2
 lines-between-types = 1
 
+[tool.ruff.lint.per-file-ignores]
+"iaso/tests/*" = ["B021"]
+
 [tool.coverage.run]
 omit = [
     "plugins/*/migrations/*",
@@ -278,14 +268,6 @@ constraint-dependencies = ["certifi==2026.10.19"]
 required-version = ">=0.13.4"
 
 [tool.uv.sources]
-# Webpack loader.
-# ------------------------------------------------------------------------------
-# This is our custom version of webpack loader to handle S3 better.
-# Use the following line if you want a locally editable version, and comment the other
-# -e git+https://github.com/BLSQ/django-webpack-loader@e94f76d0f8372193f0b662e2a1aba01a9deffb20#egg=django_webpack_loader
-# Use the tar.gz version to install faster
-# ------------------------------------------------------------------------------
-django-webpack-loader = { url = "https://github.com/BLSQ/django-webpack-loader/archive/5fa2b6897b27dc6ff5bb51162e1375fd0aa8afea.tar.gz" }
 django-xlsform-validator = { url = "https://github.com/BLSQ/spreadsheet-xlsform-validator/archive/main.zip" }
 
 [dependency-groups]

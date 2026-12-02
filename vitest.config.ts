@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'path';
 
 import { configDefaults, defineConfig } from 'vitest/config';
@@ -15,6 +16,12 @@ import {
 import tsconfigPaths from 'vite-tsconfig-paths';
 
 const LIB_PATH: string = path.join(__dirname, './hat');
+const repoNodeModules = path.join(__dirname, 'node_modules');
+const pdfjsDistDir = fs.existsSync(
+    path.join(repoNodeModules, 'pdfjs-dist/package.json'),
+)
+    ? path.join(repoNodeModules, 'pdfjs-dist')
+    : path.join(repoNodeModules, 'react-pdf/node_modules/pdfjs-dist');
 const combinedTranslationsPath = generateCombinedTranslations(LIB_PATH);
 const combinedConfigPath = generateCombinedConfig(LIB_PATH);
 const pluginKeysPath = generatePluginKeysFile(LIB_PATH);
@@ -22,6 +29,11 @@ const languageConfigsPath = generateLanguageConfigs(LIB_PATH);
 
 export default defineConfig({
     plugins: [react(), tsconfigPaths()],
+    define: {
+        'import.meta.env.VITE_PDF_WORKER_URL': JSON.stringify(
+            'http://localhost/iaso-pdf.worker.min.mjs',
+        ),
+    },
     test: {
         globals: true,
         hookTimeout: 150_000,
@@ -30,8 +42,10 @@ export default defineConfig({
             // to avoid clashing with django debug
             DEBUG: process.env?.VITEST_DEBUG ?? '',
         },
+        reporters: process.env?.GITHUB_ACTIONS === 'true' ? ['github-actions'] : ['default'],
         setupFiles: ['./hat/assets/js/tests/setup.ts', 'dotenv/config'],
         coverage: {
+            enabled: !!process.env?.VITEST_COVERAGE,
             provider: 'v8',
             include: ['apps/**'],
             reporter: ['text', 'json', 'html'],
@@ -98,11 +112,22 @@ export default defineConfig({
     },
     resolve: {
         alias: {
+            'pdfjs-dist': pdfjsDistDir,
             Iaso: path.resolve(LIB_PATH, 'assets', 'js', 'apps', 'Iaso'),
             'IasoModules/plugins/configs': combinedConfigPath,
             'IasoModules/plugins/keys': pluginKeysPath,
             'IasoModules/translations/configs': combinedTranslationsPath,
             'IasoModules/language/configs': languageConfigsPath,
+        },
+    },
+    server: {
+        watch: {
+            ignored: [
+                '**/.venv/**',
+                '**/venv/**',
+                '**/__pycache__/**',
+                '**/site-packages/**',
+            ],
         },
     },
 });

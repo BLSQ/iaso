@@ -1,11 +1,12 @@
 import uuid
 
+from typing import Self
+
 from django.contrib.auth.models import AnonymousUser, User
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import QuerySet
 from numpy import emath
-from typing_extensions import Self
 
 from iaso.models import Project
 from iaso.models.entity import UserNotAuthError

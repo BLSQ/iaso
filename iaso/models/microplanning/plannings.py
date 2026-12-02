@@ -1,8 +1,9 @@
+from typing import Self
+
 from django.contrib.auth.models import User
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from django.utils.translation import gettext_lazy as _
-from typing_extensions import Self
 
 from iaso.models.org_unit import OrgUnit, OrgUnitType
 from iaso.models.project import Project

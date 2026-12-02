@@ -9,7 +9,7 @@ from django.db.transaction import atomic
 from django.http import HttpResponse
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
-from rest_framework import filters, viewsets
+from rest_framework import filters, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
@@ -115,7 +115,7 @@ class OrgUnitChangeRequestViewSet(viewsets.ModelViewSet):
             permission_classes = [HasOrgUnitsChangeRequestPermission]
         return [permission() for permission in permission_classes]
 
-    def get_serializer_class(self):
+    def get_serializer_class(self) -> type[serializers.BaseSerializer]:
         if self.action in ["create"]:
             return OrgUnitChangeRequestWriteSerializer
         if self.action in ["list", "metadata"]:
@@ -124,6 +124,7 @@ class OrgUnitChangeRequestViewSet(viewsets.ModelViewSet):
             return OrgUnitChangeRequestRetrieveSerializer
         if self.action == "partial_update":
             return OrgUnitChangeRequestReviewSerializer
+        return serializers.Serializer
 
     def get_queryset(self):
         org_units = OrgUnit.objects.filter_for_user(self.request.user)

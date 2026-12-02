@@ -377,6 +377,7 @@ class DeletedMobileEntitySerializer(serializers.ModelSerializer):
     def get_merged_to_uuid(self, entity):
         if entity.merged_to:
             return entity.merged_to.uuid
+        return None
 
 
 @extend_schema(tags=["Entities", "Mobile"])

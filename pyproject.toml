@@ -227,7 +227,6 @@ ignore = [
     "N818",    # error-suffix-on-exception-name
     "N999",    # invalid-module-name
     # flake8-return (RET).
-    "RET503",  # implicit-return
     "RET504",  # unnecessary-assign
     "RUF012", # mutable-class-default does not play nicely with django atm
     # flake8-simplify (SIM).

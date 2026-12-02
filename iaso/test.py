@@ -342,6 +342,8 @@ class APIAssertionsMixin:
         if response.content:
             return response.json()
 
+        return None
+
 
 class IasoModelTestMixin(BaseTestCase):
     def assertSoftDeleted(self, obj: SoftDeletableModel) -> None:

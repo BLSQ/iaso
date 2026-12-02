@@ -427,6 +427,7 @@ class EventHandler(BaseHandler):
             if len(descriptions) == 0:
                 descriptions = [json.dumps(conflicts)]
             return InstanceExportError(message, counts, descriptions)
+        return None
 
 
 class EventTrackerHandler(BaseHandler):
@@ -761,6 +762,8 @@ class EventTrackerHandler(BaseHandler):
                 "Failed to create events got" + str(descriptions) + "conflicts " + str(conflicts) + "resp " + str(resp)
             )
             return InstanceExportError(message, counts, descriptions)
+
+        return None
 
     def flag_as_errored(self, export_status, message, stats):
         stats["errored_count"] += 1

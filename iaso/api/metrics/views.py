@@ -154,7 +154,7 @@ class MetricValueViewSet(viewsets.ModelViewSet):
         writer.writerow(headers)
         for ou in org_units:
             row = get_org_unit_row(ou)
-            for mt in metric_types:
+            for _mt in metric_types:
                 row.append("")  # Empty value for the metric
             writer.writerow(row)
 

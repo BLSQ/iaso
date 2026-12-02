@@ -15,11 +15,15 @@ from iaso.permissions.core_permissions import (
     PERMISSION_GROUPS_DISPLAY_ORDER,
 )
 from iaso.permissions.utils import fetch_django_permissions_from_iaso_permissions
+from iaso.utils.doc import format_doc
 
 
 @extend_schema(tags=["Permissions"])
+@format_doc(
+    CORE_USERS_MANAGED_PERMISSION=CORE_USERS_MANAGED_PERMISSION, CORE_USERS_ADMIN_PERMISSION=CORE_USERS_ADMIN_PERMISSION
+)
 class PermissionsViewSet(viewsets.ViewSet):
-    f"""Permissions API
+    """Permissions API
 
     This API is restricted to authenticated users. Note that only users with the "{CORE_USERS_ADMIN_PERMISSION}" or
     "{CORE_USERS_MANAGED_PERMISSION}" permission will be able to list all permissions - other users can only list their permissions.
@@ -93,7 +97,7 @@ class PermissionsViewSet(viewsets.ViewSet):
             )
 
         # Now that all permissions have been processed, we add all the categories back to their groups
-        for category, perm in categories_dict.items():
+        for perm in categories_dict.values():
             # First we order perms inside their category
             perm["category"].sort(key=lambda x: x["order"])
             ordered_category = OrderedDict()

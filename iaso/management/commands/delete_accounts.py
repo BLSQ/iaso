@@ -488,7 +488,7 @@ class Command(BaseCommand):
         same retry logic instead of a bare, non-retried delete.
         """
         deleted_count = 0
-        for attempt in range(_MAX_PROTECT_UNBLOCK_ATTEMPTS):
+        for _attempt in range(_MAX_PROTECT_UNBLOCK_ATTEMPTS):
             try:
                 deleted_count += self._delete_qs_in_chunks(queryset, label=label)
                 return deleted_count
@@ -564,7 +564,7 @@ class Command(BaseCommand):
             )
             return
 
-        for attempt in range(_MAX_PROTECT_UNBLOCK_ATTEMPTS):
+        for _attempt in range(_MAX_PROTECT_UNBLOCK_ATTEMPTS):
             collector = Collector(using=queryset.db)
             try:
                 collector.collect(queryset)

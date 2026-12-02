@@ -76,7 +76,7 @@ class OrgUnitChangeRequestListFilter(django_filters.rest_framework.FilterSet):
             descendants_qs = OrgUnit.objects.hierarchy(parent_qs).values_list("id", flat=True)
             return queryset.filter(Q(old_parent_id__in=descendants_qs) | Q(new_parent_id__in=descendants_qs))
         except OrgUnit.DoesNotExist:
-            raise ValidationError({"parent_id": [f"OrgUnit with id {value} does not exist."]})
+            raise ValidationError({"parent_id": [f"OrgUnit with id {value} does not exist."]}) from None
 
     def filter_org_unit_type_id(self, queryset: QuerySet, name: str, value: str) -> QuerySet:
         org_unit_type_ids = parse_comma_separated_numeric_values(value, name)

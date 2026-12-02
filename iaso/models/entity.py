@@ -179,8 +179,8 @@ class EntityQuerySet(models.QuerySet):
         if limit_date:
             try:
                 queryset = queryset.filter(Exists(instances.filter(updated_at__gte=limit_date)))
-            except ValidationError:
-                raise InvalidLimitDateError(f"Invalid limit date {limit_date}")
+            except ValidationError as e:
+                raise InvalidLimitDateError(f"Invalid limit date {limit_date}") from e
 
         return queryset
 
@@ -266,8 +266,8 @@ class EntityQuerySet(models.QuerySet):
                 q, _ = jsonlogic_to_q(jsonlogic=json_logic, field_prefix="attributes__json__")  # type: ignore
                 queryset, _ = annotate_suffixed_json_fields(queryset, json_logic, "attributes__json")
                 queryset = queryset.filter(q)
-            except ValidationError:
-                raise InvalidJsonContentError(f"Invalid Json Content {json_content}")
+            except ValidationError as e:
+                raise InvalidJsonContentError(f"Invalid Json Content {json_content}") from e
 
         p = Prefetch(
             "instances",
@@ -317,7 +317,7 @@ class EntityQuerySet(models.QuerySet):
             )
             return self.filter(entity_type_id__in=entity_type_ids)
         except Project.DoesNotExist:
-            raise ProjectNotFoundError(f"Project Not Found for app_id {app_id}")
+            raise ProjectNotFoundError(f"Project Not Found for app_id {app_id}") from None
 
     def filter_for_user_and_app_id(
         self,
@@ -396,7 +396,7 @@ class Entity(SoftDeletableModel):
 
         for i in self.instances.all():
             instances["uuid"] = i.uuid
-            instances["file_name"]: i.file_name
+            instances["file_name"] = i.file_name
             instances[str(i.name)] = i.name
 
         return {

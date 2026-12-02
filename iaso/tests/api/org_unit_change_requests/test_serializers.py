@@ -208,20 +208,20 @@ class OrgUnitChangeRequestListSerializerTestCase(TestCase):
 
         # if status is "approved" payment status should be "pending"
         change_request.status = OrgUnitChangeRequest.Statuses.APPROVED.value
-        change_request.save
+        change_request.save()
         serializer = OrgUnitChangeRequestListSerializer(change_request)
         self.assertEqual(serializer.data["payment_status"], PaymentStatuses.PENDING.label)
 
         # otherwise None
         change_request.status = OrgUnitChangeRequest.Statuses.NEW.value
-        change_request.save
+        change_request.save()
         serializer = OrgUnitChangeRequestListSerializer(change_request)
         self.assertEqual(serializer.data["payment_status"], None)
 
         # if there's only a potential payment, payment_status should be "pending"
         potential_payment = m.PotentialPayment.objects.create(user=self.user)
         change_request.potential_payment = potential_payment
-        change_request.save
+        change_request.save()
         serializer = OrgUnitChangeRequestListSerializer(change_request)
         self.assertEqual(serializer.data["payment_status"], PaymentStatuses.PENDING.label)
 

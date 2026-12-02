@@ -136,7 +136,7 @@ class Dumper:
 
             current_dhis2 = diff.orgunit_dhis2
             current_ref = diff.orgunit_ref
-            for i in range(number_of_parents):
+            for _i in range(number_of_parents):
                 if current_dhis2:
                     current_dhis2 = current_dhis2.parent
                 results.append(current_dhis2.name if current_dhis2 else None)

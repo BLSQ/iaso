@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import datetime
 
 import time_machine
@@ -36,10 +38,17 @@ class OrgUnitChangeRequestConfigurationAPITestCase(OUCRCAPIBase):
     def make_patch_api_call_with_non_existing_id_in_attribute(self, attribute_name):
         self._make_api_call_with_non_existing_id_in_attribute(attribute_name, "patch")
 
-    def make_post_api_call_with_non_existing_id_in_attribute(self, attribute_name, additional_data={}):
+    def make_post_api_call_with_non_existing_id_in_attribute(self, attribute_name, additional_data: dict | None = None):
+        if additional_data is None:
+            additional_data = {}
         self._make_api_call_with_non_existing_id_in_attribute(attribute_name, "post", additional_data)
 
-    def _make_api_call_with_non_existing_id_in_attribute(self, attribute_name, method, additional_data={}):
+    def _make_api_call_with_non_existing_id_in_attribute(
+        self, attribute_name, method, additional_data: dict | None = None
+    ):
+        if additional_data is None:
+            additional_data = {}
+
         self.client.force_authenticate(self.user_ash_ketchum)
         probably_not_a_valid_id = 1234567890
         data = {

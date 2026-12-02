@@ -315,6 +315,13 @@ class BeneficiaryNestedDataTestCase(APITestCase):
         self.assertEqual(visit["instance_id"], self.visit_instance.id)
         self.assertEqual([(s["assistance_type"], s["quantity_given"]) for s in visit["steps"]], [("lns", 14.0)])
 
+    def test_visits_show_their_status_and_next_visit_date(self):
+        [visit] = self._beneficiaries()["results"][0]["journeys"][0]["visits"]
+        self.assertEqual((visit["status"], visit["next_visit_date"]), (None, None))
+        Visit.objects.filter(id=self.visit.id).update(status="no_weight_gain", next_visit_date=date(2026, 5, 15))
+        [visit] = self._beneficiaries()["results"][0]["journeys"][0]["visits"]
+        self.assertEqual((visit["status"], visit["next_visit_date"]), ("no_weight_gain", "2026-05-15"))
+
     def test_beneficiary_data_shows_reference_and_submissions(self):
         self.client.force_authenticate(self.user)
         data = self.assertJSONResponse(

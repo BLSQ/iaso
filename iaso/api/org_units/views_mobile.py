@@ -13,14 +13,14 @@ from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from iaso.api.common import ModelViewSet, safe_api_import
+from iaso.api.common import ModelViewSet, Paginator, safe_api_import
 from iaso.api.org_units.filters import ReferenceInstancesFilter
 from iaso.api.org_units.pagination import MobileOrgUnitsSetPagination
 from iaso.api.org_units.permissions import HasMobileOrgUnitPermission
 from iaso.api.org_units.serializers.mobile import MobileOrgUnitSerializer, ReferenceInstancesSerializer
 from iaso.api.org_units.utils import Buffer, bbox_merge, import_org_units
 from iaso.api.permission_checks import AuthenticationEnforcedPermission
-from iaso.api.query_params import APP_ID, IDS, LIMIT, PAGE
+from iaso.api.query_params import APP_ID, CURSOR, IDS, LIMIT, PAGE
 from iaso.api.serializers import AppIdSerializer
 from iaso.models import FeatureFlag, Group, OrgUnit, Project
 from iaso.utils.doc import format_doc
@@ -37,7 +37,7 @@ def location_ordinate(function: str) -> Func:
 
 
 @extend_schema(tags=["Mobile", "Org units"])
-@format_doc(PAGE=PAGE, LIMIT=LIMIT, APP_ID=APP_ID)
+@format_doc(PAGE=PAGE, LIMIT=LIMIT, APP_ID=APP_ID, CURSOR=CURSOR)
 class MobileOrgUnitViewSet(ModelViewSet):
     """Org units API used by the mobile application
 
@@ -50,6 +50,11 @@ class MobileOrgUnitViewSet(ModelViewSet):
     Optionally, {PAGE} and {LIMIT} parameters can be passed to paginate the results.
 
     GET /api/mobile/orgunits?{PAGE}=1&{LIMIT}=100
+
+    Each page returns a `next_cursor`: passing it as {CURSOR} gets the next page without OFFSET nor count
+    (`count` and `pages` are then null), keep sending {PAGE} for servers without cursor support.
+
+    GET /api/mobile/orgunits?{PAGE}=2&{LIMIT}=100&{CURSOR}=<next_cursor of page 1>
 
     You can also request the Geo Shape by adding the `shapes=1` to your query parameters.
 
@@ -117,7 +122,9 @@ class MobileOrgUnitViewSet(ModelViewSet):
                     .values("group_id")
                 ),
             )
-            .order_by("path")
+            # Parents before children (the app inserts them with a parent foreign key); `id` orders the null paths,
+            # listed last: the `cursor` pages after a (path, id), see MobileOrgUnitsSetPagination
+            .order_by("path", "id")
             # Geometries are never read in Python: coordinates and geo_json (shapes=true) are computed in SQL.
             .defer("geom", "simplified_geom", "catchment", "location")
         )
@@ -170,7 +177,8 @@ class MobileOrgUnitViewSet(ModelViewSet):
 
         include_geo_json = self.check_include_geo_json()
 
-        cache_key = f"{app_id}-{page_size}-{page_number}-{'geo_json' if include_geo_json else ''}--{roots_key}"
+        cursor = request.query_params.get(CURSOR, "")
+        cache_key = f"{app_id}-{page_size}-{page_number}-{cursor}-{'geo_json' if include_geo_json else ''}--{roots_key}"
         cached_response = cache.get(cache_key)
         if cached_response is None:
             super_response = super().list(request, *args, **kwargs)
@@ -235,9 +243,11 @@ class MobileOrgUnitViewSet(ModelViewSet):
 
         filtered_reference_instances = ReferenceInstancesFilter(request.query_params, reference_instances).qs
 
-        self.paginator.page_size = self.paginator.get_page_size(request) or 10
-        paginated_reference_instances = self.paginate_queryset(filtered_reference_instances)
+        # Not the org units pagination: no org unit cursor on instances
+        paginator = Paginator()
+        paginator.page_size = 10
+        paginated_reference_instances = paginator.paginate_queryset(filtered_reference_instances, request, view=self)
         serializer = ReferenceInstancesSerializer(
             paginated_reference_instances, many=True, context=self.get_serializer_context()
         )
-        return self.get_paginated_response(serializer.data)
+        return paginator.get_paginated_response(serializer.data)

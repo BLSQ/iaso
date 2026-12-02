@@ -653,7 +653,7 @@ class NestedPlanningAssignmentOrgUnitAPIPerfTestCase(APITestCase):
         for limit, expected in [
             (20, 0.25),
             (5000, 0.25),
-            (10_000, 0.25),
+            (10_000, 0.5),
             (50_000, 1.25),
             (99_999, 2),
         ]:

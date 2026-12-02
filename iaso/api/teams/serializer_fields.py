@@ -6,7 +6,8 @@ from iaso.models.team import Team, TeamType
 
 class TeamPrimaryKeyRelatedField(PrimaryKeyRelatedField):
     """
-    PrimaryKeyRelatedField that checks as well if the team is of provided type
+    PrimaryKeyRelatedField that checks as well if the team is of provided type.
+    Untyped teams are accepted: Team.save() assigns the type once they get a parent or children.
     """
 
     default_error_messages = {
@@ -25,6 +26,6 @@ class TeamPrimaryKeyRelatedField(PrimaryKeyRelatedField):
         if not isinstance(qs, Team):
             raise ValueError
 
-        if qs.type != self.team_type:
+        if qs.type not in (None, self.team_type):
             self.fail("wrong_team_type", expected_type=self.team_type)
         return qs

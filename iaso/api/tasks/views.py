@@ -280,8 +280,8 @@ class ExternalTaskModelViewSet(ModelViewSet):
 
         if id_field:
             try:
-                id_field_key = next(id_field.keys())
-                id_field_value = next(id_field.values())
+                id_field_key = next(iter(id_field.keys()))
+                id_field_value = next(iter(id_field.values()))
             except:
                 logger.exception(f"Bad id_field configuration.Expected non-empty dict, got {id_field}")
                 return ERRORED

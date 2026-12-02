@@ -95,6 +95,7 @@ class Year(SimpleListFilter):
     def queryset(self, request, queryset):
         if self.value():
             return queryset.filter(date__year=self.value())
+        return queryset
 
 
 class Month(SimpleListFilter):
@@ -113,6 +114,7 @@ class Month(SimpleListFilter):
     def queryset(self, request, queryset):
         if self.value():
             return queryset.filter(date__month=self.value())
+        return queryset
 
 
 @admin.register(Beneficiary)

@@ -183,7 +183,7 @@ class SetupAccountSerializer(serializers.Serializer):
                 if account.enforce_password_validation:
                     validate_password(password=password, user=user)
             except django_exceptions.ValidationError as e:
-                raise serializers.ValidationError({"password": e.messages})
+                raise serializers.ValidationError({"password": e.messages}) from e
 
         # Create a setup_account project with an app_id represented by the account name
         app_id = validated_data["account_name"].replace(" ", ".").replace("-", ".")

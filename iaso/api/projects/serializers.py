@@ -241,7 +241,9 @@ class ProjectSerializer(ModelSerializer):
         try:
             configuration = f_f["configuration"]
         except KeyError:
-            raise serializers.ValidationError(f"A configuration must be provided for feature flag {f_f_object.code}")
+            raise serializers.ValidationError(
+                f"A configuration must be provided for feature flag {f_f_object.code}"
+            ) from None
 
         TYPE_MAPPING = {
             "int": int,
@@ -262,7 +264,7 @@ class ProjectSerializer(ModelSerializer):
                     raise serializers.ValidationError(f"{key} is a required configuration and cannot be blank")
 
             except KeyError:
-                raise serializers.ValidationError(f"{key} is a required configuration")
+                raise serializers.ValidationError(f"{key} is a required configuration") from None
 
             key_type = f_f_object.configuration_schema[key]["type"]
             try:
@@ -270,7 +272,7 @@ class ProjectSerializer(ModelSerializer):
             except ValueError:
                 raise serializers.ValidationError(
                     f"Value '{value}' for {key} is supposed to be {key_type} but {type(value)} provided"
-                )
+                ) from None
 
             if key_type == "url":
                 if urlparse(value).scheme not in ["http", "https"]:

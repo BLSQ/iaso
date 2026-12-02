@@ -31,7 +31,7 @@ class TaskUpdateSerializer(serializers.ModelSerializer):
         try:
             Task.objects.get(pk=value)
         except Task.DoesNotExist:
-            raise serializers.ValidationError("Task with this ID does not exist.")
+            raise serializers.ValidationError("Task with this ID does not exist.") from None
         return value
 
 

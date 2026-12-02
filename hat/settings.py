@@ -478,15 +478,10 @@ LOCALE_PATHS = [
 ]
 
 if os.path.exists("/var/app"):
-    LOCALE_PATHS = [
-        "/var/app/current/hat/locale/",
-        "/opt/app/hat/locale/",
-    ] + LOCALE_PATHS
+    LOCALE_PATHS = ["/var/app/current/hat/locale/", "/opt/app/hat/locale/", *LOCALE_PATHS]
 
 if os.path.exists("/opt/app"):
-    LOCALE_PATHS = [
-        "/opt/app/iaso/locale/",
-    ] + LOCALE_PATHS
+    LOCALE_PATHS = ["/opt/app/iaso/locale/", *LOCALE_PATHS]
 
 TIME_ZONE = "UTC"
 
@@ -890,8 +885,8 @@ if SSO_WHO_CLIENT_ID:
         raise ImproperlyConfigured("need SSO_WHO_TENANT_ID when SSO_WHO_CLIENT_ID is set")
     try:
         sso_who_account = env.int("SSO_WHO_ACCOUNT")
-    except EnvError:
-        raise ImproperlyConfigured("need SSO_WHO_ACCOUNT to associate a tenant to the WHO auth server")
+    except EnvError as exc:
+        raise ImproperlyConfigured("need SSO_WHO_ACCOUNT to associate a tenant to the WHO auth server") from exc
 
     SSO_PROVIDERS["who"] = {
         "name": "WHO",

@@ -25,6 +25,7 @@ from iaso.permissions.core_permissions import (
 
 from ..dhis2.url_helper import clean_url
 from ..tasks.dhis2_ou_importer import get_api
+from ..utils.doc import format_doc
 from .common import ModelViewSet
 
 
@@ -264,8 +265,15 @@ class DataSourceDropdownSerializer(serializers.ModelSerializer):
 
 
 @extend_schema(tags=["Data sources"])
+@format_doc(
+    CORE_SOURCE_PERMISSION=CORE_SOURCE_PERMISSION,
+    CORE_MAPPINGS_PERMISSION=CORE_MAPPINGS_PERMISSION,
+    CORE_ORG_UNITS_PERMISSION=CORE_ORG_UNITS_PERMISSION,
+    CORE_ORG_UNITS_READ_PERMISSION=CORE_ORG_UNITS_READ_PERMISSION,
+    CORE_LINKS_PERMISSION=CORE_LINKS_PERMISSION,
+)
 class DataSourceViewSet(ModelViewSet):
-    f"""Data source API
+    """Data source API
 
     This API is restricted to authenticated users:
     Read permission are restricted to user with at least one of the "{CORE_SOURCE_PERMISSION}",

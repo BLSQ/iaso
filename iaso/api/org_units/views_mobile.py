@@ -23,6 +23,7 @@ from iaso.api.permission_checks import AuthenticationEnforcedPermission
 from iaso.api.query_params import APP_ID, IDS, LIMIT, PAGE
 from iaso.api.serializers import AppIdSerializer
 from iaso.models import FeatureFlag, Group, OrgUnit, Project
+from iaso.utils.doc import format_doc
 from iaso.utils.expressions import ArraySubquery
 
 
@@ -36,8 +37,9 @@ def location_ordinate(function: str) -> Func:
 
 
 @extend_schema(tags=["Mobile", "Org units"])
+@format_doc(PAGE=PAGE, LIMIT=LIMIT, APP_ID=APP_ID)
 class MobileOrgUnitViewSet(ModelViewSet):
-    f"""Org units API used by the mobile application
+    """Org units API used by the mobile application
 
     This API is open to anonymous users for actions that are not org unit-specific (see create method for nuance in
     projects that require authentication).
@@ -185,8 +187,8 @@ class MobileOrgUnitViewSet(ModelViewSet):
         data = sorted(request.data, key=lambda ou: float(ou["created_at"]))
         try:
             new_org_units = import_org_units(data, request.user, self.get_app_id())
-        except Project.DoesNotExist:
-            raise Http404
+        except Project.DoesNotExist as e:
+            raise Http404 from e
         return Response([org_unit.as_dict() for org_unit in new_org_units])
 
     @action(detail=False, methods=["GET"])

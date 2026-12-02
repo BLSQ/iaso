@@ -14,6 +14,7 @@ from iaso.models.base import UserRole
 from iaso.models.common import BulkAutoSlugField, CreatedAndUpdatedModel
 from iaso.utils.models.soft_deletable import (
     DefaultSoftDeletableManager,
+    IncludeDeletedSoftDeletableManager,
     OnlyDeletedSoftDeletableManager,
     SoftDeletableModel,
 )
@@ -46,6 +47,7 @@ class ValidationWorkflow(CreatedAndUpdatedModel, SoftDeletableModel):
 
     objects = DefaultSoftDeletableManager()
     objects_only_deleted = OnlyDeletedSoftDeletableManager()
+    objects_include_deleted = IncludeDeletedSoftDeletableManager()
 
     def __str__(self):
         return self.name
@@ -275,7 +277,7 @@ class ValidationWorkflow(CreatedAndUpdatedModel, SoftDeletableModel):
         flatten_graph = {x.pk: getattr(x, "prefetched_next_nodes", x.next_node_templates.all()) for x in node_templates}
 
         if "node_templates" in getattr(self, "_prefetched_objects_cache", {}):
-            start = [x for x in self._prefetched_objects_cache["node_templates"] if not x.has_previous][0]
+            start = next(x for x in self._prefetched_objects_cache["node_templates"] if not x.has_previous)
         else:
             start = self.get_starting_node()
 

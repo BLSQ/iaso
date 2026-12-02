@@ -120,7 +120,7 @@ def apply_date_field(field_name: str, props: dict[str, str], orgunit: OrgUnit, t
             message = f"Error parsing {field_name} for {orgunit.name}: {e}"
             if task:
                 task.report_progress_and_stop_if_killed(progress_message=message)
-            raise Exception(message)
+            raise Exception(message) from e
     else:
         # the attribute was in the geopackge but "empty" so we delete the value in the orgunit
         setattr(orgunit, field_name, None)
@@ -192,7 +192,9 @@ def create_or_update_orgunit(
         try:
             groups = [ref_group[ref] for ref in group_refs if ref]
         except KeyError:
-            raise ValueError(f"Bad GPKG group {group_refs} for {orgunit} don't exist in input or SourceVersion")
+            raise ValueError(
+                f"Bad GPKG group {group_refs} for {orgunit} don't exist in input or SourceVersion"
+            ) from None
         orgunit.groups.set(groups)
 
     return orgunit

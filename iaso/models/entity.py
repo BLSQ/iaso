@@ -20,9 +20,10 @@ import uuid
 from copy import copy
 
 from django.contrib.auth.models import AnonymousUser, User
+from django.contrib.contenttypes.models import ContentType
 from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Exists, OuterRef, Prefetch
 
 from iaso.models import Account, Instance, OrgUnit, Project
@@ -30,8 +31,11 @@ from iaso.models.deduplication import ValidationStatus
 from iaso.utils.jsonlogic import annotate_suffixed_json_fields, jsonlogic_to_q
 from iaso.utils.models.soft_deletable import (
     DefaultSoftDeletableManager,
+    DefaultSoftDeletableQuerySet,
     IncludeDeletedSoftDeletableManager,
+    IncludeDeletedSoftDeletableQuerySet,
     OnlyDeletedSoftDeletableManager,
+    OnlyDeletedSoftDeletableQuerySet,
     SoftDeletableModel,
 )
 
@@ -175,8 +179,8 @@ class EntityQuerySet(models.QuerySet):
         if limit_date:
             try:
                 queryset = queryset.filter(Exists(instances.filter(updated_at__gte=limit_date)))
-            except ValidationError:
-                raise InvalidLimitDateError(f"Invalid limit date {limit_date}")
+            except ValidationError as e:
+                raise InvalidLimitDateError(f"Invalid limit date {limit_date}") from e
 
         return queryset
 
@@ -262,8 +266,8 @@ class EntityQuerySet(models.QuerySet):
                 q, _ = jsonlogic_to_q(jsonlogic=json_logic, field_prefix="attributes__json__")  # type: ignore
                 queryset, _ = annotate_suffixed_json_fields(queryset, json_logic, "attributes__json")
                 queryset = queryset.filter(q)
-            except ValidationError:
-                raise InvalidJsonContentError(f"Invalid Json Content {json_content}")
+            except ValidationError as e:
+                raise InvalidJsonContentError(f"Invalid Json Content {json_content}") from e
 
         p = Prefetch(
             "instances",
@@ -313,7 +317,7 @@ class EntityQuerySet(models.QuerySet):
             )
             return self.filter(entity_type_id__in=entity_type_ids)
         except Project.DoesNotExist:
-            raise ProjectNotFoundError(f"Project Not Found for app_id {app_id}")
+            raise ProjectNotFoundError(f"Project Not Found for app_id {app_id}") from None
 
     def filter_for_user_and_app_id(
         self,
@@ -321,6 +325,18 @@ class EntityQuerySet(models.QuerySet):
         app_id: typing.Optional[str],
     ):
         return self.filter_for_user(user).filter_for_app_id(user, app_id)
+
+
+class DefaultEntityQuerySet(EntityQuerySet, DefaultSoftDeletableQuerySet):
+    pass
+
+
+class IncludeDeletedEntityQuerySet(EntityQuerySet, IncludeDeletedSoftDeletableQuerySet):
+    pass
+
+
+class OnlyDeletedEntityQuerySet(EntityQuerySet, OnlyDeletedSoftDeletableQuerySet):
+    pass
 
 
 class Entity(SoftDeletableModel):
@@ -342,11 +358,9 @@ class Entity(SoftDeletableModel):
     account = models.ForeignKey(Account, on_delete=models.PROTECT)
     merged_to = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT)
 
-    objects = DefaultSoftDeletableManager.from_queryset(EntityQuerySet)()
-
-    objects_only_deleted = OnlyDeletedSoftDeletableManager.from_queryset(EntityQuerySet)()
-
-    objects_include_deleted = IncludeDeletedSoftDeletableManager.from_queryset(EntityQuerySet)()
+    objects = DefaultSoftDeletableManager.from_queryset(DefaultEntityQuerySet)()
+    objects_only_deleted = OnlyDeletedSoftDeletableManager.from_queryset(OnlyDeletedEntityQuerySet)()
+    objects_include_deleted = IncludeDeletedSoftDeletableManager.from_queryset(IncludeDeletedEntityQuerySet)()
 
     class Meta:
         verbose_name_plural = "Entities"
@@ -382,7 +396,7 @@ class Entity(SoftDeletableModel):
 
         for i in self.instances.all():
             instances["uuid"] = i.uuid
-            instances["file_name"]: i.file_name
+            instances["file_name"] = i.file_name
             instances[str(i.name)] = i.name
 
         return {
@@ -396,6 +410,7 @@ class Entity(SoftDeletableModel):
             "account": self.account.as_dict(),
         }
 
+    @transaction.atomic
     def soft_delete_with_instances_and_pending_duplicates(self, audit_source, user):
         """
         This method does a proper soft-deletion of the entity:
@@ -410,13 +425,58 @@ class Entity(SoftDeletableModel):
         self.delete()  # soft delete
         log_modification(original, self, audit_source, user=user)
 
-        for instance in set(filter(None, [self.attributes] + list(self.instances.all()))):
+        for instance in set(filter(None, [self.attributes, *list(self.instances.all())])):
+            if instance.deleted:
+                # Already deleted: skip it, so that `restore_with_instances` doesn't restore it.
+                continue
             original = copy(instance)
             instance.soft_delete()
             log_modification(original, instance, audit_source, user=user)
 
         self.duplicates1.filter(validation_status=ValidationStatus.PENDING).delete()
         self.duplicates2.filter(validation_status=ValidationStatus.PENDING).delete()
+
+        return self
+
+    @transaction.atomic
+    def restore_with_instances(self, audit_source, user):
+        """
+        Undo `soft_delete_with_instances_and_pending_duplicates`:
+        - restore the entity
+        - restore the submissions that were soft-deleted together with it
+
+        Submissions are restored if their soft-deletion was logged at or after the entity's
+        `deleted_at`, or if they were created after it. This is because we want to include submissions that were
+        deleted on importation (because they were part of a deleted entity). On the other hand, a submission deleted
+        on its own before the entity was deleted stays deleted.
+        """
+        from hat.audit.models import Modification, log_modification
+
+        deleted_at = self.deleted_at
+        deleted_instances = {
+            instance.pk: instance
+            for instance in filter(None, [self.attributes, *list(self.instances.filter(deleted=True))])
+            if instance.deleted
+        }
+        deleted_with_entity_ids = set(
+            Modification.objects.filter(
+                content_type=ContentType.objects.get_for_model(Instance),
+                object_id__in=[str(pk) for pk in deleted_instances],
+                created_at__gte=deleted_at,
+            ).values_list("object_id", flat=True)
+        )
+
+        original = copy(self)
+        self.restore()
+        log_modification(original, self, audit_source, user=user)
+
+        for pk, instance in deleted_instances.items():
+            uploaded_after_deletion = instance.created_at >= deleted_at
+            if str(pk) not in deleted_with_entity_ids and not uploaded_after_deletion:
+                continue
+            original = copy(instance)
+            instance.restore()
+            log_modification(original, instance, audit_source, user=user)
 
         return self
 

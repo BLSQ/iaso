@@ -59,7 +59,7 @@ def json_dump(obj):
         return {"__type__": "datetime", "value": obj.isoformat()}
     if isinstance(obj, decimal.Decimal):
         return {"__type__": "decimal", "value": str(obj)}
-    assert False, type(obj)
+    raise AssertionError(type(obj))
 
 
 def json_load(obj):
@@ -68,9 +68,8 @@ def json_load(obj):
             return dateparser.parse(obj["value"])
         if obj["__type__"] == "decimal":
             return decimal.Decimal(obj["value"])
-        assert False
-    else:
-        return obj
+        raise AssertionError
+    return obj
 
 
 class _TaskServiceBase:

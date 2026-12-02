@@ -77,7 +77,7 @@ class PromptnessStatsQueryParamsSerializer(serializers.Serializer):
             # to validate its value, you need to compute its start date
             Period.from_string(period).start_date()
         except ValueError:
-            raise serializers.ValidationError("Invalid period")
+            raise serializers.ValidationError("Invalid period") from None
         return period
 
     def validate(self, attrs):

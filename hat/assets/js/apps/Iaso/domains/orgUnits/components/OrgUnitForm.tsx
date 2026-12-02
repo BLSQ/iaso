@@ -17,6 +17,7 @@ import {
     GroupDropdownOption,
     OrgUnitTypeDropdownOption,
 } from '../configuration/types';
+import { SaveOrgUnitPayload } from '../hooks';
 import { OrgUnit, OrgunitInititialState } from '../types/orgUnit';
 import { OrgUnitInfos } from './OrgUnitInfos';
 
@@ -41,18 +42,33 @@ const initialFormState = (
     closed_date: orgUnit?.closed_date ? orgUnit.closed_date : undefined,
 });
 
+// The API names the parent "parent_id", the form "parent"
+export const adaptIfNeededParentErrors = (errorKey: string): string =>
+    errorKey === 'parent_id' ? 'parent' : errorKey;
+
 const useStyles = makeStyles(theme => ({
     ...commonStyles(theme),
 }));
+
+type ApiFieldError = {
+    errorKey: string;
+    errorMessage: string;
+};
+
+export type SaveOrgUnitError = {
+    status: number;
+    // a list of field errors on a 400
+    details: ApiFieldError[];
+};
 
 type Props = {
     orgUnit: Partial<OrgUnit> | null;
     orgUnitTypes: OrgUnitTypeDropdownOption[];
     groups: GroupDropdownOption[];
     saveOrgUnit: (
-        newOu: OrgUnit,
+        newOu: SaveOrgUnitPayload,
         onSuccess: (unit: OrgUnit) => void,
-        onError: (error: any) => void,
+        onError: (error: SaveOrgUnitError) => void,
     ) => void;
     params: Record<string, string>;
     onResetOrgUnit: () => void;
@@ -99,7 +115,7 @@ export const OrgUnitForm: FunctionComponent<Props> = ({
                 ? params.parentOrgUnitId
                 : newOrgUnit.parent?.id;
         saveOrgUnit(
-            newOrgUnit as OrgUnit,
+            newOrgUnit as SaveOrgUnitPayload,
             savedOrgUnit => {
                 setOrgUnitModified(false);
                 setFormState(initialFormState(savedOrgUnit));
@@ -107,7 +123,10 @@ export const OrgUnitForm: FunctionComponent<Props> = ({
             error => {
                 if (error.status === 400) {
                     error.details.forEach(entry => {
-                        setFieldErrors(entry.errorKey, [entry.errorMessage]);
+                        setFieldErrors(
+                            adaptIfNeededParentErrors(entry.errorKey),
+                            [entry.errorMessage],
+                        );
                     });
                 }
             },
@@ -115,7 +134,7 @@ export const OrgUnitForm: FunctionComponent<Props> = ({
     };
 
     const handleChangeField = useCallback(
-        (key, value) => {
+        (key: string, value: unknown) => {
             const modifiedState: OrgunitInititialState = {
                 ...currentStateValues,
                 [key]: value,
@@ -134,7 +153,7 @@ export const OrgUnitForm: FunctionComponent<Props> = ({
     // TODO change component in blsq-comp library to avoid separate handler
     // This fix assumes we can only add one alias at a time
     const handleChangeAlias = useCallback(
-        (key, value) => {
+        (key: string, value: string[]) => {
             const orgUnitAliases = orgUnit?.aliases ?? [];
             const newAlias = value[value.length - 1];
             const actualAliases = value.filter(alias => alias !== '');
@@ -158,8 +177,8 @@ export const OrgUnitForm: FunctionComponent<Props> = ({
     );
 
     const handleChangeInfo = useCallback(
-        (key, value) => {
-            if (key === 'aliases') {
+        (key: string, value: unknown) => {
+            if (key === 'aliases' && Array.isArray(value)) {
                 handleChangeAlias(key, value);
             } else {
                 handleChangeField(key, value);

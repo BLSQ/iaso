@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from pprint import pprint
 
 
@@ -15,7 +17,13 @@ def var_dump(what):
 
 
 # borrowed from django snippets website, modified to handle django related (prefetched) relationships
-def obj_compare(obj1, obj2, excluded_keys=["_state", "_django_version"], related_objects=[]):
+def obj_compare(obj1, obj2, excluded_keys: list[str] | None = None, related_objects=None):
+    if related_objects is None:
+        related_objects = []
+
+    if excluded_keys is None:
+        excluded_keys = ["_state", "_django_version"]
+
     d1, d2 = obj1.__dict__, obj2.__dict__
     old, new = {}, {}
     for k, v in d1.items():

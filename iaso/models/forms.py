@@ -22,8 +22,11 @@ from ..odk import parsing
 from ..utils import slugify_underscore
 from ..utils.models.soft_deletable import (
     DefaultSoftDeletableManager,
+    DefaultSoftDeletableQuerySet,
     IncludeDeletedSoftDeletableManager,
+    IncludeDeletedSoftDeletableQuerySet,
     OnlyDeletedSoftDeletableManager,
+    OnlyDeletedSoftDeletableQuerySet,
     SoftDeletableModel,
 )
 from ..utils.virus_scan.model import VirusScanStatus
@@ -136,6 +139,18 @@ class FormQuerySet(models.QuerySet):
         )
 
 
+class DefaultFormQuerySet(FormQuerySet, DefaultSoftDeletableQuerySet):
+    pass
+
+
+class IncludeDeletedFormQuerySet(FormQuerySet, IncludeDeletedSoftDeletableQuerySet):
+    pass
+
+
+class OnlyDeletedFormQuerySet(FormQuerySet, OnlyDeletedSoftDeletableQuerySet):
+    pass
+
+
 class Form(SoftDeletableModel):
     """Metadata about a form
 
@@ -202,11 +217,9 @@ class Form(SoftDeletableModel):
         models.CharField(max_length=255, blank=True, db_collation="case_insensitive"), null=True, blank=True
     )
 
-    objects = DefaultSoftDeletableManager.from_queryset(FormQuerySet)()
-
-    objects_only_deleted = OnlyDeletedSoftDeletableManager.from_queryset(FormQuerySet)()
-
-    objects_include_deleted = IncludeDeletedSoftDeletableManager.from_queryset(FormQuerySet)()
+    objects = DefaultSoftDeletableManager.from_queryset(DefaultFormQuerySet)()
+    objects_only_deleted = OnlyDeletedSoftDeletableManager.from_queryset(OnlyDeletedFormQuerySet)()
+    objects_include_deleted = IncludeDeletedSoftDeletableManager.from_queryset(IncludeDeletedFormQuerySet)()
 
     legend_threshold = models.JSONField(blank=True, null=True)
 
@@ -382,6 +395,9 @@ class FormVersion(models.Model):
 
     objects = FormVersionManager.from_queryset(FormVersionQuerySet)()
 
+    def __str__(self) -> str:
+        return f"{self.form.name} - {self.version_id} - {self.created_at}"
+
     def get_or_save_form_descriptor(self):  # TODO: remove me - should be populated on create
         if self.form_descriptor:
             json_survey = self.form_descriptor
@@ -402,7 +418,7 @@ class FormVersion(models.Model):
     def repeat_groups(self):
         questions = self.questions_by_name()
         repeats = []
-        for key, value in questions.items():
+        for value in questions.values():
             if value["type"] == "repeat":
                 repeats.append(value)
 
@@ -410,9 +426,6 @@ class FormVersion(models.Model):
 
     def questions_by_path(self):
         return parsing.to_questions_by_path(self.get_or_save_form_descriptor())
-
-    def __str__(self):
-        return f"{self.form.name} - {self.version_id} - {self.created_at}"
 
 
 def update_possible_fields(sender, instance, **kwargs):
@@ -440,15 +453,15 @@ class FormPredefinedFilter(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    def __str__(self) -> str:
+        return f"{self.form} - {self.name}"
+
 
 class FormAttachment(models.Model):
     """ODK supports attaching files to form in order to display/play media or attach external data sources.
 
     This is the representation of those attachments within Iaso.
     """
-
-    class Meta:
-        unique_together = [["form", "name"]]
 
     form = models.ForeignKey(Form, on_delete=models.CASCADE, related_name="attachments")
     name = models.TextField(null=False, blank=False)
@@ -458,3 +471,9 @@ class FormAttachment(models.Model):
     md5 = models.CharField(null=False, blank=False, max_length=32)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [["form", "name"]]
+
+    def __str__(self) -> str:
+        return f"{self.form} - {self.name}"

@@ -108,7 +108,7 @@ class Dumper:
                 diff.org_unit.org_unit_type.name if diff.org_unit and diff.org_unit.org_unit_type else "",
             ]
             for field in sorted_fields:
-                comparison = list(filter(lambda x: x.field == field, diff.comparisons))[0]
+                comparison = next(filter(lambda x: x.field == field, diff.comparisons))
                 results.append(comparison.status)
                 if field != "geometry":
                     results.append(str(comparison.before))
@@ -136,7 +136,7 @@ class Dumper:
 
             current_dhis2 = diff.orgunit_dhis2
             current_ref = diff.orgunit_ref
-            for i in range(number_of_parents):
+            for _i in range(number_of_parents):
                 if current_dhis2:
                     current_dhis2 = current_dhis2.parent
                 results.append(current_dhis2.name if current_dhis2 else None)
@@ -169,7 +169,7 @@ class Dumper:
                 results = [diff.org_unit.source_ref, diff.org_unit.name, diff.status]
 
                 for field in fields:
-                    comparison = list(filter(lambda x: x.field == field, diff.comparisons))[0]
+                    comparison = next(filter(lambda x: x.field == field, diff.comparisons))
                     if comparison.status == Differ.STATUS_SAME:
                         results.append(Differ.STATUS_SAME)
                     else:

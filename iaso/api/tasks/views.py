@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import logging
 
 import django_filters
@@ -254,7 +256,10 @@ class ExternalTaskModelViewSet(ModelViewSet):
     # task_id will be passed by the task decorator
     # id_field is a field to filter from to find the relevant active run, eg: a country id for lqas refresh
     @staticmethod
-    def launch_task(slug, config={}, task_id=None, id_field=None, pipeline_config=None):
+    def launch_task(slug, config: dict | None = None, task_id=None, id_field=None, pipeline_config=None):
+        if config is None:
+            config = {}
+
         try:
             # Use provided pipeline_config if available, otherwise fetch from database
             if pipeline_config is None:
@@ -275,8 +280,8 @@ class ExternalTaskModelViewSet(ModelViewSet):
 
         if id_field:
             try:
-                id_field_key = list(id_field.keys())[0]
-                id_field_value = list(id_field.values())[0]
+                id_field_key = next(iter(id_field.keys()))
+                id_field_value = next(iter(id_field.values()))
             except:
                 logger.exception(f"Bad id_field configuration.Expected non-empty dict, got {id_field}")
                 return ERRORED

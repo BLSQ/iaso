@@ -25,7 +25,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
             try:
                 project = Project.objects.get(app_id=app_id)
             except Project.DoesNotExist:
-                raise NotFound("Unknown project.")  # 404
+                raise NotFound("Unknown project.") from None
 
             # Handle multi-account users.
             account_user = None

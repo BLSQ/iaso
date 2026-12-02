@@ -5,10 +5,14 @@ source /var/app/venv/*/bin/activate
 DEBUG=true DEBUG_SQL=true python3 /var/app/current/manage.py shell
 """
 
+from __future__ import annotations
+
 import hashlib
 import json
 import time
 import traceback
+
+from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
@@ -19,7 +23,10 @@ from django.urls import resolve
 from rest_framework.test import APIRequestFactory
 
 
-def enable_capture_queries(executed_queries=[]):
+def enable_capture_queries(executed_queries: list[dict[str, Any]] | None = None):
+    if executed_queries is None:
+        executed_queries = []
+
     if not hasattr(CursorDebugWrapper, "_patched"):
         original_execute = CursorDebugWrapper.execute
 

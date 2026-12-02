@@ -35,7 +35,7 @@ def validate_mobile_report_zip(file: UploadedFile) -> UploadedFile:
         with zipfile.ZipFile(file) as archive:
             names = archive.namelist()
     except zipfile.BadZipFile:
-        raise serializers.ValidationError("The file is not a zip archive.")
+        raise serializers.ValidationError("The file is not a zip archive.") from None
     finally:
         file.seek(0)
     if MOBILE_REPORT_ENTRY_POINT not in names:

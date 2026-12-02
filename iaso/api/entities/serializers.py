@@ -62,7 +62,7 @@ class EntityExportSerializer(serializers.ModelSerializer):
             data[header] = value
 
         if "entity_type_columns" in self.context:
-            json_data = instance.attributes and instance.attributes.json or {}
+            json_data = (instance.attributes and instance.attributes.json) or {}
 
             for column in self.context["entity_type_columns"]:
                 data[column["label"]] = json_data.get(column["name"], "")
@@ -139,6 +139,7 @@ class EntityListSerializer(serializers.ModelSerializer):
             "longitude",
             "last_saved_instance",
             "has_duplicates",
+            "deleted_at",
         ]
 
     org_unit = EntityListNestedOrgUnitSerializer(source="attributes.org_unit", default=None, read_only=True)
@@ -201,6 +202,7 @@ class EntitySerializer(serializers.ModelSerializer):
             "org_unit",
             "duplicates",
             "nfc_cards",
+            "deleted_at",
         ]
 
     entity_type_name = serializers.SerializerMethodField()

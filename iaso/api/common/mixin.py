@@ -94,4 +94,4 @@ class ProtectDestroyMixin(DestroyModelMixin):
             raise MethodNotAllowed(
                 self.request.method,
                 f"Cannot delete {instance_model_name} as it is linked to one or more {linked_model_name}s",
-            )
+            ) from None

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import datetime
 
 from unittest.mock import MagicMock, _Call, call, patch
@@ -489,7 +491,9 @@ class ExportDHIS2TaskTestCase(TestCase, PyramidBaseTest):
         expected_calls_put = []
         self.assertEqualCallLists(expected_calls_put, mock_api_put.call_args_list)
 
-    def _generate_mock_dhis2_api_call_result(self, returned_values: dict = {}, status_code: int = 200):
+    def _generate_mock_dhis2_api_call_result(self, returned_values: dict | None = None, status_code: int = 200):
+        if returned_values is None:
+            returned_values = {}
         mock_dhis2_call = MagicMock()
         mock_dhis2_call.json.return_value = returned_values
         mock_dhis2_call.status_code = status_code

@@ -7,6 +7,7 @@ from iaso.dhis2.derived_instance_generator import generate_instances  # type: ig
 from iaso.models import DERIVED, ExportRequest, Form
 from iaso.permissions.core_permissions import CORE_COMPLETENESS_PERMISSION
 
+from ..utils.doc import format_doc
 from .common import HasPermission, ModelViewSet
 
 
@@ -47,8 +48,9 @@ class DerivedInstanceSerializer(serializers.Serializer):
 
 
 @extend_schema(tags=["Derived instances"])
+@format_doc(CORE_COMPLETENESS_PERMISSION=CORE_COMPLETENESS_PERMISSION)
 class DerivedInstancesViewSet(ModelViewSet):
-    f"""Derived instances API
+    """Derived instances API
 
     This API is restricted to authenticated users having the "{CORE_COMPLETENESS_PERMISSION}" permission
 

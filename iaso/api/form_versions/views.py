@@ -20,13 +20,15 @@ from iaso.api.query_params import APP_ID
 from iaso.api.serializers import AppIdSerializer
 from iaso.models import FeatureFlag, FormVersion, Project
 from iaso.odk.diff import compute_form_version_diff
+from iaso.utils.doc import format_doc
 
 
 @extend_schema(tags=["Form versions"])
+@format_doc(APP_ID=APP_ID, REQUIRE_AUTHENTICATION=FeatureFlag.REQUIRE_AUTHENTICATION)
 class FormVersionsViewSet(ModelViewSet):
-    f"""Form versions API
+    """Form versions API
 
-    This API is open to anonymous users only if `{FeatureFlag.REQUIRE_AUTHENTICATION}` is not set and an `{APP_ID}`
+    This API is open to anonymous users only if `{REQUIRE_AUTHENTICATION}` is not set and an `{APP_ID}`
     parameter is given.
 
     GET /api/formversions/
@@ -59,8 +61,8 @@ class FormVersionsViewSet(ModelViewSet):
                 Project.objects.get_for_user_and_app_id(user=self.request.user, app_id=app_id)
             except Project.DoesNotExist:
                 if self.request.user.is_anonymous:
-                    raise exceptions.NotAuthenticated
-                raise exceptions.NotFound(f"Project not found for {app_id}")
+                    raise exceptions.NotAuthenticated from None
+                raise exceptions.NotFound(f"Project not found for {app_id}") from None
             queryset = FormVersion.objects.filter(
                 Exists(Project.objects.filter(app_id=app_id, forms=OuterRef("form_id"))),
                 form__derived=False,

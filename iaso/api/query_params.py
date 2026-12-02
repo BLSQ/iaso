@@ -98,8 +98,8 @@ def get_cursor_id(request, model: str) -> Optional[int]:
     try:
         payload = json.loads(base64.urlsafe_b64decode(value + "=" * (-len(value) % 4)))
         cursor_model, cursor_id = payload["model"], payload["after"]
-    except (ValueError, TypeError, KeyError):
-        raise serializers.ValidationError({CURSOR: f"Invalid cursor '{value}'."})
+    except (ValueError, TypeError, KeyError) as e:
+        raise serializers.ValidationError({CURSOR: f"Invalid cursor '{value}'."}) from e
     if cursor_model != model:
         raise serializers.ValidationError({CURSOR: f"This cursor pages '{cursor_model}', not '{model}'."})
     if type(cursor_id) is not int or cursor_id < 0:

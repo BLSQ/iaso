@@ -156,7 +156,7 @@ def build_batch_zip(
     now = datetime.now(timezone.utc)
 
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
-        for i in range(batch_size):
+        for _i in range(batch_size):
             entity_uuid = str(uuid4())
             org_unit = org_units[randint(0, len(org_units) - 1)]
 

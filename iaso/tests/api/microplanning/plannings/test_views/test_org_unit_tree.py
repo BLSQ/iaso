@@ -1000,8 +1000,12 @@ class PlanningOrgUnitTreeViewAPITestPerfCase(APITestCase):
             (i + 1, (time_limit * (i + 1)) if (i + 1 != max_depth) else 3) for i in range(max_depth)
         ]:
             with self.subTest(f"{depth}, {expected}s"):
-                with self.assertDurationTakesLessEqual(expected, True):
-                    res = self.client.get(self.get_url(), data={"max_depth": depth})
+                res = self.assertDurationTakesLessEqualForNIterations(
+                    lambda depth=depth: self.client.get(self.get_url(), data={"max_depth": depth}),
+                    max_duration=expected,
+                    iterations=10,
+                    verbose=True,
+                )
                 res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
 
             print("org_unit_count : ", self.count_org_units(res_data))

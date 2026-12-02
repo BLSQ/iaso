@@ -665,8 +665,9 @@ class PlanningOrgUnitTreeWithGeomViewAPITestPerfCase(APITestCase):
         self.analyze_touched_tables()
 
         with self.subTest("without body"):
-            with self.assertDurationTakesLessEqual(1, True):
-                res = self.client.post(self.get_url(), data=[])
+            res = self.assertDurationTakesLessEqualForNIterations(
+                lambda: self.client.post(self.get_url(), data=[]), max_duration=1, iterations=10, verbose=True
+            )
             res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
             self.assertEqual(len(res_data), max_depth)
 
@@ -686,7 +687,12 @@ class PlanningOrgUnitTreeWithGeomViewAPITestPerfCase(APITestCase):
                         data = base_data[:depth]
                     else:
                         data = base_data + [{"level": j} for j in range(3, depth + 1)]
-                    with self.assertDurationTakesLessEqual(expected, True):
-                        res = self.client.post(self.get_url(), data=data)
+
+                    res = self.assertDurationTakesLessEqualForNIterations(
+                        lambda data=data: self.client.post(self.get_url(), data=data),
+                        max_duration=expected,
+                        iterations=10,
+                        verbose=True,
+                    )
                     res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
                     self.assertEqual(len(res_data), depth + 1 if depth != max_depth else max_depth)

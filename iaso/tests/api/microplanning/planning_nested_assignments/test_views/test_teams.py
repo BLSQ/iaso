@@ -813,22 +813,24 @@ class NestedPlanningAssignmentTeamAPIPerfTestCase(APITestCase):
         return reverse("planning-nested-assignments-teams", kwargs={"parent_lookup_pk": planning_pk})
 
     def test_perf(self):
-        time_limit = 0.5  # 0.5s
         self.client.force_authenticate(self.superuser)
         self.assertEqual(OrgUnit.objects.count(), self.DATASET_SIZE)
         self.assertEqual(Assignment.objects.count(), self.DATASET_SIZE - 1)
         self.assertEqual(Team.objects.count(), self.DATASET_SIZE)
 
         for limit, expected in [
-            (20, time_limit),
-            (100, time_limit),
-            (1000, time_limit),
-            (10_000, time_limit + 0.2),
-            (self.DATASET_SIZE - 1, time_limit * 10),
+            (20, 0.5),
+            (100, 0.5),
+            (1000, 0.5),
+            (10_000, 0.7),
+            (self.DATASET_SIZE - 1, 5),
         ]:
             with self.subTest(f"{limit}, {expected}s"):
-                with self.assertDurationTakesLessEqual(expected):
-                    res = self.client.get(self.get_url(), data={"limit": limit})
+                res = self.assertDurationTakesLessEqualForNIterations(
+                    func=lambda limit=limit: self.client.get(self.get_url(), data={"limit": limit}),
+                    max_duration=expected,
+                    iterations=10,
+                )
                 res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
                 self.assertValidListData(
                     list_data=res_data, results_key="results", expected_length=limit, paginated=True

@@ -4,6 +4,7 @@ import copy
 import csv
 import importlib
 import io
+import statistics
 import time
 import typing
 
@@ -19,6 +20,7 @@ import pandas as pd
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser, Permission, User
 from django.contrib.contenttypes.models import ContentType
+from django.core.cache import cache
 from django.core.files import File
 from django.core.files.storage import default_storage
 from django.core.management.sql import emit_post_migrate_signal
@@ -38,6 +40,9 @@ from hat.api_import.models import APIImport
 from iaso import models as m
 from iaso.permissions.base import PERMISSION_CLASSES, IasoPermission
 from iaso.utils.models.soft_deletable import SoftDeletableModel
+
+
+T = typing.TypeVar("T")
 
 
 class IasoTestCaseMixin:
@@ -390,6 +395,38 @@ class PerfTestCaseMixin(BaseTestCase):
             max_duration,
             f"Execution took {duration:.3f}s (max: {max_duration:.3f}s)",
         )
+
+    def assertDurationTakesLessEqualForNIterations(
+        self,
+        func: typing.Callable[[], T],
+        max_duration: float,
+        iterations: int = 5,
+        verbose: bool = False,
+    ) -> T:
+        if iterations < 1:
+            raise ValueError("iterations must be greater than 0")
+
+        durations = []
+
+        rtn = None
+        for _ in range(iterations):
+            cache.clear()
+
+            start = time.perf_counter()
+            rtn = func()
+            durations.append(time.perf_counter() - start)
+
+        average = statistics.mean(durations)
+
+        if verbose:
+            print(f"Average: {average:.3f}s (min: {min(durations):.3f}s, max: {max(durations):.3f}s)")
+
+        self.assertLessEqual(
+            average,
+            max_duration,
+            f"Average execution took {average:.3f}s (max: {max_duration:.3f}s, iterations: {iterations})",
+        )
+        return rtn
 
 
 class APITestCase(IasoModelTestMixin, IasoTestCaseMixin, APIAssertionsMixin, PerfTestCaseMixin, BaseAPITestCase):

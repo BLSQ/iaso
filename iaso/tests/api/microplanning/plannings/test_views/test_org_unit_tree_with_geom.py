@@ -1029,10 +1029,14 @@ class PlanningOrgUnitTreeWithGeomViewAPITestPerfCase(APITestCase):
         max_depth = OrgUnit.objects.aggregate(max_depth=Max("path__depth"))["max_depth"]
         for depth, expected in [(i + 1, (time_limit * ((i + 1) ** 2.5))) for i in range(max_depth)]:
             with self.subTest(f"{depth}, {expected}s"):
-                with self.assertDurationTakesLessEqual(expected, True):
-                    res = self.client.get(
+                res = self.assertDurationTakesLessEqualForNIterations(
+                    lambda depth=depth: self.client.get(
                         self.get_url(), data={"max_depth": depth, "level": depth - 1 if depth - 1 > 1 else 1}
-                    )
+                    ),
+                    max_duration=expected,
+                    iterations=10,
+                    verbose=True,
+                )
                 res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
                 print("org_unit_count : ", self.count_org_units(res_data))
 

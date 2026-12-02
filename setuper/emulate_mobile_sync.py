@@ -40,6 +40,11 @@ the count of page 1 is kept for display. `page` is still sent: a server without 
 support returns no `next_cursor`, so the script keeps paging (and counting) by page number.
 --no-cursor pages by page number only, counting every page (the old app behaviour).
 
+The summary gives, per stage, the median, p90 and max time (with the slowest page) of the pages 1, 2-10, 11-40, 41-80 and 81+: paging by
+page number is an OFFSET, a deep page costs more than the first ones (iaso-prod, 145 pages of 1000 org units with
+shapes: ~0.75s for page 1, ~3s past page 40). The server caches each org unit page for 5 minutes (per app, page,
+shapes and user roots): run it twice within 5 minutes and the second run measures the cache, not the queries.
+
 Usage:
     uv run setuper/emulate_mobile_sync.py --app-id myaccount
     uv run setuper/emulate_mobile_sync.py --app-id myaccount --username bob --password secret
@@ -55,6 +60,7 @@ when present; override with --server/--username/--password.
 """
 
 import argparse
+import statistics
 import sys
 import time
 
@@ -85,11 +91,15 @@ def authenticate(server, username, password):
 ORG_UNITS_LIMIT = 25_000
 # FetchStockLedgerItems.kt DEFAULT_LIMIT
 STOCK_LEDGER_ITEMS_LIMIT = 1000
+# page ranges of the timing summary: the server pages by OFFSET, so a deep page costs more than page 1
+# (iaso-prod, 145 pages of 1000 org units with shapes: ~0.75s for page 1, ~3s past page 40)
+DEPTH_BUCKETS = [(1, 1), (2, 10), (11, 40), (41, 80), (81, None)]
 
 
 def get_feature_flags(server, headers, app_id):
     """The app's feature flag codes, as the app reads them (RefreshFeatureFlags.kt)."""
-    r = requests.get(f"{server}/api/apps/{app_id}/", headers=headers)
+    # /api/apps/current/?app_id=: /api/apps/<app_id>/ only matches [\w.]+, a hyphenated app_id (demo-dev) 404s
+    r = requests.get(f"{server}/api/apps/current/", params={"app_id": app_id}, headers=headers)
     r.raise_for_status()
     return {flag["code"] for flag in r.json().get("feature_flags", [])}
 
@@ -106,6 +116,7 @@ def sync_paginated(server, headers, path, params, label, max_pages=None, use_cur
     server_count = None
     cursor = None
     cursor_pages = 0
+    page_times = {}  # page number -> seconds
     t0 = time.perf_counter()
     while True:
         page_params = {**params, "page": page}
@@ -115,6 +126,7 @@ def sync_paginated(server, headers, path, params, label, max_pages=None, use_cur
         page_t0 = time.perf_counter()
         r = requests.get(f"{server}{path}", params=page_params, headers=headers)
         page_elapsed = time.perf_counter() - page_t0
+        page_times[page] = page_elapsed
 
         if r.status_code == 404:
             # The real client has no code path that treats this as "pagination done" --
@@ -150,7 +162,26 @@ def sync_paginated(server, headers, path, params, label, max_pages=None, use_cur
 
     elapsed = time.perf_counter() - t0
     print(f"[{label}] done: {total} rows over {page} page(s) ({cursor_pages} by cursor) in {elapsed:.2f}s\n")
-    return total, page, elapsed
+    return total, page, elapsed, page_times
+
+
+def depth_summary(page_times):
+    """Median, p90 and max seconds (with the slowest page) per range of page numbers (DEPTH_BUCKETS)."""
+    lines = []
+    for first, last in DEPTH_BUCKETS:
+        bucket = {page: t for page, t in page_times.items() if page >= first and (last is None or page <= last)}
+        if not bucket:
+            continue
+        times = list(bucket.values())
+        slowest = max(bucket, key=bucket.get)
+        pages = str(first) if first == last else f"{first}-{last}" if last else f"{first}+"
+        # p90 needs 2 values; with one page, it is that page's time
+        p90 = statistics.quantiles(times, n=10, method="inclusive")[-1] if len(times) > 1 else times[0]
+        lines.append(
+            f"  pages {pages:7} {len(times):4} page(s)  median {statistics.median(times):.2f}s  p90 {p90:.2f}s  "
+            f"max {bucket[slowest]:.2f}s (page {slowest})"
+        )
+    return lines
 
 
 def main():
@@ -216,7 +247,7 @@ def main():
     print(f"Authenticating as {args.username} on {args.server}")
     headers = authenticate(args.server, args.username, args.password)
 
-    timings = {}  # stage -> (rows, pages, seconds)
+    timings = {}  # stage -> (rows, pages, seconds, {page: seconds})
     feature_flags = None
     if args.shapes is None or args.stock is None:
         feature_flags = get_feature_flags(args.server, headers, args.app_id)
@@ -287,9 +318,11 @@ def main():
         )
 
     print("=== Summary ===")
-    for stage, (rows, pages, seconds) in timings.items():
+    for stage, (rows, pages, seconds, page_times) in timings.items():
         print(f"{stage + ':':10} {rows} rows / {pages} page(s) / {seconds:.2f}s")
-    print(f"total wall time: {sum(seconds for _, _, seconds in timings.values()):.2f}s")
+        if pages > 1:
+            print("\n".join(depth_summary(page_times)))
+    print(f"total wall time: {sum(timing[2] for timing in timings.values()):.2f}s")
 
 
 if __name__ == "__main__":

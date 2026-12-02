@@ -142,6 +142,11 @@ class StockItem(models.Model):
     The number of items in a stock for a particular SKU and OrgUnit.
     """
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["org_unit", "sku"], name="unique_stock_item_per_org_unit_sku"),
+        ]
+
     org_unit = models.ForeignKey(
         "OrgUnit", related_name="stock_items", null=False, blank=False, on_delete=models.CASCADE
     )
@@ -178,6 +183,13 @@ class StockLedgerItem(models.Model):
     """
     An action that changed the stock item value based on a StockItemRule.
     """
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["sku", "submission", "question"], name="unique_stock_ledger_item_per_sku_submission_question"
+            ),
+        ]
 
     id = models.UUIDField(primary_key=True, auto_created=True, default=uuid.uuid4, editable=False)
     sku = models.ForeignKey(

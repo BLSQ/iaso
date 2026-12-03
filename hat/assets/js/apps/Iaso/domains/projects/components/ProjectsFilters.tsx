@@ -1,14 +1,15 @@
 import React, { FunctionComponent, useCallback, useMemo } from 'react';
-import { FiltersPanel, UrlParams, useRedirectTo } from 'bluesquare-components';
+import { FiltersPanel, useRedirectTo } from 'bluesquare-components';
 import type {
     FilterFieldDescriptor,
     FilterValues,
 } from 'bluesquare-components';
 import { baseUrls } from '../../../constants/urls';
 import MESSAGES from '../messages';
+import { ProjectsParams } from '../types/project';
 
 type Props = {
-    params: UrlParams;
+    params: ProjectsParams;
 };
 
 const fields: FilterFieldDescriptor[] = [

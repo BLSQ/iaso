@@ -25,6 +25,7 @@ const renderFilters = (params = {}) =>
                 params={{
                     accountId: '1',
                     pageSize: '20',
+                    order: 'name',
                     page: '3',
                     search: 'belgium',
                     ...params,
@@ -63,6 +64,7 @@ describe('ProjectsFilters', () => {
             expect(mockRedirectTo).toHaveBeenCalledWith(baseUrls.projects, {
                 accountId: '1',
                 pageSize: '20',
+                order: 'name',
                 page: '1',
                 search: 'france',
             });
@@ -76,6 +78,7 @@ describe('ProjectsFilters', () => {
             expect(mockRedirectTo).toHaveBeenCalledWith(baseUrls.projects, {
                 accountId: '1',
                 pageSize: '20',
+                order: 'name',
                 page: '1',
                 search: undefined,
             });

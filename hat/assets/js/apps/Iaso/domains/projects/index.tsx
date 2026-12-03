@@ -3,7 +3,6 @@ import Box from '@mui/material/Box/Box';
 import makeStyles from '@mui/styles/makeStyles/makeStyles';
 import {
     LoadingSpinner,
-    UrlParams,
     commonStyles,
     useSafeIntl,
 } from 'bluesquare-components';
@@ -16,13 +15,16 @@ import { ProjectsFilters } from './components/ProjectsFilters';
 import { baseUrl, useColumns } from './config';
 import { useGetProjectsPaginated, useSave } from './hooks/requests';
 import MESSAGES from './messages';
+import { ProjectsParams } from './types/project';
 
 const useStyles = makeStyles(theme => ({
     ...commonStyles(theme),
 }));
 
 export const Projects: FunctionComponent = () => {
-    const params = useParamsObject(baseUrls.projects) as unknown as UrlParams;
+    const params = useParamsObject(
+        baseUrls.projects,
+    ) as unknown as ProjectsParams;
     const classes: Record<string, string> = useStyles();
     const { formatMessage } = useSafeIntl();
 

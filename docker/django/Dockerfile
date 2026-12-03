@@ -14,8 +14,8 @@ RUN apt-get update && apt-get --yes install \
 # Collect would (`iaso.odk.instance_editor`, used by /api/v2/instances/). Its release binary, published on S3, checked
 # against the checksum pinned here - same URL and checksum in docker/django/Dockerfile and docker/prod/Dockerfile.
 # linux/amd64 only: elsewhere, /api/v2/instances/ refuses every instance (400 NOT_CHECKED).
-ARG ODK_CLI_URL=https://blsq-io.s3.eu-west-1.amazonaws.com/odk-cli/1.0.4/odk_cli-linux-amd64
-ARG ODK_CLI_SHA256=c36c04358f3c1a4594a124cdc77ef1a324b67105f44c848c9c40fa17895c3bea
+ARG ODK_CLI_URL=https://blsq-io.s3.eu-west-1.amazonaws.com/odk-cli/1.0.5/odk_cli-linux-amd64
+ARG ODK_CLI_SHA256=d96d235b779000b4c72edd969f56a8a46763cd0f2d6a6c978c83822c8203331c
 RUN if [ "$(dpkg --print-architecture)" = "amd64" ]; then \
         curl -fsSL -o /usr/local/bin/odk_cli "${ODK_CLI_URL}" \
         && echo "${ODK_CLI_SHA256}  /usr/local/bin/odk_cli" | sha256sum -c - \

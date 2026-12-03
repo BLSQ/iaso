@@ -7,8 +7,9 @@ import responses
 import urllib3
 
 from django.test import SimpleTestCase
+from rest_framework import status
 
-from iaso.utils.iaso_api_client import HttpClient, IasoClient
+from iaso.tasks.mobile_app_setup.http_client import HttpClient, IncompleteResponse
 
 
 class DroppedConnection(io.RawIOBase):
@@ -26,67 +27,61 @@ S3 = "https://bucket.s3.amazonaws.com"
 
 
 @mock.patch("time.sleep")
-class IasoClientTest(SimpleTestCase):
+class HttpClientTest(SimpleTestCase):
     @responses.activate
     def test_get(self, _sleep):
         responses.add(responses.GET, f"{SERVER}/api/forms/", json={"forms": []})
-        client = IasoClient(SERVER)
+        client = HttpClient(SERVER)
         client.authenticate_with_token("token")
 
-        self.assertEqual(client.get("/api/forms/", params={"app_id": "app"}), {"forms": []})
+        response = client.get("/api/forms/", params={"app_id": "app"})
+
+        self.assertEqual(response.json(), {"forms": []})
         self.assertEqual(responses.calls[0].request.url, f"{SERVER}/api/forms/?app_id=app")
         self.assertEqual(responses.calls[0].request.headers["Authorization"], "Bearer token")
 
-    def test_backwards_compatible(self, _sleep):
-        client = IasoClient("https://x")
-
-        self.assertEqual(client.server_url, "https://x")
-        self.assertEqual(client.headers, {})
-        self.assertFalse(client.debug)
-        for method in [
-            "authenticate_with_username_and_password",
-            "authenticate_with_token",
-            "post",
-            "patch",
-            "put",
-            "get",
-            "wait_task_completion",
-            "log",
-        ]:
-            self.assertTrue(callable(getattr(client, method)), method)
-
     @responses.activate
     def test_no_retries(self, _sleep):
-        responses.add(responses.GET, f"{SERVER}/api/forms/", status=503)
+        responses.add(responses.GET, f"{SERVER}/api/forms/", status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
         with self.assertRaises(requests.HTTPError):
-            IasoClient(SERVER, retries=0).get("/api/forms/")
+            HttpClient(SERVER, retries=0).get("/api/forms/")
         self.assertEqual(len(responses.calls), 1)
 
     @responses.activate
     def test_get_is_retried_on_server_errors(self, _sleep):
-        responses.add(responses.GET, f"{SERVER}/api/forms/", status=502)
-        responses.add(responses.GET, f"{SERVER}/api/forms/", status=503)
+        responses.add(responses.GET, f"{SERVER}/api/forms/", status=status.HTTP_502_BAD_GATEWAY)
+        responses.add(responses.GET, f"{SERVER}/api/forms/", status=status.HTTP_503_SERVICE_UNAVAILABLE)
         responses.add(responses.GET, f"{SERVER}/api/forms/", json={"forms": []})
 
-        self.assertEqual(IasoClient(SERVER, retries=2).get("/api/forms/"), {"forms": []})
+        response = HttpClient(SERVER, retries=2).get("/api/forms/")
+
+        self.assertEqual(response.json(), {"forms": []})
         self.assertEqual(len(responses.calls), 3)
 
     @responses.activate
     def test_get_raises_when_retries_are_exhausted(self, _sleep):
-        responses.add(responses.GET, f"{SERVER}/api/forms/", status=503, body="<html>Service unavailable</html>")
+        responses.add(
+            responses.GET,
+            f"{SERVER}/api/forms/",
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            body="<html>Service unavailable</html>",
+        )
 
         with self.assertRaises(requests.HTTPError):
-            IasoClient(SERVER, retries=2).get("/api/forms/")
+            HttpClient(SERVER, retries=2).get("/api/forms/")
         self.assertEqual(len(responses.calls), 3)
 
     @responses.activate
     def test_get_is_retried_when_the_connection_drops_mid_response(self, sleep):
         responses.add(responses.GET, f"{SERVER}/api/forms/", body=io.BufferedReader(DroppedConnection()))
-        responses.add(responses.GET, f"{SERVER}/api/forms/", body=b'{"forms": [')  # truncated
+        # Truncated: shorter than its Content-Length
+        responses.add(responses.GET, f"{SERVER}/api/forms/", body=b'{"forms": [', headers={"Content-Length": "14"})
         responses.add(responses.GET, f"{SERVER}/api/forms/", json={"forms": []})
 
-        self.assertEqual(IasoClient(SERVER, retries=2, backoff_factor=10).get("/api/forms/"), {"forms": []})
+        response = HttpClient(SERVER, retries=2, backoff_factor=10).get("/api/forms/")
+
+        self.assertEqual(response.json(), {"forms": []})
         self.assertEqual(len(responses.calls), 3)
         self.assertEqual([c.args for c in sleep.call_args_list], [(0,), (20,)])
 
@@ -99,33 +94,44 @@ class IasoClientTest(SimpleTestCase):
         )
 
         with self.assertRaises(requests.exceptions.ChunkedEncodingError):
-            IasoClient(SERVER, retries=1).get("/api/forms/")
+            HttpClient(SERVER, retries=1).get("/api/forms/")
         self.assertEqual(len(responses.calls), 2)
 
     @responses.activate
-    def test_get_bytes(self, _sleep):
-        responses.add(responses.GET, f"{SERVER}/api/forms/1/manifest/", body=b"<manifest/>")
+    def test_get_raises_when_responses_keep_being_truncated(self, _sleep):
+        url = "https://bucket.test/forms/form.xml"
+        responses.add(responses.GET, url, body=b"<fo", headers={"Content-Length": "7"})
 
-        self.assertEqual(IasoClient(SERVER).get_bytes("/api/forms/1/manifest/"), b"<manifest/>")
+        with self.assertRaises(IncompleteResponse):
+            HttpClient(retries=1).get(url)
+        self.assertEqual(len(responses.calls), 2)
 
     @responses.activate
-    def test_get_bytes_is_retried(self, sleep):
+    def test_get_binary_content(self, _sleep):
+        responses.add(responses.GET, f"{SERVER}/api/forms/1/manifest/", body=b"<manifest/>")
+
+        self.assertEqual(HttpClient(SERVER).get("/api/forms/1/manifest/").content, b"<manifest/>")
+
+    @responses.activate
+    def test_file_download_is_retried(self, sleep):
         url = "https://bucket.test/forms/form.xml"
-        responses.add(responses.GET, url, status=503)
+        responses.add(responses.GET, url, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         responses.add(responses.GET, url, body=io.BufferedReader(DroppedConnection()))
         responses.add(responses.GET, url, body=b"<form/>")
 
-        self.assertEqual(HttpClient(retries=2, backoff_factor=10).get_bytes(url), b"<form/>")
+        response = HttpClient(retries=2, backoff_factor=10).get(url)
+
+        self.assertEqual(response.content, b"<form/>")
         self.assertEqual(len(responses.calls), 3)
         self.assertEqual([c.args for c in sleep.call_args_list], [(0,), (20,)])
 
     @responses.activate
-    def test_get_bytes_client_errors_are_not_retried(self, _sleep):
+    def test_file_download_client_errors_are_not_retried(self, _sleep):
         url = "https://bucket.test/forms/form.xml"
-        responses.add(responses.GET, url, status=404)
+        responses.add(responses.GET, url, status=status.HTTP_404_NOT_FOUND)
 
         with self.assertRaises(requests.HTTPError):
-            HttpClient(retries=2).get_bytes(url)
+            HttpClient(retries=2).get(url)
         self.assertEqual(len(responses.calls), 1)
 
     @responses.activate
@@ -133,7 +139,7 @@ class IasoClientTest(SimpleTestCase):
         responses.add(responses.GET, f"{SERVER}/api/forms/", body=requests.exceptions.ConnectionError("refused"))
 
         with self.assertRaises(requests.exceptions.ConnectionError):
-            IasoClient(SERVER, retries=2, backoff_factor=10).get("/api/forms/")
+            HttpClient(SERVER, retries=2, backoff_factor=10).get("/api/forms/")
         self.assertEqual(len(responses.calls), 3)
         self.assertEqual([c.args for c in sleep.call_args_list], [(0,), (20,)])
 
@@ -142,34 +148,23 @@ class IasoClientTest(SimpleTestCase):
         responses.add(responses.GET, f"{SERVER}/api/forms/", body=requests.exceptions.ReadTimeout("timeout"))
         responses.add(responses.GET, f"{SERVER}/api/forms/", json={"forms": []})
 
-        self.assertEqual(IasoClient(SERVER, retries=1).get("/api/forms/"), {"forms": []})
+        response = HttpClient(SERVER, retries=1).get("/api/forms/")
+
+        self.assertEqual(response.json(), {"forms": []})
         self.assertEqual(len(responses.calls), 2)
 
     @responses.activate
     def test_client_errors_are_not_retried(self, _sleep):
-        responses.add(responses.GET, f"{SERVER}/api/forms/", status=404, json={"detail": "Not found."})
+        responses.add(
+            responses.GET, f"{SERVER}/api/forms/", status=status.HTTP_404_NOT_FOUND, json={"detail": "Not found."}
+        )
 
         with self.assertRaises(requests.HTTPError):
-            IasoClient(SERVER, retries=2).get("/api/forms/")
+            HttpClient(SERVER, retries=2).get("/api/forms/")
         self.assertEqual(len(responses.calls), 1)
-
-    @responses.activate
-    def test_post_is_not_retried(self, _sleep):
-        responses.add(responses.POST, f"{SERVER}/api/forms/", status=503)
-
-        with self.assertRaises(requests.HTTPError):
-            IasoClient(SERVER, retries=2).post("/api/forms/", json={"name": "Form"})
-        self.assertEqual(len(responses.calls), 1)
-
-    @responses.activate
-    def test_post(self, _sleep):
-        responses.add(responses.POST, f"{SERVER}/api/forms/", json={"id": 1})
-
-        self.assertEqual(IasoClient(SERVER).post("/api/forms/", json={"name": "Form"}), {"id": 1})
-        self.assertEqual(responses.calls[0].request.body, b'{"name": "Form"}')
 
     def test_timeout_is_passed_to_each_request(self, _sleep):
-        client = IasoClient(SERVER, timeout=(1, 2))
+        client = HttpClient(SERVER, timeout=(1, 2))
 
         with mock.patch.object(client.session, "request") as request:
             client.request("GET", "/api/forms/")
@@ -184,7 +179,7 @@ class StorageDownloadTest(SimpleTestCase):
         content = bytes(range(256))  # binary content
         responses.add(responses.GET, url, body=content, content_type="image/png")
 
-        self.assertEqual(HttpClient().get_bytes(url), content)
+        self.assertEqual(HttpClient().get(url).content, content)
 
         self.assertEqual(len(responses.calls), 1)
         self.assertEqual(responses.calls[0].request.url, url)

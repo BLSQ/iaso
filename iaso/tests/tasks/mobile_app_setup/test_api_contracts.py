@@ -6,9 +6,11 @@ import math
 import re
 import uuid
 
+from unittest import mock
 from urllib.parse import unquote
 
 from django.core.files.base import ContentFile
+from rest_framework import status
 
 from iaso import models as m
 from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION, CORE_REPORTS_PERMISSION
@@ -30,7 +32,9 @@ class AssetFilesContractTest(APITestCase):
             username="user", account=account, permissions=[CORE_FORMS_PERMISSION, CORE_REPORTS_PERMISSION]
         )
 
+        cls.group = m.Group.objects.create(name="Group")
         cls.form = m.Form.objects.create(name="Form")
+        cls.form.org_unit_groups.add(cls.group)
         cls.project.forms.add(cls.form)
         cls.form_version = m.FormVersion.objects.create(
             form=cls.form, version_id="1", file=ContentFile(b"<form/>", name="form.xml")
@@ -41,6 +45,12 @@ class AssetFilesContractTest(APITestCase):
             cls.form.attachments.create(name="choices", file=ContentFile(b"csv", name="choices & more é.csv"), md5="2"),
         ]
 
+        # A form with attachments in another project of the account, which the user has access to.
+        other_project = m.Project.objects.create(name="Other project", app_id="other.app", account=account)
+        cls.other_form = m.Form.objects.create(name="Other form")
+        other_project.forms.add(cls.other_form)
+        cls.other_form.attachments.create(name="other", file=ContentFile(b"png", name="other.png"), md5="3")
+
         cls.report_version = m.ReportVersion.objects.create(
             name="Report v1", file=ContentFile(b"zip", name="report.zip"), status="published"
         )
@@ -49,17 +59,12 @@ class AssetFilesContractTest(APITestCase):
     def setUp(self):
         self.client.force_authenticate(self.user)
 
-    def get_json(self, path, params=None):
-        response = self.client.get(path, params)
-        self.assertEqual(response.status_code, 200, response.content)
-        return response.json()
-
     def fetch_payload_and_files(self, filename):
-        """Return the call response, and the files found in it (with rewritten URLs)."""
+        """Return the call response, the payload (with rewritten URLs) and the files found in it."""
         call = next(call for call in API_CALLS if call.filename == filename)
-        [page] = call.fetch_pages(self, self.project.app_id)
+        [page] = call.fetch_pages(self.client, self.project.app_id)
         response = json.loads(json.dumps(page.payload))
-        files = call.asset_files(page.payload, self.project.app_id)
+        files = call.extract_asset_files(page.payload, self.project.app_id)
         return response, page.payload, files
 
     def test_form_versions(self):
@@ -85,15 +90,15 @@ class AssetFilesContractTest(APITestCase):
     def test_form_attachments_and_their_manifest_point_to_the_same_files(self):
         response, payload, files = self.fetch_payload_and_files("formattachments")
 
-        self.assertEqual([attachment["form_id"] for attachment in response["results"]], [self.form.id, self.form.id])
+        # Check that the attachments are only of the project's forms, not of the other projects.
+        form_ids = [attachment["form_id"] for attachment in response["results"]]
+        self.assertEqual(form_ids, [self.form.id, self.form.id])
         attachment_paths = sorted(attachment["file"] for attachment in payload["results"])
-        self.assertEqual(
-            attachment_paths,
-            sorted(
-                f"formattachments/{self.form.id}/{unquote(attachment.file.url.split('/')[-1])}"
-                for attachment in self.attachments
-            ),
+        expected_paths = sorted(
+            f"formattachments/{self.form.id}/{unquote(attachment.file.url.split('/')[-1])}"
+            for attachment in self.attachments
         )
+        self.assertEqual(attachment_paths, expected_paths)
         # Check that special characters are encoded in URLs, and decoded in the zip file paths.
         self.assertIn("%C3%A9", self.attachments[1].file.url)
         self.assertIn("é", attachment_paths[0])
@@ -101,7 +106,7 @@ class AssetFilesContractTest(APITestCase):
 
         [manifest] = [file for file in files if file.from_api]
         manifest_response = self.client.get(manifest.url)
-        self.assertEqual(manifest_response.status_code, 200, manifest_response.content)
+        self.assertEqual(manifest_response.status_code, status.HTTP_200_OK, manifest_response.content)
         rewritten = manifest.rewrite(manifest_response.content).decode("utf-8")
 
         download_urls = sorted(re.findall(r"<downloadUrl>(.*?)</downloadUrl>", rewritten))
@@ -109,105 +114,106 @@ class AssetFilesContractTest(APITestCase):
 
     def test_forms_include_their_org_unit_groups(self):
         call = next(call for call in API_CALLS if call.filename == "forms")
-        [page] = call.fetch_pages(self, self.project.app_id)
+        [page] = call.fetch_pages(self.client, self.project.app_id)
 
-        self.assertEqual(page.payload["forms"][0]["org_unit_groups"], [])
+        [form] = page.payload["forms"]
+        group_ids = [group["id"] for group in form["org_unit_groups"]]
+        self.assertEqual(group_ids, [self.group.id])
 
 
 class OrgUnitChangeRequestConfigsContractTest(OUCRCAPIBase):
-    def get_json(self, path, params=None):
-        response = self.client.get(path, params)
-        self.assertEqual(response.status_code, 200, response.content)
-        self.requests.append(dict(params))
-        return response.json()
+    PAGE_SIZE = 4
 
     def test_configs_are_saved_page_by_page(self):
         self.client.force_authenticate(self.user_ash_ketchum)
-        self.requests = []
         call = next(call for call in API_CALLS if call.filename == "orgunitchangerequestconfigs")
+        call = dataclasses.replace(call, page_size=self.PAGE_SIZE)
 
-        pages = list(dataclasses.replace(call, page_size=4).fetch_pages(self, self.app_id))
+        with mock.patch.object(self.client, "get", wraps=self.client.get) as client_get:
+            pages = list(call.fetch_pages(self.client, self.app_id))
 
         count = pages[0].payload["count"]
-        self.assertGreater(count, 4)
-        page_count = math.ceil(count / 4)
+        self.assertGreater(count, self.PAGE_SIZE)
+        page_count = math.ceil(count / self.PAGE_SIZE)
+        filenames = [page.filename for page in pages]
         self.assertEqual(
-            [page.filename for page in pages],
-            [f"orgunitchangerequestconfigs-{number}.json" for number in range(1, page_count + 1)],
+            filenames, [f"orgunitchangerequestconfigs-{number}.json" for number in range(1, page_count + 1)]
         )
-        self.assertEqual({request["include_creation"] for request in self.requests}, {"1"})
+        sent_params = [params for _path, params in (request.args for request in client_get.call_args_list)]
+        self.assertEqual({params["include_creation"] for params in sent_params}, {"1"})
         types = [config["type"] for page in pages for config in page.payload["results"]]
         self.assertEqual(len(types), count)
         self.assertIn("creation", types)
 
 
 class EntityCursorPaginationContractTest(EntityAPITestCase):
-    """Verify the surface of the mobile entity endpoint.
+    """Verify the surface of the mobile entity endpoints.
 
     This is a tripwire test designed to test the pagination with the real mobile entity api.
     While most of the task treats the API as opaque and just saves the json payloads to the zip,
     the entity api calls rely on specific cursor pagination behavior.
     """
 
+    ENTITY_COUNT = 3
+    PAGE_SIZE = 2
+    PAGE_COUNT = math.ceil(ENTITY_COUNT / PAGE_SIZE)
+
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
-        cls.entities = []
-        for i in range(3):
-            instance = cls.create_form_instance(
-                project=cls.project, org_unit=cls.ou_country, form=cls.form_1, uuid=uuid.uuid4()
-            )
-            entity = m.Entity.objects.create(
-                name=f"entity_{i}", entity_type=cls.entity_type, attributes=instance, account=cls.account
-            )
-            instance.entity = entity
-            instance.save()
-            cls.entities.append(entity)
+        cls.entities = [cls.create_entity(f"entity_{i}") for i in range(cls.ENTITY_COUNT)]
+        cls.deleted_entities = [cls.create_entity(f"deleted_entity_{i}") for i in range(cls.ENTITY_COUNT)]
+        for entity in cls.deleted_entities:
+            entity.delete()
+
+    @classmethod
+    def create_entity(cls, name):
+        instance = cls.create_form_instance(
+            project=cls.project, org_unit=cls.ou_country, form=cls.form_1, uuid=uuid.uuid4()
+        )
+        entity = m.Entity.objects.create(
+            name=name, entity_type=cls.entity_type, attributes=instance, account=cls.account
+        )
+        instance.entity = entity
+        instance.save()
+        return entity
 
     def setUp(self):
         self.client.force_authenticate(self.yoda)
-        self.requests = []
-        self.responses = []
 
-    def get_json(self, path, params=None):
-        response = self.client.get(path, params)
-        self.assertEqual(response.status_code, 200, response.content)
-        self.requests.append(dict(params))
-        self.responses.append(json.loads(response.content))
-        return response.json()
+    def test_cursor_pagination(self):
+        # Each endpoint only returns its own entities: the live ones, or the deleted ones.
+        for filename, path, expected_ids in [
+            ("entities", "/api/mobile/entities/", [str(entity.uuid) for entity in self.entities]),
+            ("deletedentities", "/api/mobile/entities/deleted/", [entity.id for entity in self.deleted_entities]),
+        ]:
+            with self.subTest(filename):
+                # The raw responses of the server, before the task copies the totals of the first page.
+                params = {"app_id": self.project.app_id, "limit": self.PAGE_SIZE, "page": 1}
+                first_response = self.client.get(path, params)
+                first_page = self.assertJSONResponse(first_response, status.HTTP_200_OK)
+                second_response = self.client.get(path, {**params, "page": 2, "cursor": first_page["next_cursor"]})
+                second_page = self.assertJSONResponse(second_response, status.HTTP_200_OK)
 
-    def fetch_pages(self, filename):
-        call = next(call for call in API_CALLS if call.filename == filename)
-        self.assertEqual(call.pagination, Pagination.CURSOR)
-        return list(dataclasses.replace(call, page_size=2).fetch_pages(self, self.project.app_id))
+                self.assertIsNotNone(first_page["next_cursor"])
+                self.assertIsNone(second_page["next_cursor"])
+                self.assertEqual((first_page["count"], first_page["pages"]), (self.ENTITY_COUNT, self.PAGE_COUNT))
+                # The server doesn't count the pages after the first one.
+                self.assertEqual((second_page["count"], second_page["pages"]), (None, None))
+                self.assertEqual([first_page["has_next"], second_page["has_next"]], [True, False])
+                # With a cursor, the server echoes the `page` param sent.
+                self.assertEqual([first_page["page"], second_page["page"]], [1, 2])
 
-    def assert_cursor_pages(self, pages, expected_ids):
-        self.assertEqual([page.number for page in pages], [1, 2])
+                # The pages saved by the export.
+                call = next(call for call in API_CALLS if call.filename == filename)
+                self.assertEqual(call.pagination, Pagination.CURSOR)
+                call = dataclasses.replace(call, page_size=self.PAGE_SIZE)
+                pages = list(call.fetch_pages(self.client, self.project.app_id))
 
-        self.assertNotIn("cursor", self.requests[0])
-        self.assertIsNotNone(self.responses[0]["next_cursor"])
-        self.assertEqual(self.requests[1]["cursor"], self.responses[0]["next_cursor"])
-        self.assertEqual([(r["count"], r["pages"]) for r in self.responses], [(3, 2), (None, None)])
-        self.assertEqual([r["has_next"] for r in self.responses], [True, False])
-        # With a cursor, the server echoes the `page` param sent.
-        self.assertEqual([r["page"] for r in self.responses], [1, 2])
-
-        # The task copies the totals of page 1 to page 2.
-        for page in pages:
-            self.assertEqual((page.payload["count"], page.payload["pages"], page.total_pages), (3, 2, 2))
-
-        ids = [entity["id"] for page in pages for entity in page.payload["results"]]
-        self.assertEqual(ids, expected_ids)
-
-    def test_entities(self):
-        pages = self.fetch_pages("entities")
-
-        self.assert_cursor_pages(pages, [str(entity.uuid) for entity in self.entities])
-
-    def test_deleted_entities(self):
-        for entity in self.entities:
-            entity.delete()
-
-        pages = self.fetch_pages("deletedentities")
-
-        self.assert_cursor_pages(pages, [entity.id for entity in self.entities])
+                self.assertEqual([page.number for page in pages], list(range(1, self.PAGE_COUNT + 1)))
+                # The task copies the totals of page 1 to the next pages.
+                for page in pages:
+                    totals = (page.payload["count"], page.payload["pages"], page.total_pages)
+                    self.assertEqual(totals, (self.ENTITY_COUNT, self.PAGE_COUNT, self.PAGE_COUNT))
+                ids = [entity["id"] for page in pages for entity in page.payload["results"]]
+                self.assertEqual(ids, expected_ids)

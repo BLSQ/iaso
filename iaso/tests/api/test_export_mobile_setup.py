@@ -54,3 +54,50 @@ class ExportMobileSetupAPITestCase(APITestCase):
         )
 
         self.assertJSONResponse(response, status.HTTP_403_FORBIDDEN)
+
+    def test_user_of_another_account(self):
+        other_account = m.Account.objects.create(name="Other account")
+        other_user = self.create_user_with_profile(username="other", account=other_account)
+
+        response = self.create_export(user_id=other_user.id)
+
+        response_json = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("user_id", response_json)
+        self.assertFalse(m.Task.objects.exists())
+
+    def test_project_of_another_account(self):
+        other_account = m.Account.objects.create(name="Other account")
+        other_project = m.Project.objects.create(name="Other project", app_id="other.app", account=other_account)
+
+        response = self.create_export(project_id=other_project.id)
+
+        response_json = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("project_id", response_json)
+        self.assertFalse(m.Task.objects.exists())
+
+    def test_user_without_access_to_the_project(self):
+        other_project = m.Project.objects.create(name="Other project", app_id="other.app", account=self.project.account)
+        restricted_user = self.create_user_with_profile(
+            username="restricted", account=self.project.account, projects=[other_project]
+        )
+
+        response = self.create_export(user_id=restricted_user.id)
+
+        response_json = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("project_id", response_json)
+
+    def test_user_with_access_to_the_project(self):
+        other_project = m.Project.objects.create(name="Other project", app_id="other.app", account=self.project.account)
+        user = self.create_user_with_profile(
+            username="allowed", account=self.project.account, projects=[self.project, other_project]
+        )
+
+        response = self.create_export(user_id=user.id)
+
+        self.assertJSONResponse(response, status.HTTP_201_CREATED)
+
+    def test_password_is_passed_to_the_task(self):
+        response_json = self.assertJSONResponse(self.create_export(), status.HTTP_201_CREATED)
+
+        task = m.Task.objects.get(id=response_json["task"]["id"])
+        self.assertEqual(task.params["kwargs"]["password"], PASSWORD)

@@ -1,32 +1,37 @@
-"""Hooks for plugins to change the API responses saved in the mobile app setup export.
+"""Hooks for plugins to edit the API responses saved in the mobile app setup export.
 
-Plugins register a factory method with `register_payload_transformer_factory()`, in their `AppConfig.ready()`.
+Plugins register an export hook with `register_export_hook()`, in their `AppConfig.ready()`.
 
-The factory, `make_transformer(project, options)`, is called once at the start of each export and returns a
-transformer that runs on every response before it is written to the zip.
+The hook, `export_hook(project, options)`, is called once at the start of each export. It returns a response editor,
+or None to leave the export unchanged. The response editor, `edit_response(filename, payload)`, is called on every
+response and edits `payload` in place, before it's written to `filename` in the zip.
 """
 
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Optional, Protocol
 
 from iaso.models import Project
 
 
-PayloadTransformer = Callable[[str, Any], None]
-PayloadTransformerFactory = Callable[[Project, dict], Optional[PayloadTransformer]]
-
-payload_transformer_factories: list[PayloadTransformerFactory] = []
-
-
-def register_payload_transformer_factory(make_transformer: PayloadTransformerFactory):
-    if make_transformer not in payload_transformer_factories:
-        payload_transformer_factories.append(make_transformer)
+class ResponseEditor(Protocol):
+    def __call__(self, filename: str, payload: Any) -> None:
+        """Edits `payload` in place, before it's written to `filename` in the zip."""
 
 
-def make_payload_transformers(project: Project, options: dict) -> list[PayloadTransformer]:
-    """Calls the registered factories for this export, and returns the transformers they made."""
-    transformers = []
-    for make_transformer in payload_transformer_factories:
-        transform = make_transformer(project, options)
-        if transform is not None:
-            transformers.append(transform)
-    return transformers
+ExportHook = Callable[[Project, dict], Optional[ResponseEditor]]
+
+export_hooks: list[ExportHook] = []
+
+
+def register_export_hook(export_hook: ExportHook):
+    if export_hook not in export_hooks:
+        export_hooks.append(export_hook)
+
+
+def get_response_editors(project: Project, options: dict) -> list[ResponseEditor]:
+    """Calls the registered export hooks for this export, and returns the response editors they returned."""
+    response_editors = []
+    for export_hook in export_hooks:
+        edit_response = export_hook(project, options)
+        if edit_response is not None:
+            response_editors.append(edit_response)
+    return response_editors

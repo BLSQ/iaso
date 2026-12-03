@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from beanstalk_worker import task_decorator
 from iaso.models import Account, DataSource, Profile, Project, Task
+from iaso.utils.server_url import get_server_url
 
 
 logger = logging.getLogger(__name__)
@@ -115,7 +116,7 @@ def reset_superuser_password() -> str:
 
 
 def run_setuper(account_name: str, password: str):
-    server_url = f"https://{settings.DNS_DOMAIN}"
+    server_url = get_server_url()
     command_for_logging = [
         "python3",
         "setuper/setuper.py",

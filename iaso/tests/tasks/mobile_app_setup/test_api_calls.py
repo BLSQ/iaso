@@ -5,7 +5,7 @@ import responses
 from django.test import SimpleTestCase
 
 from iaso.tasks.mobile_app_setup.api_calls import API_CALLS, ApiCall, Page, Pagination
-from iaso.tasks.mobile_app_setup.http_client import HttpClient
+from iaso.utils.iaso_api_client import IasoClient
 
 
 SERVER = "https://iaso.test"
@@ -30,7 +30,7 @@ class ApiCallTest(SimpleTestCase):
 
 class FetchPagesTest(SimpleTestCase):
     def setUp(self):
-        self.client = HttpClient(SERVER)
+        self.client = IasoClient(SERVER)
 
     @responses.activate
     def test_not_paginated(self):

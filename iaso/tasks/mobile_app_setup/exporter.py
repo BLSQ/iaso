@@ -5,8 +5,8 @@ from collections.abc import Sequence
 from iaso.tasks.mobile_app_setup.api_calls import ApiCall
 from iaso.tasks.mobile_app_setup.archive import ZipArchive
 from iaso.tasks.mobile_app_setup.hooks import ResponseEditor
-from iaso.tasks.mobile_app_setup.http_client import HttpClient
 from iaso.tasks.mobile_app_setup.progress import ExportProgress
+from iaso.utils.iaso_api_client import HttpClient, IasoClient
 
 
 logger = logging.getLogger(__name__)
@@ -23,7 +23,7 @@ def export_app_setup(
 ):
     """Mimic the API calls of the mobile app's initial sync, and writes their responses and files to the archive."""
     # Calls to the Iaso API
-    client = HttpClient(server_url)
+    client = IasoClient(server_url)
     # Downloads assets (without authentication)
     storage = HttpClient()
 

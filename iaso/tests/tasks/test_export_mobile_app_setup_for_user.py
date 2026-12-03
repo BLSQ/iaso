@@ -16,9 +16,9 @@ from iaso.tasks.export_mobile_app_setup_for_user import (
     ORG_UNITS_OUTSIDE_PYRAMID_WARNING,
     export_mobile_app_setup_for_user,
 )
-from iaso.tasks.mobile_app_setup import http_client
 from iaso.tasks.mobile_app_setup.api_calls import API_CALLS
 from iaso.test import TestCase
+from iaso.utils import iaso_api_client
 from iaso.utils.encryption import PasswordCipher
 
 
@@ -390,7 +390,7 @@ class ExportMobileAppSetupRetryTest(ExportMobileAppSetupTestCase):
         self.run_export(server)
 
         self.assertEqual(self.task.status, ERRORED)
-        self.assertEqual(len(server.calls_to(REPORT_PATH)), 1 + http_client.RETRIES)
+        self.assertEqual(len(server.calls_to(REPORT_PATH)), 1 + iaso_api_client.RETRIES)
         self.assertIsNone(self.task.result_file)
 
 

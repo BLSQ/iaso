@@ -9,7 +9,7 @@ import urllib3
 from django.test import SimpleTestCase
 from rest_framework import status
 
-from iaso.tasks.mobile_app_setup.http_client import HttpClient, IncompleteResponse
+from iaso.utils.iaso_api_client import HttpClient, IasoClient, IncompleteResponse
 
 
 class DroppedConnection(io.RawIOBase):
@@ -27,11 +27,11 @@ S3 = "https://bucket.s3.amazonaws.com"
 
 
 @mock.patch("time.sleep")
-class HttpClientTest(SimpleTestCase):
+class IasoClientTest(SimpleTestCase):
     @responses.activate
     def test_get(self, _sleep):
         responses.add(responses.GET, f"{SERVER}/api/forms/", json={"forms": []})
-        client = HttpClient(SERVER)
+        client = IasoClient(SERVER)
         client.authenticate_with_token("token")
 
         response = client.get("/api/forms/", params={"app_id": "app"})
@@ -45,7 +45,7 @@ class HttpClientTest(SimpleTestCase):
         responses.add(responses.GET, f"{SERVER}/api/forms/", status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
         with self.assertRaises(requests.HTTPError):
-            HttpClient(SERVER, retries=0).get("/api/forms/")
+            IasoClient(SERVER, retries=0).get("/api/forms/")
         self.assertEqual(len(responses.calls), 1)
 
     @responses.activate
@@ -54,7 +54,7 @@ class HttpClientTest(SimpleTestCase):
         responses.add(responses.GET, f"{SERVER}/api/forms/", status=status.HTTP_503_SERVICE_UNAVAILABLE)
         responses.add(responses.GET, f"{SERVER}/api/forms/", json={"forms": []})
 
-        response = HttpClient(SERVER, retries=2).get("/api/forms/")
+        response = IasoClient(SERVER, retries=2).get("/api/forms/")
 
         self.assertEqual(response.json(), {"forms": []})
         self.assertEqual(len(responses.calls), 3)
@@ -69,7 +69,7 @@ class HttpClientTest(SimpleTestCase):
         )
 
         with self.assertRaises(requests.HTTPError):
-            HttpClient(SERVER, retries=2).get("/api/forms/")
+            IasoClient(SERVER, retries=2).get("/api/forms/")
         self.assertEqual(len(responses.calls), 3)
 
     @responses.activate
@@ -79,7 +79,7 @@ class HttpClientTest(SimpleTestCase):
         responses.add(responses.GET, f"{SERVER}/api/forms/", body=b'{"forms": [', headers={"Content-Length": "14"})
         responses.add(responses.GET, f"{SERVER}/api/forms/", json={"forms": []})
 
-        response = HttpClient(SERVER, retries=2, backoff_factor=10).get("/api/forms/")
+        response = IasoClient(SERVER, retries=2, backoff_factor=10).get("/api/forms/")
 
         self.assertEqual(response.json(), {"forms": []})
         self.assertEqual(len(responses.calls), 3)
@@ -94,7 +94,7 @@ class HttpClientTest(SimpleTestCase):
         )
 
         with self.assertRaises(requests.exceptions.ChunkedEncodingError):
-            HttpClient(SERVER, retries=1).get("/api/forms/")
+            IasoClient(SERVER, retries=1).get("/api/forms/")
         self.assertEqual(len(responses.calls), 2)
 
     @responses.activate
@@ -110,7 +110,7 @@ class HttpClientTest(SimpleTestCase):
     def test_get_binary_content(self, _sleep):
         responses.add(responses.GET, f"{SERVER}/api/forms/1/manifest/", body=b"<manifest/>")
 
-        self.assertEqual(HttpClient(SERVER).get("/api/forms/1/manifest/").content, b"<manifest/>")
+        self.assertEqual(IasoClient(SERVER).get("/api/forms/1/manifest/").content, b"<manifest/>")
 
     @responses.activate
     def test_file_download_is_retried(self, sleep):
@@ -139,7 +139,7 @@ class HttpClientTest(SimpleTestCase):
         responses.add(responses.GET, f"{SERVER}/api/forms/", body=requests.exceptions.ConnectionError("refused"))
 
         with self.assertRaises(requests.exceptions.ConnectionError):
-            HttpClient(SERVER, retries=2, backoff_factor=10).get("/api/forms/")
+            IasoClient(SERVER, retries=2, backoff_factor=10).get("/api/forms/")
         self.assertEqual(len(responses.calls), 3)
         self.assertEqual([c.args for c in sleep.call_args_list], [(0,), (20,)])
 
@@ -148,7 +148,7 @@ class HttpClientTest(SimpleTestCase):
         responses.add(responses.GET, f"{SERVER}/api/forms/", body=requests.exceptions.ReadTimeout("timeout"))
         responses.add(responses.GET, f"{SERVER}/api/forms/", json={"forms": []})
 
-        response = HttpClient(SERVER, retries=1).get("/api/forms/")
+        response = IasoClient(SERVER, retries=1).get("/api/forms/")
 
         self.assertEqual(response.json(), {"forms": []})
         self.assertEqual(len(responses.calls), 2)
@@ -160,14 +160,16 @@ class HttpClientTest(SimpleTestCase):
         )
 
         with self.assertRaises(requests.HTTPError):
-            HttpClient(SERVER, retries=2).get("/api/forms/")
+            IasoClient(SERVER, retries=2).get("/api/forms/")
         self.assertEqual(len(responses.calls), 1)
 
+    @responses.activate
     def test_timeout_is_passed_to_each_request(self, _sleep):
-        client = HttpClient(SERVER, timeout=(1, 2))
+        responses.add(responses.GET, f"{SERVER}/api/forms/", json=[])
+        client = IasoClient(SERVER, timeout=(1, 2))
 
-        with mock.patch.object(client.session, "request") as request:
-            client.request("GET", "/api/forms/")
+        with mock.patch.object(client.session, "request", wraps=client.session.request) as request:
+            client.get("/api/forms/")
 
         self.assertEqual(request.call_args.kwargs["timeout"], (1, 2))
 

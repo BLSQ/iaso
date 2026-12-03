@@ -7,7 +7,7 @@ from typing import Any, Callable, Optional
 
 from iaso.models import FeatureFlag
 from iaso.tasks.mobile_app_setup.assets import AssetFile, form_attachment_files, form_version_files, report_files
-from iaso.tasks.mobile_app_setup.http_client import HttpClient
+from iaso.utils.iaso_api_client import IasoClient
 
 
 logger = logging.getLogger(__name__)
@@ -53,7 +53,7 @@ class ApiCall:
     def is_enabled(self, feature_flags: Collection[str]) -> bool:
         return self.required_feature_flag is None or self.required_feature_flag in feature_flags
 
-    def fetch_pages(self, client: HttpClient, app_id: str) -> Iterator[Page]:
+    def fetch_pages(self, client: IasoClient, app_id: str) -> Iterator[Page]:
         """Perform the api call and retrieve a single or multiple pages."""
         params = {**self.default_params, "app_id": app_id}
 

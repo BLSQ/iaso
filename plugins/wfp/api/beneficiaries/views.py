@@ -8,7 +8,8 @@ from rest_framework.response import Response
 
 from iaso.api.common import HasPermission, Paginator
 from iaso.models import EntityType, Group, OrgUnit
-from plugins.wfp.api.beneficiaries.filters import BeneficiaryFilter, FacilityFilter, ordering_from_param
+from plugins.wfp.api.beneficiaries.filters import CATEGORIES, BeneficiaryFilter, FacilityFilter, ordering_from_param
+from plugins.wfp.api.beneficiaries.outcomes import outcome_options
 from plugins.wfp.api.beneficiaries.serializers import (
     BeneficiaryDetailsSerializer,
     BeneficiarySerializer,
@@ -17,7 +18,7 @@ from plugins.wfp.api.beneficiaries.serializers import (
     VisitPeriodSerializer,
 )
 from plugins.wfp.models import NUTRITION_PROGRAMMES, Beneficiary
-from plugins.wfp.permissions import WFP_BENEFICIARY_EXPORT_PERMISSION
+from plugins.wfp.permissions import WFP_BENEFICIARY_EXPORT_PERMISSION, WFP_BENEFICIARY_EXTRACTION_PERMISSION
 from plugins.wfp.utils.beneficiaries import attach_journeys, with_counts
 from plugins.wfp.utils.details import beneficiary_details, submission_details
 from plugins.wfp.utils.exports import KIND_CODA, KIND_ELIGIBLE, KIND_RAW, export_response
@@ -35,20 +36,36 @@ class BeneficiaryPaginator(Paginator):
     page_size = 20
 
 
+def page_permissions(*perms):
+    """The permission classes of a user of the pages having one of `perms`."""
+    return [permissions.IsAuthenticated, HasProfile, HasPermission(*perms)]
+
+
+# The actions of one of the two pages only
+EXPORT_PAGE_PERMISSIONS = page_permissions(WFP_BENEFICIARY_EXPORT_PERMISSION)
+EXTRACTION_PAGE_PERMISSIONS = page_permissions(WFP_BENEFICIARY_EXTRACTION_PERMISSION)
+
+
 class BeneficiaryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     """Beneficiaries computed by the ETL for the account of the user, with their journeys and visits.
 
     Filters: `entity_type`, `programme`, `org_unit_group` (the cooperation partner: only the visits made in the org
     units of its group), `facility` (one integrated nutrition facility of that group), `search` (entity id, start of the
-    UUID or start of the progress id) and `visit_date_after` / `visit_date_before` (beneficiaries visited in the
+    UUID or start of the progress id), `visit_date_after` / `visit_date_before` (beneficiaries visited in the
     period for a journey they didn't exit yet: a 400 keyed by the field to correct when a date is invalid, see
-    `VisitPeriodSerializer`). Users restricted to some org units only see the visits made there.
+    `VisitPeriodSerializer`) and `category` (one or several, separated by commas: `new_admissions`: admitted in the period without any followup in it, or
+    `existing_followups`: with at least one followup visit in the period, both for a journey they didn't exit yet). Users restricted to some org units only see the visits made there.
     `order` sorts the beneficiaries and `visits_order` (`date`, `-date`, `number` or `-number`) the visits of each
     journey, by date by default.
     The `export/coda/`, `export/raw/` and `export/eligible/` actions download the xlsx exports of the same selection.
+
+    Two pages use this API, with their own permission: "Beneficiary Export" (the eligible beneficiaries export) and
+    "Beneficiary Extraction" (the raw data and CODA 2.0 exports and the data of each beneficiary). The list and the
+    choices of its filters are shared by both pages.
     """
 
-    permission_classes = [permissions.IsAuthenticated, HasProfile, HasPermission(WFP_BENEFICIARY_EXPORT_PERMISSION)]  # type: ignore
+    # shared by both pages, the actions of one page only have their own `permission_classes`
+    permission_classes = page_permissions(WFP_BENEFICIARY_EXPORT_PERMISSION, WFP_BENEFICIARY_EXTRACTION_PERMISSION)
     pagination_class = BeneficiaryPaginator
     filter_backends = [DjangoFilterBackend]
     filterset_class = BeneficiaryFilter
@@ -95,8 +112,13 @@ class BeneficiaryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
 
     @action(detail=False, methods=["get"])
     def options(self, request):
-        """Choices of the filters of the page."""
+        """Choices of the filters of the page.
+
+        `home_visits` and `referrals` (by programme, to choose from the selected `programme`) are only shown by the
+        Beneficiary Extraction page: the `BeneficiaryStatus` of the account (see `outcomes.outcome_options`).
+        """
         account = request.user.iaso_profile.account
+        entity_types = EntityType.objects.filter(account=account).order_by("name")
         groups = (
             Group.objects.filter_for_user(request.user)
             .select_related("source_version__data_source")
@@ -104,11 +126,9 @@ class BeneficiaryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         )
         return Response(
             {
-                "entity_types": [
-                    {"value": entity_type.id, "label": entity_type.name}
-                    for entity_type in EntityType.objects.filter(account=account).order_by("name")
-                ],
+                "entity_types": [{"value": entity_type.id, "label": entity_type.name} for entity_type in entity_types],
                 "programmes": [{"value": value, "label": str(label)} for value, label in NUTRITION_PROGRAMMES],
+                "categories": [{"value": value, "label": str(label)} for value, label in CATEGORIES],
                 "org_unit_groups": [
                     {
                         "value": group.id,
@@ -120,6 +140,7 @@ class BeneficiaryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
                     }
                     for group in groups
                 ],
+                **outcome_options(account),
             }
         )
 
@@ -129,19 +150,25 @@ class BeneficiaryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         org_units = self.filter_queryset(OrgUnit.objects.filter_for_user(request.user)).order_by("name", "id")
         return Response({"facilities": [{"value": org_unit.id, "label": org_unit.name} for org_unit in org_units]})
 
-    @action(detail=False, methods=["get"], url_path="export/coda")
+    @action(detail=False, methods=["get"], url_path="export/coda", permission_classes=EXTRACTION_PAGE_PERMISSIONS)
     def export_coda(self, request):
         """The selection in the "CODA 2.0 Full data fields" format."""
         beneficiaries = self.filter_queryset(self.get_queryset())
         return export_response(request.user, KIND_CODA, beneficiaries, self.get_visit_scope())
 
-    @action(detail=False, methods=["get"], url_path="export/raw")
+    @action(detail=False, methods=["get"], url_path="export/raw", permission_classes=EXTRACTION_PAGE_PERMISSIONS)
     def export_raw(self, request):
         """The ETL tables and the submissions of the selection, one sheet per form."""
         beneficiaries = self.filter_queryset(self.get_queryset())
         return export_response(request.user, KIND_RAW, beneficiaries, self.get_visit_scope())
 
-    @action(detail=False, methods=["get"], url_path="export/eligible", serializer_class=EligibleExportParamsSerializer)
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path="export/eligible",
+        serializer_class=EligibleExportParamsSerializer,
+        permission_classes=EXPORT_PAGE_PERMISSIONS,
+    )
     def export_eligible(self, request):
         """The beneficiaries of the selection with an ongoing journey, found normal at their last visit of the period.
 
@@ -164,13 +191,23 @@ class BeneficiaryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
             **serializer.validated_data,
         )
 
-    @action(detail=False, methods=["get"], url_path=r"(?P<entity_id>\d+)/data")
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path=r"(?P<entity_id>\d+)/data",
+        permission_classes=EXTRACTION_PAGE_PERMISSIONS,
+    )
     def data(self, request, entity_id):
         """All the data of the entity: ETL beneficiary, reference form and every submission linked to it."""
         details = beneficiary_details(request.user, request.user.iaso_profile.account, entity_id)
         return Response(BeneficiaryDetailsSerializer(details).data)
 
-    @action(detail=False, methods=["get"], url_path=r"submissions/(?P<instance_id>\d+)/fields")
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path=r"submissions/(?P<instance_id>\d+)/fields",
+        permission_classes=EXTRACTION_PAGE_PERMISSIONS,
+    )
     def submission_fields(self, request, instance_id):
         """All the fields of a submission of the account."""
         details = submission_details(request.user, request.user.iaso_profile.account, instance_id)

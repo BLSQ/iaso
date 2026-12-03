@@ -1,9 +1,4 @@
-import React, {
-    FunctionComponent,
-    useCallback,
-    useMemo,
-    useState,
-} from 'react';
+import React, { FunctionComponent, useCallback, useMemo } from 'react';
 import Box from '@mui/material/Box/Box';
 import Typography from '@mui/material/Typography/Typography';
 import {
@@ -15,6 +10,7 @@ import {
     FilterValues,
     getClearedFilterValues,
     removeFilterFromValues,
+    Select,
     useRedirectTo,
     useSafeIntl,
 } from 'bluesquare-components';
@@ -44,6 +40,8 @@ type Props = {
     forms?: FormsDropdownOptions;
     isFetchingForms: boolean;
     orgUnitId?: string;
+    isDrawerOpen: boolean;
+    setIsDrawerOpen: (open: boolean) => void;
 };
 
 const baseUrl = baseUrls.promptness;
@@ -92,6 +90,8 @@ export const PromptnessFilters: FunctionComponent<Props> = ({
     forms,
     isFetchingForms,
     orgUnitId,
+    isDrawerOpen,
+    setIsDrawerOpen,
 }) => {
     const { formatMessage } = useSafeIntl();
     const getStatusColor = useGetStatusColor();
@@ -156,12 +156,29 @@ export const PromptnessFilters: FunctionComponent<Props> = ({
             {
                 key: 'formId',
                 label: MESSAGES.form,
-                type: 'select',
+                type: 'custom',
+                // Kept to display the form name in the active filters bar
                 options: forms ?? [],
-                loading: isFetchingForms,
-                placeholder: formatMessage(MESSAGES.selectForm),
                 required: true,
-                errors: getFormErrors(findForm(forms, params.formId)),
+                // Custom to validate the form being picked in the drawer, not the applied one
+                renderCustom: ({
+                    value,
+                    onChange,
+                }: FilterFieldRenderContext) => (
+                    <Select
+                        keyValue="formId"
+                        label={formatMessage(MESSAGES.form)}
+                        options={forms ?? []}
+                        loading={isFetchingForms}
+                        placeholder={formatMessage(MESSAGES.selectForm)}
+                        value={value}
+                        onChange={onChange}
+                        errors={getFormErrors(findForm(forms, value))}
+                        dataTestId="filter-formId"
+                        clearable
+                        required
+                    />
+                ),
             },
             {
                 key: 'period',
@@ -310,7 +327,6 @@ export const PromptnessFilters: FunctionComponent<Props> = ({
             renderStatusTags,
             orgUnitTypes,
             isFetchingTypes,
-            params.formId,
             params.orgUnitTypeIds,
         ],
     );
@@ -331,7 +347,6 @@ export const PromptnessFilters: FunctionComponent<Props> = ({
         ],
     );
     const redirectTo = useRedirectTo();
-    const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const handleApply = useCallback(
         (next: FilterValues) => {
             const nextForm = findForm(forms, next.formId);

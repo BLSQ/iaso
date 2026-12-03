@@ -9,11 +9,13 @@ from rest_framework.response import Response
 from iaso.api.common.permissions import HasPermission
 from iaso.models import AlgorithmRun, DataSource, MatchingAlgorithm, SourceVersion
 from iaso.permissions.core_permissions import CORE_LINKS_PERMISSION
+from iaso.utils.doc import format_doc
 
 
 @extend_schema(tags=["Algorithm runs"])
+@format_doc(CORE_LINKS_PERMISSION=CORE_LINKS_PERMISSION)
 class AlgorithmsRunsViewSet(viewsets.ViewSet):
-    f"""Algorithms runs API
+    """Algorithms runs API
 
     This API is restricted to authenticated users having the "{CORE_LINKS_PERMISSION}" permission
 

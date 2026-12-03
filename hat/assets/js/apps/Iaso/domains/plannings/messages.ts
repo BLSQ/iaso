@@ -105,6 +105,10 @@ const MESSAGES = defineMessages({
         id: 'iaso.plannings.label.duplicatePlanning',
         defaultMessage: 'Duplicate planning',
     },
+    duplicatedPlanningName: {
+        id: 'iaso.plannings.label.duplicatedPlanningName',
+        defaultMessage: '{name} (copy)',
+    },
     requiredField: {
         id: 'iaso.forms.error.fieldRequired',
         defaultMessage: 'This field is required',
@@ -407,6 +411,11 @@ const MESSAGES = defineMessages({
     linkMission: {
         defaultMessage: 'Link mission',
         id: 'iaso.plannings.label.linkMission',
+    },
+    missionSavedIndependently: {
+        defaultMessage:
+            'Changes are saved directly on the mission, independently of this planning, and apply to every planning using it.',
+        id: 'iaso.plannings.label.missionSavedIndependently',
     },
     notSavedYet: {
         defaultMessage: 'Not saved yet',

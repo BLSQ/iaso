@@ -34,6 +34,17 @@ class TeamPrimaryKeyRelatedFieldTestCase(IasoTestCaseMixin, TestCase):
 
         self.assertEqual(result, self.team_of_teams)
 
+    def test_to_internal_value_accepts_untyped_team(self):
+        untyped_team = Team.objects.create(name="Untyped team", manager=self.user_no_perm, project=self.project1)
+        field = TeamPrimaryKeyRelatedField(
+            team_type=TeamType.TEAM_OF_TEAMS,
+            queryset=Team.objects.all(),
+        )
+
+        result = field.to_internal_value(untyped_team.pk)
+
+        self.assertEqual(result, untyped_team)
+
     def test_to_internal_value_rejects_wrong_team_type(self):
         field = TeamPrimaryKeyRelatedField(
             team_type=TeamType.TEAM_OF_TEAMS,

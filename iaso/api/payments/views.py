@@ -122,7 +122,7 @@ class PaymentLotsViewSet(ModelViewSet):
             queryset=Payment.objects.select_related("user__iaso_profile").prefetch_related(
                 Prefetch(
                     "change_requests",
-                    queryset=OrgUnitChangeRequest.objects.select_related("org_unit"),
+                    queryset=OrgUnitChangeRequest.objects_include_deleted.select_related("org_unit"),
                     to_attr="prefetched_change_requests",
                 )
             ),
@@ -130,7 +130,7 @@ class PaymentLotsViewSet(ModelViewSet):
         queryset = queryset.prefetch_related(payments_prefetch)
 
         change_requests_count = (
-            OrgUnitChangeRequest.objects.filter(payment__payment_lot=OuterRef("pk"))
+            OrgUnitChangeRequest.objects_include_deleted.filter(payment__payment_lot=OuterRef("pk"))
             .order_by()
             .distinct()
             .values("payment__payment_lot")
@@ -222,15 +222,15 @@ class PaymentLotsViewSet(ModelViewSet):
             if not mark_as_sent:
                 audit_logger.log_modification(instance=instance, old_data_dump=old_data, request_user=request.user)
                 return Response(serializer.data)
+
             # the mark_as_sent query_param is used to only update related_payments' statuses, so we don't perform any other update when it's true
-            if mark_as_sent:
-                task = mark_payments_as_read(payment_lot_id=instance.pk, api=PAYMENT_LOT_API, user=request.user)
-                instance.task = task
-                instance.save()
-                return Response(
-                    {"task": TaskSerializer(instance=task).data},
-                    status=status.HTTP_201_CREATED,
-                )
+            task = mark_payments_as_read(payment_lot_id=instance.pk, api=PAYMENT_LOT_API, user=request.user)
+            instance.task = task
+            instance.save()
+            return Response(
+                {"task": TaskSerializer(instance=task).data},
+                status=status.HTTP_201_CREATED,
+            )
 
     @extend_schema(
         request=PaymentLotCreateSerializer,
@@ -245,7 +245,7 @@ class PaymentLotsViewSet(ModelViewSet):
         try:
             potential_payment_ids = [int(pp_id) for pp_id in potential_payment_ids]
         except ValueError:
-            raise ValidationError("Expecting `potential_payments` to be a list of IDs.")
+            raise ValidationError("Expecting `potential_payments` to be a list of IDs.") from None
 
         if not potential_payment_ids:
             raise ValidationError("At least one potential payment required.")
@@ -494,7 +494,7 @@ class PotentialPaymentsViewSet(ModelViewSet, AuditMixin):
         return queryset
 
     def calculate_new_potential_payments(self):
-        change_requests = OrgUnitChangeRequest.objects.filter(
+        change_requests = OrgUnitChangeRequest.objects_include_deleted.filter(
             created_by__iaso_profile__account=self.request.user.iaso_profile.account,
             status=OrgUnitChangeRequest.Statuses.APPROVED,
             payment__isnull=True,
@@ -512,7 +512,7 @@ class PotentialPaymentsViewSet(ModelViewSet, AuditMixin):
                 change_request.potential_payment_id = potential_payment.pk
                 cache[user_id] = potential_payment.pk
 
-        OrgUnitChangeRequest.objects.bulk_update(change_requests, ["potential_payment"])
+        OrgUnitChangeRequest.objects_include_deleted.bulk_update(change_requests, ["potential_payment"])
 
     @extend_schema(exclude=True)
     def retrieve(self, request, *args, **kwargs):

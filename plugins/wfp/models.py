@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
@@ -70,6 +71,16 @@ ADMISSION_TYPES = [
     ("transferred_from_bsfp_nsep", _("Transferred from another BSFP/NSEP")),
 ]
 
+REFERRAL_TO_SC = "sc"
+REFERRAL_TO_PHC = "phc"
+NO_WEIGHT_GAIN = "no_weight_gain"
+# What is noticed about the beneficiary at a visit (e.g. a referral)
+VISIT_STATUSES = [
+    (REFERRAL_TO_SC, _("Referral To SC")),
+    (REFERRAL_TO_PHC, _("Referral To PHC")),
+    (NO_WEIGHT_GAIN, _("No Weight Gain")),
+]
+
 RATION_SIZE = [
     ("full", _("Full")),
     ("partial", _("Partial")),
@@ -91,6 +102,9 @@ class Beneficiary(models.Model):
         indexes = [
             models.Index(fields=["account", "id"]),
         ]
+
+    def __str__(self) -> str:
+        return f"{self.entity} - {self.birth_date}"
 
 
 class Journey(models.Model):
@@ -130,6 +144,9 @@ class Journey(models.Model):
             models.Index(fields=["physiology_status"]),
         ]
 
+    def __str__(self) -> str:
+        return f"{self.beneficiary} - {self.programme_type} ({self.start_date})"
+
 
 class Visit(models.Model):
     date = models.DateTimeField(null=True, blank=True, db_index=True)
@@ -140,6 +157,10 @@ class Visit(models.Model):
     whz_color = models.CharField(max_length=10, null=True, db_index=True)
     oedema = models.IntegerField(null=True)
     entry_point = models.TextField(null=True)
+    # Bangladesh only: what is noticed about the beneficiary at this visit (see `VISIT_STATUSES`)
+    status = models.CharField(max_length=32, choices=VISIT_STATUSES, null=True, blank=True)
+    # The next visit planned at this visit (by its assistance forms): missed when it passed without a later visit
+    next_visit_date = models.DateField(null=True, blank=True, db_index=True)
     instance_id = models.IntegerField(null=True, blank=True, db_index=True)
 
     class Meta:
@@ -148,6 +169,9 @@ class Visit(models.Model):
             models.Index(fields=["muac_size", "whz_color", "oedema"]),
         ]
 
+    def __str__(self) -> str:
+        return f"{self.org_unit} - Visit {self.number} ({self.date})"
+
 
 class Step(models.Model):
     assistance_type = models.CharField(max_length=255, db_index=True)
@@ -155,6 +179,9 @@ class Step(models.Model):
     ration_size = models.CharField(max_length=50, choices=RATION_SIZE, null=True, blank=True)
     visit = models.ForeignKey(Visit, on_delete=models.CASCADE, null=True, blank=True)
     instance_id = models.IntegerField(null=True, blank=True, db_index=True)
+
+    def __str__(self) -> str:
+        return f"{self.assistance_type} - {self.quantity_given}"
 
 
 class MonthlyStatistics(models.Model):
@@ -197,6 +224,9 @@ class MonthlyStatistics(models.Model):
     total_beneficiaries = models.IntegerField(null=True)
     number_visits = models.IntegerField(null=True)
 
+    def __str__(self) -> str:
+        return f"{self.org_unit} - {self.period or self.month or self.year}"
+
 
 class Dhis2SyncResults(models.Model):
     account = models.ForeignKey(Account, on_delete=models.CASCADE, null=True, blank=True)
@@ -212,6 +242,9 @@ class Dhis2SyncResults(models.Model):
     json = models.JSONField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self) -> str:
+        return f"{self.programme_type} - {self.period or self.month or self.year} - {self.status}"
 
 
 class ScreeningData(models.Model):
@@ -233,3 +266,59 @@ class ScreeningData(models.Model):
     pregnant_w_muac_lte_23 = models.FloatField(null=True)
     lactating_w_muac_gt_23 = models.FloatField(null=True)
     lactating_w_muac_lte_23 = models.FloatField(null=True)
+
+    def __str__(self):
+        return f"Screening data ({self.pk})"
+
+
+HOME_VISIT = "home_visit"
+REFERRAL = "referral"
+BENEFICIARY_STATUS_TYPES = [(HOME_VISIT, _("Home visit")), (REFERRAL, _("Referral"))]
+
+# The key of a `BeneficiaryStatus` for the next visit planned at the last visit of a journey not exited yet, passed
+# (see `Visit.next_visit_date`)
+MISSED_VISIT = "missed_visit"
+
+
+class BeneficiaryStatus(models.Model):
+    """An option of the "Home visit" or "Referral" filter of the Beneficiary Extraction page, for an account.
+
+    Created in the Django admin. `key` is a value computed by the ETL, found in the visit period of the filters: a
+    visit with this `Visit.status` (one of `VISIT_STATUSES`), `missed_visit` (see `MISSED_VISIT`), else a journey
+    ended with this `Journey.exit_type` (e.g. one of `EXIT_TYPES`). Only for the journeys of `programme` (all of them when empty, for a home visit) and of
+    `programme_type` (both when empty). The statuses of a type and programme with the same `label` are one option
+    (e.g. "Transferred to another TSFP": `transferred_out` and `transfer_to_tsfp`).
+    """
+
+    account = models.ForeignKey(Account, on_delete=models.CASCADE)
+    type = models.CharField(max_length=16, choices=BENEFICIARY_STATUS_TYPES)
+    programme = models.CharField(
+        max_length=255, choices=NUTRITION_PROGRAMMES, blank=True, default="", help_text="Empty: all the programmes"
+    )
+    programme_type = models.CharField(
+        max_length=255, choices=PROGRAMME_TYPE, blank=True, default="", help_text="Empty: both"
+    )
+    key = models.CharField(
+        max_length=64,
+        help_text="The value computed by the ETL: a visit status (e.g. phc, sc, no_weight_gain), missed_visit, else an "
+        "exit type (e.g. defaulter, transfer_to_otp)",
+    )
+    label = models.CharField(max_length=255, help_text="The statuses with the same label are one option")
+
+    class Meta:
+        verbose_name = "beneficiary status"
+        verbose_name_plural = "beneficiary statuses"
+        ordering = ["account", "type", "programme", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["account", "type", "programme", "programme_type", "key"],
+                name="wfp_beneficiary_status_unique_key",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.get_type_display()} {self.programme or '*'}: {self.label} ({self.key})"
+
+    def clean(self):
+        if self.type == REFERRAL and not self.programme:
+            raise ValidationError({"programme": _("A referral is the one of a programme.")})

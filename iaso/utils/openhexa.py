@@ -59,10 +59,10 @@ def get_openhexa_config(account):
             workspace = OpenHEXAWorkspace.objects.select_related("openhexa_instance").get(account=account)
         except OpenHEXAWorkspace.DoesNotExist:
             logger.warning(f"No OpenHEXA workspace configured for account '{account.name}' (ID: {account.id})")
-            raise ValidationError(_("No OpenHEXA workspace configured for your account"))
+            raise ValidationError(_("No OpenHEXA workspace configured for your account")) from None
         except OpenHEXAWorkspace.MultipleObjectsReturned:
             logger.warning(f"Multiple OpenHEXA workspaces found for account '{account.name}' (ID: {account.id})")
-            raise ValidationError(_("Multiple OpenHEXA workspaces configured for your account"))
+            raise ValidationError(_("Multiple OpenHEXA workspaces configured for your account")) from None
 
         # Get workspace slug
         workspace_slug = workspace.slug
@@ -94,8 +94,8 @@ def get_openhexa_config(account):
         # Re-raise ValidationErrors from inner try block
         raise
     except Exception as e:
-        logger.warning(f"Could not fetch OpenHEXA config for account {account.id}: {str(e)}")
-        raise ValidationError(_("OpenHexa configuration not found"))
+        logger.warning(f"Could not fetch OpenHEXA config for account {account.id}: {e!s}")
+        raise ValidationError(_("OpenHexa configuration not found")) from None
 
 
 def with_openhexa_config(func):

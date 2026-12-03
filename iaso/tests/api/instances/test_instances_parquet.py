@@ -418,7 +418,11 @@ class InstancesAPITestCase(BaseAPITransactionTestCase):
                     columns = [c[0] for c in cursor.description]
                     row = cursor.fetchone()
             # the answers, without the submission metadata (iaso_subm_ prefixed columns)
-            return {column: value for column, value in zip(columns, row) if not column.startswith("iaso_subm_")}
+            return {
+                column: value
+                for column, value in zip(columns, row, strict=False)
+                if not column.startswith("iaso_subm_")
+            }
 
         self.assertEqual(exported_answers(self.yoda), {"muac": "12.5"}, "first_name is not in non_pii_fields")
         self.assertEqual(exported_answers(pii_user), {"first_name": "Amina", "muac": "12.5"})

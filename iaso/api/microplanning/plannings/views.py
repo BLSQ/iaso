@@ -316,9 +316,8 @@ class PlanningViewSet(AuditMixin, ModelViewSet):
         headers = self.get_success_headers(serializer.data)
         return Response(serializer.data, status=status.HTTP_200_OK, headers=headers)
 
-    def _build_org_unit_tree(
-        self, org_units: OrgUnitQuerySet, serializer: type[serializers.BaseSerializer]
-    ) -> list[dict]:
+    @staticmethod
+    def _build_org_unit_tree(org_units: OrgUnitQuerySet, serializer: type[serializers.BaseSerializer]) -> list[dict]:
         # Serialized at once: a serializer per org unit rebuilds its fields every time, which is many times slower.
         serialized = serializer(org_units, many=True).data
         if not serialized:

@@ -1021,3 +1021,4 @@ FORM_AI_MAX_TOKENS = env.int("FORM_AI_MAX_TOKENS", default=32000)
 
 # TEST MODE
 TEST_MODE = env.bool("TEST_MODE", default=False)
+RUN_BENCHMARK_TESTS = env.bool("RUN_BENCHMARK_TESTS", default=False)

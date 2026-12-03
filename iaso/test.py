@@ -4,9 +4,13 @@ import copy
 import csv
 import importlib
 import io
+import statistics
+import time
 import typing
 
 from cgi import parse_header
+from collections.abc import Iterator
+from contextlib import contextmanager
 from unittest import mock
 
 import jsonschema
@@ -16,10 +20,11 @@ import pandas as pd
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser, Permission, User
 from django.contrib.contenttypes.models import ContentType
+from django.core.cache import cache
 from django.core.files import File
 from django.core.files.storage import default_storage
 from django.core.management.sql import emit_post_migrate_signal
-from django.db import connections, transaction
+from django.db import connection, connections, transaction
 from django.http import FileResponse, HttpResponse, StreamingHttpResponse
 from django.test import TestCase as BaseTestCase, TransactionTestCase as BaseTransactionTestCase
 from django.urls import clear_url_caches, reverse
@@ -35,6 +40,9 @@ from hat.api_import.models import APIImport
 from iaso import models as m
 from iaso.permissions.base import PERMISSION_CLASSES, IasoPermission
 from iaso.utils.models.soft_deletable import SoftDeletableModel
+
+
+T = typing.TypeVar("T")
 
 
 class IasoTestCaseMixin:
@@ -351,7 +359,81 @@ class IasoModelTestMixin(BaseTestCase):
         self.assertIsNotNone(obj.deleted_at)
 
 
-class APITestCase(IasoModelTestMixin, IasoTestCaseMixin, APIAssertionsMixin, BaseAPITestCase):
+class PerfTestCaseMixin(BaseTestCase):
+    @staticmethod
+    def analyze_touched_tables() -> list[str]:
+        """
+        ANALYZE every table modified in the current transaction (e.g. by test fixtures).
+        Cause when you insert a lot of data in the test case, postgres won't have time to do it itself.
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT schemaname, relname
+                FROM pg_stat_xact_user_tables
+                WHERE n_tup_ins + n_tup_upd + n_tup_del > 0
+                """
+            )
+            tables = cursor.fetchall()
+            for schema, table in tables:
+                cursor.execute(f'ANALYZE "{schema}"."{table}"')
+        return [table for _, table in tables]
+
+    @contextmanager
+    def assertDurationTakesLessEqual(self, max_duration: float, verbose: bool = False) -> Iterator[None]:
+        start = time.perf_counter()
+
+        yield
+
+        duration = time.perf_counter() - start
+
+        if verbose:
+            print(f"Execution took {duration:.3f}s")
+
+        self.assertLessEqual(
+            duration,
+            max_duration,
+            f"Execution took {duration:.3f}s (max: {max_duration:.3f}s)",
+        )
+
+    def assertDurationTakesLessEqualForNIterations(
+        self,
+        func: typing.Callable[[], T],
+        max_duration: float,
+        assert_func: typing.Callable[[T], T] | None = None,
+        iterations: int = 5,
+        verbose: bool = False,
+    ) -> T:
+        if iterations < 1:
+            raise ValueError("iterations must be greater than 0")
+
+        durations = []
+
+        rtn = None
+        for _ in range(iterations):
+            cache.clear()
+
+            start = time.perf_counter()
+            rtn = func()
+            durations.append(time.perf_counter() - start)
+
+            if assert_func:
+                assert_func(rtn)
+
+        average = statistics.mean(durations)
+
+        if verbose:
+            print(f"Average: {average:.3f}s (min: {min(durations):.3f}s, max: {max(durations):.3f}s)")
+
+        self.assertLessEqual(
+            average,
+            max_duration,
+            f"Average execution took {average:.3f}s (max: {max_duration:.3f}s, iterations: {iterations})",
+        )
+        return rtn
+
+
+class APITestCase(IasoModelTestMixin, IasoTestCaseMixin, APIAssertionsMixin, PerfTestCaseMixin, BaseAPITestCase):
     client: APIClient
 
     def setUp(self):

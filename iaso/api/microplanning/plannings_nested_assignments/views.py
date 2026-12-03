@@ -194,7 +194,7 @@ class PlanningNestedAssignmentViews(NestedParentLookupMixin, AuditMixin, Generic
             root_level = len(str(root.path).split("."))
 
             org_units_queryset = OrgUnit.objects.filter_for_user(user)
-            processed_levels = {root_level + config.level - 1 for config in configs}
+            processed_levels = {root_level + config.level for config in configs}
 
             base_team_qs = Team.objects.hierarchy(parent.team).filter_for_user(user).exclude(pk=parent.team.pk)
 

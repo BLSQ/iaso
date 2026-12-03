@@ -5,6 +5,7 @@ from typing import Any
 from django.contrib.gis.geos import MultiPolygon, Point, Polygon
 from django.urls import reverse
 from rest_framework import status
+from rest_framework.response import Response
 
 from iaso.models import Group, OrgUnit, OrgUnitType, Planning, PlanningConfig, Team
 from iaso.permissions.core_permissions import CORE_PLANNING_READ_PERMISSION, CORE_SUBMISSIONS_PERMISSION
@@ -59,6 +60,11 @@ class PlanningLevelsOrgUnitCountViewAPITestCase(SwaggerTestCaseMixin, APITestCas
         )
         cls.org_unit_type_2.projects.set([cls.project])
 
+        cls.org_unit_type_3 = OrgUnitType.objects.create(
+            name="Test Country Type 3", short_name="TCT3", category="COUNTRY"
+        )
+        cls.org_unit_type_3.projects.set([cls.project])
+
         cls.org_unit_type_other_account = OrgUnitType.objects.create(
             name="Test Country Type OA", short_name="TCTOA", category="COUNTRY"
         )
@@ -67,6 +73,7 @@ class PlanningLevelsOrgUnitCountViewAPITestCase(SwaggerTestCaseMixin, APITestCas
         # create org unit groups
         cls.org_unit_group = Group.objects.create(name="Test Org Group", source_version=cls.source_version)
         cls.org_unit_group_2 = Group.objects.create(name="Test Org Group 2", source_version=cls.source_version)
+        cls.org_unit_group_3 = Group.objects.create(name="Test Org Group 3", source_version=cls.source_version)
         cls.org_unit_group_other_account = Group.objects.create(
             name="Test Org Group OA", source_version=cls.source_version_other_account
         )
@@ -110,15 +117,15 @@ class PlanningLevelsOrgUnitCountViewAPITestCase(SwaggerTestCaseMixin, APITestCas
             org_unit_type=cls.org_unit_type_2,
             validation_status=OrgUnit.VALIDATION_VALID,
         )
-        cls.children_2_1.groups.set([cls.org_unit_group_2])
+        cls.children_2_1.groups.set([cls.org_unit_group_2, cls.org_unit_group_3])
         cls.children_2_2 = OrgUnit.objects.create(
             parent=cls.children_2,
             version=cls.source_version,
             name="Child 2.2",
-            org_unit_type=cls.org_unit_type,
+            org_unit_type=cls.org_unit_type_3,
             validation_status=OrgUnit.VALIDATION_VALID,
         )
-        cls.children_2_2.groups.set([cls.org_unit_group])
+        cls.children_2_2.groups.set([cls.org_unit_group_3])
 
         cls.children_1_1_1 = OrgUnit.objects.create(
             parent=cls.children_1_1,
@@ -193,71 +200,80 @@ class PlanningLevelsOrgUnitCountViewAPITestCase(SwaggerTestCaseMixin, APITestCas
         cls.planning_config_level_1.org_unit_types.set([cls.org_unit_type])
 
         cls.planning_config_level_2 = PlanningConfig.objects.create(level=2, planning=cls.planning)
-        cls.planning_config_level_2.org_unit_types.set([cls.org_unit_type_2])
-        cls.planning_config_level_2.org_unit_groups.set([cls.org_unit_group_2])
+        cls.planning_config_level_2.org_unit_types.set([cls.org_unit_type_2, cls.org_unit_type_3])
+        cls.planning_config_level_2.org_unit_groups.set([cls.org_unit_group_2, cls.org_unit_group_3])
 
     def assertValidBody(self, body: Any) -> None:
-        self.assertResponseCompliantToSwagger(body, "LevelOrgUnitCountRequest", True)
+        self.assertResponseCompliantToSwagger(body, "LevelOrgUnitCountRequest")
 
     def assertValidResponse(self, data: Any, expected_length: int) -> None:
         self.assertEqual(len(data), expected_length)
         self.assertResponseCompliantToSwagger(data, "LevelOrgUnitCountResponse", True)
 
-    def get_url(self, pk: int | None = None) -> str:
-        if not pk:
-            pk = self.planning.pk
-        return reverse("planning-levels-org-unit-count", kwargs={"pk": pk})
+    def post(self, pk: int | None = None, data: dict[str, Any] | None = None, verify_swagger: bool = True) -> Response:
+        if not data:
+            data = {}
+
+        data.update({"planning": pk if pk else self.planning.pk})
+
+        if verify_swagger:
+            self.assertValidBody(data)
+        return self.client.post(reverse("planning-levels-org-unit-count"), data=data)
 
     def test_permissions(self):
-        res = self.client.post(self.get_url())
+        res = self.post()
         self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
 
         self.client.force_authenticate(self.user_no_perm)
-        res = self.client.post(self.get_url())
+        res = self.post()
         self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
 
         self.client.force_authenticate(self.user_other_perm)
-        res = self.client.post(self.get_url())
+        res = self.post()
         self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
 
         self.client.force_authenticate(self.user_read_perm)
-        res = self.client.post(self.get_url(), data=[])
+        res = self.post()
         self.assertEqual(res.status_code, status.HTTP_200_OK)
 
         self.client.force_authenticate(self.superuser)
-        res = self.client.post(self.get_url(), data=[])
+        res = self.post()
         self.assertEqual(res.status_code, status.HTTP_200_OK)
 
-    def test_should_raise_404_if_planning_is_deleted_or_does_not_exist(self):
+    def test_validation_should_raise_400_if_planning_is_deleted_or_does_not_exist(self):
         self.planning.delete()
         self.assertSoftDeleted(self.planning)
 
         self.client.force_authenticate(self.superuser)
-        res = self.client.post(self.get_url())
-        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+        res = self.post()
+        res_data = self.assertJSONResponse(res, status.HTTP_400_BAD_REQUEST)
+        self.assertHasError(res_data, "planning", f'Invalid pk "{self.planning.pk}" - object does not exist.')
 
-        res = self.client.post(self.get_url(Planning.objects.all().order_by("-id").first().pk + 1))
-        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+        pk = Planning.objects.all().order_by("-id").first().pk + 1
+        res = self.post(pk=pk)
+        res_data = self.assertJSONResponse(res, status.HTTP_400_BAD_REQUEST)
+        self.assertHasError(res_data, "planning", f'Invalid pk "{pk}" - object does not exist.')
 
-    def test_should_raise_404_if_planning_belongs_to_another_account(self):
+    def test_validation_should_raise_404_if_planning_belongs_to_another_account(self):
         self.client.force_authenticate(self.superuser)
-        res = self.client.post(self.get_url(self.planning_other_account.pk))
-        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+        res = self.post(pk=self.planning_other_account.pk)
+        res_data = self.assertJSONResponse(res, status.HTTP_400_BAD_REQUEST)
+        self.assertHasError(
+            res_data, "planning", f'Invalid pk "{self.planning_other_account.pk}" - object does not exist.'
+        )
 
-    def test_should_not_raise_a_404_if_planning_is_deprecated(self):
+    def test_validation_should_not_raise_a_400_if_planning_is_deprecated(self):
         self.planning.deprecated = True
         self.planning.save()
 
         self.client.force_authenticate(self.superuser)
-        res = self.client.post(self.get_url(), data=[])
+        res = self.post()
         self.assertEqual(res.status_code, status.HTTP_200_OK)
 
     def test_num_queries(self):
         self.client.force_authenticate(self.superuser)
 
         with self.subTest("without body"):
-            body = []
-            self.assertValidBody(body)
             with self.assertNumQueries(6):
                 # 1. SELECT PLANNING
                 # 2. PREFETCH PLANNING CONFIG
@@ -265,120 +281,121 @@ class PlanningLevelsOrgUnitCountViewAPITestCase(SwaggerTestCaseMixin, APITestCas
                 # 4. PREFETCH PLANNING CONFIG GROUPS
                 # 5. OU FILTER FOR USER
                 # 6. RECURSIVE
-                res = self.client.post(self.get_url(), data=body)
+                res = self.post()
             res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
             self.assertValidResponse(res_data, 3)
 
         with self.subTest("with body"):
-            body = [
-                {
-                    "level": 2,
-                    "org_unit_types": [self.org_unit_type_2.pk],
-                    "org_unit_groups": [self.org_unit_group_2.pk],
-                },
-                {
-                    "level": 3,
-                    "org_unit_types": [self.org_unit_type_2.pk],
-                    "org_unit_groups": [self.org_unit_group_2.pk],
-                },
-            ]
-            self.assertValidBody(body)
+            body = {
+                "configs": [
+                    {
+                        "level": 2,
+                        "org_unit_types": [self.org_unit_type_2.pk],
+                        "org_unit_groups": [self.org_unit_group_2.pk],
+                    },
+                    {
+                        "level": 3,
+                        "org_unit_types": [self.org_unit_type_2.pk],
+                        "org_unit_groups": [self.org_unit_group_2.pk],
+                    },
+                ]
+            }
             with self.assertNumQueries(5):
                 # 1. SELECT PLANNING
                 # 2: OUT SERIALIZER QUERYSET VALIDATION
                 # 3: GROUP SERIALIZER QUERYSET VALIDATION
                 # 4: OU FILTER FOR USER
                 # 5: RECURSIVE
-                res = self.client.post(self.get_url(), data=body)
+                res = self.post(data=body)
             res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
             self.assertValidResponse(res_data, 3)
 
-    def test_validation_org_unit_types(self):
+    def test_validation_configs_org_unit_types(self):
         self.client.force_authenticate(self.superuser)
         with self.subTest("org unit type other account"):
-            body = [{"level": 1}, {"level": 2, "org_unit_types": [self.org_unit_type_other_account.pk]}]
-            self.assertValidBody(body)
-            res = self.client.post(self.get_url(), data=body)
+            body = {"configs": [{"level": 1}, {"level": 2, "org_unit_types": [self.org_unit_type_other_account.pk]}]}
+            res = self.post(data=body)
             res_data = self.assertJSONResponse(res, status.HTTP_400_BAD_REQUEST)
             self.assertEqual(
                 res_data,
-                [
-                    {},
-                    {
-                        "org_unit_types": [
-                            f'Invalid pk "{self.org_unit_type_other_account.pk}" - object does not exist.'
-                        ]
-                    },
-                ],
+                {
+                    "configs": [
+                        {},
+                        {
+                            "org_unit_types": [
+                                f'Invalid pk "{self.org_unit_type_other_account.pk}" - object does not exist.'
+                            ]
+                        },
+                    ]
+                },
             )
 
         with self.subTest("org unit type that does not exist"):
             pk = OrgUnitType.objects.order_by("-pk").first().pk + 1
-            body = [{"level": 1}, {"level": 2, "org_unit_types": [pk]}]
-            self.assertValidBody(body)
-            res = self.client.post(self.get_url(), data=body)
+            body = {"configs": [{"level": 1}, {"level": 2, "org_unit_types": [pk]}]}
+            res = self.post(data=body)
             res_data = self.assertJSONResponse(res, status.HTTP_400_BAD_REQUEST)
             self.assertEqual(
                 res_data,
-                [{}, {"org_unit_types": [f'Invalid pk "{pk}" - object does not exist.']}],
+                {"configs": [{}, {"org_unit_types": [f'Invalid pk "{pk}" - object does not exist.']}]},
             )
 
-    def test_validation_levels(self):
+    def test_validation_configs_levels(self):
         self.client.force_authenticate(self.superuser)
 
         with self.subTest("level is required"):
-            body = [{}]
-            # self.assertValidBody(body) swagger will fail obviously :)
-            res = self.client.post(self.get_url(), data=body)
+            body = {"configs": [{}]}
+            # swagger will fail obviously :)
+            res = self.post(data=body, verify_swagger=False)
             res_data = self.assertJSONResponse(res, status.HTTP_400_BAD_REQUEST)
-            self.assertEqual(res_data, [{"level": ["This field is required."]}])
+            self.assertEqual(res_data, {"configs": [{"level": ["This field is required."]}]})
 
         with self.subTest("level must be > 0"):
-            body = [{"level": 0}]
-            # self.assertValidBody(body) swagger will fail obviously :)
-            res = self.client.post(self.get_url(), data=body)
+            body = {"configs": [{"level": 0}]}
+            # swagger will fail obviously :)
+            res = self.post(data=body, verify_swagger=False)
             res_data = self.assertJSONResponse(res, status.HTTP_400_BAD_REQUEST)
-            self.assertEqual(res_data, [{"level": ["Ensure this value is greater than or equal to 1."]}])
+            self.assertEqual(res_data, {"configs": [{"level": ["Ensure this value is greater than or equal to 1."]}]})
 
-            body = [{"level": 1}]
+            body = {"configs": [{"level": 1}]}
             self.assertValidBody(body)
-            res = self.client.post(self.get_url(), data=body)
+            res = self.post(data=body)
             self.assertJSONResponse(res, status.HTTP_200_OK)
 
-    def test_validation_org_unit_groups(self):
+    def test_validation_configs_org_unit_groups(self):
         self.client.force_authenticate(self.superuser)
         with self.subTest("org unit group other account"):
-            body = [{"level": 1}, {"level": 2, "org_unit_groups": [self.org_unit_group_other_account.pk]}]
-            self.assertValidBody(body)
-            res = self.client.post(self.get_url(), data=body)
+            body = {"configs": [{"level": 1}, {"level": 2, "org_unit_groups": [self.org_unit_group_other_account.pk]}]}
+            res = self.post(data=body)
             res_data = self.assertJSONResponse(res, status.HTTP_400_BAD_REQUEST)
             self.assertEqual(
                 res_data,
-                [
-                    {},
-                    {
-                        "org_unit_groups": [
-                            f'Invalid pk "{self.org_unit_group_other_account.pk}" - object does not exist.'
-                        ]
-                    },
-                ],
+                {
+                    "configs": [
+                        {},
+                        {
+                            "org_unit_groups": [
+                                f'Invalid pk "{self.org_unit_group_other_account.pk}" - object does not exist.'
+                            ]
+                        },
+                    ]
+                },
             )
 
         with self.subTest("org unit type that does not exist"):
             pk = Group.objects.order_by("-pk").first().pk + 1
-            body = [{"level": 1}, {"level": 2, "org_unit_groups": [pk]}]
-            self.assertValidBody(body)
-            res = self.client.post(self.get_url(), data=body)
+            body = {"configs": [{"level": 1}, {"level": 2, "org_unit_groups": [pk]}]}
+            res = self.post(data=body)
             res_data = self.assertJSONResponse(res, status.HTTP_400_BAD_REQUEST)
             self.assertEqual(
                 res_data,
-                [{}, {"org_unit_groups": [f'Invalid pk "{pk}" - object does not exist.']}],
+                {"configs": [{}, {"org_unit_groups": [f'Invalid pk "{pk}" - object does not exist.']}]},
             )
 
     def test_happy_path_with_body(self):
         self.client.force_authenticate(self.superuser)
         # unfiltered tree is :
-        # Root
+        # Root - Planning OU
         # ├── Child 1
         # |   ├── Child 1.1
         # |   |   ├── Child 1.1.1
@@ -387,18 +404,23 @@ class PlanningLevelsOrgUnitCountViewAPITestCase(SwaggerTestCaseMixin, APITestCas
         # |       ├── Child 1.2.1
         # |       └── Child 1.2.2
         # └── Child 2 (org_unit_type)
-        #     ├── Child 2.1 (org_unit_type_2) (org_unit_group_2)
+        #     ├── Child 2.1 (org_unit_type_2) (org_unit_group_2, org_unit_group_3)
         #     |   ├── Child 2.1.1 (org_unit_type) (org_unit_group)
         #     |   └── Child 2.1.2 (org_unit_type) (org_unit_group_2)
-        #     └── Child 2.2 (org_unit_type) (org_unit_group)
+        #     └── Child 2.2 (org_unit_type_3) (org_unit_group_3)
         #       ├── Child 2.2.1 (org_unit_type)
         #       └── Child 2.2.2
 
-        data = [
-            {"level": 2, "org_unit_types": [self.org_unit_type_2.pk], "org_unit_groups": [self.org_unit_group_2.pk]},
-            {"level": 3},
-        ]
-        self.assertValidBody(data)
+        data = {
+            "configs": [
+                {
+                    "level": 2,
+                    "org_unit_types": [self.org_unit_type_2.pk, self.org_unit_type_3.pk],
+                    "org_unit_groups": [self.org_unit_group_2.pk, self.org_unit_group_3.pk],
+                },
+                {"level": 3},
+            ]
+        }
         # filtered tree with those new levels should be
         # Root
         # ├── Child 1
@@ -406,17 +428,20 @@ class PlanningLevelsOrgUnitCountViewAPITestCase(SwaggerTestCaseMixin, APITestCas
         #     └── Child 2.1 (org_unit_type_2) (org_unit_group_2)
         #         ├── Child 2.1.1 (org_unit_type) (org_unit_group)
         #         └── Child 2.1.2 (org_unit_type) (org_unit_group_2)
+        #     └── Child 2.2 (org_unit_type_3) (org_unit_group_3)
+        #       ├── Child 2.2.1 (org_unit_type)
+        #       └── Child 2.2.2
 
-        res = self.client.post(self.get_url(), data=data)
+        res = self.post(data=data)
         res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
         self.assertValidResponse(res_data, 4)
         self.assertCountEqual(
             res_data,
             [
-                {"level": 0, "depth": 1, "count": 1},
+                {"level": 0, "depth": 1, "count": 1},  # ROOT
                 {"level": 1, "depth": 2, "count": 2},
-                {"level": 2, "depth": 3, "count": 1},
-                {"level": 3, "depth": 4, "count": 2},
+                {"level": 2, "depth": 3, "count": 2},
+                {"level": 3, "depth": 4, "count": 4},
             ],
         )
 

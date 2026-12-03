@@ -37,7 +37,7 @@ class UnassignInputSerializer(ModelSerializer):
             .build_queryset(
                 queryset=OrgUnit.objects.filter_for_user(user),
                 root=root,
-                processed_levels={root_level + config.level - 1 for config in configs},
+                processed_levels={root_level + config.level for config in configs},
                 configs=configs,
             )
             .exclude(pk=root.pk)

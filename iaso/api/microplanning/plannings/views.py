@@ -6,7 +6,9 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from django.contrib.auth import get_user_model
-from django.db.models import Count, Prefetch, Q
+from django.contrib.postgres.expressions import ArraySubquery
+from django.contrib.postgres.fields import ArrayField
+from django.db.models import Case, Count, F, IntegerField, OuterRef, Prefetch, Q, Value, When
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema
@@ -392,19 +394,28 @@ class PlanningViewSet(AuditMixin, ModelViewSet):
         responses={200: LevelOrgUnitCountResponseSerializer(many=True)},
     )
     @action(
-        detail=True,
+        detail=False,
         methods=["post"],
         permission_classes=[AuthenticationEnforcedPermission, HasPermission(CORE_PLANNING_READ_PERMISSION)],
         url_path="levels/org-unit-count",
     )
-    def levels_org_unit_count(self, request: Request, pk: int | None = None, *args: Any, **kwargs: Any) -> Response:
+    def levels_org_unit_count(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        """
+        Endpoint to get the count of org units per level.
+        If planning is passed in the body, the defaults configurations checked upon will be the planning.configs
+        You're able to override the configs to check upon by passing configs in the body.
+
+        You're able to check upon another org unit than the default root OU of the planning. But in that case, configs will have to be provided.
+        In other words, root_org_unit and planning parameter in the body are mutually exclusive.
+
+        """
         # TODO : once DRF supports QUERY HTTP method, switch to it.
 
-        qs = self.get_queryset()
-        planning = get_object_or_404(qs, pk=pk)
+        # qs = self.get_queryset()
+        # planning = get_object_or_404(qs, pk=pk)
 
         request_serializer = LevelOrgUnitCountRequestSerializer(
-            data=request.data, many=True, context=self.get_serializer_context()
+            data=request.data, context=self.get_serializer_context()
         )
         request_serializer.is_valid(raise_exception=True)
 
@@ -417,19 +428,62 @@ class PlanningViewSet(AuditMixin, ModelViewSet):
             validation_status=OrgUnit.VALIDATION_VALID
         )
 
-        root = planning.org_unit
+        root = (
+            request_data.get("planning").org_unit if request_data.get("planning") else request_data.get("root_org_unit")
+        )
         root_level = len(str(root.path).split("."))
 
-        if not request_data:
-            configs = planning.configs.all()
-            processed_levels = {root_level + config.level - 1 for config in configs}
+        if not request_data.get("configs"):
+            configs = request_data.get("planning").configs.all()
+            processed_levels = {root_level + config.level for config in configs}
+            groups_by_level = {
+                root_level + config.level: list(config.org_unit_groups.values_list("pk", flat=True))
+                for config in configs
+            }
         else:
-            configs = request_serializer.validated_data
-            processed_levels = {root_level + x["level"] - 1 for x in request_data}
+            configs = request_data.get("configs")
+            processed_levels = {root_level + x["level"] for x in configs}
+            groups_by_level = {
+                root_level + config["level"]: [x.pk for x in config.get("org_unit_groups", [])] for config in configs
+            }
+            types_by_level = {
+                root_level + config["level"]: [x.pk for x in config.get("org_unit_types", [])] for config in configs
+            }
 
-        qs = OrgUnit.objects.none()
         if processed_levels:
-            qs = (
+            configured_group_ids = Case(
+                *[
+                    When(
+                        depth=depth,
+                        then=ArraySubquery(
+                            OrgUnit.groups.through.objects.filter(
+                                orgunit_id=OuterRef("pk"),
+                                group_id__in=group_ids,
+                            )
+                            .order_by()
+                            .values("group_id")
+                        ),
+                    )
+                    for depth, group_ids in groups_by_level.items()
+                ],
+                default=Value([], output_field=ArrayField(IntegerField())),
+                output_field=ArrayField(IntegerField()),
+            )
+
+            configured_type_id = Case(
+                *[
+                    When(
+                        depth=depth,
+                        org_unit_type_id__in=type_ids,
+                        then=F("org_unit_type_id"),
+                    )
+                    for depth, type_ids in types_by_level.items()
+                ],
+                default=Value(None),
+                output_field=IntegerField(),
+            )
+
+            filtered_qs = (
                 PlanningOrgUnitTreeQuerySetBuilder()
                 .build_queryset(
                     queryset=org_units_queryset,
@@ -444,7 +498,29 @@ class PlanningViewSet(AuditMixin, ModelViewSet):
                 .order_by("depth")
             )
 
+            unfiltered_qs = PlanningOrgUnitTreeQuerySetBuilder().build_queryset(
+                queryset=org_units_queryset,
+                root=root,
+                processed_levels=set(),
+                configs=[],
+                max_depth=(max(processed_levels) + root_level) if processed_levels else 0,
+            )
+            print(list(unfiltered_qs))
+            group_qs = (
+                unfiltered_qs.annotate(configured_group_ids=configured_group_ids)
+                .values("depth", "configured_group_ids")
+                .order_by("depth", "configured_group_ids")
+            )
+            type_qs = (
+                unfiltered_qs.annotate(configured_type_ids=configured_type_id)
+                .values("depth", "configured_type_ids")
+                .order_by("depth", "configured_type_ids")
+            )
+            print(list(group_qs))
+            print(list(type_qs))
+
+        print(list(filtered_qs))
         response_serializer = LevelOrgUnitCountResponseSerializer(
-            qs, many=True, context={**self.get_serializer_context(), "root_level": root_level}
+            filtered_qs, many=True, context={**self.get_serializer_context(), "root_level": root_level}
         )
         return Response(response_serializer.data)

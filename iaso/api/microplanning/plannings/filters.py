@@ -47,7 +47,7 @@ class BasePlanningOrgUnitTreeFilterSet(PlanningOrgUnitTreeQuerySetBuilder, djang
         root = self.planning.org_unit
         root_level = len(str(root.path).split("."))
         configs = typing.cast(PlanningConfigQuerySet, self.planning.configs.all())
-        processed_levels = {root_level + config.level - 1 for config in configs}
+        processed_levels = {root_level + config.level for config in configs}
         level = self.form.cleaned_data.get("level")
         max_depth = self.form.cleaned_data.get("max_depth")
 

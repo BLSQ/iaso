@@ -58,7 +58,7 @@ class PlanningOrgUnitTreeQuerySetBuilder:
         *,
         queryset: OrgUnitQuerySet,
         root: OrgUnit,
-        processed_levels: set[int],
+        processed_levels: set[int],  # absolute depth of the parents. so it should be the levels - 1
         configs: PlanningConfigQuerySet | list[PlanningConfigDict],
         max_depth: int | None = None,
         level: int | None = None,
@@ -69,6 +69,8 @@ class PlanningOrgUnitTreeQuerySetBuilder:
             max_depth += root_level - 1
 
         scoped_ids = queryset.order_by().values("pk")
+
+        configured_parent_depths = {l - 1 for l in processed_levels}
 
         def make_tree(cte):
             roots = (
@@ -97,7 +99,7 @@ class PlanningOrgUnitTreeQuerySetBuilder:
                 children = children.filter(parent_depth__lt=max_depth)
 
             # Nodes whose parent depth has no configuration are unrestricted.
-            child_filter = ~Q(parent_depth__in=processed_levels)
+            child_filter = ~Q(parent_depth__in=configured_parent_depths)
 
             # Configuration restrictions
             for config in configs:

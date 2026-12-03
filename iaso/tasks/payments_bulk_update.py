@@ -29,10 +29,10 @@ def report_progress_and_stop_if_killed_and_update_payment_lot(
         task.report_progress_and_stop_if_killed(
             progress_message=progress_message, progress_value=progress_value, end_value=end_value
         )
-    except KilledException:
+    except KilledException as ke:
         payment_lot.task = None
         payment_lot.save()
-        raise KilledException("Killed by user")
+        raise KilledException("Killed by user") from ke
 
 
 def update_payment_from_bulk(user, payment, *, status, api):

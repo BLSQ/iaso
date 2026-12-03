@@ -56,7 +56,7 @@ class MobileReportsViewSet(ModelViewSet):
             try:
                 project = Project.objects.get_for_user_and_app_id(self.request.user, app_id)
             except Project.DoesNotExist:
-                raise NotFound(f"No project found for app_id {app_id}")
+                raise NotFound(f"No project found for app_id {app_id}") from None
             queryset = Report.objects.filter(project=project)
         else:
             queryset = Report.objects.filter(project__account=self.request.user.iaso_profile.account)

@@ -29,7 +29,7 @@ class ModuleFilter(django_filters.FilterSet):
             qs = self.queryset
             if self.is_bound:
                 # ensure form validation before filtering
-                self.errors
+                self.errors  # noqa: B018
                 qs = self.filter_queryset(qs)
             self._qs = qs
         return self._qs

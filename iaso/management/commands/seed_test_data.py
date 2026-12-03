@@ -106,7 +106,8 @@ class Command(BaseCommand):
             user.user_permissions.add(permission)
         user.save()
         try:
-            user.iaso_profile
+            # todo: check if this call make sense ?
+            user.iaso_profile  # noqa: B018
         except Profile.DoesNotExist:
             iaso_profile = Profile.objects.create(account=account, user=user)
             user.iaso_profile = iaso_profile
@@ -364,9 +365,9 @@ class Command(BaseCommand):
                     planning=None
                 )
             )
-            print(Planning.objects.filter(org_unit__in=source_version.orgunit_set.all()).delete())
+            print(Planning.objects.filter(org_unit__in=source_version.orgunit_set.all()).delete_hard())
             print(Instance.objects.filter(org_unit__in=source_version.orgunit_set.all()).update(entity=None))
-            print(Entity.objects.filter(account=account).delete())
+            print(Entity.objects.filter(account=account).delete_hard())
             print(Instance.objects.filter(org_unit__in=source_version.orgunit_set.all()).delete())
 
             print("********* Importing orgunits")
@@ -672,7 +673,7 @@ class Command(BaseCommand):
 
                 with_location = randint(1, 3) == 2
                 # print("generating", form.name, org_unit.name, instance_by_ou_periods)
-                for instance_count in range(instance_by_ou_periods):
+                for _instance_count in range(instance_by_ou_periods):
                     instance = Instance(project=self.project)
                     instance.source_created_at = parse_datetime("2018-02-16T11:00:00+00")
                     instance.org_unit = org_unit

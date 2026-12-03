@@ -213,6 +213,26 @@ class TeamCreateViewAPITestCase(SwaggerTestCaseMixin, APITestCase):
         self.assertEqual(str(team.path), str(team.pk))
         self.assertIsNone(team.type)
 
+    def test_create_under_untyped_parent_promotes_parent_to_team_of_teams(self):
+        untyped_root = Team.objects.create(project=self.project1, name="untyped root", manager=self.user_with_perms)
+        self.client.force_authenticate(self.superuser)
+
+        response = self.client.post(
+            self.url,
+            {
+                "name": "child team",
+                "manager": self.user_with_perms.pk,
+                "project": self.project1.pk,
+                "parent": untyped_root.pk,
+            },
+        )
+
+        response_data = self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        team = Team.objects.get(pk=response_data["id"])
+        untyped_root.refresh_from_db()
+        self.assertEqual(team.parent_id, untyped_root.pk)
+        self.assertEqual(untyped_root.type, TeamType.TEAM_OF_TEAMS)
+
     def test_create_team_with_sub_teams_recalculates_paths(self):
         self.client.force_authenticate(self.superuser)
 

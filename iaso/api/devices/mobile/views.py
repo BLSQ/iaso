@@ -40,7 +40,7 @@ class DeviceLogsViewSet(GenericViewSet, CreateModelMixin):
             # Is the project really not found or not returned because they don't have access?
             return Project.objects.select_related("account").get(app_id=app_id)
         except Project.DoesNotExist:
-            raise Http404(f"Project with app_id '{app_id}' does not exist")
+            raise Http404(f"Project with app_id '{app_id}' does not exist") from None
 
     def get_serializer_context(self) -> dict[str, Any]:
         context = super().get_serializer_context()

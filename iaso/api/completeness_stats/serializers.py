@@ -161,8 +161,8 @@ class ParamSerializer(serializers.Serializer):
     def validate_period(self, period_value):
         try:
             Period.from_string(period_value)
-        except ValueError:
-            raise serializers.ValidationError("Invalid period")
+        except ValueError as e:
+            raise serializers.ValidationError("Invalid period") from e
         return period_value
 
     def validate_form_id(self, forms: Union[list[Form], QuerySet[Form]]):

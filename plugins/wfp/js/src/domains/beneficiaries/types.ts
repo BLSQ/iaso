@@ -18,6 +18,8 @@ export type Visit = {
     whz_color: string | null;
     oedema: number | null;
     entry_point: string | null;
+    status: 'sc' | 'phc' | 'no_weight_gain' | null;
+    next_visit_date: string | null;
     instance_id: number | null;
     steps: Step[];
 };
@@ -59,7 +61,13 @@ export type Filters = {
     search?: string;
     visit_date_after?: string;
     visit_date_before?: string;
+    category?: string;
+    home_visit?: string;
+    referral?: string;
 };
+
+// new admitted / existing followups: admitted / followed up in the visit period
+export type BeneficiaryCategory = 'new_admissions' | 'existing_followups';
 
 export type Params = Filters & {
     accountId?: string;
@@ -71,7 +79,10 @@ export type Params = Filters & {
 export type BeneficiaryOptions = {
     entity_types: DropdownOptions<number>[];
     programmes: DropdownOptions<string>[];
+    categories: DropdownOptions<BeneficiaryCategory>[];
     org_unit_groups: DropdownOptions<number>[];
+    home_visits: (DropdownOptions<string> & { programme: string | null })[];
+    referrals: Record<string, DropdownOptions<string>[]>;
 };
 
 export type ExportKind = 'coda' | 'raw' | 'eligible';

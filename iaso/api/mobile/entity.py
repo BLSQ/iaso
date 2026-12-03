@@ -16,6 +16,7 @@ from iaso.api.serializers import AppIdSerializer
 from iaso.models import Entity, FormVersion, Instance
 from iaso.models.entity import InvalidJsonContentError, InvalidLimitDateError, ProjectNotFoundError, UserNotAuthError
 from iaso.permissions.core_permissions import CORE_ENTITIES_PERMISSION
+from iaso.utils.doc import format_doc
 
 
 def filter_for_mobile_entity(queryset, user, request, after_id=None):
@@ -28,11 +29,11 @@ def filter_for_mobile_entity(queryset, user, request, after_id=None):
                 after_id=after_id,
             )
         except InvalidLimitDateError as e:
-            raise ParseError(e.message)
+            raise ParseError(e.message) from e
         except InvalidJsonContentError as e:
-            raise ParseError(e.message)
+            raise ParseError(e.message) from e
         except UserNotAuthError as e:
-            raise AuthenticationFailed(e.message)
+            raise AuthenticationFailed(e.message) from e
 
     return queryset
 
@@ -48,11 +49,11 @@ def filter_for_mobile_entity_non_geo_restricted_search(queryset, user, request):
                 json_content=request.query_params.get("json_content"),
             )
         except InvalidLimitDateError as e:
-            raise ParseError(e.message)
+            raise ParseError(e.message) from e
         except InvalidJsonContentError as e:
-            raise ParseError(e.message)
+            raise ParseError(e.message) from e
         except UserNotAuthError as e:
-            raise AuthenticationFailed(e.message)
+            raise AuthenticationFailed(e.message) from e
 
     return queryset
 
@@ -61,18 +62,18 @@ def filter_on_app_id(queryset, user, app_id):
     try:
         return queryset.filter_for_app_id(user, app_id)
     except ProjectNotFoundError as e:
-        raise NotFound(e.message)
+        raise NotFound(e.message) from e
     except UserNotAuthError as e:
-        raise AuthenticationFailed(e.message)
+        raise AuthenticationFailed(e.message) from e
 
 
 def filter_on_user_and_app_id(queryset, user, app_id):
     try:
         return queryset.filter_for_user_and_app_id(user, app_id)
     except ProjectNotFoundError as e:
-        raise NotFound(e.message)
+        raise NotFound(e.message) from e
     except UserNotAuthError as e:
-        raise AuthenticationFailed(e.message)
+        raise AuthenticationFailed(e.message) from e
 
 
 class LargeResultsSetPagination(PageNumberPagination):
@@ -182,7 +183,8 @@ class MobileEntitiesSetPagination(Paginator):
     cursor_model = "entities"
 
     def get_schema_operation_parameters(self, view):
-        return super().get_schema_operation_parameters(view) + [
+        return [
+            *super().get_schema_operation_parameters(view),
             {
                 "name": CURSOR,
                 "required": False,
@@ -206,8 +208,8 @@ class MobileEntitiesSetPagination(Paginator):
     def get_iaso_page_number(self, request):
         try:
             return int(request.query_params.get(self.page_query_param, 1))
-        except (TypeError, ValueError):
-            raise ParseError(f"Invalid {self.page_query_param}")
+        except (TypeError, ValueError) as e:
+            raise ParseError(f"Invalid {self.page_query_param}") from e
 
     def paginate_queryset(self, queryset, request, view=None):
         page_size = self.get_page_size(request)
@@ -281,8 +283,9 @@ class MobileEntitiesSetPagination(Paginator):
 
 
 @extend_schema(tags=["Mobile", "Entities"])
+@format_doc(LIMIT=LIMIT, PAGE=PAGE, CURSOR=CURSOR)
 class MobileEntityViewSet(ModelViewSet):
-    f"""Entity API for mobile
+    """Entity API for mobile
 
     list: /api/mobile/entities
 
@@ -374,6 +377,7 @@ class DeletedMobileEntitySerializer(serializers.ModelSerializer):
     def get_merged_to_uuid(self, entity):
         if entity.merged_to:
             return entity.merged_to.uuid
+        return None
 
 
 @extend_schema(tags=["Entities", "Mobile"])

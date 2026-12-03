@@ -230,8 +230,8 @@ class OrgUnitTypeViewSetV2(ModelViewSet):
         """
         try:
             org_unit_id = int(request.query_params["orgUnitId"])
-        except (KeyError, ValueError):
-            raise serializers.ValidationError({"orgUnitId": "A valid org unit id is required"})
+        except (KeyError, ValueError) as e:
+            raise serializers.ValidationError({"orgUnitId": "A valid org unit id is required"}) from e
         parent = OrgUnit.objects.filter_for_user(request.user).filter(pk=org_unit_id).first()
         if not parent:
             return Response({"error": "Org unit not found"}, status=status.HTTP_404_NOT_FOUND)

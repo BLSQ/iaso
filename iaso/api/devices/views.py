@@ -6,6 +6,7 @@ from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION, CORE_SUBMIS
 
 from ...models import Device
 from ...models.device import DeviceQuerySet
+from ...utils.doc import format_doc
 from ..common import ModelSerializer
 from ..common.views import ReadOnlyModelViewSet
 from .filters import DeviceFilter
@@ -15,8 +16,9 @@ from .serializers import DetailsDeviceSerializer, ListDeviceSerializer
 
 
 @extend_schema(tags=["Devices"])
+@format_doc(CORE_FORMS_PERMISSION=CORE_FORMS_PERMISSION, CORE_SUBMISSIONS_PERMISSION=CORE_SUBMISSIONS_PERMISSION)
 class DevicesViewSet(ReadOnlyModelViewSet):
-    f"""Iaso Devices API
+    """Iaso Devices API
 
     This API is restricted to authenticated users having the "{CORE_FORMS_PERMISSION}" or "{CORE_SUBMISSIONS_PERMISSION}" permissions.
 

@@ -52,7 +52,9 @@ class OrgUnitTreeFilter(django_filters.rest_framework.FilterSet):
         try:
             source = DataSource.objects.get(id=data_source_id)
         except OrgUnit.DoesNotExist:
-            raise ValidationError({"data_source_id": [f"DataSource with id {data_source_id} does not exist."]})
+            raise ValidationError(
+                {"data_source_id": [f"DataSource with id {data_source_id} does not exist."]}
+            ) from None
 
         version = self.form.cleaned_data.get("version")
         if source.default_version and not version:

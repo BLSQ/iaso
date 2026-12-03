@@ -248,11 +248,11 @@ const QuestionMappingForm: FunctionComponent<Props> = ({
     );
 
     const onChange = (_name: string, value: any) => {
-        const val = value;
-        if (withinRepeatGroup) {
-            val.parent = withinRepeatGroup;
+        // null when the search is cleared
+        if (value && withinRepeatGroup) {
+            value.parent = withinRepeatGroup;
         }
-        setNewQuestionMapping(val);
+        setNewQuestionMapping(value ?? undefined);
     };
 
     const mapToMapping = (options: any[]) => {

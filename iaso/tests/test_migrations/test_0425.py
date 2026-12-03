@@ -6,7 +6,7 @@ from iaso.models import Account, DataSource, OrgUnit, OrgUnitType, Project, Sour
 from iaso.test import IasoMigratorTestCase, TestCase
 
 
-backfill_migration = import_module("iaso.migrations.0422_backfill_sources_and_types_organization")
+backfill_migration = import_module("iaso.migrations.0425_backfill_sources_and_types_organization")
 
 
 class Test0422BackfillSourcesAndTypesOrganization(IasoMigratorTestCase):

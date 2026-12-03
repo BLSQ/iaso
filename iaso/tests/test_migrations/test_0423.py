@@ -6,7 +6,7 @@ from iaso.models import Organization, OrgUnitType
 from iaso.test import IasoMigratorTestCase, TestCase
 
 
-backfill_migration = import_module("iaso.migrations.0420_backfill_account_organization")
+backfill_migration = import_module("iaso.migrations.0423_backfill_account_organization")
 
 
 def create_account_with_pyramid(models, name, org_unit_types, organization=None):

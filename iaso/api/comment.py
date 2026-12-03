@@ -75,7 +75,7 @@ class CommentSerializer(serializers.ModelSerializer):
         try:
             OrgUnit.objects.filter_for_user_and_app_id(self.context["request"].user).get(pk=attrs["object_pk"])
         except OrgUnit.DoesNotExist:
-            raise PermissionDenied("User cannot leave comment on this OrgUnit")
+            raise PermissionDenied("User cannot leave comment on this OrgUnit") from None
 
         if attrs.get("parent"):
             parent = attrs["parent"]

@@ -56,11 +56,15 @@ from iaso.mail.branding import core_email_branding_context
 from iaso.models import OrgUnit, OrgUnitType, Profile, Project, Team, TenantUser, UserRole
 from iaso.permissions.core_permissions import CORE_USERS_ADMIN_PERMISSION, CORE_USERS_MANAGED_PERMISSION
 from iaso.utils import is_mobile_request
+from iaso.utils.doc import format_doc
 
 
 @extend_schema(tags=["Profiles", "Users"])
+@format_doc(
+    CORE_USERS_ADMIN_PERMISSION=CORE_USERS_ADMIN_PERMISSION, CORE_USERS_MANAGED_PERMISSION=CORE_USERS_MANAGED_PERMISSION
+)
 class ProfilesViewSet(ModelViewSet):
-    f"""Profiles API
+    """Profiles API
 
     This API is restricted to authenticated users having the "{CORE_USERS_ADMIN_PERMISSION}" or "{CORE_USERS_MANAGED_PERMISSION}"
     permission for write operations and for listing, retrieving, or exporting other users.
@@ -189,7 +193,7 @@ class ProfilesViewSet(ModelViewSet):
             if kwargs.get(self.lookup_field, "") == PK_ME:
                 serializer = ProfileUserFallbackRetrieveSerializer(instance=self.request.user)
                 return Response(serializer.data, status=status.HTTP_200_OK)
-            raise Http404
+            raise Http404 from None
 
     @action(detail=False, methods=["get"], url_path="export-csv", url_name="export-csv")
     def export_csv(self, request, *args, **kwargs):
@@ -215,7 +219,7 @@ class ProfilesViewSet(ModelViewSet):
             if account.enforce_password_validation:
                 validate_password(password=password, user=user)
         except django_exceptions.ValidationError as e:
-            raise serializers.ValidationError({"password": e.messages})
+            raise serializers.ValidationError({"password": e.messages}) from e
 
         if TenantUser.is_multi_account_user(user):
             self.perform_update_password(user.tenant_user.main_user, password)

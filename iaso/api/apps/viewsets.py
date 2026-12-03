@@ -64,7 +64,7 @@ class AppsViewSet(ModelViewSet):
                     p = Project.objects.get(app_id=app_id)
                     account = p.account
                 except Project.DoesNotExist:
-                    raise Http404
+                    raise Http404 from None
             else:
                 account = self.request.user.iaso_profile.account
 

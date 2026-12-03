@@ -68,7 +68,7 @@ class FHIRLocationViewSet(viewsets.ReadOnlyModelViewSet):
                 },
                 status=status.HTTP_404_NOT_FOUND,
             )
-            raise NotFound(detail=response.data)
+            raise NotFound(detail=response.data) from None
 
     def get_queryset(self):
         return (

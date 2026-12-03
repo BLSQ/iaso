@@ -105,25 +105,28 @@ def get_url_from_enketo(url, data):
 
     except requests.exceptions.ConnectionError as connectionError:
         logger.warning(str(connectionError))
-        raise EnketoError("Enketo is not available")
+        raise EnketoError("Enketo is not available") from None
 
 
 def handle_enketo_error(response):
     """Handle enketo error response."""
     try:
         data = json.loads(response.content)
-    except (ValueError, JSONDecodeError):
+    except (ValueError, JSONDecodeError) as e:
         print(f"HTTP Error {response.status_code}", response.text, sys.exc_info())
         if response.status_code == 502:
-            raise EnketoError("Sorry, we cannot load your form right now.  Please try again later.")
-        raise EnketoError()
+            raise EnketoError("Sorry, we cannot load your form right now.  Please try again later.") from e
+        raise EnketoError() from e
     else:
         if "message" in data:
             raise EnketoError(data["message"])
         raise EnketoError(response.text)
 
 
-def generate_signed_url(path: str, secret: str, expiry_seconds=300, extra_params: dict = {}) -> str:
+def generate_signed_url(path: str, secret: str, expiry_seconds=300, extra_params: dict | None = None) -> str:
+    if extra_params is None:
+        extra_params = {}
+
     signer = TimestampSigner(secret)
     signed_path = signer.sign(path)
     expires = int(time.time()) + expiry_seconds

@@ -104,8 +104,8 @@ def decode_jwt_claims(token: str) -> dict:
         padding = "=" * (-len(payload_segment) % 4)
         decoded = base64.urlsafe_b64decode(payload_segment + padding)
         return json.loads(decoded)
-    except (AttributeError, IndexError, ValueError, binascii.Error):
-        raise InvalidTokenException()
+    except (AttributeError, IndexError, ValueError, binascii.Error) as exc:
+        raise InvalidTokenException() from exc
 
 
 class SSOBaseAdapter(OAuth2Adapter):
@@ -187,12 +187,12 @@ class SSOBaseAdapter(OAuth2Adapter):
             try:
                 account = Project.objects.filter(account_id=account_id).get(app_id=app_id).account
             except Project.DoesNotExist:
-                raise InvalidAppIdException(app_id)
+                raise InvalidAppIdException(app_id) from None
         else:
             try:
                 account = Account.objects.get(id=account_id)
             except Account.DoesNotExist:
-                raise InvalidAccountConfiguration
+                raise InvalidAccountConfiguration from None
 
         try:
             social_account = SocialAccount.objects.get(uid=uid, provider=self.provider_id)
@@ -203,7 +203,7 @@ class SSOBaseAdapter(OAuth2Adapter):
             # switch), so resolve to it when this email belongs to a tenant user.
             main_users = User.objects.filter(email=email, tenant_users__isnull=False).distinct()
             if main_users.count() > 1:
-                raise MultipleUsersWithSameEmailException(email)
+                raise MultipleUsersWithSameEmailException(email) from None
             user = main_users.first()
 
             if not user:
@@ -211,7 +211,7 @@ class SSOBaseAdapter(OAuth2Adapter):
                 # than one *unlinked* user sharing it is ambiguous — fail rather than guess.
                 account_users = User.objects.filter(email=email, iaso_profile__isnull=False)
                 if account_users.count() > 1:
-                    raise MultipleUsersWithSameEmailException(email)
+                    raise MultipleUsersWithSameEmailException(email) from None
                 user = account_users.filter(iaso_profile__account=account).first()
 
             if not user:

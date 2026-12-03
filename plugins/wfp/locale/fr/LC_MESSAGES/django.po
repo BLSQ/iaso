@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-18 08:48+0000\n"
+"POT-Creation-Date: 2026-12-01 09:17+0000\n"
 "PO-Revision-Date: 2025-02-05 14:41+0100\n"
 "Last-Translator: Olivier Le Thanh Duong <olivier@lethanh.be>\n"
 "Language-Team: \n"
@@ -17,6 +17,18 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 "X-Generator: Poedit 3.5\n"
+
+#: plugins/wfp/api/beneficiaries/filters.py
+msgid "New admitted"
+msgstr "Nouvelles admissions"
+
+#: plugins/wfp/api/beneficiaries/filters.py
+msgid "Existing followups"
+msgstr "Suivis existants"
+
+#: plugins/wfp/api/beneficiaries/filters.py
+msgid "Not an option of the account for this programme."
+msgstr "Pas d'option disponible pour ce compte à ce programme."
 
 #: plugins/wfp/api/beneficiaries/serializers.py
 msgid "The end date must be after the start date."
@@ -231,6 +243,18 @@ msgid "Transferred from another BSFP/NSEP"
 msgstr "Transféré depuis un autre BSFP/NSEP"
 
 #: plugins/wfp/models.py
+msgid "Referral To SC"
+msgstr "Référence vers le SC"
+
+#: plugins/wfp/models.py
+msgid "Referral To PHC"
+msgstr "Référence vers le PHC"
+
+#: plugins/wfp/models.py
+msgid "No Weight Gain"
+msgstr "Pas de prise de poids"
+
+#: plugins/wfp/models.py
 msgid "Full"
 msgstr "Complet"
 
@@ -246,6 +270,22 @@ msgstr "Aucun"
 msgid "More"
 msgstr "Plus"
 
+#: plugins/wfp/models.py
+msgid "Home visit"
+msgstr "Visite à domicile"
+
+#: plugins/wfp/models.py
+msgid "Referral"
+msgstr "Référence"
+
+#: plugins/wfp/models.py
+msgid "A referral is the one of a programme."
+msgstr "Référence à un programme."
+
 #: plugins/wfp/permissions.py
 msgid "Export WFP beneficiaries"
 msgstr "Exporter les bénéficiaires du PAM"
+
+#: plugins/wfp/permissions.py
+msgid "Extract WFP beneficiaries data"
+msgstr "Extraire les données des bénéficiaires du PAM"

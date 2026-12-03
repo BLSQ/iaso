@@ -137,7 +137,7 @@ class ProfileCreateSerializer(ModelSerializer):
             )
 
         except UsernameAlreadyExistsError as e:
-            raise serializers.ValidationError({"user_name": [e.message]})
+            raise serializers.ValidationError({"user_name": [e.message]}) from e
 
         user = new_user or tenant_account_user
 
@@ -153,6 +153,6 @@ class ProfileCreateSerializer(ModelSerializer):
             if account.enforce_password_validation and validated_data.get("password"):
                 validate_password(password=validated_data["password"], user=user)
         except django_exceptions.ValidationError as e:
-            raise serializers.ValidationError({"password": e.messages})
+            raise serializers.ValidationError({"password": e.messages}) from e
 
         return profile

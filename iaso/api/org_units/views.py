@@ -42,6 +42,7 @@ from iaso.permissions.core_permissions import (
 from iaso.utils import geojson_queryset
 from iaso.utils.gis import simplify_geom
 
+from ...utils.doc import format_doc
 from ...utils.models.common import get_creator_name, get_org_unit_parents_ref
 from .permissions import HasCreateOrgUnitPermission, HasOrgUnitPermission
 from .utils import import_org_units
@@ -51,8 +52,13 @@ logger = logging.getLogger(__name__)
 
 
 @extend_schema(tags=["Org units"])
+@format_doc(
+    CORE_FORMS_PERMISSION=CORE_FORMS_PERMISSION,
+    CORE_ORG_UNITS_PERMISSION=CORE_ORG_UNITS_PERMISSION,
+    CORE_SUBMISSIONS_PERMISSION=CORE_SUBMISSIONS_PERMISSION,
+)
 class OrgUnitViewSet(viewsets.ViewSet):
-    f"""Org units API
+    """Org units API
 
     This API is open to anonymous users for actions that are not org unit-specific (see create method for nuance in
     projects that require authentication). Actions on specific org units are restricted to authenticated users with the
@@ -707,7 +713,16 @@ class OrgUnitViewSet(viewsets.ViewSet):
                 #  Since the can't access the parent it 404ed
                 if parent_id:
                     parent_org_unit = get_object_or_404(self.get_queryset(), id=parent_id)
-                    org_unit.parent = parent_org_unit
+                    # The path of the new parent contains the org unit if it is the org unit or one of its descendants
+                    if str(org_unit.pk) in (parent_org_unit.path or []):
+                        errors.append(
+                            {
+                                "errorKey": "parent_id",
+                                "errorMessage": _("An org unit cannot be moved under itself or one of its descendants"),
+                            }
+                        )
+                    else:
+                        org_unit.parent = parent_org_unit
                 else:
                     # User that are restricted to parts of the hierarchy cannot create root orgunit
                     if profile.org_units.all():
@@ -973,8 +988,8 @@ class OrgUnitViewSet(viewsets.ViewSet):
         """This endpoint is used by mobile app"""
         try:
             new_org_units = import_org_units(request.data, request.user, request.query_params.get("app_id"))
-        except Project.DoesNotExist:
-            raise Http404
+        except Project.DoesNotExist as e:
+            raise Http404 from e
         return Response([org_unit.as_dict() for org_unit in new_org_units])
 
     def retrieve(self, request, pk=None):

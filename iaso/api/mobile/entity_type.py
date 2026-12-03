@@ -115,7 +115,7 @@ class MobileEntityTypesViewSet(ModelViewSet):
             queryset = queryset.filter(reference_form__projects=project)
 
         except Project.DoesNotExist:
-            raise NotFound(f"Project Not Found for app_id {app_id} and User")
+            raise NotFound(f"Project Not Found for app_id {app_id} and User") from None
 
         return queryset
 

@@ -89,8 +89,8 @@ class EntityFilterSet(FilterSet):
             ensure_fields_allowed(json_logic, restricted_forms, user)
             q, _ = entities_jsonlogic_to_q(logic)
             return queryset.filter(q)
-        except (ValueError, json.JSONDecodeError):
-            raise ValidationError("Invalid JSON in fields_search")
+        except (ValueError, json.JSONDecodeError) as e:
+            raise ValidationError("Invalid JSON in fields_search") from e
 
     def filter_search(self, queryset, name, value):
         if value.startswith("ids:"):

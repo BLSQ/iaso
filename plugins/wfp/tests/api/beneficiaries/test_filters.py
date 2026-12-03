@@ -10,7 +10,7 @@ from rest_framework import status
 from iaso import models as m
 from iaso.test import APITestCase
 from plugins.wfp.api.beneficiaries.filters import IdFilter, ordering_from_param
-from plugins.wfp.models import Beneficiary, Journey, Visit
+from plugins.wfp.models import Beneficiary, BeneficiaryStatus, Journey, Visit
 from plugins.wfp.tests.api.beneficiaries.common import (
     BENEFICIARIES_URL,
     CODA_EXPORT_URL,
@@ -168,3 +168,254 @@ class BeneficiaryFilterTestCase(BeneficiariesTestData, APITestCase):
         for case, (value, expected) in cases.items():
             with self.subTest(case):
                 self.assertEqual(self._entity_ids(self.user, {"search": value}), expected)
+
+
+class CategoryFilterTestCase(BeneficiariesTestData, APITestCase):
+    """`category`: the entity is admitted on 1 May (Bentiu) and followed up on 15 May (Rubkona), the Rubkona
+    beneficiary is admitted on 15 May (Rubkona)."""
+
+    MAY_10_TO_20 = {"visit_date_after": "2026-05-10", "visit_date_before": "2026-05-20"}
+    MAY_1_TO_20 = {"visit_date_after": "2026-05-01", "visit_date_before": "2026-05-20"}
+
+    def test_new_admissions_are_admitted_in_the_period(self):
+        params = {**self.MAY_10_TO_20, "category": "new_admissions"}
+        self.assertEqual(self._entity_ids(self.user, params), [self.rubkona_entity.id])
+        # admitted before the followup of the 15th
+        params = {"visit_date_after": "2026-05-01", "visit_date_before": "2026-05-10", "category": "new_admissions"}
+        self.assertEqual(self._entity_ids(self.user, params), [self.entity.id])
+
+    def test_admitted_and_followed_up_in_the_period_is_an_existing_followup_only(self):
+        params = {**self.MAY_1_TO_20, "category": "new_admissions"}
+        self.assertEqual(self._entity_ids(self.user, params), [self.rubkona_entity.id])
+        params = {**self.MAY_1_TO_20, "category": "existing_followups"}
+        self.assertEqual(self._entity_ids(self.user, params), [self.entity.id])
+
+    def test_existing_followups_are_followed_up_in_the_period(self):
+        params = {**self.MAY_10_TO_20, "category": "existing_followups"}
+        self.assertEqual(self._entity_ids(self.user, params), [self.entity.id])
+        # admitted before the period, without a followup in it
+        params = {"visit_date_after": "2026-05-01", "visit_date_before": "2026-05-10", "category": "existing_followups"}
+        self.assertEqual(self._entity_ids(self.user, params), [])
+
+    def test_without_a_period(self):
+        self.assertEqual(self._entity_ids(self.user, {"category": "new_admissions"}), [self.rubkona_entity.id])
+        self.assertEqual(self._entity_ids(self.user, {"category": "existing_followups"}), [self.entity.id])
+
+    def test_visits_of_the_scope_only(self):
+        # the followup of the entity is in Rubkona, outside the group of the partner
+        params = {**self.MAY_1_TO_20, "org_unit_group": self.group.id}
+        self.assertEqual(self._entity_ids(self.user, {**params, "category": "existing_followups"}), [])
+        self.assertEqual(self._entity_ids(self.user, {**params, "category": "new_admissions"}), [self.entity.id])
+        # the admission of the entity is outside the Rubkona group: its visit there is still a followup
+        params = {**self.MAY_1_TO_20, "org_unit_group": self.rubkona_group.id}
+        self.assertEqual(self._entity_ids(self.user, {**params, "category": "existing_followups"}), [self.entity.id])
+        self.assertEqual(
+            self._entity_ids(self.user, {**params, "category": "new_admissions"}), [self.rubkona_entity.id]
+        )
+
+    def test_visits_numbered_from_0(self):
+        Visit.objects.filter(journey__beneficiary__entity=self.entity).update(number=F("number") - 1)
+        params = {**self.MAY_10_TO_20, "category": "existing_followups"}
+        self.assertEqual(self._entity_ids(self.user, params), [self.entity.id])
+        params = {**self.MAY_10_TO_20, "category": "new_admissions"}
+        self.assertEqual(self._entity_ids(self.user, params), [self.rubkona_entity.id])
+
+    def test_exited_journeys_are_left_out(self):
+        Journey.objects.filter(beneficiary__entity=self.rubkona_entity).update(exit_type="cured")
+        Journey.objects.filter(beneficiary__entity=self.entity).update(exit_type="defaulter")
+        for category in ("new_admissions", "existing_followups"):
+            for period in (self.MAY_1_TO_20, {}):
+                with self.subTest(category=category, period=period):
+                    self.assertEqual(self._entity_ids(self.user, {**period, "category": category}), [])
+
+    def test_an_exited_journey_does_not_hide_the_ongoing_one(self):
+        # the entity exited its first journey, then was admitted again in the period
+        Journey.objects.filter(beneficiary__entity=self.entity).update(exit_type="cured")
+        journey = Journey.objects.create(
+            beneficiary=Beneficiary.objects.get(entity=self.entity), nutrition_programme="BSFP"
+        )
+        Visit.objects.create(
+            journey=journey, date=datetime(2026, 5, 18, tzinfo=timezone.utc), number=1, org_unit=self.facility
+        )
+        params = {**self.MAY_10_TO_20, "category": "new_admissions"}
+        self.assertEqual(self._entity_ids(self.user, params), [self.entity.id, self.rubkona_entity.id])
+        params = {**self.MAY_10_TO_20, "category": "existing_followups"}
+        self.assertEqual(self._entity_ids(self.user, params), [])
+
+    def test_several_categories(self):
+        both = "new_admissions,existing_followups"
+        expected = [self.entity.id, self.rubkona_entity.id]
+        self.assertEqual(self._entity_ids(self.user, {**self.MAY_1_TO_20, "category": both}), expected)
+        self.assertEqual(self._entity_ids(self.user, {**self.MAY_10_TO_20, "category": both}), expected)
+        self.assertEqual(self._entity_ids(self.user, {"category": both}), expected)
+        # admitted before the period, without a followup in it: in none of them
+        params = {"visit_date_after": "2026-05-16", "visit_date_before": "2026-05-20", "category": both}
+        self.assertEqual(self._entity_ids(self.user, params), [])
+
+    def test_invalid_category(self):
+        self.client.force_authenticate(self.user)
+        for url in (BENEFICIARIES_URL, CODA_EXPORT_URL):
+            for value in ("unknown", "new_admissions,unknown"):
+                with self.subTest(url=url, value=value):
+                    response = self.client.get(url, {"category": value})
+                    self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+
+
+class OutcomeFiltersTestCase(BeneficiariesTestData, APITestCase):
+    """`home_visit` and `referral`: the entity has a U5 TSFP journey visited on May 1st and 15th.
+
+    The account has the home visits of all the programmes, and the referrals of TSFP and BSFP.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.journey = Journey.objects.get(beneficiary__entity=cls.entity)
+        cls.first_visit, cls.last_visit = Visit.objects.filter(journey=cls.journey).order_by("number")
+
+        def status(type_, key, label, programme="", programme_type=""):
+            return BeneficiaryStatus(
+                account=cls.account,
+                type=type_,
+                programme=programme,
+                programme_type=programme_type,
+                key=key,
+                label=label,
+            )
+
+        BeneficiaryStatus.objects.bulk_create(
+            [
+                status("home_visit", "no_weight_gain", "No Weight Gain"),
+                status("home_visit", "missed_visit", "Absentee"),
+                status("home_visit", "defaulter", "Defaulter"),
+                status("home_visit", "non_respondent", "Non-respondent"),
+                status("referral", "phc", "Referred to PHC/SC", "TSFP", "U5"),
+                status("referral", "sc", "Referred to PHC/SC", "TSFP", "U5"),
+                status("referral", "phc", "Referred to PHC", "TSFP", "PLW"),
+                status("referral", "transfer_to_otp", "Referred to OTP", "TSFP", "U5"),
+                status("referral", "transfer_to_bsfp", "Cured/admitted in BSFP/NSEP", "TSFP"),
+                status("referral", "transfer_to_tsfp", "Referred to TSFP", "BSFP"),
+                status("referral", "transfer_to_otp", "Referred to OTP", "BSFP", "U5"),
+            ]
+        )
+
+    def _assert_rejected(self, params):
+        self.client.force_authenticate(self.user)
+        self.assertJSONResponse(self.client.get(BENEFICIARIES_URL, params), status.HTTP_400_BAD_REQUEST)
+
+    def _exit(self, exit_type, end_date=date(2026, 5, 20)):
+        Journey.objects.filter(id=self.journey.id).update(exit_type=exit_type, end_date=end_date)
+
+    def test_visit_status_in_the_period(self):
+        Visit.objects.filter(id=self.first_visit.id).update(status="no_weight_gain")
+        self.assertEqual(self._entity_ids(self.user, {"home_visit": "no_weight_gain"}), [self.entity.id])
+        self.assertEqual(
+            self._entity_ids(self.user, {"home_visit": "no_weight_gain", "visit_date_after": "2026-05-02"}), []
+        )
+        self.assertEqual(self._entity_ids(self.user, {"home_visit": "defaulter"}), [])
+
+    def test_exit_in_the_period_although_the_journey_ended(self):
+        self._exit("defaulter")
+        period = {"visit_date_after": "2026-05-16", "visit_date_before": "2026-05-31"}
+        self.assertEqual(self._entity_ids(self.user, {"home_visit": "defaulter", **period}), [self.entity.id])
+        self.assertEqual(
+            self._entity_ids(self.user, {"home_visit": "defaulter", "visit_date_before": "2026-05-19"}), []
+        )
+        self.assertEqual(self._entity_ids(self.user, {"home_visit": "non_respondent"}), [])
+
+    def test_absentee_missed_the_visit_planned_at_the_last_visit(self):
+        Visit.objects.filter(id=self.last_visit.id).update(next_visit_date=date(2026, 5, 29))
+        self.assertEqual(self._entity_ids(self.user, {"home_visit": "missed_visit"}), [self.entity.id])
+        self.assertEqual(
+            self._entity_ids(self.user, {"home_visit": "missed_visit", "visit_date_before": "2026-05-28"}), []
+        )
+        # a defaulter now
+        self._exit("defaulter", date(2026, 6, 12))
+        self.assertEqual(self._entity_ids(self.user, {"home_visit": "missed_visit"}), [])
+
+    def test_not_absentee_when_visited_after_the_planned_visit(self):
+        Visit.objects.filter(id=self.first_visit.id).update(next_visit_date=date(2026, 5, 14))
+        self.assertEqual(self._entity_ids(self.user, {"home_visit": "missed_visit"}), [])
+
+    def test_referral_from_the_programme_of_the_journey(self):
+        self._exit("transfer_to_otp")
+        self.assertEqual(
+            self._entity_ids(self.user, {"programme": "TSFP", "referral": "transfer_to_otp"}), [self.entity.id]
+        )
+        # from any programme
+        self.assertEqual(self._entity_ids(self.user, {"referral": "transfer_to_otp"}), [self.entity.id])
+        # not from a programme having this referral but not the journey
+        Journey.objects.create(beneficiary=self.journey.beneficiary, nutrition_programme="BSFP", programme_type="U5")
+        self.assertEqual(self._entity_ids(self.user, {"programme": "BSFP", "referral": "transfer_to_otp"}), [])
+        # not a referral of the account from OTP, nor from TSFP
+        self._assert_rejected({"programme": "OTP", "referral": "transfer_to_otp"})
+        self._assert_rejected({"programme": "TSFP", "referral": "transfer_to_tsfp"})
+
+    def test_rules_of_the_programme_type_of_the_journey(self):
+        # a child referred to SC is referred to PHC, not a woman
+        Visit.objects.filter(id=self.last_visit.id).update(status="sc")
+        self.assertEqual(self._entity_ids(self.user, {"programme": "TSFP", "referral": "phc,sc"}), [self.entity.id])
+        Journey.objects.filter(id=self.journey.id).update(programme_type="PLW")
+        self.assertEqual(self._entity_ids(self.user, {"programme": "TSFP", "referral": "phc,sc"}), [])
+        self.assertEqual(self._entity_ids(self.user, {"programme": "TSFP", "referral": "phc"}), [])
+        Visit.objects.filter(id=self.last_visit.id).update(status="phc")
+        self.assertEqual(self._entity_ids(self.user, {"programme": "TSFP", "referral": "phc"}), [self.entity.id])
+        # the option of the children has the same key, not the same label
+        self.assertEqual(self._entity_ids(self.user, {"programme": "TSFP", "referral": "phc,sc"}), [])
+
+    def test_rules_of_the_admin(self):
+        # an option created in the admin: any rule of the ETL data
+        self._exit("death")
+        BeneficiaryStatus.objects.create(account=self.account, type="home_visit", key="death", label="Deceased")
+        self.assertEqual(self._entity_ids(self.user, {"home_visit": "death"}), [self.entity.id])
+
+    def test_statuses_with_the_same_label_are_one_option(self):
+        for exit_type in ("transferred_out", "transfer_to_tsfp"):
+            BeneficiaryStatus.objects.create(
+                account=self.account, type="referral", programme="TSFP", key=exit_type, label="To another TSFP"
+            )
+        for exit_type in ("transferred_out", "transfer_to_tsfp"):
+            self._exit(exit_type)
+            with self.subTest(exit_type=exit_type):
+                params = {"programme": "TSFP", "referral": "transfer_to_tsfp,transferred_out"}
+                self.assertEqual(self._entity_ids(self.user, params), [self.entity.id])
+        # a status of the option is not an option
+        self._assert_rejected({"programme": "TSFP", "referral": "transferred_out"})
+
+    def test_home_visit_and_referral_together(self):
+        self._exit("transfer_to_bsfp")
+        Visit.objects.filter(id=self.first_visit.id).update(status="no_weight_gain")
+        params = {"home_visit": "no_weight_gain", "referral": "transfer_to_bsfp"}
+        self.assertEqual(self._entity_ids(self.user, params), [self.entity.id])
+        self.assertEqual(self._entity_ids(self.user, {**params, "home_visit": "defaulter"}), [])
+
+    def test_options_not_of_the_account_are_rejected(self):
+        for params in (
+            {"home_visit": "unknown"},
+            {"referral": "unknown"},
+            # of the account, but not of this programme
+            {"programme": "TSFP", "referral": "transfer_to_tsfp"},
+            {"programme": "NSEP", "referral": "transfer_to_tsfp"},
+        ):
+            with self.subTest(**params):
+                self._assert_rejected(params)
+        # nor of another account
+        BeneficiaryStatus.objects.create(
+            account=self.other_account, type="referral", programme="NSEP", key="transfer_to_tsfp", label="To TSFP"
+        )
+        self._assert_rejected({"programme": "NSEP", "referral": "transfer_to_tsfp"})
+
+    def test_home_visit_of_a_programme_only_from_its_journeys(self):
+        self._exit("defaulter")
+        BeneficiaryStatus.objects.filter(key="defaulter").update(programme="BSFP")
+        self.assertEqual(self._entity_ids(self.user, {"home_visit": "defaulter"}), [])
+        BeneficiaryStatus.objects.filter(key="defaulter").update(programme="TSFP")
+        self.assertEqual(self._entity_ids(self.user, {"home_visit": "defaulter"}), [self.entity.id])
+        self._assert_rejected({"programme": "BSFP", "home_visit": "defaulter"})
+
+    def test_home_visit_of_all_the_programmes_from_the_selected_one(self):
+        self._exit("defaulter")
+        Journey.objects.create(beneficiary=self.journey.beneficiary, nutrition_programme="BSFP", programme_type="U5")
+        self.assertEqual(self._entity_ids(self.user, {"home_visit": "defaulter"}), [self.entity.id])
+        # the defaulter is from TSFP
+        self.assertEqual(self._entity_ids(self.user, {"programme": "BSFP", "home_visit": "defaulter"}), [])

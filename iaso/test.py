@@ -43,7 +43,7 @@ class IasoTestCaseMixin:
         *,
         username: str,
         account: m.Account,
-        permissions: list[IasoPermission] = [],
+        permissions: list[IasoPermission] | None = None,
         org_units: typing.Sequence[m.OrgUnit] | None = None,
         language: str | None = None,
         projects: typing.Sequence[m.Project] | None = None,
@@ -187,7 +187,11 @@ class IasoTestCaseMixin:
         )
         return org_unit
 
-    def load_fixture_with_jinja_template(self, path_to_fixtures: str, fixture_name: str, context: dict = {}) -> str:
+    def load_fixture_with_jinja_template(
+        self, path_to_fixtures: str, fixture_name: str, context: dict | None = None
+    ) -> str:
+        if context is None:
+            context = {}
         # Loads a fixture with Jinja2 templating support - context contains all variables
         env = Environment(loader=FileSystemLoader(path_to_fixtures))
         template = env.get_template(fixture_name)
@@ -337,6 +341,8 @@ class APIAssertionsMixin:
 
         if response.content:
             return response.json()
+
+        return None
 
 
 class IasoModelTestMixin(BaseTestCase):

@@ -2,12 +2,13 @@ import React, { useMemo } from 'react';
 import Box from '@mui/material/Box/Box';
 import { ChipList, Column, useSafeIntl } from 'bluesquare-components';
 import { DateCell } from 'Iaso/components/Cells/DateTimeCell';
-import { Actions, ActionsProps } from './components/Actions';
+import { Actions, ActionsProps, EntityLink } from './components/Actions';
 import MESSAGES from './messages';
 
 export const useColumns = (
     accountId: string | undefined,
     onShowData: (entityId: number) => void,
+    withDetails: boolean,
 ): Column[] => {
     const { formatMessage } = useSafeIntl();
     return useMemo(
@@ -92,21 +93,38 @@ export const useColumns = (
             },
             {
                 Header: formatMessage(MESSAGES.actions),
-                id: 'expander',
-                accessor: 'expander',
-                expander: true,
-                width: 160,
-                Expander: (
-                    props: Omit<ActionsProps, 'accountId' | 'onShowData'>,
-                ) => (
-                    <Actions
-                        {...props}
-                        accountId={accountId}
-                        onShowData={onShowData}
-                    />
-                ),
+                ...(withDetails
+                    ? {
+                          id: 'expander',
+                          accessor: 'expander',
+                          expander: true,
+                          width: 160,
+                          Expander: (
+                              props: Omit<
+                                  ActionsProps,
+                                  'accountId' | 'onShowData'
+                              >,
+                          ) => (
+                              <Actions
+                                  {...props}
+                                  accountId={accountId}
+                                  onShowData={onShowData}
+                              />
+                          ),
+                      }
+                    : {
+                          id: 'actions',
+                          accessor: 'entity_id',
+                          sortable: false,
+                          Cell: ({ value }) => (
+                              <EntityLink
+                                  entityId={value}
+                                  accountId={accountId}
+                              />
+                          ),
+                      }),
             },
         ],
-        [formatMessage, accountId, onShowData],
+        [formatMessage, accountId, onShowData, withDetails],
     );
 };

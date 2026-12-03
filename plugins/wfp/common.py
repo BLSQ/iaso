@@ -34,7 +34,18 @@ from django.utils import timezone
 
 from iaso.models import Entity, EntityType, TaskLog
 from iaso.models.base import Instance
-from plugins.wfp.models import Beneficiary, Dhis2SyncResults, Journey, MonthlyStatistics, ScreeningData, Step, Visit
+from plugins.wfp.models import (
+    NO_WEIGHT_GAIN,
+    REFERRAL_TO_PHC,
+    REFERRAL_TO_SC,
+    Beneficiary,
+    Dhis2SyncResults,
+    Journey,
+    MonthlyStatistics,
+    ScreeningData,
+    Step,
+    Visit,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -363,6 +374,40 @@ def extract_bangladesh_exit_type(form_id, data):
     if data.get("_defaulter") == "1":
         return "defaulter"
     return "other"
+
+
+# The answers of the medical step confirming the referral of a child to SC
+BANGLADESH_U5_SC_REFERRAL_FIELDS = ("confirm_referral_complications__bool__", "confirm_referral_medical_first__bool__")
+
+
+def extract_bangladesh_referral(program_type, anthro_data, visit_data):
+    """Where a Bangladesh beneficiary is referred to at a visit (`REFERRAL_TYPES`), None when not referred.
+
+    A child is referred to SC when the referral is confirmed at the medical step of the visit (one of
+    `BANGLADESH_U5_SC_REFERRAL_FIELDS` in one of the forms of `visit_data`), a woman to SC or PHC as answered at the
+    anthropometric step (`anthro_data`).
+    """
+    if program_type == "U5":
+        confirmed = any(data.get(field) == "1" for data in visit_data for field in BANGLADESH_U5_SC_REFERRAL_FIELDS)
+        return REFERRAL_TO_SC if confirmed else None
+    if program_type == "PLW":
+        referral = anthro_data.get("sc_phc_otp_referral")
+        return referral if referral in (REFERRAL_TO_SC, REFERRAL_TO_PHC) else None
+    return None
+
+
+def extract_bangladesh_visit_status(program_type, anthro_data, visit_data):
+    """The status of a Bangladesh visit (`VISIT_STATUSES`), None when there is nothing to notice.
+
+    The referral of the beneficiary (see `extract_bangladesh_referral`) first, else no weight gain as answered at the
+    anthropometric step (weight loss in 2 visits or no weight gain in 3 visits).
+    """
+    referral = extract_bangladesh_referral(program_type, anthro_data, visit_data)
+    if referral:
+        return referral
+    if anthro_data.get("weight_loss_2_visits_or_no_weight_gain_in_3_visits__int__") == "1":
+        return NO_WEIGHT_GAIN
+    return None
 
 
 _EXIT_TYPE_MAP = {
@@ -812,6 +857,28 @@ class ETL:
         if program_type == "PLW":
             return extract_pbwg_admission_criteria(data)
         return extract_admission_criteria(data)
+
+    def _extract_visit_status(self, program_type, anthro_data, submissions):
+        if self._is_bangladesh():
+            visit_data = [sub.get("json", {}) for sub in submissions]
+            return extract_bangladesh_visit_status(program_type, anthro_data, visit_data)
+        return None
+
+    def _extract_planned_visit_date(self, submissions):
+        """The next visit planned at a visit: `new_next_visit__date__` of its last form answering it, else None.
+
+        Set by the assistance forms, but also by some anthropometric and medical forms. The date of the answer is
+        kept as answered (e.g. "2026-03-19" of "2026-03-19T00:00:00.000+01:00"), whatever its timezone.
+        """
+        for sub in reversed(submissions):
+            next_visit_date = sub.get("json", {}).get("new_next_visit__date__")
+            if next_visit_date in (None, ""):
+                continue
+            try:
+                return date.fromisoformat(str(next_visit_date)[:10])
+            except ValueError:
+                return None
+        return None
 
     def _extract_visit_date(self, submission):
         if self._is_bangladesh():
@@ -1349,6 +1416,8 @@ class ETL:
             org_unit_id=anthro_sub.get("org_unit_id"),
             instance_id=anthro_sub["id"],
             entry_point=extract_visit_entry_point(anthro_data),
+            status=self._extract_visit_status(journey.programme_type, anthro_data, submissions),
+            next_visit_date=self._extract_planned_visit_date(submissions),
         )
 
         steps = []

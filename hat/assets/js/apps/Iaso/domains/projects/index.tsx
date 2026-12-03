@@ -13,6 +13,7 @@ import TopBar from '../../components/nav/TopBarComponent';
 import { baseUrls } from '../../constants/urls';
 import { useParamsObject } from '../../routing/hooks/useParamsObject';
 import { CreateProjectDialog } from './components/CreateEditProjectDialog';
+import { ProjectsFilters } from './components/ProjectsFilters';
 import { baseUrl, useColumns } from './config';
 import { useGetProjectsPaginated, useSave } from './hooks/requests';
 import MESSAGES from './messages';
@@ -42,6 +43,7 @@ export const Projects: FunctionComponent = () => {
             />
             <Box className={classes.containerFullHeightNoTabPadded}>
                 {isLoading && <LoadingSpinner absolute />}
+                <ProjectsFilters params={params} />
                 <Grid
                     container
                     spacing={0}

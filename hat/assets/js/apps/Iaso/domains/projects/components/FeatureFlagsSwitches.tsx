@@ -1,11 +1,18 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import Box from '@mui/material/Box/Box';
 import makeStyles from '@mui/styles/makeStyles/makeStyles';
-import { LoadingSpinner, Table } from 'bluesquare-components';
+import {
+    IntlMessage,
+    LoadingSpinner,
+    SearchInput,
+    Table,
+    useSafeIntl,
+} from 'bluesquare-components';
 import InputComponent, {
     InputComponentType,
 } from 'Iaso/components/forms/InputComponent';
 import { useFeatureFlagColumns } from '../config';
+import MESSAGES from '../messages';
 import { FeatureFlag, ProjectFeatureFlag } from '../types/featureFlag';
 
 const styles = theme => ({
@@ -15,13 +22,19 @@ const styles = theme => ({
             top: 0,
             zIndex: 10,
         },
+        // fixed height, "No result" included, so the dialog keeps its size while filtering
+        '& > .MuiBox-root > .MuiPaper-root': {
+            height: '50vh',
+            display: 'flex',
+            flexDirection: 'column',
+        },
         '& .MuiTableContainer-root': {
-            maxHeight: '58vh',
+            flex: 1,
+            minHeight: 0,
             overflow: 'auto',
             border: `1px solid ${theme.palette.border.main}`,
         },
         marginTop: theme.spacing(2),
-        maxHeight: '60vh',
     },
 });
 
@@ -48,6 +61,13 @@ const featureFlagToProjectFeatureFlag = (
         configuration,
     };
 };
+
+const noop = () => null;
+
+const MESSAGES_BY_KEY: Record<string, IntlMessage | undefined> = MESSAGES;
+
+const toggleInList = (list: string[], item: string): string[] =>
+    list.includes(item) ? list.filter(i => i !== item) : [...list, item];
 
 const translateType = (type: string): InputComponentType => {
     switch (type.toLowerCase()) {
@@ -139,23 +159,49 @@ export const FeatureFlagsSwitches: React.FunctionComponent<Props> = ({
         [projectFeatureFlags, onFeatureFlagsChanged],
     );
 
+    const { formatMessage } = useSafeIntl();
+    const [search, setSearch] = useState<string>('');
+    const searchText = search.trim().toLowerCase();
     const [visibleFeatureGroups, setVisibleFeatureGroups] = useState<string[]>(
         [],
     );
+    // While searching, the matching groups are open; these are the ones closed by hand.
+    const [groupsClosedWhileSearching, setGroupsClosedWhileSearching] =
+        useState<string[]>([]);
+
+    const handleSearchChange = useCallback((value: string) => {
+        setSearch(value);
+        setGroupsClosedWhileSearching([]);
+    }, []);
 
     const toggleFeatureGroup = useCallback(
-        group => {
-            const indexOfVisible = visibleFeatureGroups?.indexOf(group) ?? -1;
-            if (indexOfVisible < 0) {
-                setVisibleFeatureGroups([...visibleFeatureGroups, group]);
-            } else {
-                setVisibleFeatureGroups(
-                    visibleFeatureGroups.filter((_, i) => i !== indexOfVisible),
+        (group: string) => {
+            if (searchText) {
+                setGroupsClosedWhileSearching(groups =>
+                    toggleInList(groups, group),
                 );
+            } else {
+                setVisibleFeatureGroups(groups => toggleInList(groups, group));
             }
         },
-        [visibleFeatureGroups, setVisibleFeatureGroups],
+        [searchText],
     );
+
+    const matchingFeatureFlags = useMemo(() => {
+        if (!searchText) return featureFlags;
+        const label = (messageKey: string) => {
+            const message = MESSAGES_BY_KEY[messageKey];
+            return message ? formatMessage(message) : '';
+        };
+        return featureFlags.filter(featureFlag =>
+            [
+                featureFlag.name,
+                featureFlag.code,
+                label(featureFlag.code.toLowerCase()),
+                label(`featureFlag_${featureFlag.category}`),
+            ].some(text => text?.toLowerCase().includes(searchText)),
+        );
+    }, [featureFlags, searchText, formatMessage]);
 
     const columns = useFeatureFlagColumns(
         setFeatureFlag,
@@ -165,8 +211,10 @@ export const FeatureFlagsSwitches: React.FunctionComponent<Props> = ({
 
     const featureFlagsData = useMemo(() => {
         const groupRows: string[] = [];
-        return featureFlags.reduce((acc, f) => {
-            const isGroupCollapsed = !visibleFeatureGroups.includes(f.category);
+        return matchingFeatureFlags.reduce((acc, f) => {
+            const isGroupCollapsed = searchText
+                ? groupsClosedWhileSearching.includes(f.category)
+                : !visibleFeatureGroups.includes(f.category);
             if (!groupRows.includes(f.category)) {
                 acc.push({
                     code: f.category,
@@ -183,7 +231,12 @@ export const FeatureFlagsSwitches: React.FunctionComponent<Props> = ({
 
             return acc;
         }, [] as any[]);
-    }, [featureFlags, visibleFeatureGroups]);
+    }, [
+        matchingFeatureFlags,
+        searchText,
+        groupsClosedWhileSearching,
+        visibleFeatureGroups,
+    ]);
     const expanded = useMemo(() => {
         const expandedFf = {};
         featureFlags.forEach(featureFlag => {
@@ -199,6 +252,14 @@ export const FeatureFlagsSwitches: React.FunctionComponent<Props> = ({
     return (
         <Box className={classes.container}>
             {isLoading && <LoadingSpinner />}
+            <SearchInput
+                keyValue="featureFlagsSearch"
+                label={formatMessage(MESSAGES.search)}
+                value={search}
+                onChange={handleSearchChange}
+                onEnterPressed={noop}
+                clearable
+            />
             <Table
                 columns={columns}
                 data={featureFlagsData}

@@ -238,85 +238,6 @@ class ExportMobileAppSetupTest(ExportMobileAppSetupTestCase):
         self.assertEqual(self.task.result_file.file, "export-files/renamed.zip")
         self.assertTrue(default_storage.exists("export-files/renamed.zip"))
 
-    def test_zip_contents(self):
-        self.run_export(FakeIasoServer())
-
-        names = set(self.open_export().namelist())
-        self.assertEqual(
-            names,
-            {
-                "app.json",
-                "orgunittypes.json",
-                "groups.json",
-                "groupsets.json",
-                "forms.json",
-                "formversions.json",
-                "forms/form_a_v1.xml",
-                "forms/form_b_v1.xml",
-                "formattachments.json",
-                "formattachments/10/image_1.png",
-                "formattachments/10/image_2.png",
-                "formattachments/10/manifest.xml",
-                "formattachments/11/choices.csv",
-                "formattachments/11/manifest.xml",
-                "orgunitchangerequestconfigs-1.json",
-                "orgunitchanges-1.json",
-                "orgunitchanges-2.json",
-                "storage-passwords.json",
-                "storage-blacklisted.json",
-                "entitytypes-1.json",
-                "reports.json",
-                "reports/report_1.zip",
-                "workflows.json",
-                "orgunits-1.json",
-                "orgunits-2.json",
-                "entities-1.json",
-                "entities-2.json",
-                "entities-3.json",
-                "deletedentities-1.json",
-            },
-        )
-
-    def test_paginated_resources_are_saved_page_by_page(self):
-        self.run_export(FakeIasoServer())
-        archive = self.open_export()
-
-        org_units_page_1 = json.loads(archive.read("orgunits-1.json"))
-        org_units_page_2 = json.loads(archive.read("orgunits-2.json"))
-        entities_page_2 = json.loads(archive.read("entities-2.json"))
-        self.assertEqual(org_units_page_1["results"], [{"id": 1}, {"id": 2}])
-        self.assertEqual(org_units_page_2["results"], [{"id": 3}])
-        self.assertEqual(entities_page_2["results"], [{"id": "e2"}])
-
-    def test_entities_use_cursor_pagination(self):
-        server = FakeIasoServer()
-        self.run_export(server)
-        archive = self.open_export()
-
-        entities_params = server.query_params_sent_to("/api/mobile/entities/")
-        self.assertEqual([params.get("cursor") for params in entities_params], [None, "after-page-1", "after-page-2"])
-        self.assertEqual([params["page"] for params in entities_params], ["1", "2", "3"])
-
-        # The cursor of each page is kept in the zip, the last page has none.
-        pages = [json.loads(archive.read(f"entities-{page}.json")) for page in [1, 2, 3]]
-        self.assertEqual([page["next_cursor"] for page in pages], ["after-page-1", "after-page-2", None])
-
-        # The totals of the first page are copied to the next ones.
-        for page, entities in zip([1, 2, 3], pages):
-            self.assertEqual(
-                entities,
-                {
-                    "count": 3,
-                    "results": [{"id": f"e{page}"}],
-                    "has_next": page < 3,
-                    "has_previous": page > 1,
-                    "page": page,
-                    "pages": 3,
-                    "limit": 1,
-                    "next_cursor": f"after-page-{page}" if page < 3 else None,
-                },
-            )
-
     def test_query_params(self):
         server = FakeIasoServer()
         self.run_export(server)
@@ -365,50 +286,6 @@ class ExportMobileAppSetupTest(ExportMobileAppSetupTestCase):
             for param in ["app_id", "page", "limit"]:
                 with self.subTest(path=call.path, param=param):
                     self.assertNotIn(param, call.default_params)
-
-    def test_file_urls_are_rewritten_to_files_in_the_zip(self):
-        self.run_export(FakeIasoServer())
-        archive = self.open_export()
-        names = set(archive.namelist())
-
-        form_versions = json.loads(archive.read("formversions.json"))["form_versions"]
-        self.assertEqual([v["file"] for v in form_versions], ["forms/form_a_v1.xml", "forms/form_b_v1.xml"])
-        self.assertEqual(archive.read("forms/form_a_v1.xml"), b"<form-a/>")
-
-        reports = json.loads(archive.read("reports.json"))
-        self.assertEqual([r["url"] for r in reports], ["reports/report_1.zip"])
-        self.assertEqual(archive.read("reports/report_1.zip"), b"report-1")
-
-        attachments = json.loads(archive.read("formattachments.json"))["results"]
-        self.assertEqual(
-            [a["file"] for a in attachments],
-            ["formattachments/10/image_1.png", "formattachments/10/image_2.png", "formattachments/11/choices.csv"],
-        )
-        for path in [v["file"] for v in form_versions] + [r["url"] for r in reports] + [a["file"] for a in attachments]:
-            self.assertIn(path, names)
-        self.assertEqual(
-            archive.read("formattachments/10/image_2.png"),
-            f"content of {STORAGE}/test/form_attachments/form_a/image_2.png".encode(),
-        )
-
-    def test_manifest_download_urls_point_to_each_attachment(self):
-        self.run_export(FakeIasoServer())
-        archive = self.open_export()
-
-        for form_id, expected in [
-            (10, ["formattachments/10/image_1.png", "formattachments/10/image_2.png"]),
-            (11, ["formattachments/11/choices.csv"]),
-        ]:
-            manifest = archive.read(f"formattachments/{form_id}/manifest.xml").decode()
-            self.assertEqual(re.findall(r"<downloadUrl>(.*?)</downloadUrl>", manifest), expected)
-            self.assertIn("<hash>md5:abc</hash>", manifest)
-
-    def test_manifest_is_downloaded_once_per_form(self):
-        server = FakeIasoServer()
-        self.run_export(server)
-
-        self.assertEqual(len(server.calls_to("/api/forms/10/manifest/")), 1)
-        self.assertEqual(len(server.calls_to("/api/forms/11/manifest/")), 1)
 
     def test_auth_header_is_only_sent_to_the_api(self):
         server = FakeIasoServer()

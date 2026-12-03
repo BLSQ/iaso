@@ -978,7 +978,7 @@ class PlannedVisitDateTestCase(TestCase):
         ]
         self.assertEqual(
             ETL("bangladesh_under5")._extract_planned_visit_date(submissions),
-            datetime(2026, 5, 15, tzinfo=dt_timezone.utc).date(),
+            datetime(2026, 5, 15, tzinfo=UTC).date(),
         )
 
     def test_none_without_a_valid_planned_date(self):

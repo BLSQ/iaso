@@ -10,6 +10,7 @@ from plugins.wfp.tests.api.beneficiaries.common import (
     ALL_PERMISSIONS,
     BENEFICIARIES_URL,
     CODA_EXPORT_URL,
+    EXPORT_PERIOD,
     RAW_EXPORT_URL,
     BeneficiariesTestData,
 )
@@ -46,7 +47,7 @@ class BeneficiaryViewSetTestCase(BeneficiariesTestData, APITestCase):
             f"{self.entity.id}/data/",
             f"submissions/{self.rubkona_instance.id}/fields/",
         ]
-        return {path: self.client.get(f"{BENEFICIARIES_URL}{path}").status_code for path in paths}
+        return {path: self.client.get(f"{BENEFICIARIES_URL}{path}", EXPORT_PERIOD).status_code for path in paths}
 
     def test_the_export_page_only_has_the_eligible_export(self):
         self.assertEqual(
@@ -227,11 +228,11 @@ class BeneficiaryViewSetTestCase(BeneficiariesTestData, APITestCase):
         wrong_format = ["Date has wrong format. Use one of these formats instead: YYYY-MM-DD."]
         cases = {
             "wrong format": (
-                {"visit_date_after": "01-09-2026"},
+                {"visit_date_after": "01-09-2026", "visit_date_before": "2026-09-30"},
                 {"visit_date_after": wrong_format},
             ),
             "day out of range": (  # was a 500: parsed but not a date
-                {"visit_date_before": "2026-02-30"},
+                {"visit_date_after": "2026-02-01", "visit_date_before": "2026-02-30"},
                 {"visit_date_before": wrong_format},
             ),
             "end before start": (
@@ -245,6 +246,29 @@ class BeneficiaryViewSetTestCase(BeneficiariesTestData, APITestCase):
                     response = self.client.get(f"{BENEFICIARIES_URL}{path}", params)
                     self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
                     self.assertEqual(response.json(), errors)
+
+    def test_coda_and_raw_exports_require_the_visit_period(self):
+        self.client.force_authenticate(self.user)
+        required = ["This field is required."]
+        wrong_format = ["Date has wrong format. Use one of these formats instead: YYYY-MM-DD."]
+        cases = {
+            "no period": ({}, {"visit_date_after": required, "visit_date_before": required}),
+            "no start": ({"visit_date_before": "2026-05-31"}, {"visit_date_after": required}),
+            "no end": ({"visit_date_after": "2026-05-01"}, {"visit_date_before": required}),
+            "empty dates": (
+                {"visit_date_after": "", "visit_date_before": ""},
+                {"visit_date_after": wrong_format, "visit_date_before": wrong_format},
+            ),
+        }
+        for path in ["export/coda/", "export/raw/"]:
+            for case, (params, errors) in cases.items():
+                with self.subTest(path=path, case=case):
+                    response = self.client.get(f"{BENEFICIARIES_URL}{path}", params)
+                    self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                    self.assertEqual(response.json(), errors)
+        for path in ["", "export/eligible/"]:
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(f"{BENEFICIARIES_URL}{path}").status_code, status.HTTP_200_OK)
 
     def test_visit_period_in_the_future(self):
         # the list shows the planned visits too: only the eligible export refuses the future

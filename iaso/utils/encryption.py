@@ -54,7 +54,7 @@ class PasswordCipher:
     BLOCK_SIZE = AES.block_size
     HEADER_SIZE = SALT_SIZE + BLOCK_SIZE
 
-    def __init__(self, password: str, salt: Optional[bytes] = None, iv: Optional[bytes] = None):
+    def __init__(self, password: str, salt: bytes | None = None, iv: bytes | None = None):
         """To encrypt, leave out `salt` and `iv` so that random ones are picked."""
         self.salt = get_random_bytes(self.SALT_SIZE) if salt is None else salt
         key = PBKDF2(password, self.salt, dkLen=self.KEY_SIZE, count=self.PBKDF2_ITERATIONS, hmac_hash_module=SHA1)

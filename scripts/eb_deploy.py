@@ -26,7 +26,7 @@ if __name__ == "__main__":
     requested_platform = sys.argv[2].lower()
 
     # # If the argument correspond to one of the env, deploy to it
-    if requested_env_name in [x.lower() for x in eb_envs.keys()]:
+    if requested_env_name in [x.lower() for x in eb_envs]:
         env_details = eb_envs[requested_env_name]
         m = re.search(r"Python|Docker", env_details["PlatformArn"])
         if not m:

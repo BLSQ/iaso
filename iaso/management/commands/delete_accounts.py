@@ -44,6 +44,7 @@ then launch the delete command with appropriate account to delete (or don't spec
 
 """
 
+import contextlib
 import random
 import time
 import traceback
@@ -739,10 +740,8 @@ class Command(BaseCommand):
     # -----------------------------------------------------------------------
     def _pre_deletion_clean_up(self, accounts_to_delete):
         self._log("Pre-deletion cleanup: clearing users_profile, orphan Instance, InstanceFile, OrgUnit...")
-        try:
+        with contextlib.suppress(django.db.utils.ProgrammingError):
             self._delete_with_sql("DELETE FROM users_profile", label="users_profile")
-        except django.db.utils.ProgrammingError:
-            pass
 
         # Instances with no form (PROTECT FK — must go before any Form cleanup)
         no_form = Instance.objects.filter(form=None)

@@ -1,3 +1,5 @@
+import contextlib
+
 from django.db.models import Q
 from django.db.models.functions import Greatest, Least
 from rest_framework import filters
@@ -26,7 +28,7 @@ class StartEndDateFilterBackend(filters.BaseFilterBackend):
         end_date = request.query_params.get("end_date")
 
         if start_date:
-            try:
+            with contextlib.suppress(ValueError):
                 queryset = queryset.annotate(
                     date_to_check=Greatest(
                         "ended_at",
@@ -34,11 +36,9 @@ class StartEndDateFilterBackend(filters.BaseFilterBackend):
                         "created_at",
                     )
                 ).filter(date_to_check__gte=date_string_to_start_of_day(start_date))
-            except ValueError:
-                pass
 
         if end_date:
-            try:
+            with contextlib.suppress(ValueError):
                 queryset = queryset.annotate(
                     date_to_check=Least(
                         "ended_at",
@@ -46,8 +46,6 @@ class StartEndDateFilterBackend(filters.BaseFilterBackend):
                         "created_at",
                     )
                 ).filter(date_to_check__lte=date_string_to_end_of_day(end_date))
-            except ValueError:
-                pass
 
         return queryset
 

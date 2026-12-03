@@ -72,7 +72,7 @@ class DHIS2TestMixin:
         new_counts = self.counts()
         diff = {}
 
-        for model in new_counts.keys():
+        for model in new_counts:
             diff[model] = new_counts[model] - self.old_counts[model]
             if model not in createds and diff[model] == 0:
                 del diff[model]

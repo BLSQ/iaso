@@ -110,9 +110,7 @@ class PlanningViewSet(AuditMixin, ModelViewSet):
 
     @property
     def include_results_key_if_not_paginated(self) -> bool:
-        if self.action in ["missions", "configs"]:
-            return True
-        return False
+        return self.action in ["missions", "configs"]
 
     @property
     def filter_backends(

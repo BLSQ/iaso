@@ -267,7 +267,7 @@ class OrgUnitTypeSerializerV2(DynamicFieldsModelSerializerBackwardCompatible):
 
     def to_representation(self, instance):
         # Remove units_count from fields if not requested
-        if not self.context.get("view_action") == "retrieve" and not self.context["request"].query_params.get(
+        if self.context.get("view_action") != "retrieve" and not self.context["request"].query_params.get(
             "with_units_count"
         ):
             self.fields.pop("units_count", None)

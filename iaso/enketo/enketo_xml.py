@@ -129,12 +129,11 @@ def inject_instance_id_in_form(xml_str, instance_id):
         question_name = bind.get("nodeset").split("/")[-1]
         # modify only "injectables" to have the same behavior as an hidden, avoid "calculation" to overwrite the injected values
         if question_name in ORG_UNIT_INJECTABLE_QUESTION_NAMES:
-            calculate_expression = bind.get("calculate")
-            if calculate_expression:
-                # if trivial expression like a constant no reference to another variable or function call
-                if "$" not in calculate_expression and "(" not in calculate_expression:
-                    # print("deleting ", question_name, bind.get("calculate"))
-                    del bind.attrib["calculate"]
+            calculate_expression = bind.get("calculate", "") or ""
+            # if trivial expression like a constant no reference to another variable or function call
+            if "$" not in calculate_expression and "(" not in calculate_expression:
+                # print("deleting ", question_name, bind.get("calculate"))
+                del bind.attrib["calculate"]
 
     instance_xml = etree.tostring(root, pretty_print=False, encoding="UTF-8")
     return instance_xml.decode("utf-8")

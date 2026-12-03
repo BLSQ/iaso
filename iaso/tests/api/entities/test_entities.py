@@ -1469,18 +1469,19 @@ class WebEntityAPITestCase(EntityAPITestCase):
             project=self.project,
             uuid="9335359a-9f80-422d-997a-68ae7e39d9g3",
         )
-        instance.file = File(open("iaso/tests/fixtures/test_entity_data2.xml", "rb"))
-        instance.json = {
-            "name": "Prince of Euphor",
-            "father_name": "Professor Procyon",
-            "age_type": 0,
-            "birth_date": "1978-07-03",
-            "gender": "male",
-            "hc": "hc_C",
-            "_version": "A_FORM_ID",
-            "instanceID": "uuid:4901dff4-30af-49e2-afd1-42970bb8f03e",
-        }
-        instance.save()
+        with open("iaso/tests/fixtures/test_entity_data2.xml", "rb") as f:
+            instance.file = File(f)
+            instance.json = {
+                "name": "Prince of Euphor",
+                "father_name": "Professor Procyon",
+                "age_type": 0,
+                "birth_date": "1978-07-03",
+                "gender": "male",
+                "hc": "hc_C",
+                "_version": "A_FORM_ID",
+                "instanceID": "uuid:4901dff4-30af-49e2-afd1-42970bb8f03e",
+            }
+            instance.save()
 
         instance2 = Instance.objects.create(
             org_unit=self.ou_country,
@@ -1488,18 +1489,19 @@ class WebEntityAPITestCase(EntityAPITestCase):
             project=self.project,
             uuid="9335359a-9f80-422d-997a-68ae7e39d9g6",
         )
-        instance2.file = File(open("iaso/tests/fixtures/test_entity_data2.xml", "rb"))
-        instance2.json = {
-            "name": "Prince of Euphor",
-            "father_name": "Professor Procyon",
-            "age_type": 0,
-            "birth_date": "1978-07-03",
-            "gender": "male",
-            "hc": "hc_C",
-            "_version": "A_FORM_ID",
-            "instanceID": "uuid:4901dff4-30af-49e2-afd1-42970bb8f03e",
-        }
-        instance2.save()
+        with open("iaso/tests/fixtures/test_entity_data2.xml", "rb") as f:
+            instance2.file = File(f)
+            instance2.json = {
+                "name": "Prince of Euphor",
+                "father_name": "Professor Procyon",
+                "age_type": 0,
+                "birth_date": "1978-07-03",
+                "gender": "male",
+                "hc": "hc_C",
+                "_version": "A_FORM_ID",
+                "instanceID": "uuid:4901dff4-30af-49e2-afd1-42970bb8f03e",
+            }
+            instance2.save()
 
         instance_unvalidated_ou = Instance.objects.create(
             org_unit=self.ou_country_unvalidated,
@@ -1507,18 +1509,19 @@ class WebEntityAPITestCase(EntityAPITestCase):
             project=self.project,
             uuid="9335359a-9f80-422d-997a-68ae7e39d9g4",
         )
-        instance_unvalidated_ou.file = File(open("iaso/tests/fixtures/test_entity_data2.xml", "rb"))
-        instance_unvalidated_ou.json = {
-            "name": "Prince of Euphor",
-            "father_name": "Professor Procyon",
-            "age_type": 0,
-            "birth_date": "1978-07-03",
-            "gender": "male",
-            "hc": "hc_C",
-            "_version": "A_FORM_ID",
-            "instanceID": "uuid:4901dff4-30af-49e2-afd1-42970bb8f03e",
-        }
-        instance_unvalidated_ou.save()
+        with open("iaso/tests/fixtures/test_entity_data2.xml", "rb") as f:
+            instance_unvalidated_ou.file = File(f)
+            instance_unvalidated_ou.json = {
+                "name": "Prince of Euphor",
+                "father_name": "Professor Procyon",
+                "age_type": 0,
+                "birth_date": "1978-07-03",
+                "gender": "male",
+                "hc": "hc_C",
+                "_version": "A_FORM_ID",
+                "instanceID": "uuid:4901dff4-30af-49e2-afd1-42970bb8f03e",
+            }
+            instance_unvalidated_ou.save()
 
         instance_entity_no_attributes = Instance.objects.create(
             org_unit=self.ou_country,
@@ -1526,21 +1529,22 @@ class WebEntityAPITestCase(EntityAPITestCase):
             project=self.project,
             uuid="9335359a-9f80-422d-997a-68ae7e39d9g5",
         )
-        instance_entity_no_attributes.file = File(open("iaso/tests/fixtures/test_entity_data2.xml", "rb"))
-        instance_entity_no_attributes.json = {
-            "name": "Prince of Euphor",
-            "father_name": "Professor Procyon",
-            "age_type": 0,
-            "birth_date": "1978-07-03",
-            "gender": "male",
-            "hc": "hc_C",
-            "_version": "A_FORM_ID",
-            "instanceID": "uuid:4901dff4-30af-49e2-afd1-42970bb8f03e",
-        }
-        instance_entity_no_attributes.save()
+        with open("iaso/tests/fixtures/test_entity_data2.xml", "rb") as f:
+            instance_entity_no_attributes.file = File(f)
+            instance_entity_no_attributes.json = {
+                "name": "Prince of Euphor",
+                "father_name": "Professor Procyon",
+                "age_type": 0,
+                "birth_date": "1978-07-03",
+                "gender": "male",
+                "hc": "hc_C",
+                "_version": "A_FORM_ID",
+                "instanceID": "uuid:4901dff4-30af-49e2-afd1-42970bb8f03e",
+            }
+            instance_entity_no_attributes.save()
 
-        self.form_1.instances.set([instance, instance_unvalidated_ou, instance_entity_no_attributes])
-        self.form_1.save()
+            self.form_1.instances.set([instance, instance_unvalidated_ou, instance_entity_no_attributes])
+            self.form_1.save()
 
         entity = Entity.objects.create(
             name="New Client",
@@ -1609,18 +1613,19 @@ class WebEntityAPITestCase(EntityAPITestCase):
             project=project,
             uuid="9335359a-9f80-422d-997a-68ae7e39d9g3",
         )
-        instance_app_id.file = File(open("iaso/tests/fixtures/test_entity_data2.xml", "rb"))
-        instance_app_id.json = {
-            "name": "Prince of Euphor",
-            "father_name": "Professor Procyon",
-            "age_type": 0,
-            "birth_date": "1978-07-03",
-            "gender": "male",
-            "hc": "hc_C",
-            "_version": "2022090602",
-            "instanceID": "uuid:4901dff4-30af-49e2-afd1-42970bb8f03e",
-        }
-        instance_app_id.save()
+        with open("iaso/tests/fixtures/test_entity_data2.xml", "rb") as f:
+            instance_app_id.file = File(f)
+            instance_app_id.json = {
+                "name": "Prince of Euphor",
+                "father_name": "Professor Procyon",
+                "age_type": 0,
+                "birth_date": "1978-07-03",
+                "gender": "male",
+                "hc": "hc_C",
+                "_version": "2022090602",
+                "instanceID": "uuid:4901dff4-30af-49e2-afd1-42970bb8f03e",
+            }
+            instance_app_id.save()
 
         entity_app_id = Entity.objects.create(
             name="New Client",

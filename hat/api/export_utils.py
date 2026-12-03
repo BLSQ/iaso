@@ -84,10 +84,8 @@ def generate_xlsx(sheet_name, columns, queryset, get_row, sub_columns=None):
     output = io.BytesIO()
     wb = xlsxwriter.Workbook(output, {"constant_memory": True, "remove_timezone": True})
     if isinstance(sheet_name, list):
-        i = 0
-        for sheet in sheet_name:
+        for i, sheet in enumerate(sheet_name):
             write_sheet(wb, sheet[:31], columns[i], queryset[i], get_row[i])
-            i += 1
     else:
         write_sheet(wb, sheet_name[:31], columns, queryset, get_row, sub_columns)
 

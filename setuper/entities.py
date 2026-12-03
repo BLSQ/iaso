@@ -41,9 +41,11 @@ def create_forms_and_entities(iaso_client):
 
     reg_test_file = "data/entity-child_registration_2022090701.xlsx"
     reg_form_version_data = {"form_id": reg_form_id, "xls_file": reg_test_file}
-    reg_form_files = {"xls_file": open(reg_test_file, "rb")}
 
-    iaso_client.post("/api/formversions/", files=reg_form_files, data=reg_form_version_data)
+    with open(reg_test_file, "rb") as f:
+        reg_form_files = {"xls_file": f}
+
+        iaso_client.post("/api/formversions/", files=reg_form_files, data=reg_form_version_data)
 
     # create followup form
     followUp_form_data = {
@@ -66,9 +68,9 @@ def create_forms_and_entities(iaso_client):
     # associate it's form version and upload xlsform
     follow_test_file = "data/entity-child_followup.xlsx"
     follow_form_version_data = {"form_id": follow_form_id, "xls_file": follow_test_file}
-    follow_form_files = {"xls_file": open(follow_test_file, "rb")}
-
-    iaso_client.post("/api/formversions/", files=follow_form_files, data=follow_form_version_data)
+    with open(follow_test_file, "rb") as f:
+        follow_form_files = {"xls_file": f}
+        iaso_client.post("/api/formversions/", files=follow_form_files, data=follow_form_version_data)
 
 
 def create_additional_entities(account_name, iaso_client, orgunit, entity_type):

@@ -112,7 +112,7 @@ class DiffSerializer(serializers.Serializer):
             org_unit_group_ref=data.get("ref_org_unit_group_id"),
             field_names=data.get("fields_to_export"),
         )
-        file = tempfile.NamedTemporaryFile(mode="w+t", encoding="utf-8", newline="", suffix=".csv", delete=False)
+        file = tempfile.NamedTemporaryFile(mode="w+t", encoding="utf-8", newline="", suffix=".csv", delete=False)  # noqa: SIM115
         Dumper().dump_as_csv(diffs, fields, file)
         file.seek(0)
         return file

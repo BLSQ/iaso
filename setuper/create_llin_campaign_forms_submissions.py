@@ -114,8 +114,9 @@ def llin_forms(iaso_client, account_name):
         form_id = iaso_client.post("/api/forms/", json=form_params)["id"]
         xlsx_file = f"data/{form['xls_file']}"
         data = {"form_id": form_id, "xls_file": xlsx_file}
-        form_files = {"xls_file": open(xlsx_file, "rb")}
-        form["id"] = form_id
-        form["version"] = iaso_client.post("/api/formversions/", files=form_files, data=data)
+        with open(xlsx_file, "rb") as f:
+            form_files = {"xls_file": f}
+            form["id"] = form_id
+            form["version"] = iaso_client.post("/api/formversions/", files=form_files, data=data)
 
         create_org_units_submissions(account_name, iaso_client, org_unit_type_id, form)

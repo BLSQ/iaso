@@ -243,7 +243,7 @@ class OrgUnitAPITestCase(APITestCase):
         new_counts = self.counts()
         diff = {}
 
-        for model in new_counts.keys():
+        for model in new_counts:
             diff[model] = new_counts[model] - self.old_counts[model]
 
         self.assertTrue(set(createds.items()).issubset(set(diff.items())))
@@ -567,14 +567,12 @@ class OrgUnitAPITestCase(APITestCase):
             response = get_at_date(date)
             self.assertJSONResponse(response, status.HTTP_200_OK)
             self.assertEqual(response.json()["count"], len(org_units))
-            i = 0
-            for org_unit in org_units:
+            for i, org_unit in enumerate(org_units):
                 self.assertEqual(
                     response.json()["orgunits"][i]["id"],
                     org_unit.id,
                     msg=f"{org_unit.name} not found at position {i} for date {date}",
                 )
-                i += 1
 
         check_answer(
             "9-10-2025",

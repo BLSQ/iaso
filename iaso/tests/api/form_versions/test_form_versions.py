@@ -92,7 +92,7 @@ class FormsVersionAPITestCase(APITestCase):
         questions_by_path = self.form_1.form_versions.first().questions_by_path()
         questions_by_name = self.form_1.form_versions.first().questions_by_name()
         self.assertEqual(
-            [x for x in questions_by_name.keys()],
+            [x for x in questions_by_name],
             [
                 "demo_integer",
                 "demo_text",
@@ -106,7 +106,7 @@ class FormsVersionAPITestCase(APITestCase):
         )
 
         self.assertEqual(
-            [x for x in questions_by_path.keys()],
+            [x for x in questions_by_path],
             [
                 "signalitic/demo_integer",
                 "signalitic/demo_text",

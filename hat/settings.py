@@ -96,10 +96,7 @@ elif USE_AZURE_STORAGE:
 # it. So we parse out the hostname, and then set that as the
 # CDN_URL, so that Django knows where to fetch them from.
 static_url = env.str("STATIC_URL", default=None)
-if static_url:
-    CDN_URL = urlparse(static_url).hostname
-else:
-    CDN_URL = None
+CDN_URL = urlparse(static_url).hostname if static_url else None
 
 # deployment info for /health/
 DEPLOYED_BY = env.str("DEPLOYED_BY", default="unknown")

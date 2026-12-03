@@ -81,10 +81,8 @@ def convert_to_geography(geom_type: str, coordinates: list):
             return None
         # For some reason point in iaso are in 3D
 
-        if len(coordinates) == 2:
-            geom = Point(*coordinates, z=0)  # type: ignore
-        else:
-            geom = Point(*coordinates)
+        geom = Point(*coordinates, z=0) if len(coordinates) == 2 else Point(*coordinates)
+
     elif geom_type == "polygon":
         geom = MultiPolygon(Polygon(*coordinates))
     elif geom_type == "multipolygon":
@@ -108,7 +106,7 @@ def create_or_update_group(group: Group, ref: str, name: str, version: SourceVer
 
 def apply_date_field(field_name: str, props: dict[str, str], orgunit: OrgUnit, task):
     # if the field is not the geopackage don't touch the orgunit
-    if field_name not in props.keys():
+    if field_name not in props:
         return
 
     new_date = props.get(field_name)
@@ -137,11 +135,9 @@ def create_or_update_orgunit(
     props = data["properties"]
     geometry = data["geometry"]
 
-    if not orgunit:
-        orgunit = OrgUnit()
-    else:
-        # Make a copy, so we can do the audit log, otherwise we would edit in place
-        orgunit = deepcopy(orgunit)
+    orgunit = (
+        OrgUnit() if not orgunit else deepcopy(orgunit)
+    )  # Make a copy, so we can do the audit log, otherwise we would edit in place
 
     # Validate required name
     name = validate_required_property(props, "name")
@@ -396,11 +392,10 @@ def import_gpkg_file2(
             ref_ou[ref] = orgunit
 
             parent_ref = None
-            if "parent_ref" in row["properties"]:
-                if row["properties"]["parent_ref"]:  # Only validate if it has a non-empty value
-                    parent_ref = validate_property(row["properties"], "parent_ref", orgunit.name)
-                    if parent_ref and parent_ref.startswith(OLD_INTERNAL_REF):
-                        parent_ref = parent_ref.replace(OLD_INTERNAL_REF, NEW_INTERNAL_REF)
+            if row["properties"].get("parent_ref"):  # Only validate if it has a non-empty value
+                parent_ref = validate_property(row["properties"], "parent_ref", orgunit.name)
+                if parent_ref and parent_ref.startswith(OLD_INTERNAL_REF):
+                    parent_ref = parent_ref.replace(OLD_INTERNAL_REF, NEW_INTERNAL_REF)
 
             to_update_with_parent.append((ref, parent_ref))
             # we will log the modification after we set the parent
@@ -413,9 +408,7 @@ def import_gpkg_file2(
             progress_value=80,
             progress_message=f"processing parents : total_org_unit : {total_org_unit} to_update_with_parent : {len(to_update_with_parent)}",
         )
-    parent_count = 0
-    for ref, parent_ref in to_update_with_parent:
-        parent_count += 1
+    for parent_count, (ref, parent_ref) in enumerate(to_update_with_parent):
         ou = ref_ou[ref]
         if parent_ref and parent_ref not in ref_ou:
             raise ValueError(f"Bad GPKG parent {parent_ref} for {ou} don't exist in input or SourceVersion")

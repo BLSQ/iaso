@@ -196,10 +196,7 @@ def _download_form_attachments(iaso_client, tmp_dir, resources, app_id):
         logger.info(f"\tDOWNLOAD {url}")
         attachment_file = None
         # S3 urls contain a signature and don't work with additional auth headers
-        if "s3.amazonaws" in url:
-            attachment_file = requests.get(url)
-        else:
-            attachment_file = requests.get(url, headers=iaso_client.headers)
+        attachment_file = requests.get(url) if "s3.amazonaws" in url else requests.get(url, headers=iaso_client.headers)
 
         logger.info("\tDOWNLOAD manifest")
         manifest_file = requests.get(

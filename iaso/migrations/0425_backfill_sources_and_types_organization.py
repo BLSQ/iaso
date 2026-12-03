@@ -96,7 +96,7 @@ def backfill_sources_and_types_organization(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("iaso", "0421_organization_on_sources_and_types"),
+        ("iaso", "0424_organization_on_sources_and_types"),
     ]
 
     operations = [

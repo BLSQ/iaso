@@ -223,18 +223,21 @@ class PlanningNestedAssignmentViews(NestedParentLookupMixin, AuditMixin, Generic
             count_by_depth = dict(
                 Assignment.objects.filter(planning=parent, team__in=team_qs)
                 .order_by()
-                .values(d=F("team__path__depth"))
-                .annotate(c=Count("pk"))
-                .values_list("d", "c")
+                .values(depth=F("team__path__depth"))
+                .annotate(count=Count("pk"))
+                .values_list("depth", "count")
             )
             max_depth = max(count_by_depth, default=0)
-            deeper_than = {d: sum(c for dd, c in count_by_depth.items() if dd > d) for d in range(1, max_depth + 1)}
+            deeper_than = {
+                depth: sum(count for deeper_depth, count in count_by_depth.items() if deeper_depth > depth)
+                for depth in range(1, max_depth + 1)
+            }
 
             own_count = (
                 Assignment.objects.filter(team=OuterRef("pk"), planning=parent)
                 .order_by()
-                .annotate(c=Func(F("pk"), function="COUNT"))
-                .values("c")
+                .annotate(count=Func(F("pk"), function="COUNT"))
+                .values("count")
             )
 
             return team_qs.annotate(

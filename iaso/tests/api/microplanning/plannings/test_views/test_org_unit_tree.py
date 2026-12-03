@@ -3,13 +3,16 @@ from __future__ import annotations
 import random
 
 from typing import Any
+from unittest import skipUnless
 from unittest.mock import patch
 
+from django.conf import settings
 from django.contrib.gis.geos import MultiPolygon, Point, Polygon
 from django.db.models import F, Max
 from django.test import tag
 from django.urls import reverse
 from rest_framework import status
+from rest_framework.response import Response
 
 from iaso.api.microplanning.plannings.serializers.org_unit_tree import OrgUnitBuildTreeSerializer
 from iaso.api.microplanning.plannings.views import PlanningViewSet
@@ -836,6 +839,7 @@ class PlanningOrgUnitTreeViewAPITestCase(SwaggerTestCaseMixin, APITestCase):
         self.assertJSONResponse(res, status.HTTP_200_OK)
 
 
+@skipUnless(settings.RUN_BENCHMARK_TESTS, "Those tests are expensive and thus should be ran only if asked to")
 @tag("benchmark")
 class PlanningOrgUnitTreeViewAPITestPerfCase(APITestCase):
     DATASET_SIZE = 100_000
@@ -1000,15 +1004,17 @@ class PlanningOrgUnitTreeViewAPITestPerfCase(APITestCase):
             (i + 1, (time_limit * (i + 1)) if (i + 1 != max_depth) else 3) for i in range(max_depth)
         ]:
             with self.subTest(f"{depth}, {expected}s"):
-                res = self.assertDurationTakesLessEqualForNIterations(
+
+                def assert_func(res: Response) -> None:
+                    self.assertJSONResponse(res, status.HTTP_200_OK)
+
+                self.assertDurationTakesLessEqualForNIterations(
                     lambda depth=depth: self.client.get(self.get_url(), data={"max_depth": depth}),
                     max_duration=expected,
                     iterations=10,
                     verbose=True,
+                    assert_func=assert_func,
                 )
-                res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
-
-            print("org_unit_count : ", self.count_org_units(res_data))
 
     def count_org_units(self, nodes: list[dict]) -> int:
         return sum(1 + self.count_org_units(node.get("children", [])) for node in nodes)

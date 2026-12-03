@@ -400,6 +400,7 @@ class PerfTestCaseMixin(BaseTestCase):
         self,
         func: typing.Callable[[], T],
         max_duration: float,
+        assert_func: typing.Callable[[T], T] | None = None,
         iterations: int = 5,
         verbose: bool = False,
     ) -> T:
@@ -415,6 +416,9 @@ class PerfTestCaseMixin(BaseTestCase):
             start = time.perf_counter()
             rtn = func()
             durations.append(time.perf_counter() - start)
+
+            if assert_func:
+                assert_func(rtn)
 
         average = statistics.mean(durations)
 

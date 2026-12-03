@@ -3,12 +3,15 @@ from __future__ import annotations
 import random
 
 from typing import Any
+from unittest import skipUnless
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import MultiPolygon, Point, Polygon
 from django.test import tag
 from django.urls import reverse
 from rest_framework import status
+from rest_framework.response import Response
 
 from iaso.models import Assignment, OrgUnit, Planning, Team
 from iaso.permissions.core_permissions import CORE_PLANNING_READ_PERMISSION, CORE_SUBMISSIONS_PERMISSION
@@ -553,6 +556,7 @@ class NestedPlanningAssignmentOrgUnitAPITestCase(SwaggerTestCaseMixin, APITestCa
         )
 
 
+@skipUnless(settings.RUN_BENCHMARK_TESTS, "Those tests are expensive and thus should be ran only if asked to")
 @tag("benchmark")
 class NestedPlanningAssignmentOrgUnitAPIPerfTestCase(APITestCase):
     DATASET_SIZE = 100_000
@@ -658,16 +662,19 @@ class NestedPlanningAssignmentOrgUnitAPIPerfTestCase(APITestCase):
             (99_999, 2),
         ]:
             with self.subTest(f"{limit}, {expected}s"):
-                res = self.assertDurationTakesLessEqualForNIterations(
+
+                def assert_func(res: Response, limit: int = limit) -> None:
+                    res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
+                    self.assertValidListData(
+                        list_data=res_data,
+                        results_key="results",
+                        expected_length=limit,
+                        paginated=True,
+                    )
+
+                self.assertDurationTakesLessEqualForNIterations(
                     func=lambda limit=limit: self.client.get(self.get_url(), data={"limit": limit}),
                     max_duration=expected,
                     iterations=10,
-                )
-
-                res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
-                self.assertValidListData(
-                    list_data=res_data,
-                    results_key="results",
-                    expected_length=limit,
-                    paginated=True,
+                    assert_func=assert_func,
                 )

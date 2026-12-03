@@ -3,12 +3,15 @@ from __future__ import annotations
 import random
 
 from typing import Any
+from unittest import skipUnless
 
+from django.conf import settings
 from django.contrib.gis.geos import MultiPolygon, Point, Polygon
 from django.db.models import Max
 from django.test import tag
 from django.urls import reverse
 from rest_framework import status
+from rest_framework.response import Response
 
 from iaso.models import Group, OrgUnit, OrgUnitType, Planning, PlanningConfig, Team
 from iaso.models.team import TeamType
@@ -496,6 +499,7 @@ class PlanningLevelsOrgUnitCountViewAPITestCase(SwaggerTestCaseMixin, APITestCas
                 )
 
 
+@skipUnless(settings.RUN_BENCHMARK_TESTS, "Those tests are expensive and thus should be ran only if asked to")
 @tag("benchmark")
 class PlanningOrgUnitTreeWithGeomViewAPITestPerfCase(APITestCase):
     DATASET_SIZE = 100_000
@@ -665,11 +669,18 @@ class PlanningOrgUnitTreeWithGeomViewAPITestPerfCase(APITestCase):
         self.analyze_touched_tables()
 
         with self.subTest("without body"):
-            res = self.assertDurationTakesLessEqualForNIterations(
-                lambda: self.client.post(self.get_url(), data=[]), max_duration=1, iterations=10, verbose=True
+
+            def assert_func(res: Response) -> None:
+                res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
+                self.assertEqual(len(res_data), max_depth)
+
+            self.assertDurationTakesLessEqualForNIterations(
+                lambda: self.client.post(self.get_url(), data=[]),
+                max_duration=1,
+                iterations=10,
+                verbose=True,
+                assert_func=assert_func,
             )
-            res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
-            self.assertEqual(len(res_data), max_depth)
 
         with self.subTest("with body"):
             base_data = [
@@ -688,11 +699,14 @@ class PlanningOrgUnitTreeWithGeomViewAPITestPerfCase(APITestCase):
                     else:
                         data = base_data + [{"level": j} for j in range(3, depth + 1)]
 
-                    res = self.assertDurationTakesLessEqualForNIterations(
+                    def assert_func(res: Response, depth: int = depth) -> None:
+                        res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
+                        self.assertEqual(len(res_data), depth + 1 if depth != max_depth else max_depth)
+
+                    self.assertDurationTakesLessEqualForNIterations(
                         lambda data=data: self.client.post(self.get_url(), data=data),
                         max_duration=expected,
                         iterations=10,
                         verbose=True,
+                        assert_func=assert_func,
                     )
-                    res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
-                    self.assertEqual(len(res_data), depth + 1 if depth != max_depth else max_depth)

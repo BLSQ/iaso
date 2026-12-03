@@ -1,45 +1,44 @@
-import React, { FunctionComponent, useState } from 'react';
-import Box from '@mui/material/Box';
-import Grid from '@mui/material/Grid';
-import { UrlParams } from 'bluesquare-components';
-import { SearchButton } from 'Iaso/components/SearchButton';
-import InputComponent from '../../../components/forms/InputComponent';
+import React, { FunctionComponent, useCallback, useMemo } from 'react';
+import { FiltersPanel, UrlParams, useRedirectTo } from 'bluesquare-components';
+import type {
+    FilterFieldDescriptor,
+    FilterValues,
+} from 'bluesquare-components';
 import { baseUrls } from '../../../constants/urls';
-import { useFilterState } from '../../../hooks/useFilterState';
 import MESSAGES from '../messages';
 
 type Props = {
     params: UrlParams;
 };
 
-const baseUrl = baseUrls.projects;
+const fields: FilterFieldDescriptor[] = [
+    {
+        key: 'search',
+        label: MESSAGES.search,
+        type: 'search',
+    },
+];
 
 export const ProjectsFilters: FunctionComponent<Props> = ({ params }) => {
-    const { filters, handleSearch, handleChange, filtersUpdated } =
-        useFilterState({ baseUrl, params });
-    const [textSearchError, setTextSearchError] = useState<boolean>(false);
+    const redirectTo = useRedirectTo();
+
+    const values: FilterValues = useMemo(
+        () => ({ search: params.search }),
+        [params.search],
+    );
+
+    const handleApply = useCallback(
+        (next: FilterValues) => {
+            redirectTo(baseUrls.projects, {
+                ...params,
+                page: '1',
+                search: next.search || undefined,
+            });
+        },
+        [params, redirectTo],
+    );
+
     return (
-        <Grid container spacing={2} alignItems="center">
-            <Grid item xs={12} sm={6} md={3}>
-                <InputComponent
-                    keyValue="search"
-                    onChange={handleChange}
-                    value={filters.search}
-                    type="search"
-                    label={MESSAGES.search}
-                    onEnterPressed={handleSearch}
-                    onErrorChange={setTextSearchError}
-                    blockForbiddenChars
-                />
-            </Grid>
-            <Grid item xs={12} sm={6} md={9}>
-                <Box display="flex" justifyContent="flex-end">
-                    <SearchButton
-                        disabled={textSearchError || !filtersUpdated}
-                        onSearch={handleSearch}
-                    />
-                </Box>
-            </Grid>
-        </Grid>
+        <FiltersPanel fields={fields} values={values} onApply={handleApply} />
     );
 };

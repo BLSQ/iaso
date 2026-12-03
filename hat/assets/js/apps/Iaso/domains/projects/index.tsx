@@ -1,6 +1,5 @@
 import React, { FunctionComponent } from 'react';
 import Box from '@mui/material/Box/Box';
-import Grid from '@mui/material/Grid/Grid';
 import makeStyles from '@mui/styles/makeStyles/makeStyles';
 import {
     LoadingSpinner,
@@ -43,14 +42,10 @@ export const Projects: FunctionComponent = () => {
             />
             <Box className={classes.containerFullHeightNoTabPadded}>
                 {isLoading && <LoadingSpinner absolute />}
-                <ProjectsFilters params={params} />
-                <Grid
-                    container
-                    spacing={0}
-                    justifyContent="flex-end"
-                    alignItems="center"
-                    className={classes.marginTop}
-                >
+                <Box display="flex" alignItems="center" gap={2}>
+                    <Box flexGrow={1} minWidth={0}>
+                        <ProjectsFilters params={params} />
+                    </Box>
                     <CreateProjectDialog
                         saveProject={saveProject}
                         dialogType="create"
@@ -58,7 +53,7 @@ export const Projects: FunctionComponent = () => {
                             dataTestId: 'add-project-button',
                         }}
                     />
-                </Grid>
+                </Box>
                 <TableWithDeepLink
                     data={data?.projects ?? []}
                     pages={data?.pages ?? 1}

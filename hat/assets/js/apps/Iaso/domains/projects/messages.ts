@@ -1,6 +1,10 @@
 import { defineMessages } from 'react-intl';
 
 const MESSAGES = defineMessages({
+    search: {
+        defaultMessage: 'Search',
+        id: 'iaso.search',
+    },
     projects: {
         defaultMessage: 'Projects',
         id: 'iaso.label.projects',

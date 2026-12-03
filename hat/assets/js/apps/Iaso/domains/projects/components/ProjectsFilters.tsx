@@ -26,7 +26,7 @@ export const ProjectsFilters: FunctionComponent<Props> = ({ params }) => {
                     onChange={handleChange}
                     value={filters.search}
                     type="search"
-                    label={MESSAGES.projectName}
+                    label={MESSAGES.search}
                     onEnterPressed={handleSearch}
                     onErrorChange={setTextSearchError}
                     blockForbiddenChars

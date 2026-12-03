@@ -187,12 +187,12 @@ class ProjectsAPITestCase(APITestCase):
         res = self.assertJSONResponse(response, status.HTTP_200_OK)
         self.assertEqual([p["id"] for p in res["projects"]], [belgium.id])
 
-    def test_projects_list_search_does_not_match_app_id(self):
-        """GET /projects/?search= only looks at the name."""
+    def test_projects_list_search_by_app_id(self):
+        """GET /projects/?search= also returns the projects whose app ID contains the text, case-insensitively."""
         self.client.force_authenticate(self.jane)
-        response = self.client.get(f"/api/projects/?search={self.project_1.app_id}")
+        response = self.client.get("/api/projects/?search=GHI.P1")
         res = self.assertJSONResponse(response, status.HTTP_200_OK)
-        self.assertValidProjectListData(res, 0)
+        self.assertEqual([p["id"] for p in res["projects"]], [self.project_1.id])
 
     def test_projects_list_search_other_account(self):
         """GET /projects/?search= never returns a project of another account."""

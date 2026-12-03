@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, parse_qsl, urlparse
 import responses
 
 from django.core.files.storage import default_storage
-from django.test import TestCase, override_settings
+from django.test import override_settings
 
 from iaso.models import ERRORED, SUCCESS, Account, FeatureFlag, Project, Task
 from iaso.tasks.export_mobile_app_setup_for_user import (
@@ -189,7 +189,7 @@ class FakeIasoServer:
         self._json("/api/mobile/workflows/", {"workflows": []})
 
 
-@override_settings(USE_S3=True, AWS_S3_REGION_NAME="eu-test-1", AWS_STORAGE_BUCKET_NAME="iaso-test")
+@override_settings(DNS_DOMAIN=DNS_DOMAIN)
 class ExportMobileAppSetupTestCase(TestCase):
     @classmethod
     def setUpTestData(cls):

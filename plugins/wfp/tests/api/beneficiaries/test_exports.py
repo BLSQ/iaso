@@ -62,9 +62,9 @@ class CodaExportTestCase(ExportsTestMixin, ExportTestData, APITestCase):
     def test_next_visit_date_of_the_visit(self):
         rows, _ = self._coda_rows(self.user)
         self.assertIsNone(rows[0]["next visit date"])
-        Visit.objects.update(next_visit_date=datetime(2026, 5, 15, tzinfo=timezone.utc).date())
+        Visit.objects.update(next_visit_date=datetime(2026, 5, 15, tzinfo=UTC).date())
         rows, _ = self._coda_rows(self.user)
-        self.assertEqual(rows[0]["next visit date"].date(), datetime(2026, 5, 15, tzinfo=timezone.utc).date())
+        self.assertEqual(rows[0]["next visit date"].date(), datetime(2026, 5, 15, tzinfo=UTC).date())
 
     def test_answers_of_the_visit_submissions_are_matched_loosely(self):
         rows, _ = self._coda_rows(self.user)
@@ -126,9 +126,9 @@ class RawExportTestCase(ExportsTestMixin, ExportTestData, APITestCase):
         self.assertEqual(sheets["steps"][0]["assistance_type"], "Soap")
 
     def test_next_visit_date_of_the_visits(self):
-        Visit.objects.update(next_visit_date=datetime(2026, 5, 15, tzinfo=timezone.utc).date())
+        Visit.objects.update(next_visit_date=datetime(2026, 5, 15, tzinfo=UTC).date())
         visit = self._raw_sheets(self.user)["visits"][0]
-        self.assertEqual(visit["next_visit_date"].date(), datetime(2026, 5, 15, tzinfo=timezone.utc).date())
+        self.assertEqual(visit["next_visit_date"].date(), datetime(2026, 5, 15, tzinfo=UTC).date())
 
     def test_submissions_are_tied_to_the_etl_rows(self):
         sheets = self._raw_sheets(self.user)

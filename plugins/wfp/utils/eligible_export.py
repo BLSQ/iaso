@@ -54,7 +54,7 @@ def current_period(today: datetime.date) -> tuple[datetime.date, datetime.date]:
 
 
 def export_period(
-    start_date: typing.Optional[datetime.date], end_date: typing.Optional[datetime.date], today: datetime.date
+    start_date: datetime.date | None, end_date: datetime.date | None, today: datetime.date
 ) -> tuple[datetime.date, datetime.date]:
     """The period of the export: each missing date is the one of the current period, ending today at the latest."""
     default_start, default_end = current_period(today)

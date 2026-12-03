@@ -2,7 +2,6 @@ import logging
 
 from functools import wraps
 from traceback import format_exc
-from typing import Optional
 
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
@@ -67,7 +66,7 @@ def parse_comma_separated_numeric_values(value: str, field_name: str) -> list:
     return [int(val) for val in ids]
 
 
-def comma_separated_names(value: Optional[str]) -> list[str]:
+def comma_separated_names(value: str | None) -> list[str]:
     """Splits a comma-separated string of names, without the spaces around them and the empty names."""
     return [name.strip() for name in (value or "").split(",") if name.strip()]
 

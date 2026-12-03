@@ -1,4 +1,4 @@
-from typing import Optional
+from __future__ import annotations
 
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -167,7 +167,7 @@ class ValidationWorkflowInstanceListSerializer(ModelSerializer):
     # fields
 
     @extend_schema_field({"type": "string", "nullable": True})
-    def get_display_name(self, obj: Instance) -> Optional[str]:
+    def get_display_name(self, obj: Instance) -> str | None:
         """Values of the label keys of the form, without the personal data the user is not allowed to see."""
         form = obj.form
         if form is None or not form.label_keys or not isinstance(obj.json, dict):
@@ -220,7 +220,7 @@ class ValidationWorkflowInstanceListSerializer(ModelSerializer):
         return CurrentStepSerializer(steps, many=True).data
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
-    def get_step_count(self, obj: Instance) -> Optional[int]:
+    def get_step_count(self, obj: Instance) -> int | None:
         positions = self._get_step_positions(obj)
         return max(positions.values()) if positions else None
 

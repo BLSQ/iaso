@@ -22,7 +22,6 @@ from django.db.models.functions import Coalesce, Lag
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
 from rest_framework.filters import OrderingFilter
 from rest_framework.mixins import RetrieveModelMixin
 from rest_framework.permissions import IsAuthenticated
@@ -32,7 +31,11 @@ from rest_framework.viewsets import GenericViewSet
 
 from iaso.api.common.mixin import CustomPaginationListModelMixin
 from iaso.api.common.permissions import HasModulePermission
-from iaso.api.validation_workflow_instances.filters import QUEUE_FILTERS, ValidationWorkflowInstancesListFilters
+from iaso.api.validation_workflow_instances.filters import (
+    QUEUE_FILTERS,
+    ValidationWorkflowInstancesCountsFilters,
+    ValidationWorkflowInstancesListFilters,
+)
 from iaso.api.validation_workflow_instances.pagination import ValidationWorkflowInstancePagination
 from iaso.api.validation_workflow_instances.permissions import (
     HasValidationWorkflowInstancePermission,
@@ -64,7 +67,6 @@ class ValidationWorkflowInstanceViewSet(RetrieveModelMixin, CustomPaginationList
         HasValidationWorkflowInstancePermission,
     ]
     renderer_classes = [JSONRenderer, BrowsableAPIRenderer]
-    filterset_class = ValidationWorkflowInstancesListFilters
     pagination_class = ValidationWorkflowInstancePagination
     ordering = ["-last_updated"]
     ordering_fields = ["id", "last_updated", "pending_since", "general_validation_status"]
@@ -75,6 +77,12 @@ class ValidationWorkflowInstanceViewSet(RetrieveModelMixin, CustomPaginationList
             return [OrderingFilter, DjangoFilterBackend]
         return [DjangoFilterBackend]
 
+    @property
+    def filterset_class(self):
+        if self.action == "counts":
+            return ValidationWorkflowInstancesCountsFilters
+        return ValidationWorkflowInstancesListFilters
+
     def get_serializer_class(self):
         if self.action == "list":
             return ValidationWorkflowInstanceListSerializer
@@ -83,6 +91,9 @@ class ValidationWorkflowInstanceViewSet(RetrieveModelMixin, CustomPaginationList
         return ValidationWorkflowInstanceRetrieveSerializer
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):  # OpenAPI generation: no user to filter on
+            return Instance.objects.none()
+
         qs = Instance.objects.filter_for_user(user=self.request.user).filter(
             form__deleted_at__isnull=True, form__validation_workflow__deleted_at__isnull=True
         )
@@ -135,10 +146,11 @@ class ValidationWorkflowInstanceViewSet(RetrieveModelMixin, CustomPaginationList
                     to_attr="prefetched_submission_nodes",
                 ),
             )
-        if self.action in ("list", "counts"):
+        if self.action == "list":
             qs = self._annotate_for_queue(qs)
-            if self.action == "list":
-                qs = self._prefetch_for_list(self._annotate_last_updated(qs))
+            qs = self._prefetch_for_list(self._annotate_last_updated(qs))
+        if self.action == "counts":
+            qs = self._annotate_for_queue(qs)
 
         return qs
 
@@ -307,37 +319,20 @@ class ValidationWorkflowInstanceViewSet(RetrieveModelMixin, CustomPaginationList
             )
         )
 
-    def _filter_queryset_with_params(self, queryset, params):
-        filterset = self.filterset_class(params, queryset=queryset, request=self.request)
-        if not filterset.is_valid():
-            raise ValidationError(filterset.errors)
-        return filterset.qs
-
-    @extend_schema(responses=ValidationWorkflowInstanceCountsSerializer)
+    @extend_schema(filters=True, responses=ValidationWorkflowInstanceCountsSerializer)
     @action(detail=False, methods=["get"])
     def counts(self, request):
         """
         Number of submissions in each queue, for the current filters (the `queue` filter is ignored for the counts).
         `oldest_pending_since` is the oldest waiting time of the submissions matching all the filters, `queue` included.
         """
-        queryset = self.get_queryset()
+        queryset = self.filter_queryset(self.get_queryset())
 
-        # validates all the params (queue included), the queue is then applied in the aggregate only
-        filterset = self.filterset_class(request.query_params, queryset=queryset, request=request)
-        if not filterset.is_valid():
-            raise ValidationError(filterset.errors)
-        queue = filterset.form.cleaned_data.get("queue")
-
-        params_without_queue = request.query_params.copy()
-        params_without_queue.pop("queue", None)
-        counts_qs = self._filter_queryset_with_params(queryset, params_without_queue)
-
-        # a single query: each queue is a condition on the annotations, so the oldest pending date of the selected
-        # queue is computed with the counts (each submission comes once in the queryset: no COUNT(DISTINCT) needed)
-        aggregates = {"all": Count("pk")}
-        for queue_name, queue_filter in QUEUE_FILTERS.items():
-            aggregates[queue_name] = Count("pk", filter=queue_filter)
-        aggregates["oldest_pending_since"] = Min("pending_since", filter=QUEUE_FILTERS[queue] if queue else None)
-        counts = counts_qs.aggregate(**aggregates)
-
-        return Response(self.get_serializer(counts).data)
+        # a single query: each queue is a condition on the annotations (each submission comes once in the queryset:
+        # no COUNT(DISTINCT) needed)
+        aggregates = {
+            "all": Count("pk"),
+            **{queue.value: Count("pk", filter=queue_filter) for queue, queue_filter in QUEUE_FILTERS.items()},
+            "oldest_pending_since": Min("queue_pending_since"),
+        }
+        return Response(self.get_serializer(queryset.aggregate(**aggregates)).data)

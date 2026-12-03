@@ -44,6 +44,9 @@ class Account(CreatedAndUpdatedModel):
     """Account represent a tenant (=roughly a client organization or a country)"""
 
     name = models.TextField(unique=True, validators=[MinLengthValidator(1)])
+    organization = models.ForeignKey(
+        "Organization", null=True, blank=True, on_delete=models.PROTECT, related_name="accounts"
+    )
     default_version = models.ForeignKey("SourceVersion", null=True, blank=True, on_delete=models.SET_NULL)
     feature_flags = models.ManyToManyField(AccountFeatureFlag)
     user_manual_path = models.TextField(null=True, blank=True)

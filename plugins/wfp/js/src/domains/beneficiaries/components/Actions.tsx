@@ -18,6 +18,30 @@ export type ActionsProps = {
     onShowData: (entityId: number) => void;
 };
 
+type EntityLinkProps = {
+    entityId: number;
+    accountId?: string;
+};
+
+export const EntityLink: FunctionComponent<EntityLinkProps> = ({
+    entityId,
+    accountId,
+}) => {
+    const { formatMessage } = useSafeIntl();
+    return (
+        <Tooltip title={formatMessage(MESSAGES.seeEntity)}>
+            <IconButton
+                size="small"
+                aria-label={formatMessage(MESSAGES.seeEntity)}
+                href={`/dashboard/${coreBaseUrls.entityDetails}/accountId/${accountId}/entityId/${entityId}`}
+                target="_blank"
+            >
+                <OpenInNewIcon fontSize="small" />
+            </IconButton>
+        </Tooltip>
+    );
+};
+
 export const Actions: FunctionComponent<ActionsProps> = ({
     row,
     isExpanded,
@@ -48,16 +72,10 @@ export const Actions: FunctionComponent<ActionsProps> = ({
                     <BugReportIcon fontSize="small" />
                 </IconButton>
             </Tooltip>
-            <Tooltip title={formatMessage(MESSAGES.seeEntity)}>
-                <IconButton
-                    size="small"
-                    aria-label={formatMessage(MESSAGES.seeEntity)}
-                    href={`/dashboard/${coreBaseUrls.entityDetails}/accountId/${accountId}/entityId/${beneficiary.entity_id}`}
-                    target="_blank"
-                >
-                    <OpenInNewIcon fontSize="small" />
-                </IconButton>
-            </Tooltip>
+            <EntityLink
+                entityId={beneficiary.entity_id}
+                accountId={accountId}
+            />
             <Expander isExpanded={isExpanded} setIsExpanded={setIsExpanded} />
         </Box>
     );

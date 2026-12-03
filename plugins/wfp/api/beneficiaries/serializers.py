@@ -29,6 +29,8 @@ class VisitSerializer(serializers.ModelSerializer):
             "whz_color",
             "oedema",
             "entry_point",
+            "status",
+            "next_visit_date",
             "instance_id",
             "steps",
         ]

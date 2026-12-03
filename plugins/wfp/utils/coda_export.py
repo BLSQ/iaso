@@ -183,6 +183,7 @@ COLUMNS: list[tuple[str, str, typing.Callable[[VisitContext], typing.Any]]] = [
     ("Health Center details", "County", lambda ctx: ctx.ancestor(ctx.visit.org_unit, 2)),
     ("Health Center details", "Payam", lambda ctx: ctx.ancestor(ctx.visit.org_unit, 3)),
     ("Cycle details", "date and time", lambda ctx: ctx.visit.date),
+    ("Cycle details", "next visit date", lambda ctx: ctx.visit.next_visit_date),
     ("Cycle details", "Cycle number", lambda ctx: ctx.cycle_number),
     ("Cycle details", "visit number", lambda ctx: ctx.visit.number),
     ("Cycle details", "programme", lambda ctx: ctx.journey.nutrition_programme),

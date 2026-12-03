@@ -73,7 +73,7 @@ def launch_external_task(dataset_config):
     try:
         user = User.objects.get(id=user_id)
     except User.DoesNotExist:
-        raise Http404(f"No user found for id {user_id}")
+        raise Http404(f"No user found for id {user_id}") from None
     task = Task.objects.create(
         created_by=user,
         launcher=user,

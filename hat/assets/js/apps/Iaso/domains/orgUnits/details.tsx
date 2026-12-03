@@ -38,7 +38,7 @@ import { FormsParams } from '../forms/types/forms';
 import { useGetOrgunitsExtraPath } from '../home/hooks/useGetOrgunitsExtraPath';
 import { userHasPermission } from '../users/utils';
 import { OrgUnitBreadcrumbs } from './components/breadcrumbs/OrgUnitBreadcrumbs';
-import { OrgUnitForm } from './components/OrgUnitForm';
+import { OrgUnitForm, SaveOrgUnitError } from './components/OrgUnitForm';
 import { OrgUnitImages } from './components/OrgUnitImages';
 import { OrgUnitsMapComments } from './components/orgUnitMap/OrgUnitComments/OrgUnitsMapComments';
 import { OrgUnitMap } from './components/orgUnitMap/OrgUnitMap/OrgUnitMap';
@@ -291,7 +291,11 @@ const OrgUnitDetail: FunctionComponent = () => {
         [currentOrgUnit, refreshOrgUnitQueryCache, saveOu],
     );
     const handleSaveOrgUnit = useCallback(
-        (newOrgUnit = {}, onSuccess = () => {}, onError = () => {}) => {
+        (
+            newOrgUnit: SaveOrgUnitPayload = {},
+            onSuccess: (orgUnit: OrgUnit) => void = () => {},
+            onError: (error: SaveOrgUnitError) => void = () => {},
+        ) => {
             const orgUnitPayload: SaveOrgUnitPayload = {
                 ...omit(
                     {

@@ -11,13 +11,15 @@ from rest_framework import status
 
 from iaso import models as m
 from plugins.wfp.models import Beneficiary, Journey, Step, Visit
-from plugins.wfp.permissions import WFP_BENEFICIARY_EXPORT_PERMISSION
+from plugins.wfp.permissions import WFP_BENEFICIARY_EXPORT_PERMISSION, WFP_BENEFICIARY_EXTRACTION_PERMISSION
 
 
 BENEFICIARIES_URL = "/api/wfp/beneficiaries/"
 FACILITIES_URL = f"{BENEFICIARIES_URL}facilities/"
 CODA_EXPORT_URL = f"{BENEFICIARIES_URL}export/coda/"
 RAW_EXPORT_URL = f"{BENEFICIARIES_URL}export/raw/"
+# The permissions of the two pages (Beneficiary Export and Beneficiary Extraction)
+ALL_PERMISSIONS = [WFP_BENEFICIARY_EXPORT_PERMISSION, WFP_BENEFICIARY_EXTRACTION_PERMISSION]
 ELIGIBLE_EXPORT_URL = f"{BENEFICIARIES_URL}export/eligible/"
 
 # values of an id query param that are not ids: rejected with a 400
@@ -48,9 +50,7 @@ class ExportTestData:
     def setUpTestData(cls):
         cls.account = m.Account.objects.create(name="WFP")
         cls.other_account = m.Account.objects.create(name="Other")
-        cls.user = cls.create_user_with_profile(
-            username="user", account=cls.account, permissions=[WFP_BENEFICIARY_EXPORT_PERMISSION]
-        )
+        cls.user = cls.create_user_with_profile(username="user", account=cls.account, permissions=ALL_PERMISSIONS)
         cls.reference_form = m.Form.objects.create(name="Reference", form_id="reference")
         cls.visit_form = m.Form.objects.create(name="Visit", form_id="visit")
         # the medical form has a PII configuration: only `passing_urine` is not personal data
@@ -160,7 +160,7 @@ class OrgUnitScopeTestData(ExportTestData):
             username="partner",
             account=cls.account,
             org_units=[cls.facility],
-            permissions=[WFP_BENEFICIARY_EXPORT_PERMISSION],
+            permissions=ALL_PERMISSIONS,
         )
 
 
@@ -195,7 +195,7 @@ class BeneficiariesTestData(OrgUnitScopeTestData):
             form=cls.visit_form, entity=cls.other_entity, org_unit=other_facility, json={"muac": "11.0"}
         )
         cls.other_user = cls.create_user_with_profile(
-            username="other", account=cls.other_account, permissions=[WFP_BENEFICIARY_EXPORT_PERMISSION]
+            username="other", account=cls.other_account, permissions=ALL_PERMISSIONS
         )
 
     @staticmethod

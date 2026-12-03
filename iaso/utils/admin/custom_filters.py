@@ -26,6 +26,7 @@ def has_relation_filter_factory(filter_title, filter_parameter_name):
                 return queryset.exclude(Q(**{f"{filter_parameter_name}__isnull": True}))
             if value == "0":
                 return queryset.filter(Q(**{f"{filter_parameter_name}__isnull": True}))
+            return queryset
 
     return HasRelationFilter
 
@@ -53,6 +54,8 @@ class EntityEmptyAttributesFilter(SimpleListFilter):
         if value == "0":
             return queryset.filter(invalid_filter)
 
+        return queryset
+
 
 class DuplicateUUIDFilter(SimpleListFilter):
     title = "Duplicated UUIDs"
@@ -67,3 +70,4 @@ class DuplicateUUIDFilter(SimpleListFilter):
             duplicates = queryset.values("uuid").annotate(uuid_count=Count("uuid")).filter(uuid_count__gt=1)
 
             return queryset.filter(uuid__in=[item["uuid"] for item in duplicates])
+        return queryset

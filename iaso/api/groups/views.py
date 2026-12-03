@@ -18,6 +18,7 @@ from iaso.permissions.core_permissions import (
     CORE_ORG_UNITS_PERMISSION,
     CORE_ORG_UNITS_READ_PERMISSION,
 )
+from iaso.utils.doc import format_doc
 
 
 class HasGroupPermission(permissions.BasePermission):
@@ -33,8 +34,13 @@ class HasGroupPermission(permissions.BasePermission):
 
 
 @extend_schema(tags=["Groups"])
+@format_doc(
+    CORE_ORG_UNITS_PERMISSION=CORE_ORG_UNITS_PERMISSION,
+    CORE_ORG_UNITS_READ_PERMISSION=CORE_ORG_UNITS_READ_PERMISSION,
+    CORE_COMPLETENESS_STATS_PERMISSION=CORE_COMPLETENESS_STATS_PERMISSION,
+)
 class GroupsViewSet(ModelViewSet):
-    f"""Groups API
+    """Groups API
 
     This API is restricted to users having the "{CORE_ORG_UNITS_PERMISSION}", "{CORE_ORG_UNITS_READ_PERMISSION}" and "{CORE_COMPLETENESS_STATS_PERMISSION}" permission
 
@@ -125,8 +131,8 @@ class GroupsViewSet(ModelViewSet):
         try:
             type_ids = [int(type_id) for type_id in org_unit_type_ids.split(",")]
             parent = OrgUnit.objects.filter(pk=int(parent_id)).first() if parent_id else None
-        except ValueError:
-            raise serializers.ValidationError("orgUnitTypeIds and orgUnitParentId must be integers")
+        except ValueError as e:
+            raise serializers.ValidationError("orgUnitTypeIds and orgUnitParentId must be integers") from e
         if parent_id and not parent:
             raise serializers.ValidationError("orgUnitParentId does not match any org unit")
 
@@ -165,7 +171,7 @@ class GroupsViewSet(ModelViewSet):
             try:
                 project = Project.objects.get_for_user_and_app_id(user, app_id)
             except Project.DoesNotExist:
-                raise serializers.ValidationError("No project found for the given app_id")
+                raise serializers.ValidationError("No project found for the given app_id") from None
             default_version_id = project.account.default_version.id
             versions = SourceVersion.objects.filter(data_source__projects=project)
 

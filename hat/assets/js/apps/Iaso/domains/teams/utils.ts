@@ -1,7 +1,7 @@
 import { TeamType } from './constants';
 import { Team, TeamTreeNode } from './types/team';
 
-type TeamWithType = Pick<Team, 'type'>;
+type TeamWithType = { type?: Team['type'] | null };
 
 export const canHaveSubTeams = ({ type }: TeamWithType): boolean =>
     type !== TeamType.enum.TEAM_OF_USERS;

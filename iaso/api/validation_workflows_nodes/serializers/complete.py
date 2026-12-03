@@ -28,4 +28,4 @@ class ValidationNodeCompleteSerializer(serializers.Serializer):
                 approved=data.get("approved"),
             )
         except ValidationWorkflowEngineException as e:
-            raise ValidationError({api_settings.NON_FIELD_ERRORS_KEY: [str(e)]})
+            raise ValidationError({api_settings.NON_FIELD_ERRORS_KEY: [str(e)]}) from e

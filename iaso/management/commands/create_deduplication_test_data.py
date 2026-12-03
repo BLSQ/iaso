@@ -15,6 +15,6 @@ class Command(BaseCommand):
             current_user = User.objects.get(username=username)
         except User.DoesNotExist:
             msg = f'User "{username}" does not exist'
-            raise CommandError(msg)
+            raise CommandError(msg) from None
 
         self.stdout.write(self.style.SUCCESS(f'Successfully loaded user "{username}"'))

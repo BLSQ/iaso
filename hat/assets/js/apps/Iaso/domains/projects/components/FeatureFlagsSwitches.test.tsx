@@ -77,15 +77,6 @@ describe('FeatureFlagsSwitches search', () => {
         ]);
     });
 
-    it('matches the translated label of the flag', () => {
-        renderSwitches();
-        typeSearch('synchronize via');
-        expect(visibleRows()).toEqual([
-            'Data collection options',
-            zipSync.name,
-        ]);
-    });
-
     it('matches the flag code and the category label', () => {
         renderSwitches();
         typeSearch('out_of_bounds');

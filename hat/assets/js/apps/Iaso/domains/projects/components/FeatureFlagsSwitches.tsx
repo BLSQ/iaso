@@ -189,16 +189,16 @@ export const FeatureFlagsSwitches: React.FunctionComponent<Props> = ({
 
     const matchingFeatureFlags = useMemo(() => {
         if (!searchText) return featureFlags;
-        const label = (messageKey: string) => {
-            const message = MESSAGES_BY_KEY[messageKey];
+        // the name is already translated by the project dialog
+        const categoryLabel = (category: string) => {
+            const message = MESSAGES_BY_KEY[`featureFlag_${category}`];
             return message ? formatMessage(message) : '';
         };
         return featureFlags.filter(featureFlag =>
             [
                 featureFlag.name,
                 featureFlag.code,
-                label(featureFlag.code.toLowerCase()),
-                label(`featureFlag_${featureFlag.category}`),
+                categoryLabel(featureFlag.category),
             ].some(text => text?.toLowerCase().includes(searchText)),
         );
     }, [featureFlags, searchText, formatMessage]);

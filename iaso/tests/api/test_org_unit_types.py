@@ -216,6 +216,10 @@ class OrgUnitTypesAPITestCase(APITestCase):
         self.assertJSONResponse(response, status.HTTP_201_CREATED)
         self.assertValidOrgUnitTypeData(org_unit_type_data)
         self.assertEqual(1, len(org_unit_type_data["projects"]))
+        self.assertEqual(
+            m.OrgUnitType.objects.get(id=org_unit_type_data["id"]).organization,
+            self.jane.iaso_profile.account.organization,
+        )
 
     def test_org_unit_type_create_with_sub_unit_types_ok(self):
         """POST /orgunittypes/ with auth: 201 OK"""

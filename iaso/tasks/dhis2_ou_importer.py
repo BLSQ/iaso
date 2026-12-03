@@ -390,7 +390,9 @@ def import_orgunits_and_groups(
     )
 
     # Fallback type if we don't find a type
-    unknown_unit_type, _created = OrgUnitType.objects.get_or_create(name=f"{source.name}-{'Unknown'}-{source.id:d}")
+    unknown_unit_type, _created = OrgUnitType.objects.get_or_create(
+        name=f"{source.name}-{'Unknown'}-{source.id:d}", defaults={"organization": source.organization}
+    )
     source_projects = source.projects.all()
     unknown_unit_type.projects.set(source_projects)
 
@@ -404,6 +406,7 @@ def import_orgunits_and_groups(
                 name=level["name"],
                 short_name=level["name"],
                 depth=level["level"],
+                organization=source.organization,
             )
             out.projects.set(source_projects)
         level_to_type[out.depth] = out

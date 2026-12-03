@@ -46,8 +46,12 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         organization = m.Organization.objects.create(name=f"organization_{suffix}")
         account.organization = organization
         account.save()
+        data_source.organization = organization
+        data_source.save()
 
         org_unit_type = self.create_org_unit_type(suffix, [project])
+        org_unit_type.organization = organization
+        org_unit_type.save()
         org_unit_parent = self.create_valid_org_unit(f"ou_parent_{suffix}", org_unit_type, source_version)
         org_unit_child = m.OrgUnit.objects.create(
             org_unit_type=org_unit_type,

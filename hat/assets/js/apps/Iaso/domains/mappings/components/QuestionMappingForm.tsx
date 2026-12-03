@@ -12,7 +12,11 @@ import { getMappingLabel } from '../importMappings';
 import MESSAGES from '../messages';
 import { isMapped, isNeverMapped } from '../question_mappings';
 import { MappingVersionRow, QuestionMapping } from '../types';
-import { buildQuestionMapping, isOrgUnitTarget } from '../utils';
+import {
+    buildQuestionMapping,
+    isOrgUnitTarget,
+    matchesDhis2Search,
+} from '../utils';
 import Dhis2SearchComponent from './Dhis2SearchComponent';
 import { fetchDhis2Resource } from './Dhis2SearchError';
 import { DuplicateHint } from './DuplicateHint';
@@ -76,21 +80,15 @@ const Dhis2ProgramTrackedEntityAttributeSearch: FunctionComponent<
         options: any[],
         input?: string,
     ) => {
-        const token = input ? input.toLowerCase() : '';
         const results: any[] = [];
         options.forEach((program: any) => {
             program.programTrackedEntityAttributes.forEach(
                 (trackedEntityTypeAttributeRaw: any) => {
-                    const trackeEntityAttribute =
-                        trackedEntityTypeAttributeRaw.trackedEntityAttribute;
                     if (
-                        trackeEntityAttribute.name
-                            .toLowerCase()
-                            .includes(token) ||
-                        (trackeEntityAttribute.code &&
-                            trackeEntityAttribute.code
-                                .toLowerCase()
-                                .includes(token))
+                        matchesDhis2Search(
+                            trackedEntityTypeAttributeRaw.trackedEntityAttribute,
+                            input,
+                        )
                     ) {
                         results.push(trackedEntityTypeAttributeRaw);
                     }
@@ -136,18 +134,13 @@ const Dhis2ProgramDataElementSearch: FunctionComponent<
 > = ({ questionMapping, mapping, onChange, question, programId }) => {
     const { formatMessage } = useSafeIntl();
     const mapToMappingProgramElements = (options: any[], input?: string) => {
-        const token = input ? input.toLowerCase() : '';
         const results: any[] = [];
         options.forEach((program: any) => {
             program.programStages.forEach((programStage: any) => {
                 programStage.programStageDataElements.forEach(
                     (programStageElement: any) => {
                         const { dataElement } = programStageElement;
-                        if (
-                            dataElement.name.toLowerCase().includes(token) ||
-                            (dataElement.code &&
-                                dataElement.code.toLowerCase().includes(token))
-                        ) {
+                        if (matchesDhis2Search(dataElement, input)) {
                             dataElement.categoryCombo.categoryOptionCombos.forEach(
                                 (coc: any) => {
                                     if (

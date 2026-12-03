@@ -53,6 +53,14 @@ def current_period(today: datetime.date) -> tuple[datetime.date, datetime.date]:
     return start, end
 
 
+def export_period(
+    start_date: typing.Optional[datetime.date], end_date: typing.Optional[datetime.date], today: datetime.date
+) -> tuple[datetime.date, datetime.date]:
+    """The period of the export: each missing date is the one of the current period, ending today at the latest."""
+    default_start, default_end = current_period(today)
+    return start_date or default_start, end_date or min(default_end, today)
+
+
 @dataclass
 class Row:
     """What is known about an eligible journey when building its row."""
@@ -168,6 +176,7 @@ COLUMNS: dict[str, list[tuple[str, typing.Callable[[Row], typing.Any]]]] = {
         ("Age (months)", Row.age_in_months),
         ("Sex", lambda row: row.beneficiary.gender),
         ("Actual Visit Date", lambda row: row.visit_date),
+        ("Next Visit Date", lambda row: row.visit.next_visit_date),
         ("Data Synchronisation Date", lambda row: row.synced_at),
         ("Nutritional Status", lambda row: row.nutritional_status),
         ("Name of INF", Row.inf),
@@ -177,6 +186,7 @@ COLUMNS: dict[str, list[tuple[str, typing.Callable[[Row], typing.Any]]]] = {
         *IDENTIFIERS,
         ("Age (years)", Row.age_in_years),
         ("Actual Visit Date", lambda row: row.visit_date),
+        ("Next Visit Date", lambda row: row.visit.next_visit_date),
         ("Data Synchronisation Date", lambda row: row.synced_at),
         ("Nutritional Status", lambda row: row.nutritional_status),
         ("Name of INF", Row.inf),
@@ -302,8 +312,7 @@ def iter_rows(
     included) defaults, for each missing date, to the current one (see `current_period`), ending today at the latest.
     """
     today = today or timezone.localdate()
-    default_start, default_end = current_period(today)
-    start, end = start_date or default_start, end_date or min(default_end, today)
+    start, end = export_period(start_date, end_date, today)
     cut_off = timezone.make_aware(datetime.datetime.combine(end + datetime.timedelta(days=1), datetime.time.min))
     visits = Visit.objects.select_related("org_unit__parent").order_by("-date", "-id")
     if org_units is not None:

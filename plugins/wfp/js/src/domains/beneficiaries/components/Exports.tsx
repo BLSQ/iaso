@@ -1,5 +1,6 @@
 import React, { FunctionComponent, useMemo } from 'react';
 import Box from '@mui/material/Box/Box';
+import Tooltip from '@mui/material/Tooltip';
 import { ExcellSvg, useSafeIntl } from 'bluesquare-components';
 import {
     DownloadMenuButton,
@@ -7,48 +8,65 @@ import {
 } from 'Iaso/components/DownloadMenuButton';
 import MESSAGES from './../messages';
 import { exportUrl } from './../requests';
-import { Filters } from './../types';
+import { ExportKind, Filters } from './../types';
+import { SingleExportButton } from './SingleExportButton';
 
 type Props = {
+    kinds: ExportKind[];
     filters: Filters;
     disabled?: boolean;
+    requirePeriod?: boolean;
 };
 
-// The xlsx files are built by the server (which names them), then downloaded with a progress indicator
+const LABELS: Record<ExportKind, { id: string; defaultMessage: string }> = {
+    eligible: MESSAGES.eligibleBeneficiaries,
+    raw: MESSAGES.rawData,
+    coda: MESSAGES.coda,
+};
+
 export const Exports: FunctionComponent<Props> = ({
+    kinds,
     filters,
     disabled = false,
+    requirePeriod = false,
 }) => {
     const { formatMessage } = useSafeIntl();
+    const missingPeriod =
+        requirePeriod &&
+        !(filters.visit_date_after && filters.visit_date_before);
     const options: DownloadOption[] = useMemo(
-        () => [
-            {
-                key: 'eligible',
+        () =>
+            kinds.map(kind => ({
+                key: kind,
                 extension: 'xlsx',
-                label: formatMessage(MESSAGES.eligibleBeneficiaries),
-                url: exportUrl('eligible', filters),
+                label: formatMessage(LABELS[kind]),
+                url: exportUrl(kind, filters),
                 icon: <ExcellSvg />,
-            },
-            {
-                key: 'raw',
-                extension: 'xlsx',
-                label: formatMessage(MESSAGES.rawData),
-                url: exportUrl('raw', filters),
-                icon: <ExcellSvg />,
-            },
-            {
-                key: 'coda',
-                extension: 'xlsx',
-                label: formatMessage(MESSAGES.coda),
-                url: exportUrl('coda', filters),
-                icon: <ExcellSvg />,
-            },
-        ],
-        [filters, formatMessage],
+            })),
+        [kinds, filters, formatMessage],
     );
     return (
         <Box display="flex" justifyContent="flex-end" mt={2}>
-            <DownloadMenuButton options={options} disabled={disabled} />
+            <Tooltip
+                title={
+                    missingPeriod ? formatMessage(MESSAGES.periodRequired) : ''
+                }
+                arrow
+            >
+                <span>
+                    {options.length === 1 ? (
+                        <SingleExportButton
+                            option={options[0]}
+                            disabled={disabled || missingPeriod}
+                        />
+                    ) : (
+                        <DownloadMenuButton
+                            options={options}
+                            disabled={disabled || missingPeriod}
+                        />
+                    )}
+                </span>
+            </Tooltip>
         </Box>
     );
 };

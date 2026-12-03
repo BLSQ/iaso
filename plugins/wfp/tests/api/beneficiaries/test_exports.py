@@ -5,7 +5,7 @@ from rest_framework import status
 
 from iaso import models as m
 from iaso.test import APITestCase
-from plugins.wfp.models import Journey, Visit
+from plugins.wfp.models import BeneficiaryStatus, Journey, Visit
 from plugins.wfp.tests.api.beneficiaries.common import (
     CODA_EXPORT_URL,
     RAW_EXPORT_URL,
@@ -58,6 +58,13 @@ class CodaExportTestCase(ExportsTestMixin, ExportTestData, APITestCase):
         self.assertEqual(row["soap"], "yes")
         self.assertEqual(row["Is twin?"], "no")
 
+    def test_next_visit_date_of_the_visit(self):
+        rows, _ = self._coda_rows(self.user)
+        self.assertIsNone(rows[0]["next visit date"])
+        Visit.objects.update(next_visit_date=datetime(2026, 5, 15, tzinfo=timezone.utc).date())
+        rows, _ = self._coda_rows(self.user)
+        self.assertEqual(rows[0]["next visit date"].date(), datetime(2026, 5, 15, tzinfo=timezone.utc).date())
+
     def test_answers_of_the_visit_submissions_are_matched_loosely(self):
         rows, _ = self._coda_rows(self.user)
         self.assertEqual(rows[0]["passing Urine?"], "yes")
@@ -70,6 +77,36 @@ class CodaExportTestCase(ExportsTestMixin, ExportTestData, APITestCase):
     def test_export_uses_the_filters_of_the_list(self):
         rows, _ = self._coda_rows(self.user, {"programme": "OTP"})
         self.assertEqual(rows, [])  # the two header rows only
+
+    def test_several_categories(self):
+        # the visit of the entity is its admission: in the export with both categories, not with the followups only
+        rows, _ = self._coda_rows(self.user, {"category": "new_admissions,existing_followups"})
+        self.assertEqual(len(rows), 1)
+        rows, _ = self._coda_rows(self.user, {"category": "existing_followups"})
+        self.assertEqual(rows, [])
+
+    def test_home_visit_and_referral(self):
+        BeneficiaryStatus.objects.create(
+            account=self.account, type="home_visit", key="no_weight_gain", label="No Weight Gain"
+        )
+        BeneficiaryStatus.objects.create(
+            account=self.account, type="referral", programme="TSFP", key="phc", label="Referred to PHC"
+        )
+        for params in ({"home_visit": "no_weight_gain"}, {"programme": "TSFP", "referral": "phc"}):
+            with self.subTest(**params):
+                rows, _ = self._coda_rows(self.user, params)
+                self.assertEqual(rows, [])
+        Visit.objects.update(status="no_weight_gain")
+        rows, _ = self._coda_rows(self.user, {"home_visit": "no_weight_gain"})
+        self.assertEqual(len(rows), 1)
+
+    def test_options_not_of_the_account_are_rejected(self):
+        self.client.force_authenticate(self.user)
+        for url in (CODA_EXPORT_URL, RAW_EXPORT_URL):
+            for params in ({"home_visit": "no_weight_gain"}, {"programme": "TSFP", "referral": "phc"}):
+                with self.subTest(url=url, **params):
+                    response = self.client.get(url, params)
+                    self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
 
 
 class RawExportTestCase(ExportsTestMixin, ExportTestData, APITestCase):
@@ -86,6 +123,11 @@ class RawExportTestCase(ExportsTestMixin, ExportTestData, APITestCase):
         self.assertEqual(len(sheets["journeys"]), 1)
         self.assertEqual(len(sheets["visits"]), 1)
         self.assertEqual(sheets["steps"][0]["assistance_type"], "Soap")
+
+    def test_next_visit_date_of_the_visits(self):
+        Visit.objects.update(next_visit_date=datetime(2026, 5, 15, tzinfo=timezone.utc).date())
+        visit = self._raw_sheets(self.user)["visits"][0]
+        self.assertEqual(visit["next_visit_date"].date(), datetime(2026, 5, 15, tzinfo=timezone.utc).date())
 
     def test_submissions_are_tied_to_the_etl_rows(self):
         sheets = self._raw_sheets(self.user)

@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, parse_qsl, urlparse
 import responses
 
 from django.core.files.storage import default_storage
-from django.test import override_settings
+from django.test import TestCase, override_settings
 
 from iaso.models import ERRORED, SUCCESS, Account, FeatureFlag, Project, Task
 from iaso.tasks.export_mobile_app_setup_for_user import (
@@ -21,8 +21,6 @@ from iaso.test import TestCase
 from iaso.utils import iaso_api_client
 from iaso.utils.encryption import PasswordCipher
 
-from django.contrib.auth.models import User
-from django.test import TestCase, override_settings
 
 PASSWORD = "supersecret"
 DNS_DOMAIN = "iaso.test"

@@ -1,13 +1,13 @@
 import json
 import zipfile
 
-from typing import IO, Any, Union
+from typing import IO, Any
 
 
 class ZipArchive:
     """Writes data directly into a compressed zip file, without intermediate files on disk."""
 
-    def __init__(self, file: Union[str, IO[bytes]]):
+    def __init__(self, file: str | IO[bytes]):
         """`file`: a path, or a binary file-like object."""
         self._zip_file = zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED)
 

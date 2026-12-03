@@ -1780,6 +1780,14 @@ refusé (erreur <code>409</code>).</p>
 <li>une colonne par question du formulaire, nommée d'après la question. Les caractères autres que lettres, chiffres et
   <code>_</code> deviennent <code>_</code>, une question nommée <code>id</code> devient <code>answer_id</code>.</li>
 </ul>
+<p>Pour un fichier plus petit, choisir les questions (noms séparés par des virgules, sans tenir compte des majuscules, pas
+les deux à la fois) : <code>only_question_names=age,sex</code> n'exporte que ces questions,
+<code>exclude_question_names=instanceID,deprecatedID</code> toutes les questions sauf celles-ci. Les colonnes <code>iaso_subm_*</code> sont
+toujours exportées. Un nom de question inconnu est refusé (erreur <code>400</code>). Deux questions dont les noms ne diffèrent que
+par les majuscules (<code>Age</code> et <code>age</code>) sont toutes les deux sélectionnées par <code>age</code>.</p>
+<p>Pour un formulaire avec des réglages de données personnelles (PII), les utilisateurs sans la permission « voir les
+données personnelles » ne reçoivent que les questions marquées comme non personnelles, même demandées dans
+<code>only_question_names</code>.</p>
 <h3 id="unites-dorganisation-apiorgunitsparquettruesearches">Unités d'organisation : <code>/api/orgunits/?parquet=true&amp;searches=[{...}]</code><a class="headerlink" href="#unites-dorganisation-apiorgunitsparquettruesearches" title="Permanent link">#</a></h3>
 <p>Les filtres se mettent dans <code>searches</code>, une liste JSON avec <strong>une seule</strong> recherche qui utilise les clés de la page
 <strong>Unités d'organisation</strong> : <code>version</code>, <code>defaultVersion</code>, <code>validation_status</code> (<code>VALID</code> par défaut, <code>NEW</code>, <code>REJECTED</code>,

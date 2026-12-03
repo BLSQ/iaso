@@ -1776,6 +1776,12 @@ parameter...) and only replaces a file by a complete download: a failed run neve
 <li>one column per question of the form, named after the question. Characters other than letters, digits and <code>_</code>
   become <code>_</code>, a question named <code>id</code> becomes <code>answer_id</code>.</li>
 </ul>
+<p>To get a smaller file, choose the questions (comma separated names, case insensitive, not both at once):
+<code>only_question_names=age,sex</code> exports only these questions, <code>exclude_question_names=instanceID,deprecatedID</code> all the
+questions but these. The <code>iaso_subm_*</code> columns are always exported. An unknown question name is refused (error <code>400</code>).
+Two questions whose names only differ by case (<code>Age</code> and <code>age</code>) are both selected by <code>age</code>.</p>
+<p>For a form with personal data (PII) settings, users without the "view personal data" permission only get the
+questions marked as not personal, even when asked in <code>only_question_names</code>.</p>
 <h3 id="org-units-apiorgunitsparquettruesearches">Org units: <code>/api/orgunits/?parquet=true&amp;searches=[{...}]</code><a class="headerlink" href="#org-units-apiorgunitsparquettruesearches" title="Permanent link">#</a></h3>
 <p>The filters go in <code>searches</code>, a JSON list with <strong>one</strong> search using the keys of the <strong>Org units</strong> page: <code>version</code>,
 <code>defaultVersion</code>, <code>validation_status</code> (<code>VALID</code> by default, <code>NEW</code>, <code>REJECTED</code>, <code>all</code>), <code>orgUnitTypeId</code>,

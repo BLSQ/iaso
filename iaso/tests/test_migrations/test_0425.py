@@ -10,8 +10,8 @@ backfill_migration = import_module("iaso.migrations.0422_backfill_sources_and_ty
 
 
 class Test0422BackfillSourcesAndTypesOrganization(IasoMigratorTestCase):
-    migrate_from = ("iaso", "0421_organization_on_sources_and_types")
-    migrate_to = ("iaso", "0422_backfill_sources_and_types_organization")
+    migrate_from = ("iaso", "0424_organization_on_sources_and_types")
+    migrate_to = ("iaso", "0425_backfill_sources_and_types_organization")
 
     def prepare(self):
         old_apps = self.old_state.apps

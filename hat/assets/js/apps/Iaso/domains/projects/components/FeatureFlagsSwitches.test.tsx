@@ -16,7 +16,7 @@ const featureFlag = (
     name,
     category,
     description: '',
-    configuration_schema: null as unknown as Record<string, any>,
+    configuration_schema: null,
     is_dangerous: false,
 });
 
@@ -26,14 +26,14 @@ const zipSync = featureFlag(
     'Sync with ZIP files',
     'DCO',
 );
-const takePicture = featureFlag(2, 'TAKE_GPS_ON_FORM', 'Take GPS', 'DCO');
+const takeGps = featureFlag(2, 'TAKE_GPS_ON_FORM', 'Take GPS', 'DCO');
 const forbidOutOfBounds = featureFlag(
     3,
     'FORBID_OUT_OF_BOUNDS',
     'Forbid out of bounds',
     'GEO',
 );
-const featureFlags = [zipSync, takePicture, forbidOutOfBounds];
+const featureFlags = [zipSync, takeGps, forbidOutOfBounds];
 
 const renderSwitches = (
     projectFeatureFlags: ProjectFeatureFlag[] = [],
@@ -70,7 +70,7 @@ describe('FeatureFlagsSwitches search', () => {
 
     it('opens the category of the flags matching the search, case-insensitively', () => {
         renderSwitches();
-        typeSearch('zip');
+        typeSearch('  ZIP ');
         expect(visibleRows()).toEqual([
             'Data collection options',
             zipSync.name,
@@ -89,7 +89,7 @@ describe('FeatureFlagsSwitches search', () => {
         expect(visibleRows()).toEqual([
             'Data collection options',
             zipSync.name,
-            takePicture.name,
+            takeGps.name,
         ]);
     });
 

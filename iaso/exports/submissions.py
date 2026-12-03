@@ -21,8 +21,8 @@ class UnknownQuestionNamesError(ValueError):
 
 def select_questions(
     possible_fields: list[dict],
-    only_question_names: Optional[list[str]] = None,
-    exclude_question_names: Optional[list[str]] = None,
+    only_question_names: list[str] | None = None,
+    exclude_question_names: list[str] | None = None,
 ) -> list[dict]:
     """Keep the questions listed in `only_question_names`, or drop the ones in `exclude_question_names`.
 

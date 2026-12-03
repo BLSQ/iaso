@@ -8,7 +8,10 @@ from iaso.tasks.mobile_app_setup.assets import (
     report_files,
     rewrite_manifest,
 )
-from iaso.tests.tasks.mobile_app_setup.mocks import S3, SERVER
+
+
+SERVER = "https://iaso.test"
+S3 = "https://bucket.s3.amazonaws.com"
 
 
 class AssetsTest(SimpleTestCase):

@@ -45,8 +45,10 @@ class ApiCall:
     page_size: Optional[int] = None
     # The share of the task's progress bar for this call, spread over its pages.
     sub_steps: int = 1
-    # asset_files(payload, app_id): callable that rewrites the URLs of the files in the response
-    asset_files: Optional[Callable[[Any, str], list[AssetFile]]] = None
+    # For responses that reference files (form XMLs, attachments, reports):
+    # `extract_asset_files(payload, app_id)` returns the files to download into the zip, and
+    # changes `payload` in place so that each file's URL becomes a local path in the zip.
+    extract_asset_files: Optional[Callable[[Any, str], list[AssetFile]]] = None
 
     def is_enabled(self, feature_flags: Collection[str]) -> bool:
         return self.required_feature_flag is None or self.required_feature_flag in feature_flags
@@ -56,7 +58,7 @@ class ApiCall:
         params = {**self.default_params, "app_id": app_id}
 
         if self.pagination is None:
-            yield Page(filename=f"{self.filename}.json", payload=client.get_json(self.path, params))
+            yield Page(filename=f"{self.filename}.json", payload=client.get(self.path, params).json())
             return
 
         number = 1
@@ -68,7 +70,7 @@ class ApiCall:
                 page_params["limit"] = self.page_size
             if cursor:
                 page_params["cursor"] = cursor
-            payload = client.get_json(self.path, page_params)
+            payload = client.get(self.path, page_params).json()
 
             is_dict = isinstance(payload, dict)
             if is_dict and self.pagination == Pagination.CURSOR:
@@ -95,7 +97,7 @@ class ApiCall:
             number += 1
 
 
-# API calls in the order the export makes them.
+# API calls in the order the export makes them, mirroring the initial sync of the mobile app.
 API_CALLS = (
     ApiCall(path="/api/orgunittypes/", filename="orgunittypes"),
     ApiCall(path="/api/mobile/groups/", filename="groups", default_params={"showDeleted": "true"}),
@@ -113,9 +115,9 @@ API_CALLS = (
         default_params={
             "fields": "id,version_id,form_id,form_name,full_name,file,mapped,start_period,end_period,mapping_versions,descriptor,created_at,updated_at"
         },
-        asset_files=form_version_files,
+        extract_asset_files=form_version_files,
     ),
-    ApiCall(path="/api/formattachments/", filename="formattachments", asset_files=form_attachment_files),
+    ApiCall(path="/api/formattachments/", filename="formattachments", extract_asset_files=form_attachment_files),
     # The mobile app reads both as paginated files: `orgunitchangerequestconfigs-<page>.json`, then
     # `orgunitchanges-<page>.json`, with the same page sizes as its own requests.
     ApiCall(
@@ -133,7 +135,9 @@ API_CALLS = (
         pagination=Pagination.PAGE,
         page_size=1000,
     ),
-    ApiCall(path="/api/mobile/plannings/", filename="plannings", required_feature_flag=FeatureFlag.PLANNING),
+    # TODO: migrate to `/api/v2/mobile/plannings/`. The v1 endpoint now answers `426 Upgrade Required`, which
+    # fails the export.
+    # ApiCall(path="/api/mobile/plannings/", filename="plannings", required_feature_flag=FeatureFlag.PLANNING),
     ApiCall(
         path="/api/mobile/storage/passwords/", filename="storage-passwords", required_feature_flag=FeatureFlag.ENTITY
     ),
@@ -152,7 +156,7 @@ API_CALLS = (
         path="/api/mobile/reports/",
         filename="reports",
         required_feature_flag=FeatureFlag.REPORTS,
-        asset_files=report_files,
+        extract_asset_files=report_files,
     ),
     ApiCall(path="/api/mobile/workflows/", filename="workflows", required_feature_flag=FeatureFlag.ENTITY),
     ApiCall(

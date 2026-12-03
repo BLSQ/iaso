@@ -4,7 +4,7 @@ from collections.abc import Sequence
 
 from iaso.tasks.mobile_app_setup.api_calls import ApiCall
 from iaso.tasks.mobile_app_setup.archive import ZipArchive
-from iaso.tasks.mobile_app_setup.hooks import PayloadTransformer
+from iaso.tasks.mobile_app_setup.hooks import ResponseEditor
 from iaso.tasks.mobile_app_setup.progress import ExportProgress
 from iaso.utils.iaso_api_client import HttpClient, IasoClient
 
@@ -13,18 +13,22 @@ logger = logging.getLogger(__name__)
 
 
 def export_app_setup(
-    client: IasoClient,
-    storage: HttpClient,
+    server_url: str,
     archive: ZipArchive,
     app_id: str,
     api_calls: Sequence[ApiCall],
     progress: ExportProgress,
     access_token: str,
-    payload_transformers: Sequence[PayloadTransformer] = (),
+    response_editors: Sequence[ResponseEditor] = (),
 ):
     """Mimic the API calls of the mobile app's initial sync, and writes their responses and files to the archive."""
+    # Calls to the Iaso API
+    client = IasoClient(server_url)
+    # Downloads assets (without authentication)
+    storage = HttpClient()
+
     # Public endpoint, no auth needed
-    app_info = client.get_json("/api/apps/current/", params={"app_id": app_id})
+    app_info = client.get("/api/apps/current/", params={"app_id": app_id}).json()
     archive.write_json("app.json", app_info)
     feature_flags = {flag["code"] for flag in app_info["feature_flags"]}
     logger.info(
@@ -45,12 +49,12 @@ def export_app_setup(
 
         progress.call_started(call)
         for page in call.fetch_pages(client, app_id):
-            if call.asset_files:
-                for file in call.asset_files(page.payload, app_id):
-                    content = (client if file.from_api else storage).get_bytes(file.url)
+            if call.extract_asset_files:
+                for file in call.extract_asset_files(page.payload, app_id):
+                    content = (client if file.from_api else storage).get(file.url).content
                     archive.write_bytes(file.path, file.rewrite(content) if file.rewrite else content)
-            for transform in payload_transformers:
-                transform(call.filename, page.payload)
+            for edit_response in response_editors:
+                edit_response(call.filename, page.payload)
             archive.write_json(page.filename, page.payload)
             progress.page_done(call, page)
         progress.call_done(call)

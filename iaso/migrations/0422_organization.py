@@ -8,7 +8,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("iaso", "0418_alter_devicelog_user"),
+        ("iaso", "0421_assignment_assign_team_plan_active_idx"),
     ]
 
     operations = [

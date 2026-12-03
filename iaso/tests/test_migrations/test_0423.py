@@ -23,8 +23,8 @@ def create_account_with_pyramid(models, name, org_unit_types, organization=None)
 
 
 class Test0420BackfillAccountOrganization(IasoMigratorTestCase):
-    migrate_from = ("iaso", "0419_organization")
-    migrate_to = ("iaso", "0420_backfill_account_organization")
+    migrate_from = ("iaso", "0422_organization")
+    migrate_to = ("iaso", "0423_backfill_account_organization")
 
     def prepare(self):
         old_apps = self.old_state.apps

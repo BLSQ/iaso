@@ -98,6 +98,19 @@ describe('FeatureFlagsSwitches search', () => {
         typeSearch('nothing like this');
         expect(screen.queryByText('Data collection options')).toBeNull();
         expect(screen.queryByText('Geographic options')).toBeNull();
+        expect(screen.getByText('No result found')).toBeInTheDocument();
+    });
+
+    it('shows no "No result" message while the flags are loading', () => {
+        renderWithThemeAndIntlProvider(
+            <FeatureFlagsSwitches
+                featureFlags={[]}
+                projectFeatureFlags={[]}
+                onFeatureFlagsChanged={vi.fn()}
+                isLoading
+            />,
+        );
+        expect(screen.queryByText('No result found')).toBeNull();
     });
 
     it('goes back to the collapsed categories when the search is cleared', () => {

@@ -5,6 +5,10 @@ const MESSAGES = defineMessages({
         defaultMessage: 'Search',
         id: 'iaso.search',
     },
+    noResult: {
+        defaultMessage: 'No result found',
+        id: 'iaso.label.noOptions',
+    },
     projects: {
         defaultMessage: 'Projects',
         id: 'iaso.label.projects',

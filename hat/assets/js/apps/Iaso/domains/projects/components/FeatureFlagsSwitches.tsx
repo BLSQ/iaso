@@ -22,19 +22,20 @@ const styles = theme => ({
             top: 0,
             zIndex: 10,
         },
-        // fixed height, "No result" included, so the dialog keeps its size while filtering
-        '& > .MuiBox-root > .MuiPaper-root': {
-            height: '50vh',
-            display: 'flex',
-            flexDirection: 'column',
-        },
+        // fixed height, so the dialog keeps its size while filtering
         '& .MuiTableContainer-root': {
-            flex: 1,
-            minHeight: 0,
+            height: '50vh',
             overflow: 'auto',
             border: `1px solid ${theme.palette.border.main}`,
         },
         marginTop: theme.spacing(2),
+    },
+    noResult: {
+        height: '50vh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        border: `1px solid ${theme.palette.border.main}`,
     },
 });
 
@@ -260,39 +261,45 @@ export const FeatureFlagsSwitches: React.FunctionComponent<Props> = ({
                 onEnterPressed={noop}
                 clearable
             />
-            <Table
-                columns={columns}
-                data={featureFlagsData}
-                expanded={expanded}
-                getObjectId={ff => ff.code}
-                showPagination={false}
-                countOnTop={false}
-                marginTop={false}
-                marginBottom={false}
-                extraProps={{
-                    columns,
-                    SubComponent: (ff: FeatureFlag) => {
-                        const pff = projectFeatureFlags.find(
-                            f => f.id === ff.id,
-                        );
-                        return featureFlagConfiguration(
-                            ff,
-                            changed => {
-                                onFeatureFlagsChanged(
-                                    projectFeatureFlags.map(existing => {
-                                        if (existing.id === changed.id) {
-                                            return changed;
-                                        }
-                                        return existing;
-                                    }),
-                                );
-                            },
-                            pff,
-                        );
-                    },
-                }}
-                elevation={0}
-            />
+            {!isLoading && featureFlagsData.length === 0 ? (
+                <Box className={classes.noResult}>
+                    {formatMessage(MESSAGES.noResult)}
+                </Box>
+            ) : (
+                <Table
+                    columns={columns}
+                    data={featureFlagsData}
+                    expanded={expanded}
+                    getObjectId={ff => ff.code}
+                    showPagination={false}
+                    countOnTop={false}
+                    marginTop={false}
+                    marginBottom={false}
+                    extraProps={{
+                        columns,
+                        SubComponent: (ff: FeatureFlag) => {
+                            const pff = projectFeatureFlags.find(
+                                f => f.id === ff.id,
+                            );
+                            return featureFlagConfiguration(
+                                ff,
+                                changed => {
+                                    onFeatureFlagsChanged(
+                                        projectFeatureFlags.map(existing => {
+                                            if (existing.id === changed.id) {
+                                                return changed;
+                                            }
+                                            return existing;
+                                        }),
+                                    );
+                                },
+                                pff,
+                            );
+                        },
+                    }}
+                    elevation={0}
+                />
+            )}
         </Box>
     );
 };

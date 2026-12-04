@@ -51,6 +51,12 @@ from .utils import import_org_units
 logger = logging.getLogger(__name__)
 
 
+def organization_org_unit_types(profile):
+    # Types without organization stay usable until the organization is required on them (B1)
+    organization = profile.account.organization
+    return OrgUnitType.objects.filter(Q(organization=organization) | Q(organization__isnull=True))
+
+
 @extend_schema(tags=["Org units"])
 @format_doc(
     CORE_FORMS_PERMISSION=CORE_FORMS_PERMISSION,
@@ -183,7 +189,8 @@ class OrgUnitViewSet(viewsets.ViewSet):
             count_instances = False
         count_per_form = csv_format or xlsx_format
         # add annotation(s) if needed
-        queryset = annotate_query(queryset, count_instances, count_per_form, forms)
+        account = None if request.user.is_anonymous else request.user.iaso_profile.account
+        queryset = annotate_query(queryset, count_instances, count_per_form, forms, account)
 
         if not request.user.is_anonymous:
             profile = request.user.iaso_profile
@@ -686,7 +693,7 @@ class OrgUnitViewSet(viewsets.ViewSet):
 
         if "org_unit_type_id" in request.data:
             org_unit_type_id = request.data["org_unit_type_id"]
-            org_unit_type = get_object_or_404(OrgUnitType, id=org_unit_type_id)
+            org_unit_type = get_object_or_404(organization_org_unit_types(profile), id=org_unit_type_id)
             org_unit.org_unit_type = org_unit_type
 
         if "reference_instance_id" in request.data and "reference_instance_action" in request.data:
@@ -956,7 +963,7 @@ class OrgUnitViewSet(viewsets.ViewSet):
         if errors:
             return Response(errors, status=400)
 
-        org_unit_type = get_object_or_404(OrgUnitType, id=org_unit_type_id)
+        org_unit_type = get_object_or_404(organization_org_unit_types(profile), id=org_unit_type_id)
         org_unit.org_unit_type = org_unit_type
 
         try:

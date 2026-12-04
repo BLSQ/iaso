@@ -1,11 +1,18 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import Box from '@mui/material/Box/Box';
 import makeStyles from '@mui/styles/makeStyles/makeStyles';
-import { LoadingSpinner, Table } from 'bluesquare-components';
+import {
+    IntlMessage,
+    LoadingSpinner,
+    SearchInput,
+    Table,
+    useSafeIntl,
+} from 'bluesquare-components';
 import InputComponent, {
     InputComponentType,
 } from 'Iaso/components/forms/InputComponent';
 import { useFeatureFlagColumns } from '../config';
+import MESSAGES from '../messages';
 import { FeatureFlag, ProjectFeatureFlag } from '../types/featureFlag';
 
 const styles = theme => ({
@@ -15,13 +22,20 @@ const styles = theme => ({
             top: 0,
             zIndex: 10,
         },
+        // fixed height, so the dialog keeps its size while filtering
         '& .MuiTableContainer-root': {
-            maxHeight: '58vh',
+            height: '50vh',
             overflow: 'auto',
             border: `1px solid ${theme.palette.border.main}`,
         },
         marginTop: theme.spacing(2),
-        maxHeight: '60vh',
+    },
+    noResult: {
+        height: '50vh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        border: `1px solid ${theme.palette.border.main}`,
     },
 });
 
@@ -48,6 +62,13 @@ const featureFlagToProjectFeatureFlag = (
         configuration,
     };
 };
+
+const noop = () => null;
+
+const MESSAGES_BY_KEY: Record<string, IntlMessage | undefined> = MESSAGES;
+
+const toggleInList = (list: string[], item: string): string[] =>
+    list.includes(item) ? list.filter(i => i !== item) : [...list, item];
 
 const translateType = (type: string): InputComponentType => {
     switch (type.toLowerCase()) {
@@ -139,23 +160,49 @@ export const FeatureFlagsSwitches: React.FunctionComponent<Props> = ({
         [projectFeatureFlags, onFeatureFlagsChanged],
     );
 
+    const { formatMessage } = useSafeIntl();
+    const [search, setSearch] = useState<string>('');
+    const searchText = search.trim().toLowerCase();
     const [visibleFeatureGroups, setVisibleFeatureGroups] = useState<string[]>(
         [],
     );
+    // While searching, the matching groups are open; these are the ones closed by hand.
+    const [groupsClosedWhileSearching, setGroupsClosedWhileSearching] =
+        useState<string[]>([]);
+
+    const handleSearchChange = useCallback((value: string) => {
+        setSearch(value);
+        setGroupsClosedWhileSearching([]);
+    }, []);
 
     const toggleFeatureGroup = useCallback(
-        group => {
-            const indexOfVisible = visibleFeatureGroups?.indexOf(group) ?? -1;
-            if (indexOfVisible < 0) {
-                setVisibleFeatureGroups([...visibleFeatureGroups, group]);
-            } else {
-                setVisibleFeatureGroups(
-                    visibleFeatureGroups.filter((_, i) => i !== indexOfVisible),
+        (group: string) => {
+            if (searchText) {
+                setGroupsClosedWhileSearching(groups =>
+                    toggleInList(groups, group),
                 );
+            } else {
+                setVisibleFeatureGroups(groups => toggleInList(groups, group));
             }
         },
-        [visibleFeatureGroups, setVisibleFeatureGroups],
+        [searchText],
     );
+
+    const matchingFeatureFlags = useMemo(() => {
+        if (!searchText) return featureFlags;
+        // the name is already translated by the project dialog
+        const categoryLabel = (category: string) => {
+            const message = MESSAGES_BY_KEY[`featureFlag_${category}`];
+            return message ? formatMessage(message) : '';
+        };
+        return featureFlags.filter(featureFlag =>
+            [
+                featureFlag.name,
+                featureFlag.code,
+                categoryLabel(featureFlag.category),
+            ].some(text => text?.toLowerCase().includes(searchText)),
+        );
+    }, [featureFlags, searchText, formatMessage]);
 
     const columns = useFeatureFlagColumns(
         setFeatureFlag,
@@ -165,8 +212,10 @@ export const FeatureFlagsSwitches: React.FunctionComponent<Props> = ({
 
     const featureFlagsData = useMemo(() => {
         const groupRows: string[] = [];
-        return featureFlags.reduce((acc, f) => {
-            const isGroupCollapsed = !visibleFeatureGroups.includes(f.category);
+        return matchingFeatureFlags.reduce((acc, f) => {
+            const isGroupCollapsed = searchText
+                ? groupsClosedWhileSearching.includes(f.category)
+                : !visibleFeatureGroups.includes(f.category);
             if (!groupRows.includes(f.category)) {
                 acc.push({
                     code: f.category,
@@ -183,7 +232,12 @@ export const FeatureFlagsSwitches: React.FunctionComponent<Props> = ({
 
             return acc;
         }, [] as any[]);
-    }, [featureFlags, visibleFeatureGroups]);
+    }, [
+        matchingFeatureFlags,
+        searchText,
+        groupsClosedWhileSearching,
+        visibleFeatureGroups,
+    ]);
     const expanded = useMemo(() => {
         const expandedFf = {};
         featureFlags.forEach(featureFlag => {
@@ -199,39 +253,55 @@ export const FeatureFlagsSwitches: React.FunctionComponent<Props> = ({
     return (
         <Box className={classes.container}>
             {isLoading && <LoadingSpinner />}
-            <Table
-                columns={columns}
-                data={featureFlagsData}
-                expanded={expanded}
-                getObjectId={ff => ff.code}
-                showPagination={false}
-                countOnTop={false}
-                marginTop={false}
-                marginBottom={false}
-                extraProps={{
-                    columns,
-                    SubComponent: (ff: FeatureFlag) => {
-                        const pff = projectFeatureFlags.find(
-                            f => f.id === ff.id,
-                        );
-                        return featureFlagConfiguration(
-                            ff,
-                            changed => {
-                                onFeatureFlagsChanged(
-                                    projectFeatureFlags.map(existing => {
-                                        if (existing.id === changed.id) {
-                                            return changed;
-                                        }
-                                        return existing;
-                                    }),
-                                );
-                            },
-                            pff,
-                        );
-                    },
-                }}
-                elevation={0}
-            />
+            <Box mb={2}>
+                <SearchInput
+                    keyValue="featureFlagsSearch"
+                    label={formatMessage(MESSAGES.search)}
+                    value={search}
+                    onChange={handleSearchChange}
+                    onEnterPressed={noop}
+                    clearable
+                />
+            </Box>
+            {!isLoading && featureFlagsData.length === 0 ? (
+                <Box className={classes.noResult}>
+                    {formatMessage(MESSAGES.noResult)}
+                </Box>
+            ) : (
+                <Table
+                    columns={columns}
+                    data={featureFlagsData}
+                    expanded={expanded}
+                    getObjectId={ff => ff.code}
+                    showPagination={false}
+                    countOnTop={false}
+                    marginTop={false}
+                    marginBottom={false}
+                    extraProps={{
+                        columns,
+                        SubComponent: (ff: FeatureFlag) => {
+                            const pff = projectFeatureFlags.find(
+                                f => f.id === ff.id,
+                            );
+                            return featureFlagConfiguration(
+                                ff,
+                                changed => {
+                                    onFeatureFlagsChanged(
+                                        projectFeatureFlags.map(existing => {
+                                            if (existing.id === changed.id) {
+                                                return changed;
+                                            }
+                                            return existing;
+                                        }),
+                                    );
+                                },
+                                pff,
+                            );
+                        },
+                    }}
+                    elevation={0}
+                />
+            )}
         </Box>
     );
 };

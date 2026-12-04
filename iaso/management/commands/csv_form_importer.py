@@ -198,6 +198,7 @@ class Command(BaseCommand):
                                 instance.resolve_form_version()
                                 instance.save()
                                 # print(instance.id)
-                            except:
+                            except Exception:
+                                # todo : maybe print something more informative than exception ?...
                                 print("EXCEPTION!!!")
                         index += 1

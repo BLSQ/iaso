@@ -41,7 +41,7 @@ def apply_org_unit_search(queryset: QuerySet, value: str, prefix: str = "") -> Q
             refs = re.findall("[A-Za-z0-9_-]+", s)
             external_refs_filter = Q(**{f"{prefix}source_ref__in": refs})
             queryset = queryset.filter(external_refs_filter | internal_refs_filter)
-        except:
+        except Exception:
             queryset = queryset.filter(**{f"{prefix}source_ref__in": []})
             print("Failed parsing refs in search", value)
     elif value.startswith("codes:"):

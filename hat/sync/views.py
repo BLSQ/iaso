@@ -25,7 +25,7 @@ def detect_user_request(request):
             pk=jwt.decode(request.headers["Authorization"][7:], SECRET_KEY, algorithms=["HS256"])["user_id"]
         )
         return user
-    except:
+    except Exception:
         return None
 
 

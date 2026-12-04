@@ -846,7 +846,7 @@ class InstancesViewSet(viewsets.ViewSet):
             with transaction.atomic():
                 for instance in instances_query.iterator():
                     original = copy(instance)
-                    if is_deletion == True:
+                    if is_deletion:
                         instance.soft_delete()
                     else:
                         instance.restore()

@@ -63,11 +63,13 @@ services:
         depends_on:
             - iaso
         ports:
-            - '${DOCKER_WEBPACK_PORT:-3000}:3000'
+            - '${DOCKER_FRONTEND_PORT:-3000}:${DOCKER_FRONTEND_PORT:-3000}'
         volumes: *hat_volumes
         env_file:
             - .env
         environment:
+            # Vite listens on the host port too: the URLs it writes to bundle-stats.json (and HMR) must match it
+            VITE_PORT: '${DOCKER_FRONTEND_PORT:-3000}'
             # Bind mounts don't reliably forward FS events → hat/vite.config.ts server.watch.usePolling
             VITE_POLL: 'true'
         logging: *iaso_logging

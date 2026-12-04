@@ -1,98 +1,465 @@
-import os
+import io
+import json
+import re
 import zipfile
 
 from unittest import mock
+from urllib.parse import parse_qs, parse_qsl, urlparse
 
-from django.contrib.auth.models import User
-from django.test import TestCase
+import responses
 
-from iaso.models import SUCCESS, Account, Project, Task
-from iaso.tasks.export_mobile_app_setup_for_user import export_mobile_app_setup_for_user
-from iaso.utils.encryption import decrypt_file
+from django.core.files.storage import default_storage
+from django.test import override_settings
 
-
-def mocked_iaso_client_get(*args, **kwargs):
-    url = args[0]
-    if url.startswith("/api/apps/current/"):
-        return {
-            "id": "org.bluesquare.trypelim",
-            "name": "Trypelim",
-            "app_id": "org.bluesquare.trypelim",
-            "feature_flags": [{"name": "Mobile: Show entities screen)", "code": "ENTITY"}],
-            "needs_authentication": True,
-        }
-    if url.startswith("/api/formversions/"):
-        return {"form_versions": []}
-    if url.startswith("/api/formattachments/"):
-        return {"results": []}
-    # for all other calls, return an empty array
-    return []
+from iaso.models import ERRORED, SUCCESS, Account, FeatureFlag, Project, Task
+from iaso.tasks.export_mobile_app_setup_for_user import (
+    ORG_UNITS_OUTSIDE_PYRAMID_WARNING,
+    export_mobile_app_setup_for_user,
+)
+from iaso.tasks.mobile_app_setup.api_calls import API_CALLS
+from iaso.test import TestCase
+from iaso.utils import iaso_api_client
+from iaso.utils.encryption import PasswordCipher
 
 
-def _get_files_in_zipfile(zip_path, zip_name):
-    decrypted_file_path = decrypt_file(
-        file_path=zip_path,
-        file_name_in=zip_name,
-        file_name_out="decrypted.zip",
-        password="supersecret",
+PASSWORD = "supersecret"
+DNS_DOMAIN = "iaso.test"
+SERVER = f"https://{DNS_DOMAIN}"
+# The files the API responses reference (form versions, attachments, reports) are signed storage URLs.
+STORAGE = "https://iaso-bucket.s3.amazonaws.com"
+SIGNATURE = "?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=abc123"
+REPORT_PATH = "/test/reports/report_1.zip"
+REPORT_URL = f"{STORAGE}{REPORT_PATH}{SIGNATURE}"
+
+ALL_FEATURE_FLAGS = [
+    FeatureFlag.ENTITY,
+    FeatureFlag.REPORTS,
+    FeatureFlag.MOBILE_ORG_UNIT_REGISTRY,
+]
+
+FORM_ATTACHMENTS = {
+    10: [
+        f"{STORAGE}/test/form_attachments/form_a/image_1.png{SIGNATURE}",
+        f"{STORAGE}/test/form_attachments/form_a/image_2.png{SIGNATURE}",
+    ],
+    11: [f"{STORAGE}/test/form_attachments/form_b/choices.csv{SIGNATURE}"],
+}
+
+
+def _manifest(urls):
+    media_files = "".join(
+        f"<mediaFile><filename>{url.split('?')[0].split('/')[-1]}</filename><hash>md5:abc</hash>"
+        f"<downloadUrl>{url.replace('&', '&amp;')}</downloadUrl></mediaFile>"
+        for url in urls
     )
-    with zipfile.ZipFile(decrypted_file_path, "r") as zip_ref:
-        return zip_ref.namelist()
+    return f'<?xml version="1.0" encoding="UTF-8"?><manifest xmlns="http://openrosa.org/xforms/xformsManifest">{media_files}</manifest>'
 
 
-class ExportMobileAppSetupForUserTest(TestCase):
-    fixtures = ["user.yaml"]
+def _page(results, page, pages, count):
+    return {
+        "count": count,
+        "results": results,
+        "has_next": page < pages,
+        "has_previous": page > 1,
+        "page": page,
+        "pages": pages,
+        "limit": 1,
+    }
+
+
+def _url_pattern(url):
+    """Matches `url` independently of its query string (ignore a storage signature)."""
+    return re.compile(re.escape(url.split("?")[0]) + r"(\?.*)?$")
+
+
+class FakeIasoServer:
+    """Fakes the Iaso server the task calls over HTTP (API calls and file downloads)."""
+
+    def __init__(self, feature_flags=None, needs_authentication=True):
+        self.feature_flags = ALL_FEATURE_FLAGS if feature_flags is None else feature_flags
+        self.needs_authentication = needs_authentication
+        self.mock = responses.RequestsMock(assert_all_requests_are_fired=False)
+        self._register()
+
+    def __enter__(self):
+        self.mock.__enter__()
+        return self
+
+    def __exit__(self, *exc_info):
+        # The recorded calls are reset when the mock stops.
+        self.calls = list(self.mock.calls)
+        return self.mock.__exit__(*exc_info)
+
+    def calls_to(self, path):
+        return [call for call in self.calls if urlparse(call.request.url).path == path]
+
+    def query_params_sent_to(self, path):
+        """
+        A list of the query params of each call made to `path`.
+
+        Note: paginated endpoints are called once per page, e.g. for 2 pages:
+        `[{"app_id": "project.app", "page": "1"}, {"app_id": "project.app", "page": "2"}]`.
+        """
+        return [dict(parse_qsl(urlparse(call.request.url).query)) for call in self.calls_to(path)]
+
+    def _json(self, path, payload):
+        self.mock.add(responses.GET, f"{SERVER}{path}", json=payload)
+
+    def _paginated(self, path, pages):
+        count = sum(len(page) for page in pages)
+
+        def callback(request):
+            page = int(parse_qs(urlparse(request.url).query)["page"][0])
+            body = _page(pages[page - 1], page, len(pages), count)
+            return 200, {}, json.dumps(body)
+
+        self.mock.add_callback(responses.GET, f"{SERVER}{path}", callback=callback)
+
+    def _cursor_paginated(self, path, pages):
+        """Cursor pagination as implemented on the mobile entity endpoints."""
+        count = sum(len(page) for page in pages)
+
+        def callback(request):
+            query = parse_qs(urlparse(request.url).query)
+            page = int(query["page"][0])
+            body = _page(pages[page - 1], page, len(pages), count)
+            if "cursor" in query:
+                assert query["cursor"] == [f"after-page-{page - 1}"], query
+                body.update(count=None, pages=None)
+            body["next_cursor"] = f"after-page-{page}" if body["has_next"] else None
+            return 200, {}, json.dumps(body)
+
+        self.mock.add_callback(responses.GET, f"{SERVER}{path}", callback=callback)
+
+    def _file(self, url, body):
+        self.mock.add(responses.GET, _url_pattern(url), body=body)
+
+    def _register(self):
+        self._json(
+            "/api/apps/current/",
+            {
+                "id": "project.app",
+                "name": "Project",
+                "app_id": "project.app",
+                "needs_authentication": self.needs_authentication,
+                "feature_flags": [{"name": code, "code": code} for code in self.feature_flags],
+            },
+        )
+        self._json("/api/orgunittypes/", {"orgUnitTypes": [{"id": 1, "name": "District"}]})
+        self._json("/api/mobile/groups/", [{"id": 1, "name": "Group"}])
+        self._json("/api/mobile/group_sets/", {"groupSets": []})
+        self._json("/api/mobile/forms/", {"forms": [{"id": 10}, {"id": 11}]})
+        self._json(
+            "/api/formversions/",
+            {
+                "form_versions": [
+                    {"id": 1, "form_id": 10, "file": f"{STORAGE}/test/forms/form_a_v1.xml{SIGNATURE}"},
+                    {"id": 2, "form_id": 11, "file": f"{STORAGE}/test/forms/form_b_v1.xml{SIGNATURE}"},
+                ]
+            },
+        )
+        self._file(f"{STORAGE}/test/forms/form_a_v1.xml", b"<form-a/>")
+        self._file(f"{STORAGE}/test/forms/form_b_v1.xml", b"<form-b/>")
+
+        attachments = [
+            {"id": index, "form_id": form_id, "file": url}
+            for index, (form_id, url) in enumerate(
+                (form_id, url) for form_id, urls in FORM_ATTACHMENTS.items() for url in urls
+            )
+        ]
+        self._json("/api/formattachments/", {"results": attachments})
+        for form_id, urls in FORM_ATTACHMENTS.items():
+            self.mock.add(responses.GET, f"{SERVER}/api/forms/{form_id}/manifest/", body=_manifest(urls))
+            for url in urls:
+                self._file(url, f"content of {url.split('?')[0]}".encode())
+
+        self._paginated("/api/mobile/orgunits/", [[{"id": 1}, {"id": 2}], [{"id": 3}]])
+        self._paginated("/api/mobile/orgunits/changes/configs/", [[{"type": "creation"}, {"type": "edition"}]])
+        self._paginated("/api/mobile/orgunits/changes/", [[{"id": 1}], [{"id": 2}]])
+        self._json("/api/mobile/storage/passwords/", {"results": []})
+        self._json("/api/mobile/storage/blacklisted/", {"results": []})
+        self._cursor_paginated("/api/mobile/entities/", [[{"id": "e1"}], [{"id": "e2"}], [{"id": "e3"}]])
+        self._cursor_paginated("/api/mobile/entities/deleted/", [[]])
+        self._paginated("/api/mobile/entitytypes/", [[{"id": 1}]])
+        self._json(
+            "/api/mobile/reports/",
+            [{"name": "Report 1", "url": REPORT_URL}],
+        )
+        self._file(REPORT_URL, b"report-1")
+        self._json("/api/mobile/workflows/", {"workflows": []})
+
+
+@override_settings(DNS_DOMAIN=DNS_DOMAIN)
+class ExportMobileAppSetupTestCase(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.account = Account.objects.create(name="Account")
+        cls.project = Project.objects.create(name="Project", app_id="project.app", account=cls.account)
+        cls.user = cls.create_user_with_profile(username="user", account=cls.account)
 
     def setUp(self):
-        self.user = User.objects.first()
-        self.project = Project.objects.first()
-        self.task = Task.objects.create(
-            name="export_mobile_app_setup",
-            launcher=self.user,
-            account=Account.objects.first(),
-        )
+        self.task = Task.objects.create(name="export_mobile_app_setup", launcher=self.user, account=self.account)
+        sleep_patcher = mock.patch("time.sleep")
+        self.sleep_mock = sleep_patcher.start()
+        self.addCleanup(sleep_patcher.stop)
 
-    @mock.patch("iaso.tasks.export_mobile_app_setup_for_user.IasoClient")
-    @mock.patch("boto3.client")
-    def test_export(self, mock_s3_client, MockIasoClient):
-        iaso_client_mock = mock.MagicMock()
-        iaso_client_mock.get.side_effect = mocked_iaso_client_get
-        MockIasoClient.return_value = iaso_client_mock
-
-        s3_client_mock = mock.MagicMock()
-        s3_client_mock.upload_file.return_value = None
-        mock_s3_client.return_value = s3_client_mock
-
-        export_mobile_app_setup_for_user(
-            user_id=self.user.id,
-            project_id=self.project.id,
-            password="supersecret",
-            task=self.task,
-            _immediate=True,
-        )
-
-        s3_client_mock.upload_file.assert_called_once()
-
-        # check Task status and result
+    def run_export(self, server, **kwargs):
+        with server:
+            export_mobile_app_setup_for_user(
+                user_id=self.user.id,
+                project_id=self.project.id,
+                password=PASSWORD,
+                task=self.task,
+                _immediate=True,
+                **kwargs,
+            )
         self.task.refresh_from_db()
-        self.assertEqual(self.task.status, SUCCESS)
-        self.assertIn("file:export-files/mobile-app-export-", self.task.result["data"])
 
-        # check zip file contents
-        zip_name = self.task.result["data"].replace("file:export-files/", "")
-        folder_name = zip_name.replace(".zip", "")
-        zip_path = os.path.join("/tmp", folder_name)
-        # breakpoint()
-        created_files = _get_files_in_zipfile(zip_path, zip_name)
-        self.assertIn("app.json", created_files)
-        self.assertIn("entities-1.json", created_files)
-        self.assertIn("entitytypes-1.json", created_files)
-        self.assertIn("formattachments.json", created_files)
-        self.assertIn("forms.json", created_files)
-        self.assertIn("formversions.json", created_files)
-        self.assertIn("groups.json", created_files)
-        self.assertIn("orgunits-1.json", created_files)
-        self.assertIn("orgunittypes.json", created_files)
-        self.assertIn("storage-blacklisted.json", created_files)
-        self.assertIn("storage-passwords.json", created_files)
-        self.assertIn("workflows.json", created_files)
+    def open_export(self) -> zipfile.ZipFile:
+        with default_storage.open(self.task.result_file.file, "rb") as encrypted:
+            return zipfile.ZipFile(io.BytesIO(PasswordCipher.decrypt(encrypted.read(), PASSWORD)))
+
+
+class ExportMobileAppSetupTest(ExportMobileAppSetupTestCase):
+    def test_export_succeeds_and_saves_encrypted_zip(self):
+        self.run_export(FakeIasoServer())
+
+        self.assertEqual(self.task.status, SUCCESS, self.task.result)
+        self.assertRegex(self.task.result_file.file, r"^export-files/mobile-app-export-[0-9a-f-]+\.zip$")
+        self.assertIsNone(self.task.result_file.expires_at)
+        self.assertTrue(default_storage.exists(self.task.result_file.file))
+
+    def test_reports_the_name_chosen_by_the_storage(self):
+        # With `AWS_S3_FILE_OVERWRITE=False`, the storage could save the file under another name than the requested one.
+        with mock.patch.object(default_storage, "get_available_name", return_value="export-files/renamed.zip"):
+            self.run_export(FakeIasoServer())
+
+        self.assertEqual(self.task.status, SUCCESS, self.task.result)
+        self.assertEqual(self.task.result_file.file, "export-files/renamed.zip")
+        self.assertTrue(default_storage.exists("export-files/renamed.zip"))
+
+    def test_query_params(self):
+        server = FakeIasoServer()
+        self.run_export(server)
+
+        orgunits_params = server.query_params_sent_to("/api/mobile/orgunits/")
+        self.assertEqual(
+            orgunits_params,
+            [
+                {"shapes": "0", "app_id": "project.app", "page": "1", "limit": "5000"},
+                {"shapes": "0", "app_id": "project.app", "page": "2", "limit": "5000"},
+            ],
+        )
+        for call in server.calls:
+            if urlparse(call.request.url).path.startswith("/api/"):
+                self.assertIn("app_id=project.app", call.request.url)
+
+    def test_org_unit_change_requests_query_params(self):
+        server = FakeIasoServer()
+        self.run_export(server)
+
+        configs_params = server.query_params_sent_to("/api/mobile/orgunits/changes/configs/")
+        changes_params = server.query_params_sent_to("/api/mobile/orgunits/changes/")
+        [forms_params] = server.query_params_sent_to("/api/mobile/forms/")
+
+        self.assertEqual(
+            configs_params,
+            [{"include_creation": "1", "app_id": "project.app", "page": "1", "limit": "5000"}],
+        )
+        self.assertEqual(
+            changes_params,
+            [
+                {"app_id": "project.app", "page": "1", "limit": "1000"},
+                {"app_id": "project.app", "page": "2", "limit": "1000"},
+            ],
+        )
+        self.assertIn("org_unit_groups", forms_params["fields"].split(","))
+
+    def test_api_calls_config_is_not_mutated(self):
+        api_calls_before = [(call, dict(call.default_params)) for call in API_CALLS]
+
+        self.run_export(FakeIasoServer())
+
+        self.assertEqual([(call, dict(call.default_params)) for call in API_CALLS], api_calls_before)
+        # Also catches a mutation made by an earlier test run in the same process.
+        for call in API_CALLS:
+            for param in ["app_id", "page", "limit"]:
+                with self.subTest(path=call.path, param=param):
+                    self.assertNotIn(param, call.default_params)
+
+    def test_auth_header_is_only_sent_to_the_api(self):
+        server = FakeIasoServer()
+        self.run_export(server)
+
+        for call in server.calls:
+            url = call.request.url
+            if url.startswith(f"{SERVER}/api/") and not url.startswith(f"{SERVER}/api/apps/current/"):
+                # Including the form manifests
+                self.assertTrue(call.request.headers["Authorization"].startswith("Bearer "), url)
+            else:
+                # The app info (before authentication) and the media files
+                self.assertNotIn("Authorization", call.request.headers, url)
+        self.assertEqual(len(server.calls_to("/api/forms/10/manifest/")), 1)
+        self.assertEqual(len(server.calls_to(REPORT_PATH)), 1)
+
+    def test_no_auth_header_when_app_does_not_need_authentication(self):
+        server = FakeIasoServer(needs_authentication=False)
+        self.run_export(server)
+
+        self.assertEqual(self.task.status, SUCCESS, self.task.result)
+        for call in server.calls:
+            self.assertNotIn("Authorization", call.request.headers, call.request.url)
+
+    def test_feature_flags(self):
+        server = FakeIasoServer(feature_flags=[])
+        self.run_export(server)
+
+        names = set(self.open_export().namelist())
+        for skipped in [
+            "entities-1.json",
+            "deletedentities-1.json",
+            "entitytypes-1.json",
+            "storage-passwords.json",
+            "storage-blacklisted.json",
+            "workflows.json",
+            "orgunitchangerequestconfigs-1.json",
+            "orgunitchanges-1.json",
+            "reports.json",
+        ]:
+            self.assertNotIn(skipped, names)
+        self.assertIn("orgunits-1.json", names)
+        self.assertEqual(server.calls_to("/api/mobile/entities/"), [])
+
+
+class ExportMobileAppSetupProgressTest(ExportMobileAppSetupTestCase):
+    def test_progress(self):
+        reported = []
+        original = Task.report_progress_and_stop_if_killed
+
+        def record(task, progress_value=None, progress_message=None, end_value=None, **kwargs):
+            reported.append((progress_value, progress_message, end_value))
+            return original(task, progress_value, progress_message, end_value, **kwargs)
+
+        with mock.patch.object(Task, "report_progress_and_stop_if_killed", autospec=True, side_effect=record):
+            self.run_export(FakeIasoServer())
+
+        expected_end_value = 2 + sum(call.sub_steps for call in API_CALLS)
+        self.assertEqual(reported[0], (0, "Starting", expected_end_value))
+        self.assertEqual(self.task.end_value, expected_end_value)
+
+        values = [value for value, _, _ in reported if value is not None]
+        self.assertEqual(values, sorted(values), "progress never goes backwards")
+        self.assertEqual(values[-1], expected_end_value)
+
+        messages = [message for _, message, _ in reported]
+        self.assertIn("Fetching orgunits (page 1/2)", messages)
+        self.assertIn("Fetching orgunits (page 2/2)", messages)
+        self.assertIn("Fetching entities (page 3/3)", messages)
+        self.assertIn("Fetching forms", messages)
+
+
+class ExportMobileAppSetupRetryTest(ExportMobileAppSetupTestCase):
+    """Test the retries on failed API calls and downloads."""
+
+    def test_api_call_is_retried(self):
+        server = FakeIasoServer()
+        server.mock.replace(responses.GET, f"{SERVER}/api/mobile/forms/", status=502, body="Bad gateway")
+        server.mock.add(responses.GET, f"{SERVER}/api/mobile/forms/", json={"forms": [{"id": 10}]})
+
+        self.run_export(server)
+
+        self.assertEqual(self.task.status, SUCCESS, self.task.result)
+        self.assertEqual(len(server.calls_to("/api/mobile/forms/")), 2)
+        self.assertEqual(json.loads(self.open_export().read("forms.json")), {"forms": [{"id": 10}]})
+
+    def test_download_is_retried(self):
+        server = FakeIasoServer()
+        server.mock.replace(responses.GET, _url_pattern(REPORT_URL), status=503)
+        server.mock.add(responses.GET, _url_pattern(REPORT_URL), body=b"report-1")
+
+        self.run_export(server)
+
+        self.assertEqual(self.task.status, SUCCESS, self.task.result)
+        self.assertEqual(len(server.calls_to(REPORT_PATH)), 2)
+        self.assertEqual(self.open_export().read("reports/report_1.zip"), b"report-1")
+
+    def test_task_errors_when_retries_are_exhausted(self):
+        server = FakeIasoServer()
+        server.mock.replace(responses.GET, _url_pattern(REPORT_URL), status=503)
+
+        self.run_export(server)
+
+        self.assertEqual(self.task.status, ERRORED)
+        self.assertEqual(len(server.calls_to(REPORT_PATH)), 1 + iaso_api_client.RETRIES)
+        self.assertIsNone(self.task.result_file)
+
+
+class ExportMobileAppSetupExportHooksTest(ExportMobileAppSetupTestCase):
+    def setUp(self):
+        super().setUp()
+        self.export_hook_calls = []
+        self.edited = []
+
+        def export_hook(project, options):
+            self.export_hook_calls.append((project, options))
+            if not options.get("mark"):
+                return None
+
+            def edit_response(filename, payload):
+                self.edited.append(filename)
+                if filename == "entities":
+                    for entity in payload["results"]:
+                        entity["marked"] = True
+
+            return edit_response
+
+        patcher = mock.patch("iaso.tasks.mobile_app_setup.hooks.export_hooks", [export_hook])
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_export_hooks_get_the_project_and_options_once_per_export(self):
+        self.run_export(FakeIasoServer(), options={"mark": True})
+
+        self.assertEqual(self.task.status, SUCCESS, self.task.result)
+        self.assertEqual(self.export_hook_calls, [(self.project, {"mark": True})])
+        archive = self.open_export()
+        # Every saved response goes through the response editors, except the app info.
+        responses_in_zip = [name for name in archive.namelist() if "/" not in name and name != "app.json"]
+        self.assertEqual(len(self.edited), len(responses_in_zip))
+        self.assertEqual(json.loads(archive.read("entities-2.json"))["results"], [{"id": "e2", "marked": True}])
+
+    def test_export_hook_returning_none_leaves_the_export_unchanged(self):
+        self.run_export(FakeIasoServer(), options={"mark": False})
+
+        self.assertEqual(self.task.status, SUCCESS, self.task.result)
+        self.assertEqual(self.edited, [])
+        self.assertNotIn("marked", self.open_export().read("entities-1.json").decode())
+
+    def test_without_options(self):
+        """Test that the tasks created before the options were added can be relaunched."""
+        self.run_export(FakeIasoServer())
+
+        self.assertEqual(self.task.status, SUCCESS, self.task.result)
+        self.assertEqual(self.export_hook_calls, [(self.project, {})])
+        self.assertNotIn("marked", self.open_export().read("entities-1.json").decode())
+
+
+class ExportMobileAppSetupWarningTest(ExportMobileAppSetupTestCase):
+    def add_feature_flags(self, *codes):
+        self.project.feature_flags.add(*FeatureFlag.objects.filter(code__in=codes))
+
+    def test_warns_when_entities_can_be_outside_the_downloaded_org_units(self):
+        self.add_feature_flags(FeatureFlag.ENTITY, FeatureFlag.LIMIT_OU_DOWNLOAD_TO_ROOTS)
+
+        self.run_export(FakeIasoServer())
+
+        self.assertEqual(self.task.status, SUCCESS, self.task.result)
+        self.assertIn(ORG_UNITS_OUTSIDE_PYRAMID_WARNING, self.task.progress_message)
+
+    def test_no_warning_when_the_whole_pyramid_is_downloaded(self):
+        self.add_feature_flags(FeatureFlag.ENTITY)
+
+        self.run_export(FakeIasoServer())
+
+        self.assertEqual(self.task.status, SUCCESS, self.task.result)
+        self.assertNotIn(ORG_UNITS_OUTSIDE_PYRAMID_WARNING, self.task.progress_message)

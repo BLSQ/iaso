@@ -191,7 +191,9 @@ const Dhis2Search: FunctionComponent<Props> = props => {
         _evt: React.SyntheticEvent,
         value: string | Option | null,
     ) => {
-        onChange(name, value, resourceName);
+        // freeSolo: Enter on a text matching no suggestion sends that text,
+        // it isn't a DHIS2 item, so nothing is selected
+        onChange(name, typeof value === 'string' ? null : value, resourceName);
         // TODO confirm this is dead code
         // setSelectedOption(value);
     };

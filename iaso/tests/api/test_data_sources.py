@@ -111,6 +111,7 @@ class DataSourcesAPITestCase(APITestCase):
         )
 
         self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        self.assertEqual(m.DataSource.objects.get(name="test_name").organization, self.account.organization)
 
     def test_datasource_post_without_credentials(self):
         """POST /datasource/ without credentials should NOT fail"""

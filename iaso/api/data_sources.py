@@ -84,7 +84,7 @@ class DataSourceSerializer(serializers.ModelSerializer):
         # TO-DO use credentials serializer as https://github.com/BLSQ/iaso/blob/development/iaso/api/forms.py
         credentials = self.context["request"].data.get("credentials", None)
         account = self.context["request"].user.iaso_profile.account
-        ds = DataSource(**validated_data)
+        ds = DataSource(**validated_data, organization=account.organization)
         if credentials:
             new_credentials = ExternalCredentials()
             new_credentials.account = account

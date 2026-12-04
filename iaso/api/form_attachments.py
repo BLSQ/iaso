@@ -125,8 +125,8 @@ class FormAttachmentsViewSet(ModelViewSet):
     http_method_names = ["get", "post", "head", "delete", "options", "trace"]
 
     def get_queryset(self):
+        app_id = self.request.query_params.get(APP_ID)
         if self.request.user.is_anonymous:
-            app_id = self.request.query_params.get(APP_ID)
             if app_id is not None:
                 try:
                     Project.objects.get_for_user_and_app_id(self.request.user, app_id)
@@ -139,6 +139,8 @@ class FormAttachmentsViewSet(ModelViewSet):
         else:
             profile = self.request.user.iaso_profile
             queryset = FormAttachment.objects.filter(form__projects__account=profile.account)
+            if app_id is not None:
+                queryset = queryset.filter(form__projects__app_id=app_id)
 
         orders = self.request.query_params.get("order", "updated_at").split(",")
         # We don't send attachments for deleted forms

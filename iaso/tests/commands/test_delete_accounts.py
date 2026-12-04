@@ -43,7 +43,15 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
     def _populate_account(self, account, source_version, project, suffix):
         data_source = source_version.data_source
 
+        organization = m.Organization.objects.create(name=f"organization_{suffix}")
+        account.organization = organization
+        account.save()
+        data_source.organization = organization
+        data_source.save()
+
         org_unit_type = self.create_org_unit_type(suffix, [project])
+        org_unit_type.organization = organization
+        org_unit_type.save()
         org_unit_parent = self.create_valid_org_unit(f"ou_parent_{suffix}", org_unit_type, source_version)
         org_unit_child = m.OrgUnit.objects.create(
             org_unit_type=org_unit_type,
@@ -338,6 +346,7 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
             "project_feature_flags": project_feature_flags,
             "config": config,
             "openhexa_instance": openhexa_instance,
+            "organization": organization,
             "openhexa_workspace": openhexa_workspace,
             "sql_dashboard": sql_dashboard,
             "device": device,
@@ -612,6 +621,9 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         post_deletion_cleanup_ran = mode == MODE_KEEP_SINGLE_ACCOUNT
         assertion = self.assertFalse if post_deletion_cleanup_ran else self.assertTrue
 
+        # Organizations sit above accounts: only the --account-to-keep cleanup removes the ones left without account.
+        assertion(m.Organization.objects.filter(pk=other_models["organization"].pk).exists())
+
         if post_deletion_cleanup_ran:
             # `_post_deletion_clean_up` wipes every Dashboard row (no FK to Account at all).
             self.assertFalse(SqlDashboard.objects.filter(pk=other_models["sql_dashboard"].pk).exists())
@@ -707,6 +719,8 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         self.assertTrue(
             m.OpenHEXAWorkspace.objects_include_deleted.filter(pk=other_models["openhexa_workspace"].pk).exists()
         )
+        self.assertTrue(m.Organization.objects.filter(pk=other_models["organization"].pk).exists())
+        self.assertTrue(m.OpenHEXAWorkspace.objects.filter(pk=other_models["openhexa_workspace"].pk).exists())
         self.assertTrue(m.OrgUnit.objects.filter(pk=other_models["org_unit_parent"].pk).exists())
         self.assertTrue(m.OrgUnit.objects.filter(pk=other_models["org_unit_child"].pk).exists())
         self.assertTrue(
@@ -1169,6 +1183,7 @@ class DeleteAccountsModelCoverageTestCase(TestCase):
             "iaso.OrgUnitChangeRequestConfiguration",
             "iaso.OrgUnitReferenceInstance",
             "iaso.OrgUnitType",
+            "iaso.Organization",
             "iaso.Page",
             "iaso.Payment",
             "iaso.PaymentLot",

@@ -35,6 +35,12 @@ def get_sub_types_errors(type_id, sub_types, relation_name):
     return [sub_type.name for sub_type in sub_types if sub_type.id == type_id or sub_type.id in parents]
 
 
+class CreateInUserOrganizationMixin:
+    def create(self, validated_data):
+        validated_data["organization"] = self.context["request"].user.iaso_profile.account.organization
+        return super().create(validated_data)
+
+
 def validate_reference_forms(data):
     """
     Validate that reference forms are linked to the right project.
@@ -48,7 +54,7 @@ def validate_reference_forms(data):
 
 
 # Kept for the mobile
-class OrgUnitTypeSerializerV1(DynamicFieldsModelSerializerBackwardCompatible):
+class OrgUnitTypeSerializerV1(CreateInUserOrganizationMixin, DynamicFieldsModelSerializerBackwardCompatible):
     """
     V1 kept for mobile where sub_types is actually `allow_creating_sub_unit_types`
 
@@ -143,7 +149,7 @@ class OrgUnitTypeSerializerV1(DynamicFieldsModelSerializerBackwardCompatible):
         return super().to_representation(instance)
 
 
-class OrgUnitTypeSerializerV2(DynamicFieldsModelSerializerBackwardCompatible):
+class OrgUnitTypeSerializerV2(CreateInUserOrganizationMixin, DynamicFieldsModelSerializerBackwardCompatible):
     """This one is a bit cryptic: sub_unit_types is only needed for "root" org unit types
     (the ones returned by the viewset queryset), and they need to be filtered by app_id,
     hence the SerializerMethodField()"""

@@ -324,7 +324,7 @@ class PlanningViewSet(AuditMixin, ModelViewSet):
             return []
 
         min_depth = min(item["depth"] for item in serialized)
-        nodes = {item["id"]: {**item, "children": []} for item in serialized}
+        nodes: dict[int, dict] = {item["id"]: {**item, "children": []} for item in serialized}
 
         roots = []
 

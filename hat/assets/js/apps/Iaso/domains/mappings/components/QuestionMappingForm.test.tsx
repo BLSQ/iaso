@@ -25,7 +25,7 @@ vi.mock('./Dhis2SearchComponent', () => ({
         onChange,
     }: {
         label: string;
-        onChange: (name: string, value: Record<string, any>) => void;
+        onChange: (name: string, value: Record<string, any> | null) => void;
     }) => (
         <div>
             {label}
@@ -34,6 +34,9 @@ vi.mock('./Dhis2SearchComponent', () => ({
             </button>
             <button type="button" onClick={() => onChange('de', weight)}>
                 propose weight
+            </button>
+            <button type="button" onClick={() => onChange('de', null)}>
+                clear search
             </button>
         </div>
     ),
@@ -45,14 +48,19 @@ const mappingVersion = {
     question_mappings: {},
 };
 
-const renderForm = () => {
+const householdRepeat = { name: 'household', type: 'repeat' };
+
+const renderForm = ({
+    question = { name: 'age', type: 'integer' } as Record<string, any>,
+    indexedQuestions = {},
+} = {}) => {
     const onConfirmedQuestionMapping = vi.fn();
     renderWithThemeAndIntlProvider(
         <QuestionMappingForm
             mapping={mappingVersion}
             mappingVersion={mappingVersion}
-            question={{ name: 'age', type: 'integer' }}
-            indexedQuestions={{}}
+            question={question}
+            indexedQuestions={indexedQuestions}
             onConfirmedQuestionMapping={onConfirmedQuestionMapping}
             onUnmapQuestionMapping={vi.fn()}
             onNeverMapQuestionMapping={vi.fn()}
@@ -148,5 +156,18 @@ describe('QuestionMappingForm for a tracker', () => {
 
         expect(proposedMapping()).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull();
+    });
+
+    it('drops the proposed mapping of a repeat group question when the search is cleared', () => {
+        renderForm({
+            question: { name: 'age', type: 'integer', path: ['household'] },
+            indexedQuestions: { household: householdRepeat },
+        });
+        fireEvent.click(screen.getByText('propose weight'));
+        expect(proposedMapping()).toBeInTheDocument();
+
+        fireEvent.click(screen.getByText('clear search'));
+
+        expect(proposedMapping()).not.toBeInTheDocument();
     });
 });

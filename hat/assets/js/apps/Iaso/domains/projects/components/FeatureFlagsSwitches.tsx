@@ -253,14 +253,16 @@ export const FeatureFlagsSwitches: React.FunctionComponent<Props> = ({
     return (
         <Box className={classes.container}>
             {isLoading && <LoadingSpinner />}
-            <SearchInput
-                keyValue="featureFlagsSearch"
-                label={formatMessage(MESSAGES.search)}
-                value={search}
-                onChange={handleSearchChange}
-                onEnterPressed={noop}
-                clearable
-            />
+            <Box mb={2}>
+                <SearchInput
+                    keyValue="featureFlagsSearch"
+                    label={formatMessage(MESSAGES.search)}
+                    value={search}
+                    onChange={handleSearchChange}
+                    onEnterPressed={noop}
+                    clearable
+                />
+            </Box>
             {!isLoading && featureFlagsData.length === 0 ? (
                 <Box className={classes.noResult}>
                     {formatMessage(MESSAGES.noResult)}

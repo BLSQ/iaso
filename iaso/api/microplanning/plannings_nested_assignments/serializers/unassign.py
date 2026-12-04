@@ -2,12 +2,11 @@ from __future__ import annotations
 
 import typing
 
-from typing import Any
+from typing import Any, override
 
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework import serializers
-from typing_extensions import override
 
 from iaso.api.common import ModelSerializer
 from iaso.api.common.serializer import ListQueryOptimizedSerializer
@@ -73,7 +72,7 @@ class ListUnassignSerializer(ListQueryOptimizedSerializer):
     def update(self, instances: AssignmentQuerySet, validated_data: dict[str, Any]) -> AssignmentQuerySet:
         fields = list(self.child.fields.keys())
 
-        for obj, data in zip(instances, validated_data):
+        for obj, data in zip(instances, validated_data, strict=False):
             for field, value in data.items():
                 setattr(obj, field, value)
 

@@ -1,12 +1,12 @@
-import typing
 import uuid
+
+from typing import Self
 
 from django.contrib.auth.models import AnonymousUser, User
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import QuerySet
 from numpy import emath
-from typing_extensions import Self
 
 from iaso.models import Project
 from iaso.models.entity import UserNotAuthError
@@ -30,7 +30,7 @@ class StockImpacts(models.TextChoices):
 
 
 class StockKeepingUnitQuerySet(QuerySet):
-    def filter_for_user(self, user: typing.Optional[typing.Union[User, AnonymousUser]]) -> Self:
+    def filter_for_user(self, user: User | AnonymousUser | None) -> Self:
         if not user or not user.is_authenticated:
             raise UserNotAuthError("User not Authenticated")
 
@@ -39,7 +39,7 @@ class StockKeepingUnitQuerySet(QuerySet):
             return self.none()
         return self.filter(account=account)
 
-    def filter_for_user_and_app_id(self, user: typing.Optional[typing.Union[User, AnonymousUser]], app_id: str) -> Self:
+    def filter_for_user_and_app_id(self, user: User | AnonymousUser | None, app_id: str) -> Self:
         project = Project.objects.get_for_user_and_app_id(user, app_id)
         return self.filter_for_project(project)
 
@@ -132,7 +132,7 @@ class StockKeepingUnitChildren(models.Model):
 
 
 class StockItemQuerySet(QuerySet):
-    def filter_for_user(self, user: typing.Optional[typing.Union[User, AnonymousUser]]):
+    def filter_for_user(self, user: User | AnonymousUser | None):
         if not user or not user.is_authenticated:
             raise UserNotAuthError("User not Authenticated")
 
@@ -167,14 +167,14 @@ class StockItem(models.Model):
 
 
 class StockLedgerItemQuerySet(QuerySet):
-    def filter_for_user(self, user: typing.Optional[typing.Union[User, AnonymousUser]]):
+    def filter_for_user(self, user: User | AnonymousUser | None):
         if not user or not user.is_authenticated:
             raise UserNotAuthError("User not Authenticated")
 
         profile = user.iaso_profile
         return self.filter(sku__account=profile.account)
 
-    def filter_for_user_and_app_id(self, user: typing.Optional[typing.Union[User, AnonymousUser]], app_id: str):
+    def filter_for_user_and_app_id(self, user: User | AnonymousUser | None, app_id: str):
         project = Project.objects.get_for_user_and_app_id(user, app_id)
         return self.filter_for_project(project)
 
@@ -205,7 +205,7 @@ class StockLedgerItem(models.Model):
     )
     question = models.CharField(max_length=255, blank=True)
     value = models.IntegerField()
-    impact = models.CharField(max_length=8, choices=StockImpacts.choices, blank=True)
+    impact = models.CharField(max_length=8, choices=StockImpacts, blank=True)
     created_by = models.ForeignKey(User, related_name="ledger_item", blank=False, on_delete=models.CASCADE)
     created_at = models.DateTimeField()
     received_at = models.DateTimeField(auto_now_add=True)
@@ -229,14 +229,14 @@ class StockLedgerItem(models.Model):
 
 
 class StockItemRuleQuerySet(QuerySet):
-    def filter_for_user(self, user: typing.Optional[typing.Union[User, AnonymousUser]]):
+    def filter_for_user(self, user: User | AnonymousUser | None):
         if not user or not user.is_authenticated:
             raise UserNotAuthError("User not Authenticated")
 
         profile = user.iaso_profile
         return self.filter(sku__account=profile.account)
 
-    def filter_for_user_and_app_id(self, user: typing.Optional[typing.Union[User, AnonymousUser]], app_id: str):
+    def filter_for_user_and_app_id(self, user: User | AnonymousUser | None, app_id: str):
         project = Project.objects.get_for_user_and_app_id(user, app_id)
         return self.filter_for_project(project)
 
@@ -257,7 +257,7 @@ class StockItemRule(models.Model):
     )
     form = models.ForeignKey("Form", related_name="stock_item_rules", null=False, blank=False, on_delete=models.CASCADE)
     question = models.CharField(max_length=255, blank=False)
-    impact = models.CharField(max_length=8, choices=StockImpacts.choices, blank=True)
+    impact = models.CharField(max_length=8, choices=StockImpacts, blank=True)
     created_by = models.ForeignKey(
         User, related_name="stock_item_rule_created_by", null=True, blank=True, on_delete=models.SET_NULL
     )
@@ -278,7 +278,7 @@ class StockItemRule(models.Model):
 
 
 class StockRulesVersionQuerySet(QuerySet):
-    def filter_for_user(self, user: typing.Optional[typing.Union[User, AnonymousUser]]) -> Self:
+    def filter_for_user(self, user: User | AnonymousUser | None) -> Self:
         if not user or not user.is_authenticated:
             raise UserNotAuthError("User not Authenticated")
 
@@ -287,7 +287,7 @@ class StockRulesVersionQuerySet(QuerySet):
             return self.none()
         return self.filter(account=account)
 
-    def filter_for_user_and_app_id(self, user: typing.Optional[typing.Union[User, AnonymousUser]], app_id: str) -> Self:
+    def filter_for_user_and_app_id(self, user: User | AnonymousUser | None, app_id: str) -> Self:
         project = Project.objects.get_for_user_and_app_id(user, app_id)
         return self.filter_for_project(project)
 
@@ -345,7 +345,7 @@ class StockRulesVersion(SoftDeletableModel):
     name = models.CharField(max_length=NAME_MAX_LENGTH, default="No Name")
     status = models.CharField(
         max_length=12,
-        choices=StockRulesVersionsStatus.choices,
+        choices=StockRulesVersionsStatus,
         default=StockRulesVersionsStatus.DRAFT,
     )
     created_by = models.ForeignKey(

@@ -7,7 +7,8 @@ or None to leave the export unchanged. The response editor, `edit_response(filen
 response and edits `payload` in place, before it's written to `filename` in the zip.
 """
 
-from typing import Any, Callable, Optional, Protocol
+from collections.abc import Callable
+from typing import Any, Protocol
 
 from iaso.models import Project
 
@@ -17,7 +18,7 @@ class ResponseEditor(Protocol):
         """Edits `payload` in place, before it's written to `filename` in the zip."""
 
 
-ExportHook = Callable[[Project, dict], Optional[ResponseEditor]]
+ExportHook = Callable[[Project, dict], ResponseEditor | None]
 
 export_hooks: list[ExportHook] = []
 

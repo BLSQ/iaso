@@ -1,5 +1,4 @@
 from collections.abc import Sequence
-from typing import Optional
 
 from django.utils.translation import gettext as _
 
@@ -48,7 +47,7 @@ class ExportProgress:
         self._call_start += call.sub_steps
         self._report(self._call_start)
 
-    def _report(self, value: Optional[int] = None, message: Optional[str] = None, end_value: Optional[int] = None):
+    def _report(self, value: int | None = None, message: str | None = None, end_value: int | None = None):
         """Saves the progress on the task, and stops it if it was killed."""
         self.task.report_progress_and_stop_if_killed(
             progress_value=value, progress_message=message, end_value=end_value

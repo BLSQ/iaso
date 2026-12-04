@@ -339,7 +339,7 @@ class PlanningNestedAssignmentViews(NestedParentLookupMixin, AuditMixin, Generic
                         content_object=instance,
                         source=f"API {self.request.method} {self.request.path}",
                     )
-                    for old_value, new_value, instance in zip(old_values, new_values, instances)
+                    for old_value, new_value, instance in zip(old_values, new_values, instances, strict=False)
                 ],
                 batch_size=BULK_BATCH_SIZE,
             )

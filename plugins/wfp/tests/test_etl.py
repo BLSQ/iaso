@@ -1,7 +1,7 @@
 import json
 import random
 
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import UTC, datetime, timedelta
 
 from django.test import TestCase
 from django.utils import timezone
@@ -145,11 +145,9 @@ class ETLTestCase(TestCase):
                     admission_type="new_case",
                     nutrition_programme="TSFP",
                     exit_type="cured",
-                    start_date=datetime(2025, 8, 1, tzinfo=dt_timezone.utc),
-                    end_date=datetime(2025, 9, 12, tzinfo=dt_timezone.utc),
-                    duration=(
-                        datetime(2025, 9, 12, tzinfo=dt_timezone.utc) - datetime(2025, 8, 1, tzinfo=dt_timezone.utc)
-                    ).days,
+                    start_date=datetime(2025, 8, 1, tzinfo=UTC),
+                    end_date=datetime(2025, 9, 12, tzinfo=UTC),
+                    duration=(datetime(2025, 9, 12, tzinfo=UTC) - datetime(2025, 8, 1, tzinfo=UTC)).days,
                     instance_id=1,
                 ),
                 Journey(
@@ -159,11 +157,9 @@ class ETLTestCase(TestCase):
                     admission_type="new_case",
                     nutrition_programme="OTP",
                     exit_type="cured",
-                    start_date=datetime(2025, 8, 5, tzinfo=dt_timezone.utc),
-                    end_date=datetime(2025, 8, 19, tzinfo=dt_timezone.utc),
-                    duration=(
-                        datetime(2025, 8, 19, tzinfo=dt_timezone.utc) - datetime(2025, 8, 5, tzinfo=dt_timezone.utc)
-                    ).days,
+                    start_date=datetime(2025, 8, 5, tzinfo=UTC),
+                    end_date=datetime(2025, 8, 19, tzinfo=UTC),
+                    duration=(datetime(2025, 8, 19, tzinfo=UTC) - datetime(2025, 8, 5, tzinfo=UTC)).days,
                     instance_id=100,
                 ),
                 Journey(
@@ -173,11 +169,9 @@ class ETLTestCase(TestCase):
                     admission_type="new_case",
                     nutrition_programme="TSFP",
                     exit_type="cured",
-                    start_date=datetime(2025, 8, 1, tzinfo=dt_timezone.utc),
-                    end_date=datetime(2025, 8, 29, tzinfo=dt_timezone.utc),
-                    duration=(
-                        datetime(2025, 8, 29, tzinfo=dt_timezone.utc) - datetime(2025, 8, 1, tzinfo=dt_timezone.utc)
-                    ).days,
+                    start_date=datetime(2025, 8, 1, tzinfo=UTC),
+                    end_date=datetime(2025, 8, 29, tzinfo=UTC),
+                    duration=(datetime(2025, 8, 29, tzinfo=UTC) - datetime(2025, 8, 1, tzinfo=UTC)).days,
                     instance_id=72,
                 ),
                 Journey(
@@ -187,11 +181,9 @@ class ETLTestCase(TestCase):
                     admission_type="new_case",
                     nutrition_programme="OTP",
                     exit_type="cured",
-                    start_date=datetime(2025, 8, 5, tzinfo=dt_timezone.utc),
-                    end_date=datetime(2025, 8, 19, tzinfo=dt_timezone.utc),
-                    duration=(
-                        datetime(2025, 8, 19, tzinfo=dt_timezone.utc) - datetime(2025, 8, 5, tzinfo=dt_timezone.utc)
-                    ).days,
+                    start_date=datetime(2025, 8, 5, tzinfo=UTC),
+                    end_date=datetime(2025, 8, 19, tzinfo=UTC),
+                    duration=(datetime(2025, 8, 19, tzinfo=UTC) - datetime(2025, 8, 5, tzinfo=UTC)).days,
                     instance_id=1012,
                 ),
             ]
@@ -207,7 +199,7 @@ class ETLTestCase(TestCase):
 
         journey_1_visits = [
             Visit(
-                date=datetime(2025, 8, 1, tzinfo=dt_timezone.utc),
+                date=datetime(2025, 8, 1, tzinfo=UTC),
                 number=0,
                 org_unit=orgUnit,
                 instance_id=1,
@@ -216,7 +208,7 @@ class ETLTestCase(TestCase):
                 whz_color="Red",
             ),
             Visit(
-                date=datetime(2025, 8, 1, tzinfo=dt_timezone.utc) + timedelta(days=14),
+                date=datetime(2025, 8, 1, tzinfo=UTC) + timedelta(days=14),
                 number=1,
                 org_unit=orgUnit,
                 instance_id=2,
@@ -225,7 +217,7 @@ class ETLTestCase(TestCase):
                 whz_color="Yellow",
             ),
             Visit(
-                date=datetime(2025, 8, 15, tzinfo=dt_timezone.utc) + timedelta(days=14),
+                date=datetime(2025, 8, 15, tzinfo=UTC) + timedelta(days=14),
                 number=2,
                 org_unit=orgUnit,
                 instance_id=3,
@@ -234,7 +226,7 @@ class ETLTestCase(TestCase):
                 whz_color="Yellow",
             ),
             Visit(
-                date=datetime(2025, 8, 29, tzinfo=dt_timezone.utc) + timedelta(days=14),
+                date=datetime(2025, 8, 29, tzinfo=UTC) + timedelta(days=14),
                 number=3,
                 org_unit=orgUnit,
                 instance_id=4,
@@ -265,7 +257,7 @@ class ETLTestCase(TestCase):
 
         journey_2_visits = [
             Visit(
-                date=datetime(2025, 8, 5, tzinfo=dt_timezone.utc),
+                date=datetime(2025, 8, 5, tzinfo=UTC),
                 number=0,
                 org_unit=orgUnit,
                 instance_id=101,
@@ -274,7 +266,7 @@ class ETLTestCase(TestCase):
                 whz_color="Yellow",
             ),
             Visit(
-                date=datetime(2025, 8, 5, tzinfo=dt_timezone.utc) + timedelta(days=7),
+                date=datetime(2025, 8, 5, tzinfo=UTC) + timedelta(days=7),
                 number=1,
                 org_unit=orgUnit,
                 instance_id=102,
@@ -283,7 +275,7 @@ class ETLTestCase(TestCase):
                 whz_color="Yellow",
             ),
             Visit(
-                date=datetime(2025, 8, 12, tzinfo=dt_timezone.utc) + timedelta(days=7),
+                date=datetime(2025, 8, 12, tzinfo=UTC) + timedelta(days=7),
                 number=2,
                 org_unit=orgUnit,
                 instance_id=103,
@@ -308,7 +300,7 @@ class ETLTestCase(TestCase):
 
         journey_3_visits = [
             Visit(
-                date=datetime(2025, 8, 1, tzinfo=dt_timezone.utc),
+                date=datetime(2025, 8, 1, tzinfo=UTC),
                 number=0,
                 org_unit=orgUnit,
                 instance_id=72,
@@ -317,7 +309,7 @@ class ETLTestCase(TestCase):
                 whz_color="Yellow",
             ),
             Visit(
-                date=datetime(2025, 8, 1, tzinfo=dt_timezone.utc) + timedelta(days=14),
+                date=datetime(2025, 8, 1, tzinfo=UTC) + timedelta(days=14),
                 number=1,
                 org_unit=orgUnit,
                 instance_id=73,
@@ -326,7 +318,7 @@ class ETLTestCase(TestCase):
                 whz_color="Yellow",
             ),
             Visit(
-                date=datetime(2025, 8, 15, tzinfo=dt_timezone.utc) + timedelta(days=14),
+                date=datetime(2025, 8, 15, tzinfo=UTC) + timedelta(days=14),
                 number=2,
                 org_unit=orgUnit,
                 instance_id=74,
@@ -351,7 +343,7 @@ class ETLTestCase(TestCase):
 
         journey_4_visits = [
             Visit(
-                date=datetime(2025, 8, 5, tzinfo=dt_timezone.utc),
+                date=datetime(2025, 8, 5, tzinfo=UTC),
                 number=0,
                 org_unit=orgUnit,
                 instance_id=1012,
@@ -360,7 +352,7 @@ class ETLTestCase(TestCase):
                 whz_color="Yellow",
             ),
             Visit(
-                date=datetime(2025, 8, 5, tzinfo=dt_timezone.utc) + timedelta(days=7),
+                date=datetime(2025, 8, 5, tzinfo=UTC) + timedelta(days=7),
                 number=1,
                 org_unit=orgUnit,
                 instance_id=1013,
@@ -369,7 +361,7 @@ class ETLTestCase(TestCase):
                 whz_color="Yellow",
             ),
             Visit(
-                date=datetime(2025, 8, 12, tzinfo=dt_timezone.utc) + timedelta(days=7),
+                date=datetime(2025, 8, 12, tzinfo=UTC) + timedelta(days=7),
                 number=2,
                 org_unit=orgUnit,
                 instance_id=1014,
@@ -430,11 +422,9 @@ class ETLTestCase(TestCase):
                     admission_type="new_case",
                     nutrition_programme="TSFP",
                     exit_type="cured",
-                    start_date=datetime(2025, 8, 1, tzinfo=dt_timezone.utc),
-                    end_date=datetime(2025, 9, 12, tzinfo=dt_timezone.utc),
-                    duration=(
-                        datetime(2025, 9, 12, tzinfo=dt_timezone.utc) - datetime(2025, 8, 1, tzinfo=dt_timezone.utc)
-                    ).days,
+                    start_date=datetime(2025, 8, 1, tzinfo=UTC),
+                    end_date=datetime(2025, 9, 12, tzinfo=UTC),
+                    duration=(datetime(2025, 9, 12, tzinfo=UTC) - datetime(2025, 8, 1, tzinfo=UTC)).days,
                     instance_id=42,
                 ),
                 Journey(
@@ -444,11 +434,9 @@ class ETLTestCase(TestCase):
                     admission_type="new_case",
                     nutrition_programme="OTP",
                     exit_type="cured",
-                    start_date=datetime(2025, 8, 5, tzinfo=dt_timezone.utc),
-                    end_date=datetime(2025, 8, 19, tzinfo=dt_timezone.utc),
-                    duration=(
-                        datetime(2025, 8, 19, tzinfo=dt_timezone.utc) - datetime(2025, 8, 5, tzinfo=dt_timezone.utc)
-                    ).days,
+                    start_date=datetime(2025, 8, 5, tzinfo=UTC),
+                    end_date=datetime(2025, 8, 19, tzinfo=UTC),
+                    duration=(datetime(2025, 8, 19, tzinfo=UTC) - datetime(2025, 8, 5, tzinfo=UTC)).days,
                     instance_id=140,
                 ),
             ]
@@ -456,7 +444,7 @@ class ETLTestCase(TestCase):
         self.assertEqual(len(journeys), 2)
         visits = [
             Visit(
-                date=datetime(2025, 8, 1, tzinfo=dt_timezone.utc),
+                date=datetime(2025, 8, 1, tzinfo=UTC),
                 number=0,
                 org_unit=orgUnit,
                 instance_id=42,
@@ -465,7 +453,7 @@ class ETLTestCase(TestCase):
                 whz_color="Red",
             ),
             Visit(
-                date=datetime(2025, 8, 1, tzinfo=dt_timezone.utc) + timedelta(days=14),
+                date=datetime(2025, 8, 1, tzinfo=UTC) + timedelta(days=14),
                 number=1,
                 org_unit=orgUnit,
                 instance_id=43,
@@ -474,7 +462,7 @@ class ETLTestCase(TestCase):
                 whz_color="Yellow",
             ),
             Visit(
-                date=datetime(2025, 8, 15, tzinfo=dt_timezone.utc) + timedelta(days=14),
+                date=datetime(2025, 8, 15, tzinfo=UTC) + timedelta(days=14),
                 number=2,
                 org_unit=orgUnit,
                 instance_id=44,
@@ -483,7 +471,7 @@ class ETLTestCase(TestCase):
                 whz_color="Yellow",
             ),
             Visit(
-                date=datetime(2025, 8, 29, tzinfo=dt_timezone.utc) + timedelta(days=14),
+                date=datetime(2025, 8, 29, tzinfo=UTC) + timedelta(days=14),
                 number=3,
                 org_unit=orgUnit,
                 instance_id=45,
@@ -492,7 +480,7 @@ class ETLTestCase(TestCase):
                 whz_color="Green",
             ),
             Visit(
-                date=datetime(2025, 8, 5, tzinfo=dt_timezone.utc),
+                date=datetime(2025, 8, 5, tzinfo=UTC),
                 number=0,
                 org_unit=orgUnit,
                 instance_id=140,
@@ -501,7 +489,7 @@ class ETLTestCase(TestCase):
                 whz_color="Yellow",
             ),
             Visit(
-                date=datetime(2025, 8, 5, tzinfo=dt_timezone.utc) + timedelta(days=7),
+                date=datetime(2025, 8, 5, tzinfo=UTC) + timedelta(days=7),
                 number=1,
                 org_unit=orgUnit,
                 instance_id=141,
@@ -510,7 +498,7 @@ class ETLTestCase(TestCase):
                 whz_color="Yellow",
             ),
             Visit(
-                date=datetime(2025, 8, 12, tzinfo=dt_timezone.utc) + timedelta(days=7),
+                date=datetime(2025, 8, 12, tzinfo=UTC) + timedelta(days=7),
                 number=2,
                 org_unit=orgUnit,
                 instance_id=142,
@@ -657,19 +645,19 @@ class BangladeshVisitDateTestCase(TestCase):
     def test_form_visit_date_is_used(self):
         submission = {
             "json": {"visit_date": "2026-08-20"},
-            "source_created_at": datetime(2026, 8, 25, 21, 30, tzinfo=dt_timezone.utc),
+            "source_created_at": datetime(2026, 8, 25, 21, 30, tzinfo=UTC),
         }
-        self.assertEqual(extract_form_visit_date(submission), datetime(2026, 8, 20, 12, 0, tzinfo=dt_timezone.utc))
+        self.assertEqual(extract_form_visit_date(submission), datetime(2026, 8, 20, 12, 0, tzinfo=UTC))
 
     def test_falls_back_to_the_submission_date(self):
-        created = datetime(2026, 8, 25, 21, 30, tzinfo=dt_timezone.utc)
+        created = datetime(2026, 8, 25, 21, 30, tzinfo=UTC)
         self.assertEqual(extract_form_visit_date({"json": {}, "source_created_at": created}), created)
         self.assertEqual(
             extract_form_visit_date({"json": {"visit_date": "not a date"}, "source_created_at": created}), created
         )
 
     def test_other_countries_keep_the_submission_date(self):
-        created = datetime(2026, 8, 25, 21, 30, tzinfo=dt_timezone.utc)
+        created = datetime(2026, 8, 25, 21, 30, tzinfo=UTC)
         submission = {"json": {"visit_date": "2026-08-20"}, "source_created_at": created}
         self.assertEqual(ETL("south_sudan_under5")._extract_visit_date(submission), created)
 
@@ -685,7 +673,7 @@ class BangladeshJourneysTestCase(TestCase):
 
     @staticmethod
     def _submissions(*forms):
-        created = datetime(2026, 6, 1, 8, 0, tzinfo=dt_timezone.utc)
+        created = datetime(2026, 6, 1, 8, 0, tzinfo=UTC)
         submissions = []
         for index, (form_id, data) in enumerate(forms):
             submissions.append(
@@ -990,7 +978,7 @@ class PlannedVisitDateTestCase(TestCase):
         ]
         self.assertEqual(
             ETL("bangladesh_under5")._extract_planned_visit_date(submissions),
-            datetime(2026, 5, 15, tzinfo=dt_timezone.utc).date(),
+            datetime(2026, 5, 15, tzinfo=UTC).date(),
         )
 
     def test_none_without_a_valid_planned_date(self):

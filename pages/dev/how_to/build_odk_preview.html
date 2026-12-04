@@ -1255,6 +1255,13 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#customisations" class="md-nav__link">
+    Customisations
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#updating-getodkweb-forms" class="md-nav__link">
     Updating @getodk/web-forms
   </a>
@@ -1456,7 +1463,7 @@
 <p>You only need to rebuild it when updating <code>@getodk/web-forms</code> or making changes to the Vue app source in <code>docker/odk-preview/</code>.</p>
 <h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">#</a></h2>
 <ul>
-<li>Node.js ≥ 18</li>
+<li>Node.js 24 (required by <code>@getodk/web-forms</code> 1.x; the Docker image uses <code>node:24-alpine</code>)</li>
 <li>npm</li>
 </ul>
 <h2 id="build">Build<a class="headerlink" href="#build" title="Permanent link">#</a></h2>
@@ -1474,16 +1481,32 @@ git commit -m "rebuild odk-preview bundle"
 npm ci
 npm run dev
 </code></pre>
-<p>The dev server starts on port 8009. To point the Form AI iframe at it instead of the committed static bundle, temporarily change <code>ODK_PREVIEW_BASE</code> in <code>hat/assets/js/apps/Iaso/domains/formAI/components/FormPreview.tsx</code>:</p>
-<pre><code class="language-ts">const ODK_PREVIEW_BASE = 'http://localhost:8009/';
+<p>The dev server starts on port 8009. To point the Form AI iframe at it instead of the committed static bundle, temporarily change the iframe <code>src</code> in <code>hat/assets/js/apps/Iaso/domains/formAI/components/FormPreview.tsx</code>:</p>
+<pre><code class="language-tsx">src="http://localhost:8009/"
 </code></pre>
 <p>Remember to revert this change before committing.</p>
+<h2 id="customisations">Customisations<a class="headerlink" href="#customisations" title="Permanent link">#</a></h2>
+<p>The preview is the stock <code>OdkWebForm</code> component with a few additions in <code>docker/odk-preview/</code>:</p>
+<ul>
+<li><strong>Loading a form</strong> (<code>src/App.vue</code>): the form comes either from a <code>postMessage</code> sent by <code>FormPreview.tsx</code> (<code>load-form-xml</code> with the XML, or <code>load-form-url</code>) or from a <code>?url=</code> query parameter. Attachments are fetched by URL through <code>fetch-form-attachment</code>.</li>
+<li><strong>Submit disabled</strong> (<code>src/App.vue</code> styles): submissions from the preview are not supported, so the Send button is greyed out and not clickable. Hovering the footer shows a tooltip whose text is sent by <code>FormPreview.tsx</code> as <code>submitDisabledMessage</code> (with a default in <code>App.vue</code>). The <code>odk-submit</code> message posted on submit is currently ignored by <code>FormPreview.tsx</code>.</li>
+<li><strong>Footer kept at the bottom</strong> (<code>src/App.vue</code> styles): Web Forms puts Next / Back / Send right after the questions, so they move with each page's height. The form wrapper is made at least one screen tall and the footer is sticky, with a border and shadow above it. As a result "Powered by ODK" is below the fold.</li>
+<li><strong><code>crypto.randomUUID</code> polyfill</strong> (<code>index.html</code>): needed when the page is not served over HTTPS (non-secure context).</li>
+<li><strong>Relative asset paths</strong> (<code>base: './'</code> in <code>vite.config.js</code>): the bundle works under any <code>STATIC_URL</code>.</li>
+</ul>
+<p>The styles rely on Web Forms' internal class names, which change between versions (1.0 renamed the footer from <code>.footer</code> to <code>.form-footer</code> and added the pagination buttons to it). After updating <code>@getodk/web-forms</code>, check in the preview that:</p>
+<ul>
+<li>the selectors in <code>App.vue</code> (<code>.form-wrapper</code>, <code>.form-footer</code>, <code>.align-right</code>, <code>.p-button-outlined</code>) still exist;</li>
+<li>on a single-page form, Send is greyed out and shows the tooltip;</li>
+<li>on a form with <code>style: pages</code> in the XLSForm settings, Next and Back work, and on the last page Send is greyed out;</li>
+<li>the footer stays at the bottom of the iframe on both short and long pages.</li>
+</ul>
 <h2 id="updating-getodkweb-forms">Updating <code>@getodk/web-forms</code><a class="headerlink" href="#updating-getodkweb-forms" title="Permanent link">#</a></h2>
-<p><code>package.json</code> currently pins <code>@getodk/web-forms</code> to <code>latest</code>. To update:</p>
+<p><code>package.json</code> pins <code>@getodk/web-forms</code> to a 1.x range. Since 1.0 the package is released from <a href="https://github.com/getodk/central-frontend/blob/master/packages/web-forms/CHANGELOG.md">getodk/central-frontend</a>; check its changelog for changes to the <code>OdkWebForm</code> props, events and CSS classes. After an update, go through the checklist in <a href="#customisations">Customisations</a>.</p>
 <pre><code class="language-bash">cd docker/odk-preview
-npm install @getodk/web-forms@latest
+npm install @getodk/web-forms@&lt;version&gt;
 npm run build
-git add package.json package-lock.json iaso/static/odk-preview/
+git add package.json package-lock.json ../../iaso/static/odk-preview/
 git commit -m "update @getodk/web-forms to &lt;version&gt;"
 </code></pre>
 

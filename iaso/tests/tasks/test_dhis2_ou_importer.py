@@ -235,6 +235,36 @@ class TaskTests(TestCase, DHIS2TestMixin):
         self.old_counts = self.counts()
 
     @responses.activate
+    def test_import_sets_default_version_of_the_task_account(self):
+        """The source's first project can belong to another account of the organization."""
+        self.setup_responses(orgunit_fixture_name="orgunits", groupsets_fixture_name="groupsets")
+        other_account = Account.objects.create(name="other", organization=self.account.organization)
+        other_user = self.create_user_with_profile(username="other", account=other_account)
+        self.source.projects.add(Project.objects.create(name="other project", account=other_account))
+        self.assertNotEqual(self.source.projects.first().account, other_account)
+
+        task = Task.objects.create(name="dhis2_ou_importer", launcher=other_user, account=other_account)
+        dhis2_ou_importer(
+            source_id=self.source.id,
+            source_version_number=1,
+            force=False,
+            validate=False,
+            continue_on_error=False,
+            url="https://play.dhis2.org/2.30",
+            login="admin",
+            password="district",
+            task=task,
+            _immediate=True,
+        )
+
+        task.refresh_from_db()
+        self.assertEqual(task.status, SUCCESS, task.result)
+        self.account.refresh_from_db()
+        other_account.refresh_from_db()
+        self.assertEqual(other_account.default_version, self.source.versions.get(number=1))
+        self.assertIsNone(self.account.default_version)
+
+    @responses.activate
     def test_import(self):
         self.setup_responses(orgunit_fixture_name="orgunits", groupsets_fixture_name="groupsets")
 

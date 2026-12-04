@@ -1,3 +1,4 @@
+import contextlib
 import os
 
 from logging import getLogger
@@ -444,7 +445,7 @@ class EnketoSubmissionAPIView(APIView):
             try:
                 user_id = soup.meta.editUserID.contents[0].strip()
                 user = User.objects.filter(id=user_id).first()
-            except:
+            except Exception:
                 user = None
             original = Instance.objects.get(id=instanceid)
             instance = Instance.objects.get(id=instanceid)
@@ -461,7 +462,7 @@ class EnketoSubmissionAPIView(APIView):
             instance.save()
 
             # copy-pasted from the "create" code
-            try:
+            with contextlib.suppress(Exception):
                 instance.get_and_save_json_of_xml()
                 try:
                     instance.convert_location_from_field(save=False)
@@ -472,8 +473,6 @@ class EnketoSubmissionAPIView(APIView):
                     # Whatever succeeded before a conversion raised should still be persisted,
                     # exactly like when each convert_* method saved itself individually.
                     instance.save()
-            except:
-                pass
 
             used_files = collect_values(parse_to_structured_dict(xml))
             deprecated_files = instance.instancefile_set.exclude(name__in=used_files)

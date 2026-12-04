@@ -35,7 +35,7 @@ def are_almost_equal(o1: Any, o2: Any, max_abs_ratio_diff: float, max_abs_diff: 
     :param max_abs_diff: The maximum allowed absolute difference `abs(o1 - o2)`. Ignored if < 0.
     :return: Whether the two objects are almost equal.
     """
-    if type(o1) != type(o2):
+    if not isinstance(o1, type(o2)):
         return False
 
     composite_type_passed = False

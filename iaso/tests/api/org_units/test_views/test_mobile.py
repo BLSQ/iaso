@@ -1278,13 +1278,13 @@ class MobileOrgUnitAPITestCase(APITestCase):
                 "mission_id": self.mission_form_1.id,
             }
         ]
-        with self.assertLogs(logger="iaso.api.org_units.serializers.misc", level="WARNING") as l:
+        with self.assertLogs(logger="iaso.api.org_units.serializers.misc", level="WARNING") as log:
             response = self.client.post(
                 f"{BASE_URL}?{APP_ID}={self.project.app_id}",
                 data=data,
             )
 
-        log_record = l.records[-1]
+        log_record = log.records[-1]
         self.assertEqual(log_record.message, "Unexpected mission type")
         self.assertEqual(log_record.mission_id, self.mission_form_1.id)
         self.assertEqual(log_record.mission_type, self.mission_form_1.MISSION_TYPE)

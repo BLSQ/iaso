@@ -51,7 +51,7 @@ def build_submissions_queryset(
     `only_question_names` / `exclude_question_names`: see `select_questions`, applied after the PII filter.
     """
     form = m.Form.objects.get(pk=form_id)
-    if form.possible_fields == None or len(form.possible_fields) == 0:
+    if form.possible_fields is None or len(form.possible_fields) == 0:
         form.update_possible_fields()
 
     qs = qs.filter(form_id=form_id)

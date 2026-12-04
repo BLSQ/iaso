@@ -102,7 +102,7 @@ class Echo:
 
 def iter_items(queryset, pseudo_buffer, columns, get_row, chunk_size=5000):
     writer = csv.writer(pseudo_buffer)
-    if columns and len(columns) > 0 and type(columns[0]) == dict:
+    if columns and len(columns) > 0 and type(columns[0]) is dict:
         yield writer.writerow([c["title"].replace("\n", " ") for c in columns])
     else:
         yield writer.writerow(columns)

@@ -31,7 +31,7 @@ def is_version_gte(v, ref="2.42"):
 def parse_description(dhis2_exception):
     try:
         resp = json.loads(dhis2_exception.description)
-    except:
+    except Exception:
         resp = {
             "status": "ERROR",
             "description": "non json response return by server: " + dhis2_exception.description,
@@ -205,7 +205,7 @@ class AggregateHandler(BaseHandler):
         export_log.sent = request
         try:
             export_log.received = resp_complete.json()
-        except:
+        except Exception:
             print("problem in making datset complete")
         export_log.url = api.base_url + "/completeDataSetRegistrations"
         export_log.save()

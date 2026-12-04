@@ -271,7 +271,7 @@ class ExternalTaskModelViewSet(ModelViewSet):
             pipeline_target = pipeline_config.content["oh_pipeline_target"]
             openhexa_url = pipeline_config.content["openhexa_url"]
             openhexa_token = pipeline_config.content["openhexa_token"]
-        except:
+        except Exception:
             logger.exception("Could not fetch openhexa config")
             return ERRORED
 
@@ -282,7 +282,7 @@ class ExternalTaskModelViewSet(ModelViewSet):
             try:
                 id_field_key = next(iter(id_field.keys()))
                 id_field_value = next(iter(id_field.values()))
-            except:
+            except Exception:
                 logger.exception(f"Bad id_field configuration.Expected non-empty dict, got {id_field}")
                 return ERRORED
         run_statuses = ["queued", "success", "failed", "stopped"]
@@ -322,7 +322,7 @@ class ExternalTaskModelViewSet(ModelViewSet):
                 logger.debug("ACTIVE RUNS", active_runs, id_field_key)
                 logger.warning("Found active run for config")
                 return SKIPPED
-        except:
+        except Exception:
             logger.exception("Could not fetch pipeline runs")
             return ERRORED
 
@@ -366,6 +366,6 @@ class ExternalTaskModelViewSet(ModelViewSet):
                 return RUNNING
             logger.error("Could not launch pipeline: %s", run_result)
             return ERRORED
-        except:
+        except Exception:
             logger.exception("Could not launch pipeline")
             return ERRORED

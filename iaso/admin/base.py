@@ -121,7 +121,7 @@ class IasoJSONEditorWidget(JSONEditorWidget):
         css = {"all": ("css/admin-json-widget.css",)}
 
     def __init__(self, attrs=None, mode="code", options=None, width=None, height=None):
-        if height == None:
+        if height is None:
             height = "400px"
 
         default_options = {

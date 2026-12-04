@@ -144,7 +144,7 @@ class MobileEntitySerializer(serializers.ModelSerializer):
         ok_instances = []
 
         for inst in entity.instances.all():
-            if inst.deleted == False:
+            if inst.deleted is False:
                 if not inst.json:
                     continue
 

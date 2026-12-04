@@ -81,6 +81,10 @@ class DHIS2TestMixin:
 
 
 class CommandTests(TestCase, DHIS2TestMixin):
+    @classmethod
+    def setUpTestData(cls):
+        cls.organization = m.Organization.objects.create(name="Sierra Leone")
+
     @responses.activate
     def test_command(self):
         # fixture files based on
@@ -101,6 +105,7 @@ class CommandTests(TestCase, DHIS2TestMixin):
             source_name="play",
             version_number=1,
             org_unit_type_csv_file="./iaso/tests/fixtures/empty_unit_types.csv",
+            organization_id=self.organization.id,
         )
 
         if environ.get("DEBUG_TEST") is not None:
@@ -128,6 +133,8 @@ class CommandTests(TestCase, DHIS2TestMixin):
                 {"name": "Bambara Kaima CHP", "source_ref": "LOpWauwwghf"},
             ],
         )
+        self.assertEqual(m.DataSource.objects.get(name="play").organization, self.organization)
+        self.assertFalse(m.OrgUnitType.objects.exclude(organization=self.organization).exists())
 
         # assert location and geometry and parent relationships
         healthcenter = created_orgunits_qs.get(name="Bambara Kaima CHP")
@@ -183,6 +190,7 @@ class CommandTests(TestCase, DHIS2TestMixin):
             source_name="play",
             version_number=1,
             org_unit_type_csv_file="./iaso/tests/fixtures/empty_unit_types.csv",
+            organization_id=self.organization.id,
         )
 
         if environ.get("DEBUG_TEST") is not None:

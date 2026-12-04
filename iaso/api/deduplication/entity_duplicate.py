@@ -676,12 +676,12 @@ class EntityDuplicateViewSet(ModelViewSet):
                     continue
                 if is_UUID(e1_val):
                     continue
-            except:
+            except Exception:
                 e1_val = "Not Found"
 
             try:
                 e2_val = e2_json[the_q["name"]]
-            except:
+            except Exception:
                 e2_val = "Not Found"
 
             fields_data.append(

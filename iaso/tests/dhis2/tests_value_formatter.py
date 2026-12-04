@@ -3,7 +3,8 @@ from django.test import TestCase
 from iaso.dhis2 import value_formatter  # type: ignore
 
 
-orgunit_resolver = lambda x: "resolved-" + x
+def orgunit_resolver(x: str) -> str:
+    return "resolved-" + x
 
 
 def buid_de(value_type, option_set=None):

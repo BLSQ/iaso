@@ -260,7 +260,7 @@ class OrgUnitViewSet(viewsets.ViewSet):
                 for unit in queryset:
                     temp_org_unit = unit.as_dict()
                     temp_org_unit["geo_json"] = None
-                    if temp_org_unit["has_geo_json"] == True:
+                    if temp_org_unit["has_geo_json"] is True:
                         shape_queryset = queryset.filter(id=temp_org_unit["id"])
                         temp_org_unit["geo_json"] = geojson_queryset(shape_queryset, geometry_field="simplified_geom")
                     org_units.append(temp_org_unit)

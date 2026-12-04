@@ -85,7 +85,7 @@ def visit(node, questions_by_name):
     else:
         try:
             questions_by_name[node["name"]] = node
-        except:
+        except Exception:
             print("error", node)
 
 
@@ -148,7 +148,7 @@ def visit_by_path(node, questions_by_name, current_path):
     else:
         try:
             questions_by_name[node_current_path] = node
-        except:
+        except Exception:
             visit_by_path("error", node, node_current_path)
 
 

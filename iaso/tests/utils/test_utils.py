@@ -12,7 +12,7 @@ def var_dump(what):
     else:
         try:
             pprint(what.__dict__)
-        except:
+        except Exception:
             pprint(what)
 
 

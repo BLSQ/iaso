@@ -827,7 +827,14 @@ AUTHENTICATION_BACKENDS = [
 #  Sets the duration of the lockout period
 AUTH_RATE_LIMIT_MAX_FAILURES = env.int("AUTH_RATE_LIMIT_MAX_FAILURES", default=10)
 AUTH_RATE_LIMIT_COOLOFF_SECONDS = env.float("AUTH_RATE_LIMIT_COOLOFF_SECONDS", default=30.0)
-AXES_COOLOFF_TIME = lambda request: timedelta(seconds=AUTH_RATE_LIMIT_COOLOFF_SECONDS)
+
+
+def axes_cooloff_time(request):
+    return timedelta(seconds=AUTH_RATE_LIMIT_COOLOFF_SECONDS)
+
+
+AXES_COOLOFF_TIME = axes_cooloff_time
+
 AXES_FAILURE_LIMIT = AUTH_RATE_LIMIT_MAX_FAILURES
 AXES_LOCKOUT_PARAMETERS = ["username"]
 AXES_COOLOFF_MESSAGE = "Too many login attempts. Please try again later."

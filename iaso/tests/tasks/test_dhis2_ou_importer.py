@@ -228,7 +228,7 @@ class TaskTests(TestCase, DHIS2TestMixin):
         cls.account = Account.objects.create(name="a")
         cls.user = cls.create_user_with_profile(username="link", account=cls.account)
         project = Project.objects.create(name="project", account=cls.account)
-        cls.source = DataSource.objects.create(name="play")
+        cls.source = DataSource.objects.create(name="play", organization=cls.account.organization)
         cls.source.projects.set([project])
 
     def setUp(self):
@@ -263,6 +263,7 @@ class TaskTests(TestCase, DHIS2TestMixin):
                 m.GroupSet: 4,
             }
         )
+        self.assertFalse(m.OrgUnitType.objects.exclude(organization=self.account.organization).exists())
 
         created_orgunits_qs = OrgUnit.objects.order_by("id")
         created_orgunits = [entry for entry in created_orgunits_qs.values("source_ref", "name", "code")]

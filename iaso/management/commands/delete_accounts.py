@@ -76,6 +76,7 @@ from iaso.models import (
     MatchingAlgorithm,
     MissionFormThroughForm,
     OpenHEXAInstance,
+    Organization,
     OrgUnitType,
     RecordType,
     ReportVersion,
@@ -183,6 +184,10 @@ _OUT_OF_GRAPH_CLEANUP_NOTES = [
     OutOfGraphCleanupNote(
         label="iaso.OpenHEXAInstance",
         reason="upstream of OpenHEXAWorkspace, same shape as auth.User/Profile — OpenHEXAWorkspace.openhexa_instance points outward",
+    ),
+    OutOfGraphCleanupNote(
+        label="iaso.Organization",
+        reason="upstream of Account, same shape as OpenHEXAInstance — Account.organization points outward",
     ),
     OutOfGraphCleanupNote(
         label="iaso.ReportVersion",
@@ -831,6 +836,7 @@ class Command(BaseCommand):
 
         # OpenHEXAWorkspace are deleted after Accounts are deleted (CASCADE), so any OHInstance without any workspace has to be deleted
         self._delete_qs(OpenHEXAInstance.objects.filter(openhexa_workspaces__isnull=True), label="OpenHEXAInstance")
+        self._delete_qs(Organization.objects.filter(accounts__isnull=True), label="Organization[no account]")
 
         # the following models have no link at all with Account
         if _Dashboard is not None:

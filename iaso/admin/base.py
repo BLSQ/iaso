@@ -1306,8 +1306,10 @@ def create_indexes_action(modeladmin, request, queryset):
 class AccountAdmin(admin.ModelAdmin):
     formfield_overrides = {models.JSONField: {"widget": IasoJSONEditorWidget}}
     search_fields = ["name", "id"]
-    list_display = ["name", "created_at", "updated_at"]
-    autocomplete_fields = ["default_version"]
+    list_display = ["name", "organization", "created_at", "updated_at"]
+    list_filter = ["organization"]
+    list_select_related = ["organization"]
+    autocomplete_fields = ["organization", "default_version"]
     actions = [create_indexes_action]
     if is_wfp_plugin_active():
         from plugins.wfp.admin import create_indexes_celery_action

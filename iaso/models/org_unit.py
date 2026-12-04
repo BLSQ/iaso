@@ -85,7 +85,9 @@ def get_or_create_org_unit_type(name: str, depth: int, account: Account, preferr
             # We have no similar OUT in the account, so let's create a new one
             splitted_name = name.split(" - ")
             short_name = splitted_name[-1]
-            return OrgUnitType.objects.create(**out_defining_fields, short_name=short_name)
+            return OrgUnitType.objects.create(
+                **out_defining_fields, short_name=short_name, organization=account.organization
+            )
     except OrgUnitType.MultipleObjectsReturned:
         # We have multiple similar OUT for the preferred project, so let's pick the first
         return OrgUnitType.objects.filter(**out_defining_fields, projects=preferred_project).first()  # type: ignore
@@ -142,6 +144,9 @@ class OrgUnitType(models.Model):
     ]
     name = models.CharField(max_length=255)
     short_name = models.CharField(max_length=255)
+    organization = models.ForeignKey(
+        "Organization", null=True, blank=True, on_delete=models.PROTECT, related_name="org_unit_types"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     category = models.CharField(max_length=8, choices=CATEGORIES, null=True, blank=True)

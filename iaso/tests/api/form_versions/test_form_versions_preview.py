@@ -615,17 +615,16 @@ class FormVersionPreviewAPITestCase(SwaggerTestCaseMixin, APITestCase):
     def test_preview_query_count(self):
         """Preview endpoint should use a bounded number of database queries."""
         self.client.force_authenticate(self.yoda)
-        with open(FIXTURE_V2, "rb") as xls_file:
-            # 2 permission queries + 1 form lookup + 1 HasFormPermission check + 1 latest version lookup + the
-            # configuration reading the removed or modified questions: 1 for the form, 1 for its predefined filters, 1
-            # for its entity types, 1 for the stock rules, 1 for the DHIS2 mappings, 1 for the workflows' follow-ups, 1
-            # for their changes
-            with self.assertNumQueries(12):
-                response = self.client.post(
-                    PREVIEW_URL,
-                    data={"form_id": self.form_with_version.id, "xls_file": xls_file},
-                    format="multipart",
-                )
+        # 2 permission queries + 1 form lookup + 1 HasFormPermission check + 1 latest version lookup + the
+        # configuration reading the removed or modified questions: 1 for the form, 1 for its predefined filters, 1
+        # for its entity types, 1 for the stock rules, 1 for the DHIS2 mappings, 1 for the workflows' follow-ups, 1
+        # for their changes
+        with open(FIXTURE_V2, "rb") as xls_file, self.assertNumQueries(12):
+            response = self.client.post(
+                PREVIEW_URL,
+                data={"form_id": self.form_with_version.id, "xls_file": xls_file},
+                format="multipart",
+            )
         self.assertJSONResponse(response, status.HTTP_200_OK)
 
     def test_preview_query_count_with_configuration(self):
@@ -657,14 +656,13 @@ class FormVersionPreviewAPITestCase(SwaggerTestCaseMixin, APITestCase):
                 json={"question_mappings": {"birth_date": {"id": "de1"}}},
             )
         self.client.force_authenticate(self.yoda)
-        with open(FIXTURE_V2, "rb") as xls_file:
-            # the 12 queries of test_preview_query_count: one per domain whatever the number of rows
-            with self.assertNumQueries(12):
-                response = self.client.post(
-                    PREVIEW_URL,
-                    data={"form_id": form.id, "xls_file": xls_file},
-                    format="multipart",
-                )
+        # the 12 queries of test_preview_query_count: one per domain whatever the number of rows
+        with open(FIXTURE_V2, "rb") as xls_file, self.assertNumQueries(12):
+            response = self.client.post(
+                PREVIEW_URL,
+                data={"form_id": form.id, "xls_file": xls_file},
+                format="multipart",
+            )
         data = self.assertJSONResponse(response, status.HTTP_200_OK)
         # every configuration above was read
         self.assertEqual(
@@ -693,12 +691,11 @@ class FormVersionPreviewAPITestCase(SwaggerTestCaseMixin, APITestCase):
         so the query count stays the same as the single-project case (5).
         """
         self.client.force_authenticate(self.yoda)
-        with open(FIXTURE_V1, "rb") as xls_file:
-            # Same query count as the single-project case — no N+1 from multiple projects.
-            with self.assertNumQueries(5):
-                response = self.client.post(
-                    PREVIEW_URL,
-                    data={"form_id": self.form_two_projects.id, "xls_file": xls_file},
-                    format="multipart",
-                )
+        # Same query count as the single-project case — no N+1 from multiple projects.
+        with open(FIXTURE_V1, "rb") as xls_file, self.assertNumQueries(5):
+            response = self.client.post(
+                PREVIEW_URL,
+                data={"form_id": self.form_two_projects.id, "xls_file": xls_file},
+                format="multipart",
+            )
         self.assertJSONResponse(response, status.HTTP_200_OK)

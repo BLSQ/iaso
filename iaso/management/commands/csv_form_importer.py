@@ -33,8 +33,8 @@ class Command(BaseCommand):
             project = form.projects.first()
             mapping = {}
 
-            f = open(template_json)
-            template = json.loads(f.read())
+            with open(template_json) as file:
+                template = json.load(file)
             # print("template!", json.dumps(template, indent=2))
             with open(mapping_file_name, encoding="utf-8-sig") as mappingfile:
                 mapping_csv_reader = csv.reader(mappingfile, delimiter=";")

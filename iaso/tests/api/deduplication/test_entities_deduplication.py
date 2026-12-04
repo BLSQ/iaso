@@ -148,17 +148,21 @@ class EntitiesDuplicationAPITestCase(APITestCase):
         default_form_file_mock = mock.MagicMock(spec=File)
         default_form_file_mock.name = "test.xml"
         form_version_id = "2020022401"
-        with open("iaso/tests/fixtures/test.xml", "rb") as xml_file:
-            with open("iaso/tests/fixtures/test_form_deduplication.xlsx", "rb") as xls_file:
-                cls.default_form.form_versions.create(
-                    file=UploadedFile(xml_file), xls_file=UploadedFile(xls_file), version_id=form_version_id
-                )
+        with (
+            open("iaso/tests/fixtures/test.xml", "rb") as xml_file,
+            open("iaso/tests/fixtures/test_form_deduplication.xlsx", "rb") as xls_file,
+        ):
+            cls.default_form.form_versions.create(
+                file=UploadedFile(xml_file), xls_file=UploadedFile(xls_file), version_id=form_version_id
+            )
         form_version_id2 = "2020022402"
-        with open("iaso/tests/fixtures/test.xml", "rb") as xml_file:
-            with open("iaso/tests/fixtures/test_form_deduplication2.xlsx", "rb") as xls_file:
-                cls.default_form.form_versions.create(
-                    file=UploadedFile(xml_file), xls_file=UploadedFile(xls_file), version_id=form_version_id2
-                )
+        with (
+            open("iaso/tests/fixtures/test.xml", "rb") as xml_file,
+            open("iaso/tests/fixtures/test_form_deduplication2.xlsx", "rb") as xls_file,
+        ):
+            cls.default_form.form_versions.create(
+                file=UploadedFile(xml_file), xls_file=UploadedFile(xls_file), version_id=form_version_id2
+            )
 
         cls.default_form.update_possible_fields()
         cls.default_form.save()

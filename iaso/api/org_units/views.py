@@ -185,25 +185,20 @@ class OrgUnitViewSet(viewsets.ViewSet):
         # add annotation(s) if needed
         queryset = annotate_query(queryset, count_instances, count_per_form, forms)
 
-        if not request.user.is_anonymous:
-            profile = request.user.iaso_profile
-        else:
-            profile = None
+        profile = request.user.iaso_profile if not request.user.is_anonymous else None
 
         searches = request.GET.get("searches", None)
         counts = []
         queryset = queryset.select_related("parent__org_unit_type")
         if searches:
-            search_index = 0
             base_queryset = queryset
             queryset = OrgUnit.objects.none()
-            for search in json.loads(searches):
+            for search_index, search in enumerate(json.loads(searches)):
                 sub_queryset = build_org_units_queryset(base_queryset, search, profile).annotate(
                     search_index=Value(search_index, IntegerField())
                 )
                 counts.append({"index": search_index, "count": sub_queryset.count()})
                 queryset = queryset.union(sub_queryset)
-                search_index += 1
         else:
             queryset = build_org_units_queryset(queryset, request.GET, profile)
 
@@ -243,10 +238,7 @@ class OrgUnitViewSet(viewsets.ViewSet):
                     page_offset = paginator.num_pages
                 page = paginator.page(page_offset)
 
-                if small_search:
-                    serializer = OrgUnitSmallSearchSerializer
-                else:
-                    serializer = OrgUnitSearchSerializer
+                serializer = OrgUnitSmallSearchSerializer if small_search else OrgUnitSearchSerializer
                 res = {
                     "count": paginator.count,
                     "counts": counts,
@@ -515,8 +507,7 @@ class OrgUnitViewSet(viewsets.ViewSet):
         except ValueError as e:
             return JsonResponse({"error": str(e)}, status=status.HTTP_409_CONFLICT)
 
-        tmp = tempfile.NamedTemporaryFile(suffix=".parquet", delete=False)
-
+        tmp = tempfile.NamedTemporaryFile(suffix=".parquet", delete=False)  # noqa: SIM115
         parquet.export_django_query_to_parquet_via_duckdb(export_queryset, tmp.name)
 
         response = CleaningFileResponse(tmp.name, as_attachment=True, filename=filename + ".parquet")
@@ -538,10 +529,7 @@ class OrgUnitViewSet(viewsets.ViewSet):
         version = params.get("version", None)
         ignore_empty_names = params.get("ignoreEmptyNames", False)
         default_version = params.get("defaultVersion", None)
-        if not request.user.is_anonymous:
-            profile = request.user.iaso_profile
-        else:
-            profile = None
+        profile = request.user.iaso_profile if not request.user.is_anonymous else None
 
         if source:
             source = DataSource.objects.get(id=source)

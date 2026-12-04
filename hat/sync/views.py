@@ -1,3 +1,4 @@
+import contextlib
 import logging
 
 import jwt
@@ -79,18 +80,14 @@ def form_upload(request: HttpRequest) -> HttpResponse:
     main_file = request.FILES["xml_submission_file"]
     instances = Instance.objects.filter(file_name=main_file.name)
     i: Instance
-    if instances:
-        # TODO: investigate: can we have an empty QS here?
-        i = instances.first()  # type: ignore
-    else:
-        i = Instance(file_name=main_file.name)
+
+    # TODO: investigate: can we have an empty QS here?
+    i = instances.first() if instances else Instance(file_name=main_file.name)
 
     user = request.user if not request.user.is_anonymous else detect_user_request(request)
 
-    try:
+    with contextlib.suppress(Exception):
         i = process_instance_file(i, request.FILES["xml_submission_file"], user)
-    except:
-        pass
 
     for file_name in request.FILES:
         if file_name != "xml_submission_file":

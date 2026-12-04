@@ -256,7 +256,7 @@ class Command(BaseCommand):
 
     def _create_account(self):
         account = m.Account.objects.create(name=ACCOUNT_NAME, modules=["DEFAULT", "DATA_COLLECTION_FORMS", "ENTITIES"])
-        source = m.DataSource.objects.create(name=f"{ACCOUNT_NAME} pyramid")
+        source = m.DataSource.objects.create(name=f"{ACCOUNT_NAME} pyramid", organization=account.organization)
         version = m.SourceVersion.objects.create(data_source=source, number=1)
         source.default_version = version
         source.save()
@@ -265,8 +265,8 @@ class Command(BaseCommand):
         project = m.Project.objects.create(name=ACCOUNT_NAME, app_id="wfp_bangladesh_demo", account=account)
         source.projects.add(project)
 
-        camp_type = m.OrgUnitType.objects.create(name="Camp", short_name="Camp")
-        inf_type = m.OrgUnitType.objects.create(name="INF", short_name="INF")
+        camp_type = m.OrgUnitType.objects.create(name="Camp", short_name="Camp", organization=account.organization)
+        inf_type = m.OrgUnitType.objects.create(name="INF", short_name="INF", organization=account.organization)
         camp_type.projects.add(project)
         inf_type.projects.add(project)
         infs = []

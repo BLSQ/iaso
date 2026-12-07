@@ -32,8 +32,7 @@ from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Cast, Coalesce, Concat, Extract, ExtractMonth, ExtractYear, Substr
 from django.utils import timezone
 
-from iaso.models import Entity, EntityType, TaskLog
-from iaso.models.base import Instance
+from iaso.models import Entity, EntityType, Instance, TaskLog
 from plugins.wfp.models import (
     NO_WEIGHT_GAIN,
     REFERRAL_TO_PHC,

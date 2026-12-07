@@ -227,19 +227,6 @@ ignore = [
     # flake8-return (RET).
     "RET504",  # unnecessary-assign
     "RUF012", # mutable-class-default does not play nicely with django atm
-    # flake8-simplify (SIM).
-    "SIM102",  # collapsible-if
-    "SIM103",  # needless-bool
-    "SIM105",  # suppressible-exception
-    "SIM108",  # if-else-block-instead-of-if-exp
-    "SIM110",  # reimplemented-builtin
-    "SIM113",  # enumerate-for-loop
-    "SIM115",  # open-file-with-context-handler
-    "SIM117",  # multiple-with-statements
-    "SIM118",  # in-dict-keys
-    "SIM201",  # negate-equal-op
-    "SIM210",  # if-expr-with-true-false
-    "SIM211",  # if-expr-with-false-true
 ]
 
 [tool.ruff.format]

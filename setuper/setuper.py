@@ -1,4 +1,5 @@
 import argparse
+import contextlib
 import os
 import random
 import re
@@ -248,18 +249,14 @@ if __name__ == "__main__":
     elif server_url is None or username is None or password is None:
         from credentials import *
 
-        try:
+        with contextlib.suppress(ModuleNotFoundError):
             server_url = SERVER if server_url is None else server_url
-        except ModuleNotFoundError:
-            pass
-        try:
+
+        with contextlib.suppress(ModuleNotFoundError):
             password = ADMIN_PASSWORD if (username is None and password is None) else password
-        except ModuleNotFoundError:
-            pass
-        try:
+
+        with contextlib.suppress(ModuleNotFoundError):
             username = ADMIN_USER_NAME if username is None else username
-        except ModuleNotFoundError:
-            pass
 
     if not server_url or not username or not password:
         sys.exit("ERROR: Values for server url, user name and password are all required")

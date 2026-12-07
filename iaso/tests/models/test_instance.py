@@ -219,13 +219,13 @@ class InstanceModelTestCase(TestCase, InstanceBase):
         self.assertEqual(instance_with_status.status, status)
 
     def test_xml_to_json_should_contains_emoji(self):
-        self.maxDiff = None
-        instance = m.Instance.objects.create(
-            form=self.form_1,
-            period="202001",
-            org_unit=self.org_unit_1,
-            file=UploadedFile(open("iaso/tests/fixtures/submission_with_emoji.xml")),
-        )
+        with open("iaso/tests/fixtures/submission_with_emoji.xml") as f:
+            instance = m.Instance.objects.create(
+                form=self.form_1,
+                period="202001",
+                org_unit=self.org_unit_1,
+                file=UploadedFile(f),
+            )
         json_instance = instance.get_and_save_json_of_xml()
 
         self.assertEqual(json_instance["_version"], "2024080903")
@@ -233,12 +233,13 @@ class InstanceModelTestCase(TestCase, InstanceBase):
         self.assertEqual(json_instance["prevous_muac_color"], "🟡Yellow")
 
     def test_xml_to_json_should_contains_chars_encoding(self):
-        instance = m.Instance.objects.create(
-            form=self.form_1,
-            period="202001",
-            org_unit=self.org_unit_1,
-            file=UploadedFile(open("iaso/tests/fixtures/hydroponics_test_upload_with_encoding.xml")),
-        )
+        with open("iaso/tests/fixtures/hydroponics_test_upload_with_encoding.xml") as f:
+            instance = m.Instance.objects.create(
+                form=self.form_1,
+                period="202001",
+                org_unit=self.org_unit_1,
+                file=UploadedFile(f),
+            )
 
         json_instance = instance.get_and_save_json_of_xml()
         self.assertEqual(json_instance["_version"], "201911280919")
@@ -296,12 +297,13 @@ class InstanceModelTestCase(TestCase, InstanceBase):
         )
 
     def test_xml_to_json_should_contains_version(self):
-        instance = m.Instance.objects.create(
-            form=self.form_1,
-            period="202001",
-            org_unit=self.org_unit_1,
-            file=UploadedFile(open("iaso/tests/fixtures/hydroponics_test_upload.xml")),
-        )
+        with open("iaso/tests/fixtures/hydroponics_test_upload.xml") as f:
+            instance = m.Instance.objects.create(
+                form=self.form_1,
+                period="202001",
+                org_unit=self.org_unit_1,
+                file=UploadedFile(f),
+            )
 
         json_instance = instance.get_and_save_json_of_xml()
         self.assertEqual(json_instance["_version"], "201911280919")
@@ -364,12 +366,13 @@ class InstanceModelTestCase(TestCase, InstanceBase):
         Note: this also indirectly tests that some paths are always allowed in the XML (see ALWAYS_ALLOWED_PATHS_XML):
         if not, the JSON representation will lack the uuid field.
         """
-        instance = m.Instance.objects.create(
-            form=self.form_1,
-            period="202001",
-            org_unit=self.org_unit_1,
-            file=UploadedFile(open("iaso/tests/fixtures/odk_instance_repeat_group.xml")),
-        )
+        with open("iaso/tests/fixtures/odk_instance_repeat_group.xml") as f:
+            instance = m.Instance.objects.create(
+                form=self.form_1,
+                period="202001",
+                org_unit=self.org_unit_1,
+                file=UploadedFile(f),
+            )
 
         with open("iaso/tests/fixtures/odk_instance_repeat_group_form.xlsx", "rb") as form_1_version_1_file:
             survey = parsing.parse_xls_form(form_1_version_1_file)
@@ -422,12 +425,13 @@ class InstanceModelTestCase(TestCase, InstanceBase):
         )
 
     def test_xml_to_json_should_support_xml_without_version(self):
-        instance = m.Instance.objects.create(
-            form=self.form_1,
-            period="202001",
-            org_unit=self.org_unit_1,
-            file=UploadedFile(open("iaso/tests/fixtures/hydroponics_test_upload_without_version.xml")),
-        )
+        with open("iaso/tests/fixtures/hydroponics_test_upload_without_version.xml") as f:
+            instance = m.Instance.objects.create(
+                form=self.form_1,
+                period="202001",
+                org_unit=self.org_unit_1,
+                file=UploadedFile(f),
+            )
 
         json_instance = instance.get_and_save_json_of_xml()
         self.assertTrue("_version" not in json_instance)
@@ -441,12 +445,13 @@ class InstanceModelTestCase(TestCase, InstanceBase):
             form_version.version_id = "2022051101"  # force version to match instance files
             form_version.save()
 
-        instance = m.Instance.objects.create(
-            form=self.form_1,
-            period="202001",
-            org_unit=self.org_unit_1,
-            file=UploadedFile(open("iaso/tests/fixtures/edit_existing_submission.xml")),
-        )
+        with open("iaso/tests/fixtures/edit_existing_submission.xml") as f:
+            instance = m.Instance.objects.create(
+                form=self.form_1,
+                period="202001",
+                org_unit=self.org_unit_1,
+                file=UploadedFile(f),
+            )
 
         json_instance = instance.get_and_save_json_of_xml()
 
@@ -474,12 +479,13 @@ class InstanceModelTestCase(TestCase, InstanceBase):
             with self.subTest(fixture=fixture):
                 with open(fixture, "rb") as f:
                     xml_content = f.read()
-                instance = m.Instance.objects.create(
-                    form=self.form_1,
-                    period="202001",
-                    org_unit=self.org_unit_1,
-                    file=UploadedFile(open(fixture)),
-                )
+                with open(fixture) as f:
+                    instance = m.Instance.objects.create(
+                        form=self.form_1,
+                        period="202001",
+                        org_unit=self.org_unit_1,
+                        file=UploadedFile(f),
+                    )
                 json_from_file = instance.get_and_save_json_of_xml()
 
                 json_from_content = instance.get_and_save_json_of_xml(force=True, xml_content=xml_content)
@@ -491,20 +497,23 @@ class InstanceModelTestCase(TestCase, InstanceBase):
         `xml_content` is parsed as-is: the stored file is never read back, not even downloaded
         from S3.
         """
-        instance = m.Instance.objects.create(
-            form=self.form_1,
-            period="202001",
-            org_unit=self.org_unit_1,
-            file=UploadedFile(open("iaso/tests/fixtures/hydroponics_test_upload.xml")),
-        )
+        with open("iaso/tests/fixtures/hydroponics_test_upload.xml") as f:
+            instance = m.Instance.objects.create(
+                form=self.form_1,
+                period="202001",
+                org_unit=self.org_unit_1,
+                file=UploadedFile(f),
+            )
         with open("iaso/tests/fixtures/hydroponics_test_upload_modified.xml", "rb") as f:
             xml_content = f.read()
         s3_url = "https://iaso-test.s3.amazonaws.com/instances/hydroponics_test_upload.xml"
 
-        with mock.patch.object(type(instance.file), "url", new_callable=mock.PropertyMock, return_value=s3_url):
-            with mock.patch("iaso.models.instances.urlopen") as urlopen:
-                with mock.patch.object(instance.file.storage, "open") as storage_open:
-                    json_instance = instance.get_and_save_json_of_xml(xml_content=xml_content)
+        with (
+            mock.patch.object(type(instance.file), "url", new_callable=mock.PropertyMock, return_value=s3_url),
+            mock.patch("iaso.models.instances.urlopen") as urlopen,
+            mock.patch.object(instance.file.storage, "open") as storage_open,
+        ):
+            json_instance = instance.get_and_save_json_of_xml(xml_content=xml_content)
 
         urlopen.assert_not_called()
         storage_open.assert_not_called()
@@ -515,13 +524,14 @@ class InstanceModelTestCase(TestCase, InstanceBase):
         self.assertEqual(instance.json, json_instance)
 
     def test_xml_to_json_ignores_xml_content_when_json_already_exists(self):
-        instance = m.Instance.objects.create(
-            form=self.form_1,
-            period="202001",
-            org_unit=self.org_unit_1,
-            file=UploadedFile(open("iaso/tests/fixtures/hydroponics_test_upload.xml")),
-            json={"some": "thing"},
-        )
+        with open("iaso/tests/fixtures/hydroponics_test_upload.xml") as f:
+            instance = m.Instance.objects.create(
+                form=self.form_1,
+                period="202001",
+                org_unit=self.org_unit_1,
+                file=UploadedFile(f),
+                json={"some": "thing"},
+            )
         with open("iaso/tests/fixtures/hydroponics_test_upload_modified.xml", "rb") as f:
             xml_content = f.read()
 

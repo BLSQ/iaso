@@ -144,9 +144,7 @@ class PotentialPaymentSerializer(serializers.ModelSerializer):
         blocked_change_requests = [
             change_request for change_request in change_requests if change_request["can_see_change_request"] == False
         ]
-        if blocked_change_requests:
-            return False
-        return True
+        return not blocked_change_requests
 
 
 class PaymentLotCreateSerializer(serializers.Serializer):

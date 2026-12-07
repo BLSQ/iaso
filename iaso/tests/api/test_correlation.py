@@ -207,11 +207,12 @@ class CorrelationAPITestCase(APITestCase):
 
     def test_form_version_derived_on_sync_upload_when_version_matches(self):
         """`Instance.save()` should auto-derive form_version from json['_version'] when a matching FormVersion exists."""
-        form_version = FormVersion.objects.create(
-            form=self.form_1,
-            version_id="201911280919",
-            file=UploadedFile(open("iaso/tests/fixtures/form_rapide_1666691000_with_injectables.xml")),
-        )
+        with open("iaso/tests/fixtures/form_rapide_1666691000_with_injectables.xml") as f:
+            form_version = FormVersion.objects.create(
+                form=self.form_1,
+                version_id="201911280919",
+                file=UploadedFile(f),
+            )
         uuid = "4b7c3954-f69a-4b99-83b1-db73957b3401"
 
         instance = self._upload_land_speeder(self.form_1, uuid)
@@ -368,11 +369,12 @@ class CorrelationAPITestCase(APITestCase):
         self.star_wars.default_version = sw_version
         self.star_wars.save()
 
-        form_version_1 = m.FormVersion.objects.create(
-            form=self.form_2,
-            version_id="1",
-            file=UploadedFile(open("iaso/tests/fixtures/form_rapide_1666691000_with_injectables.xml")),
-        )
+        with open("iaso/tests/fixtures/form_rapide_1666691000_with_injectables.xml") as f:
+            form_version_1 = m.FormVersion.objects.create(
+                form=self.form_2,
+                version_id="1",
+                file=UploadedFile(f),
+            )
 
         mapping = Mapping(form=self.form_2, data_source=sw_source, mapping_type=m.AGGREGATE)
         mapping.save()
@@ -437,11 +439,12 @@ class CorrelationAPITestCase(APITestCase):
         self.star_wars.default_version = sw_version
         self.star_wars.save()
 
-        form_version_1 = m.FormVersion.objects.create(
-            form=self.form_2,
-            version_id="201911280919",
-            file=UploadedFile(open("iaso/tests/fixtures/form_rapide_1666691000_with_injectables.xml")),
-        )
+        with open("iaso/tests/fixtures/hydroponics_test_upload.xml") as f:
+            form_version_1 = m.FormVersion.objects.create(
+                form=self.form_2,
+                version_id="201911280919",
+                file=UploadedFile(f),
+            )
         mapping = Mapping(form=self.form_2, data_source=sw_source, mapping_type=m.AGGREGATE)
         mapping.save()
         m.MappingVersion(

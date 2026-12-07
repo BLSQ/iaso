@@ -28,15 +28,16 @@ class ReportsAPITestCase(APITestCase):
     def test_get_reports_web(self):
         self.client.force_authenticate(self.kefla)
 
-        file = File(open("iaso/tests/fixtures/bulk_create_users/test_user_bulk_create_valid.csv", "rb"))
+        with open("iaso/tests/fixtures/bulk_create_users/test_user_bulk_create_valid.csv", "rb") as f:
+            file = File(f)
 
-        report_version = ReportVersion.objects.create(
-            file=file,
-            name="TEST_REPORT_VERSION_A",
-            status="published",
-        )
+            report_version = ReportVersion.objects.create(
+                file=file,
+                name="TEST_REPORT_VERSION_A",
+                status="published",
+            )
 
-        Report.objects.create(name="TEST_REPORT_A", published_version=report_version, project=self.sayanj)
+            Report.objects.create(name="TEST_REPORT_A", published_version=report_version, project=self.sayanj)
 
         response = self.client.get("/api/reports/")
 
@@ -46,15 +47,16 @@ class ReportsAPITestCase(APITestCase):
     def test_must_have_report_permission(self):
         self.client.force_authenticate(self.beerus)
 
-        file = File(open("iaso/tests/fixtures/bulk_create_users/test_user_bulk_create_valid.csv", "rb"))
+        with open("iaso/tests/fixtures/bulk_create_users/test_user_bulk_create_valid.csv", "rb") as f:
+            file = File(f)
 
-        report_version = ReportVersion.objects.create(
-            file=file,
-            name="TEST_REPORT_VERSION_A",
-            status="published",
-        )
+            report_version = ReportVersion.objects.create(
+                file=file,
+                name="TEST_REPORT_VERSION_A",
+                status="published",
+            )
 
-        Report.objects.create(name="TEST_REPORT_A", published_version=report_version, project=self.sayanj)
+            Report.objects.create(name="TEST_REPORT_A", published_version=report_version, project=self.sayanj)
 
         response = self.client.get("/api/reports/")
 
@@ -63,15 +65,16 @@ class ReportsAPITestCase(APITestCase):
     def test_get_reports_munlti_tenancy(self):
         self.client.force_authenticate(self.tao)
 
-        file = File(open("iaso/tests/fixtures/bulk_create_users/test_user_bulk_create_valid.csv", "rb"))
+        with open("iaso/tests/fixtures/bulk_create_users/test_user_bulk_create_valid.csv", "rb") as f:
+            file = File(f)
 
-        report_version = ReportVersion.objects.create(
-            file=file,
-            name="TEST_REPORT_VERSION_A",
-            status="published",
-        )
+            report_version = ReportVersion.objects.create(
+                file=file,
+                name="TEST_REPORT_VERSION_A",
+                status="published",
+            )
 
-        Report.objects.create(name="TEST_REPORT_A", published_version=report_version, project=self.sayanj)
+            Report.objects.create(name="TEST_REPORT_A", published_version=report_version, project=self.sayanj)
 
         response = self.client.get("/api/reports/")
 
@@ -79,15 +82,16 @@ class ReportsAPITestCase(APITestCase):
         self.assertEqual(len(response.json()), 0)
 
     def test_get_reports_must_be_authenticated(self):
-        file = File(open("iaso/tests/fixtures/bulk_create_users/test_user_bulk_create_valid.csv", "rb"))
+        with open("iaso/tests/fixtures/bulk_create_users/test_user_bulk_create_valid.csv", "rb") as f:
+            file = File(f)
 
-        report_version = ReportVersion.objects.create(
-            file=file,
-            name="TEST_REPORT_VERSION_A",
-            status="published",
-        )
+            report_version = ReportVersion.objects.create(
+                file=file,
+                name="TEST_REPORT_VERSION_A",
+                status="published",
+            )
 
-        Report.objects.create(name="TEST_REPORT_A", published_version=report_version, project=self.sayanj)
+            Report.objects.create(name="TEST_REPORT_A", published_version=report_version, project=self.sayanj)
 
         response = self.client.get("/api/reports/")
 
@@ -96,15 +100,16 @@ class ReportsAPITestCase(APITestCase):
     def test_get_reports_mobile(self):
         self.client.force_authenticate(self.kefla)
 
-        file = File(open("iaso/tests/fixtures/bulk_create_users/test_user_bulk_create_valid.csv", "rb"))
+        with open("iaso/tests/fixtures/bulk_create_users/test_user_bulk_create_valid.csv", "rb") as f:
+            file = File(f)
 
-        report_version = ReportVersion.objects.create(
-            file=file,
-            name="TEST_REPORT_VERSION_A",
-            status="published",
-        )
+            report_version = ReportVersion.objects.create(
+                file=file,
+                name="TEST_REPORT_VERSION_A",
+                status="published",
+            )
 
-        Report.objects.create(name="TEST_REPORT_A", published_version=report_version, project=self.sayanj)
+            Report.objects.create(name="TEST_REPORT_A", published_version=report_version, project=self.sayanj)
 
         response = self.client.get(f"/api/mobile/reports/?app_id={self.sayanj.app_id}")
 
@@ -116,21 +121,22 @@ class ReportsAPITestCase(APITestCase):
         # matching `app_id`, not every report on the account.
         self.client.force_authenticate(self.kefla)
 
-        file = File(open("iaso/tests/fixtures/bulk_create_users/test_user_bulk_create_valid.csv", "rb"))
+        with open("iaso/tests/fixtures/bulk_create_users/test_user_bulk_create_valid.csv", "rb") as f:
+            file = File(f)
 
-        sayanj_version = ReportVersion.objects.create(
-            file=file,
-            name="TEST_REPORT_VERSION_A",
-            status="published",
-        )
-        Report.objects.create(name="TEST_REPORT_A", published_version=sayanj_version, project=self.sayanj)
+            sayanj_version = ReportVersion.objects.create(
+                file=file,
+                name="TEST_REPORT_VERSION_A",
+                status="published",
+            )
+            Report.objects.create(name="TEST_REPORT_A", published_version=sayanj_version, project=self.sayanj)
 
-        freeza_version = ReportVersion.objects.create(
-            file=file,
-            name="TEST_REPORT_VERSION_B",
-            status="published",
-        )
-        Report.objects.create(name="TEST_REPORT_B", published_version=freeza_version, project=self.freeza_project)
+            freeza_version = ReportVersion.objects.create(
+                file=file,
+                name="TEST_REPORT_VERSION_B",
+                status="published",
+            )
+            Report.objects.create(name="TEST_REPORT_B", published_version=freeza_version, project=self.freeza_project)
 
         response = self.client.get(f"/api/mobile/reports/?app_id={self.sayanj.app_id}")
 
@@ -143,21 +149,22 @@ class ReportsAPITestCase(APITestCase):
         # behaviour (every report on the account), instead of being rejected.
         self.client.force_authenticate(self.kefla)
 
-        file = File(open("iaso/tests/fixtures/bulk_create_users/test_user_bulk_create_valid.csv", "rb"))
+        with open("iaso/tests/fixtures/bulk_create_users/test_user_bulk_create_valid.csv", "rb") as f:
+            file = File(f)
 
-        sayanj_version = ReportVersion.objects.create(
-            file=file,
-            name="TEST_REPORT_VERSION_A",
-            status="published",
-        )
-        Report.objects.create(name="TEST_REPORT_A", published_version=sayanj_version, project=self.sayanj)
+            sayanj_version = ReportVersion.objects.create(
+                file=file,
+                name="TEST_REPORT_VERSION_A",
+                status="published",
+            )
+            Report.objects.create(name="TEST_REPORT_A", published_version=sayanj_version, project=self.sayanj)
 
-        freeza_version = ReportVersion.objects.create(
-            file=file,
-            name="TEST_REPORT_VERSION_B",
-            status="published",
-        )
-        Report.objects.create(name="TEST_REPORT_B", published_version=freeza_version, project=self.freeza_project)
+            freeza_version = ReportVersion.objects.create(
+                file=file,
+                name="TEST_REPORT_VERSION_B",
+                status="published",
+            )
+            Report.objects.create(name="TEST_REPORT_B", published_version=freeza_version, project=self.freeza_project)
 
         response = self.client.get("/api/mobile/reports/")
 

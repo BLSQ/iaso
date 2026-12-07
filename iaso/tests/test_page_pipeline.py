@@ -395,17 +395,21 @@ class PagePipelineButtonTestCase(TestCase):
     def test_fetch_current_pipeline_version_reports_transport_failure(self):
         client = Mock()
         client.execute.side_effect = RuntimeError("down")
-        with patch("iaso.utils.page_pipeline.Client", return_value=client):
-            with self.assertRaises(PagePipelineError) as raised:
-                fetch_current_pipeline_version("https://test.openhexa.org/graphql/", "test-token", PIPELINE_ID)
+        with (
+            patch("iaso.utils.page_pipeline.Client", return_value=client),
+            self.assertRaises(PagePipelineError) as raised,
+        ):
+            fetch_current_pipeline_version("https://test.openhexa.org/graphql/", "test-token", PIPELINE_ID)
         self.assertEqual(raised.exception.status_code, status.HTTP_502_BAD_GATEWAY)
 
     def test_fetch_current_pipeline_version_requires_a_current_version(self):
         client = Mock()
         client.execute.return_value = {"pipeline": {}}
-        with patch("iaso.utils.page_pipeline.Client", return_value=client):
-            with self.assertRaises(PagePipelineError) as raised:
-                fetch_current_pipeline_version("https://test.openhexa.org/graphql/", "test-token", PIPELINE_ID)
+        with (
+            patch("iaso.utils.page_pipeline.Client", return_value=client),
+            self.assertRaises(PagePipelineError) as raised,
+        ):
+            fetch_current_pipeline_version("https://test.openhexa.org/graphql/", "test-token", PIPELINE_ID)
         self.assertEqual(raised.exception.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_start_page_pipeline_passes_the_account_openhexa_config(self):
@@ -428,9 +432,11 @@ class PagePipelineButtonTestCase(TestCase):
     def test_start_page_pipeline_stops_when_openhexa_is_missing(self):
         OpenHEXAWorkspace.objects.filter(account=self.account).delete_hard()
         page = self._page(slug="helpers-no-openhexa")
-        with patch("iaso.utils.page_pipeline.launch_page_openhexa_pipeline") as launch:
-            with self.assertRaises(PagePipelineError) as raised:
-                start_page_pipeline(self.user, page)
+        with (
+            patch("iaso.utils.page_pipeline.launch_page_openhexa_pipeline") as launch,
+            self.assertRaises(PagePipelineError) as raised,
+        ):
+            start_page_pipeline(self.user, page)
         self.assertEqual(raised.exception.status_code, status.HTTP_400_BAD_REQUEST)
         launch.assert_not_called()
 
@@ -442,9 +448,9 @@ class PagePipelineButtonTestCase(TestCase):
                 side_effect=PagePipelineError("version_lookup_failed", status_code=502),
             ),
             patch("iaso.utils.page_pipeline.launch_page_openhexa_pipeline") as launch,
+            self.assertRaises(PagePipelineError) as raised,
         ):
-            with self.assertRaises(PagePipelineError) as raised:
-                start_page_pipeline(self.user, page)
+            start_page_pipeline(self.user, page)
         self.assertEqual(raised.exception.status_code, status.HTTP_502_BAD_GATEWAY)
         launch.assert_not_called()
 

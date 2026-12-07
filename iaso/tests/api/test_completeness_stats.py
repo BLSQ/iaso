@@ -89,9 +89,7 @@ def are_almost_equal(o1: Any, o2: Any, max_abs_ratio_diff: float, max_abs_diff: 
             else:  # if both == 0, we already returned True
                 if abs(1.0 - (o2 / o1)) > max_abs_ratio_diff:
                     return False
-        if 0 < max_abs_diff < abs(o1 - o2):  # if max_abs_diff < 0, max_abs_diff is ignored
-            return False
-        return True
+        return not (0 < max_abs_diff < abs(o1 - o2))  # if max_abs_diff < 0, max_abs_diff is ignored
 
     else:
         if not composite_type_passed:

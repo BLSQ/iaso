@@ -204,7 +204,6 @@ ignore = [
     # Pyflakes (F).
     "F403",    # undefined-local-with-import-star
     "F405",    # undefined-local-with-import-star-usage
-    "F601",    # multi-value-repeated-key-literal
     # pep8-naming (N).
     "N801",    # invalid-class-name
     "N802",    # invalid-function-name

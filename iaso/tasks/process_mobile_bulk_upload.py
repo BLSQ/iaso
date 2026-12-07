@@ -254,14 +254,17 @@ def process_instance_xml(uuid, instance_data, zip_ref, user):
     # Handle files referenced in the manifest but missing from the zip file.
     # refs: SLEEP-1634
     if zip_path not in zip_ref.namelist():
-        logger.error(f"File {filename} for instance {uuid} missing in the zip archive")
+        logger.error("File %s for instance %s missing from the zip archive", filename, uuid)
         if not instance.file or not instance.json:
             # Clean up the Instance and soft-delete the Entity referencing it as its attributes.
-            entity = Entity.objects.filter(attributes=instance).first()
-            if entity:
+            try:
+                entity = instance.attributes
                 entity.attributes = None
                 entity.deleted_at = timezone.now()
                 entity.save()
+            except Entity.DoesNotExist:
+                pass
+
             instance.delete()
         return None
 

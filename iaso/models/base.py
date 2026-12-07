@@ -12,15 +12,13 @@ from django.utils.translation import gettext_lazy as _
 from phonenumber_field.modelfields import PhoneNumberField
 from phonenumbers.phonenumberutil import region_code_for_number
 
+from iaso import periods
 from iaso.models.account import Account
 from iaso.models.data_source import DataSource, SourceVersion
-from iaso.models.instances import Instance
 from iaso.models.org_unit import OrgUnit
 from iaso.models.project import Project
 from iaso.utils.colors import DEFAULT_COLOR
-
-from .. import periods
-from ..utils.models.color import ColorField
+from iaso.utils.models.color import ColorField
 
 
 User = auth.get_user_model()
@@ -686,7 +684,7 @@ class ExportStatus(models.Model):
     id = models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")
 
     export_request = models.ForeignKey(ExportRequest, on_delete=models.CASCADE)
-    instance = models.ForeignKey(Instance, on_delete=models.CASCADE)
+    instance = models.ForeignKey("Instance", on_delete=models.CASCADE)
     status = models.TextField(choices=STATUS_TYPE_CHOICES, default=QUEUED)
     mapping_version = models.ForeignKey(MappingVersion, on_delete=models.CASCADE)
 

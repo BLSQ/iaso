@@ -1,8 +1,10 @@
 from collections import Counter
 
+from django.contrib.auth import get_user_model
 from django.db.models import Exists, OuterRef, QuerySet
 
-from iaso.models.base import User
+
+User = get_user_model()
 
 
 def get_creator_name(creator: User = None, username: str = "", first_name: str = "", last_name: str = "") -> str:

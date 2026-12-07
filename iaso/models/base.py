@@ -3,7 +3,7 @@ from __future__ import annotations
 from logging import getLogger
 
 from django.contrib import auth
-from django.contrib.auth.models import AnonymousUser, User
+from django.contrib.auth.models import AnonymousUser
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.db import models
 from django.db.models import Exists, OuterRef, Q
@@ -22,6 +22,8 @@ from iaso.utils.colors import DEFAULT_COLOR
 from .. import periods
 from ..utils.models.color import ColorField
 
+
+User = auth.get_user_model()
 
 logger = getLogger(__name__)
 

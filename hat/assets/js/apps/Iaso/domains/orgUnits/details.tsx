@@ -401,6 +401,18 @@ const OrgUnitDetail: FunctionComponent = () => {
     return (
         <section className={classes.root}>
             <TopBar title={title} displayBackButton goBack={goBack}>
+                {originalOrgUnit && !isNewOrgunit && (
+                    <Box sx={{ mx: 4 }}>
+                        <OrgUnitBreadcrumbs
+                            orgUnit={originalOrgUnit}
+                            replace={false}
+                            params={{
+                                tab: params.tab,
+                            }}
+                            defaultColor="white"
+                        />
+                    </Box>
+                )}
                 {!isNewOrgunit && (
                     <Tabs
                         textColor="inherit"
@@ -436,13 +448,6 @@ const OrgUnitDetail: FunctionComponent = () => {
                                     : classes.containerFullHeightPadded
                             }
                         >
-                            {originalOrgUnit && !isNewOrgunit && (
-                                <OrgUnitBreadcrumbs
-                                    orgUnit={originalOrgUnit}
-                                    showOnlyParents={false}
-                                    params={params}
-                                />
-                            )}
                             <OrgUnitForm
                                 orgUnit={currentOrgUnit}
                                 orgUnitTypes={orgUnitTypes}

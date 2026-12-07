@@ -18,10 +18,10 @@ import TopBar from '../../components/nav/TopBarComponent';
 import { baseUrls } from '../../constants/urls';
 import { useParamsObject } from '../../routing/hooks/useParamsObject';
 import { SxStyles } from '../../types/general';
-import { OrgUnitBreadcrumbs } from '../orgUnits/components/breadcrumbs/OrgUnitBreadcrumbs';
 import { OrgUnitTreeviewModal } from '../orgUnits/components/TreeView/OrgUnitTreeviewModal';
 import { OrgUnit } from '../orgUnits/types/orgUnit';
 import { Instances } from './components/Instances';
+import { OrgUnitBreadcrumbs } from './components/OrgUnitBreadcrumbs';
 import { OrgUnitPaper } from './components/OrgUnitPaper';
 import { Placeholder } from './components/Placeholder';
 import { SelectedOrgUnit } from './components/selectedOrgUnit';
@@ -174,8 +174,6 @@ export const Registry: FunctionComponent = () => {
                             {orgUnitId && orgUnit && (
                                 <OrgUnitBreadcrumbs
                                     orgUnit={orgUnit}
-                                    showRegistry
-                                    showOnlyParents={false}
                                     params={{ orgUnitId }}
                                 />
                             )}

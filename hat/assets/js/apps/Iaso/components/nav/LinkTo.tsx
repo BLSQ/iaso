@@ -1,6 +1,5 @@
-import React, { FunctionComponent } from 'react';
+import React, { FunctionComponent, useMemo } from 'react';
 import SvgIcon from '@mui/material/SvgIcon';
-import makeStyles from '@mui/styles/makeStyles/makeStyles';
 import {
     IconButtonBuiltInIcon,
     IconButton,
@@ -10,10 +9,11 @@ import {
     useKeyPressListener,
 } from 'bluesquare-components';
 import classNames from 'classnames';
-
 import MESSAGES from './messages';
 
 export type IconVariant = IconButtonBuiltInIcon;
+
+export type SizeType = 'small' | 'medium' | 'large';
 
 type Props = {
     condition: boolean;
@@ -22,20 +22,19 @@ type Props = {
     useIcon?: boolean;
     className?: string;
     replace?: boolean;
-    iconSize?: 'small' | 'medium' | 'large' | 'default' | 'inherit';
-    size?: 'small' | 'medium' | 'large' | 'default' | 'inherit';
+    iconSize?: SizeType;
+    size?: SizeType;
     tooltipMessage?: IntlMessage;
     color?: string;
     target?: '_blank' | '_self' | '_parent' | '_top';
     icon?: IconVariant;
     overrideIcon?: typeof SvgIcon;
+    linkStyle?: React.CSSProperties;
 };
 
-const useStyles = makeStyles(() => ({
-    link: {
-        cursor: 'pointer',
-    },
-}));
+const defaultStyle: React.CSSProperties = {
+    cursor: 'pointer',
+};
 /**
  *
  * @description: A convenience component to conditionally display a link, usually by checking for permissions. Can easily be wrapped to create links to specific pages. See `LinkToOrgUnit`.
@@ -51,6 +50,7 @@ const useStyles = makeStyles(() => ({
  * @prop size: Button size of the IconButton. Requires `useIcon` to be `true`
  * @prop iconSize: size of the Icon of the IconButton. Requires `useIcon` to be `true`
  * @prop className: a className for styling
+ * @prop sx: a style object for styling
  */
 
 export const LinkTo: FunctionComponent<Props> = ({
@@ -67,10 +67,16 @@ export const LinkTo: FunctionComponent<Props> = ({
     tooltipMessage = MESSAGES.see,
     icon = 'remove-red-eye',
     overrideIcon,
+    linkStyle,
 }) => {
     const targetBlankEnabled = useKeyPressListener('Meta');
     const actualTarget = targetBlankEnabled ? '_blank' : target;
-    const classes: Record<string, string> = useStyles();
+    const actualStyle = useMemo(() => {
+        return {
+            ...defaultStyle,
+            ...linkStyle,
+        };
+    }, [linkStyle]);
     if (condition) {
         if (useIcon) {
             return (
@@ -90,11 +96,12 @@ export const LinkTo: FunctionComponent<Props> = ({
         }
         return (
             <LinkWithLocation
-                className={classNames(className, classes.link)}
+                className={classNames(className)}
                 reloadDocument={targetBlankEnabled}
                 to={url}
                 replace={replace}
                 target={actualTarget}
+                style={actualStyle}
             >
                 {text || textPlaceholder}
             </LinkWithLocation>

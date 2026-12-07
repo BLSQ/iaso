@@ -1045,3 +1045,37 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
 
         response = self.client.get(self.BASE_URL, {"app_id": self.project.app_id, "limit": 3, "page": 3})
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def create_entity_named(self, name):
+        registration = self.create_form_instance(
+            project=self.project,
+            org_unit=self.ou_country,
+            form=self.form_1,
+            uuid=uuid.uuid4(),
+            json={"_version": "1", "name": name},
+        )
+        entity = m.Entity.objects.create(
+            name=name, entity_type=self.entity_type, attributes=registration, account=self.account
+        )
+        registration.entity = entity
+        registration.save()
+        return entity
+
+    def test_search_entities_by_type_queries(self):
+        """The online search of the app: /entitytypes/<id>/entities/ with json_content."""
+        m.FormVersion.objects.create(form=self.form_1, version_id="1")
+        belgium = self.create_entity_named("Belgium")
+        belarus = self.create_entity_named("Belarus")
+        self.create_entity_named("France")
+        self.client.force_authenticate(self.yoda)
+        url = f"/api/mobile/entitytypes/{self.entity_type.pk}/entities/"
+        json_content = json.dumps({"in": ["Bel", {"var": "name"}]})
+
+        # project of the app_id, entity type ids of the project, count, page, instances prefetch, form versions
+        with self.assertNumQueries(6):
+            response = self.client.get(url, {"app_id": self.project.app_id, "json_content": json_content})
+
+        response_json = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertCountEqual(
+            [result["id"] for result in response_json["results"]], [str(belgium.uuid), str(belarus.uuid)]
+        )

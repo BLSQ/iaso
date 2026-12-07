@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import AnonymousUser, Permission, User
+from django.contrib.auth.models import AnonymousUser, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
 from django.core.files import File
@@ -44,6 +44,8 @@ from iaso.utils.models.soft_deletable import SoftDeletableModel
 
 T = typing.TypeVar("T")
 
+User = get_user_model()
+
 
 class IasoTestCaseMixin:
     @staticmethod
@@ -58,8 +60,6 @@ class IasoTestCaseMixin:
         user_roles: typing.Sequence[m.UserRole] | None = None,
         **kwargs,
     ):
-        User = get_user_model()
-
         user = User.objects.create(username=username, **kwargs)
         m.Profile.objects.create(user=user, account=account)
 

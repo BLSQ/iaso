@@ -14,7 +14,6 @@ import re
 import uuid
 import zipfile
 
-from typing import Optional
 from unittest import mock
 from urllib.parse import parse_qsl, unquote, urlsplit
 
@@ -55,7 +54,7 @@ DELETED_ENTITY_PAGE_COUNT = math.ceil(DELETED_ENTITY_COUNT / PAGE_SIZE)
 class ForwardedRequest:
     path: str
     params: dict
-    authorization: Optional[str]
+    authorization: str | None
 
 
 class ForwardToDjango:

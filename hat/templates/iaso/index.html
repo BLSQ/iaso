@@ -1,6 +1,6 @@
-{% extends 'iaso/base.html' %} 
-{% load i18n %} 
-{% load render_bundle from frontend_bundles %} 
+{% extends 'iaso/base.html' %}
+{% load i18n %}
+{% load render_bundle from frontend_bundles %}
 {% block extrajs %}
 {% render_bundle 'common' 'css' %}
 {% render_bundle 'iaso' 'css' %}
@@ -31,6 +31,7 @@
         const THEME = {{ theme| safe }};
         const DEFAULT_APP_ID = "{{DEFAULT_APP_ID}}";
         const DNS_DOMAIN = "{{DNS_DOMAIN}}";
+        window.CSRF_TOKEN = "{{ csrf_token }}";
         const mountIaso = () => {
             window.iasoApp(
                 document.getElementById("app"),

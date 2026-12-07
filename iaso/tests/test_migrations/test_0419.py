@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from django.conf import settings
 from django.db import IntegrityError, connection, transaction
@@ -49,10 +49,10 @@ class Test0419DirectMigration(IasoMigratorTestCase):
         self.sku_1 = StockKeepingUnit.objects.create(name="Vaccine A", short_name="VAC_A", account=account)
         self.sku_2 = StockKeepingUnit.objects.create(name="Vaccine B", short_name="VAC_B", account=account)
 
-        t0 = datetime(2025, 1, 1, 8, 0, tzinfo=timezone.utc)
-        t1 = datetime(2025, 1, 10, 8, 0, tzinfo=timezone.utc)
-        t2 = datetime(2025, 1, 15, 8, 0, tzinfo=timezone.utc)
-        t3 = datetime(2025, 1, 20, 8, 0, tzinfo=timezone.utc)
+        t0 = datetime(2025, 1, 1, 8, 0, tzinfo=UTC)
+        t1 = datetime(2025, 1, 10, 8, 0, tzinfo=UTC)
+        t2 = datetime(2025, 1, 15, 8, 0, tzinfo=UTC)
+        t3 = datetime(2025, 1, 20, 8, 0, tzinfo=UTC)
 
         # Manual RESET entries with submission=None and question="" — must ALL be preserved
         self.manual_reset_old = StockLedgerItem.objects.create(
@@ -194,7 +194,7 @@ class Test0419DirectMigration(IasoMigratorTestCase):
                     value=1,
                     impact="ADD",
                     created_by_id=self.user.id,
-                    created_at=datetime(2025, 2, 1, 8, 0, tzinfo=timezone.utc),
+                    created_at=datetime(2025, 2, 1, 8, 0, tzinfo=UTC),
                 )
 
         # Manual entries with submission=None remain allowed
@@ -206,5 +206,5 @@ class Test0419DirectMigration(IasoMigratorTestCase):
             value=99,
             impact="RESET",
             created_by_id=self.user.id,
-            created_at=datetime(2025, 2, 2, 8, 0, tzinfo=timezone.utc),
+            created_at=datetime(2025, 2, 2, 8, 0, tzinfo=UTC),
         )

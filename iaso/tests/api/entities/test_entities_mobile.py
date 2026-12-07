@@ -1072,10 +1072,13 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
         json_content = json.dumps({"in": ["Bel", {"var": "name"}]})
 
         # project of the app_id, entity type ids of the project, count, page, instances prefetch, form versions
-        with self.assertNumQueries(6):
+        with self.assertNumQueries(6), CaptureQueriesContext(connection) as ctx:
             response = self.client.get(url, {"app_id": self.project.app_id, "json_content": json_content})
 
         response_json = self.assertJSONResponse(response, status.HTTP_200_OK)
         self.assertCountEqual(
             [result["id"] for result in response_json["results"]], [str(belgium.uuid), str(belarus.uuid)]
         )
+        form_version_queries = [query["sql"] for query in ctx.captured_queries if "iaso_formversion" in query["sql"]]
+        self.assertEqual(len(form_version_queries), 1, form_version_queries)
+        self.assertNotIn("form_descriptor", form_version_queries[0], "only version_id, form_id and id are needed")

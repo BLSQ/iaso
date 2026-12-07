@@ -76,6 +76,15 @@ def filter_on_user_and_app_id(queryset, user, app_id):
         raise AuthenticationFailed(e.message) from e
 
 
+def get_possible_form_versions(account):
+    """`"<version_id>|<form_id>"` -> form version id, for the forms of the account's projects: an instance whose
+    `_version` isn't in it is left out of an entity's `instances` (see MobileEntitySerializer.get_instances)."""
+    form_versions = FormVersion.objects.filter(form__projects__account=account).values_list(
+        "version_id", "form_id", "id"
+    )
+    return {f"{version_id}|{form_id}": version_pk for version_id, form_id, version_pk in form_versions}
+
+
 class LargeResultsSetPagination(PageNumberPagination):
     page_size = 1000
     page_size_query_param = LIMIT
@@ -314,16 +323,7 @@ class MobileEntityViewSet(ModelViewSet):
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
-        user = self.request.user
-
-        qs = FormVersion.objects.filter(form__projects__account=user.iaso_profile.account).values_list(
-            "version_id", "form_id", "id"
-        )
-
-        context["possible_form_versions"] = {
-            f"{version_id}|{form_id}": version_pk for version_id, form_id, version_pk in qs
-        }
-
+        context["possible_form_versions"] = get_possible_form_versions(self.request.user.iaso_profile.account)
         return context
 
     def get_queryset(self):

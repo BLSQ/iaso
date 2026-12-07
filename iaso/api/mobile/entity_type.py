@@ -11,8 +11,9 @@ from iaso.api.mobile.entity import (
     filter_for_mobile_entity,
     filter_for_mobile_entity_non_geo_restricted_search,
     filter_on_app_id,
+    get_possible_form_versions,
 )
-from iaso.models import Entity, EntityType, FormVersion, Project
+from iaso.models import Entity, EntityType, Project
 
 
 class MobileEntityTypeSerializer(serializers.ModelSerializer):
@@ -81,18 +82,6 @@ class MobileEntityTypesViewSet(ModelViewSet):
     def get_serializer_class(self):
         return MobileEntityTypeSerializer
 
-    def get_possible_form_versions_dict(self):
-        user = self.request.user
-        possible_form_versions = FormVersion.objects.filter(
-            form__projects__account=user.iaso_profile.account
-        ).distinct()
-        possible_form_versions_dict = {}
-        for version in possible_form_versions:
-            key = f"{version.version_id}|{version.form_id!s}"
-            possible_form_versions_dict[key] = version.id
-
-        return possible_form_versions_dict
-
     def get_queryset(self):
         app_id = self.request.query_params.get("app_id")
         user = self.request.user
@@ -148,6 +137,6 @@ class MobileEntityTypesViewSet(ModelViewSet):
 
         page = self.paginate_queryset(queryset)
         serializer = MobileEntitySerializer(
-            page, many=True, context={"possible_form_versions": self.get_possible_form_versions_dict()}
+            page, many=True, context={"possible_form_versions": get_possible_form_versions(user.iaso_profile.account)}
         )
         return self.get_paginated_response(serializer.data)

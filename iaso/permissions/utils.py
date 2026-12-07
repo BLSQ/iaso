@@ -1,3 +1,5 @@
+import typing
+
 from types import ModuleType
 
 from django.contrib.auth.models import User
@@ -6,8 +8,12 @@ from django.db.models import QuerySet
 from rest_framework.exceptions import PermissionDenied
 
 
+if typing.TYPE_CHECKING:
+    from iaso.permissions.base import IasoPermission
+
+
 def load_permissions_from_module(
-    module: ModuleType, permissions_dict: dict[str, "IasoPermission"], permission_classes: list
+    module: ModuleType, permissions_dict: dict[str, IasoPermission], permission_classes: list
 ):
     """
     Load all permissions from a permission module.
@@ -24,7 +30,7 @@ def load_permissions_from_module(
         permissions_dict[perm_name] = perm
 
 
-def fetch_django_permissions_from_iaso_permissions(queryset: QuerySet, iaso_permissions: list["IasoPermission"]):
+def fetch_django_permissions_from_iaso_permissions(queryset: QuerySet, iaso_permissions: list[IasoPermission]):
     """
     Fetch Django permissions from a list of IasoPermission objects.
     """
@@ -64,7 +70,7 @@ def raise_error_if_user_lacks_admin_permission(user: User, requested_permission_
         )
 
 
-def get_permissions_of_group(group_name: str) -> list["IasoPermission"]:
+def get_permissions_of_group(group_name: str) -> list[IasoPermission]:
     """
     Returns all IasoPermission objects that belong to a given group.
     """

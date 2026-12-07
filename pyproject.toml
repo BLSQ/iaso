@@ -206,7 +206,6 @@ ignore = [
     "F405",    # undefined-local-with-import-star-usage
     "F601",    # multi-value-repeated-key-literal
     "F811",    # redefined-while-unused
-    "F821",    # undefined-name
     # pep8-naming (N).
     "N801",    # invalid-class-name
     "N802",    # invalid-function-name

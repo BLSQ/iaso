@@ -201,8 +201,6 @@ ignore = [
     # flake8-errmsg (EM).
     "EM101",   # raw-string-in-exception
     "EM102",   # f-string-in-exception
-    # Pyflakes (F).
-    "F405",    # undefined-local-with-import-star-usage
     # pep8-naming (N).
     "N801",    # invalid-class-name
     "N802",    # invalid-function-name

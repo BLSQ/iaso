@@ -14,6 +14,7 @@ from plugins.wfp.models import Beneficiary, BeneficiaryStatus, Journey, Visit
 from plugins.wfp.tests.api.beneficiaries.common import (
     BENEFICIARIES_URL,
     CODA_EXPORT_URL,
+    EXPORT_PERIOD,
     INVALID_IDS,
     BeneficiariesTestData,
 )
@@ -54,7 +55,7 @@ class BeneficiaryFilterTestCase(BeneficiariesTestData, APITestCase):
         for value in INVALID_IDS:
             for url in (BENEFICIARIES_URL, CODA_EXPORT_URL):
                 with self.subTest(key=key, value=value, url=url):
-                    response = self.client.get(url, {key: value})
+                    response = self.client.get(url, {**EXPORT_PERIOD, key: value})
                     self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
 
     def test_list_is_ordered_by_last_visit_by_default(self):
@@ -256,7 +257,7 @@ class CategoryFilterTestCase(BeneficiariesTestData, APITestCase):
         for url in (BENEFICIARIES_URL, CODA_EXPORT_URL):
             for value in ("unknown", "new_admissions,unknown"):
                 with self.subTest(url=url, value=value):
-                    response = self.client.get(url, {"category": value})
+                    response = self.client.get(url, {**EXPORT_PERIOD, "category": value})
                     self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
 
 

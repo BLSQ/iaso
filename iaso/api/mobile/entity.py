@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework.settings import api_settings
 
 from iaso.api.common import DeletionFilterBackend, HasPermission, ModelViewSet, Paginator, TimestampField
-from iaso.api.query_params import CURSOR, LIMIT, PAGE, encode_cursor, get_cursor_id
+from iaso.api.query_params import CURSOR, LIMIT, PAGE, WITH_COUNT, encode_cursor, get_cursor_id
 from iaso.api.serializers import AppIdSerializer
 from iaso.models import Entity, FormVersion, Instance
 from iaso.models.entity import InvalidJsonContentError, InvalidLimitDateError, ProjectNotFoundError, UserNotAuthError
@@ -183,6 +183,9 @@ class MobileEntitiesSetPagination(Paginator):
     encode_cursor), a client passing it back as `cursor` gets the rows after the page's last id instead
     (keyset pagination, never counted: the client keeps the count of page 1). Clients keep sending `page`
     too, so a server without `cursor` support still pages correctly.
+
+    `with_count=false` skips the count on a page served by `page` too (`count` and `pages` are then null): a page
+    past the end is then empty instead of a 404. Apps before 3.0.9 parse `count` as non-null, so it stays the default.
     """
 
     page_size_query_param = LIMIT
@@ -200,6 +203,13 @@ class MobileEntitiesSetPagination(Paginator):
                 "in": "query",
                 "description": "`next_cursor` of the previous page: returns the rows after it, `count` and `pages` are then null.",
                 "schema": {"type": "string"},
+            },
+            {
+                "name": WITH_COUNT,
+                "required": False,
+                "in": "query",
+                "description": "`false` skips the count: `count` and `pages` are then null.",
+                "schema": {"type": "boolean", "default": True},
             },
         ]
 
@@ -220,6 +230,17 @@ class MobileEntitiesSetPagination(Paginator):
         except (TypeError, ValueError) as e:
             raise ParseError(f"Invalid {self.page_query_param}") from e
 
+    def get_with_count(self, request):
+        value = request.query_params.get(WITH_COUNT)
+        if value is None:
+            return True
+        try:
+            return serializers.BooleanField().to_internal_value(value)
+        except serializers.ValidationError as e:
+            raise serializers.ValidationError(
+                {WITH_COUNT: f"Invalid {WITH_COUNT} '{value}', expected true or false."}
+            ) from e
+
     def paginate_queryset(self, queryset, request, view=None):
         page_size = self.get_page_size(request)
         if not page_size:
@@ -237,11 +258,9 @@ class MobileEntitiesSetPagination(Paginator):
 
         cursor_id = get_cursor_id(request, self.cursor_model)
         if cursor_id is not None:
-            results = list(queryset.filter(pk__gt=cursor_id)[: page_size + 1])
-            self.next_exists = len(results) > page_size
-            self.count = None
-            self.num_pages = None
-            return self._with_next_cursor(results[:page_size])
+            return self._uncounted_page(queryset.filter(pk__gt=cursor_id), page_size)
+        if not self.get_with_count(request):
+            return self._uncounted_page(queryset[offset:], page_size)
 
         windowed_qs = queryset.annotate(_iaso_total_count=Window(expression=Count("id")))[offset : offset + page_size]
         results = list(windowed_qs)
@@ -267,6 +286,13 @@ class MobileEntitiesSetPagination(Paginator):
         self.next_exists = offset + page_size < total_count
 
         return self._with_next_cursor(results)
+
+    def _uncounted_page(self, queryset, page_size):
+        results = list(queryset[: page_size + 1])
+        self.next_exists = len(results) > page_size
+        self.count = None
+        self.num_pages = None
+        return self._with_next_cursor(results[:page_size])
 
     def _with_next_cursor(self, results):
         # The cursor holds an id: only meaningful for the default id ordering (see get_cursor_id).

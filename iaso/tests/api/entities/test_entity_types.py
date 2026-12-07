@@ -584,17 +584,17 @@ class EntityTypeAPITestCase(APITestCase):
         form_queries = [q["sql"] for q in ctx.captured_queries if 'FROM "iaso_form"' in q["sql"]]
         self.assertEqual(form_queries, [])
 
-        # The remaining 9 queries: 1 Project lookup and 1 entity type ids lookup (filter_on_app_id), 3 org-unit-scope queries
-        # (restriction EXISTS check, profile org units, descendants path), 2 merged entity count+data
-        # queries -- select_related("attributes") folds the entity's attribute instance into these two
-        # via JOIN instead of a separate prefetch round trip -- 1 instances prefetch, and 1 FormVersion
+        # The remaining 8 queries: 1 Project lookup and 1 entity type ids lookup (filter_on_app_id), 3 org-unit-scope queries
+        # (restriction EXISTS check, profile org units, descendants path), 1 entity query with its count
+        # (Window, MobileEntitiesSetPagination) -- select_related("attributes") folds the entity's attribute instance
+        # into it via JOIN instead of a separate prefetch round trip -- 1 instances prefetch, and 1 FormVersion
         # lookup for get_serializer_context's possible_form_versions dict. No dedicated org_unit prefetch
         # query either: MobileEntityAttributesSerializer.org_unit_id reads the FK column directly, so
         # `instances__org_unit` / `attributes__org_unit` were dead weight, same as the form ones above --
         # if select_related("attributes") ever gets dropped without a replacement, entity.attributes
         # falls back to one query per entity (a real N+1, not just a harmless extra prefetch), which this
         # exact-count assertion also catches (4 entities created above -> +4 queries).
-        self.assertEqual(len(ctx.captured_queries), 9)
+        self.assertEqual(len(ctx.captured_queries), 8)
 
     def test_get_entities_by_entity_type_empty_list_deleted_instances(self):
         entity_type = EntityType.objects.create(

@@ -7,6 +7,7 @@ from rest_framework.exceptions import AuthenticationFailed, NotFound, ParseError
 from iaso.api.common import ModelViewSet, TimestampField
 from iaso.api.mobile.entity import (
     LargeResultsSetPagination,
+    MobileEntitiesSetPagination,
     MobileEntitySerializer,
     filter_for_mobile_entity,
     filter_for_mobile_entity_non_geo_restricted_search,
@@ -108,7 +109,14 @@ class MobileEntityTypesViewSet(ModelViewSet):
 
         return queryset
 
-    @action(detail=False, methods=["get"], url_path=r"(?P<type_pk>\d+)/entities")
+    @extend_schema(responses=MobileEntitySerializer(many=True))
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path=r"(?P<type_pk>\d+)/entities",
+        pagination_class=MobileEntitiesSetPagination,
+        results_key="results",
+    )
     def get_entities_by_types(self, *args, **kwargs):
         user = self.request.user
         app_id = self.request.query_params.get("app_id")
@@ -133,7 +141,7 @@ class MobileEntityTypesViewSet(ModelViewSet):
         else:
             queryset = filter_for_mobile_entity(queryset, user, self.request)
 
-        queryset = queryset.select_related("entity_type", "attributes")
+        queryset = queryset.select_related("entity_type", "attributes").order_by("id")
 
         page = self.paginate_queryset(queryset)
         serializer = MobileEntitySerializer(

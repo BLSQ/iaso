@@ -12,15 +12,15 @@ from django.utils.translation import gettext_lazy as _
 from phonenumber_field.modelfields import PhoneNumberField
 from phonenumbers.phonenumberutil import region_code_for_number
 
-from iaso.models import Account
+from iaso.models.account import Account
 from iaso.models.data_source import DataSource, SourceVersion
+from iaso.models.instances import Instance
 from iaso.models.org_unit import OrgUnit
+from iaso.models.project import Project
 from iaso.utils.colors import DEFAULT_COLOR
 
 from .. import periods
 from ..utils.models.color import ColorField
-from .instances import Instance
-from .project import Project
 
 
 logger = getLogger(__name__)

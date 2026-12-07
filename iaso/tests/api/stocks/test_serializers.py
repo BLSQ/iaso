@@ -3,6 +3,7 @@ import uuid
 
 import time_machine
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
@@ -25,6 +26,9 @@ from iaso.test import TestCase
 from iaso.utils.colors import DEFAULT_COLOR
 
 
+User = get_user_model()
+
+
 @time_machine.travel("2025-08-19T13:00:00.000Z", tick=False)
 class StockKeepingUnitSerializerTestCase(TestCase):
     @classmethod
@@ -42,7 +46,7 @@ class StockKeepingUnitSerializerTestCase(TestCase):
         org_unit_type_2.projects.set([project_2])
         org_unit_type_3.projects.set([project_3])
 
-        cls.user = user = m.User.objects.create(username="User 1")
+        cls.user = user = User.objects.create(username="User 1")
         m.Profile.objects.create(user=user, account=account_1)
         cls.sku = sku = m.StockKeepingUnit.objects.create(
             name="SKU 1",
@@ -215,7 +219,7 @@ class StockItemSerializerTestCase(TestCase):
         cls.project_2 = project_2 = m.Project.objects.create(name="Project 2", account=account_2)
         org_unit_type_1.projects.set([project_1])
         org_unit_type_2.projects.set([project_2])
-        cls.user = user = m.User.objects.create(username="User 1")
+        cls.user = user = User.objects.create(username="User 1")
         m.Profile.objects.create(user=user, account=account_1)
         cls.sku = sku = m.StockKeepingUnit.objects.create(
             name="SKU 1",
@@ -316,7 +320,7 @@ class StockLedgerItemSerializerTestCase(TestCase):
         cls.org_unit_1 = org_unit_1 = m.OrgUnit.objects.create(name="Org unit 1")
         cls.project_1 = project_1 = m.Project.objects.create(name="Project 1", account=account_1)
 
-        cls.user = user = m.User.objects.create(username="User 1")
+        cls.user = user = User.objects.create(username="User 1")
         m.Profile.objects.create(user=user, account=account_1)
         cls.sku = sku = m.StockKeepingUnit.objects.create(
             name="SKU 1",
@@ -473,7 +477,7 @@ class StockItemRuleSerializerTestCase(TestCase):
         cls.form_1 = form_1 = m.Form.objects.create(name="Form 1")
         cls.project_1 = project_1 = m.Project.objects.create(name="Project 1", account=account_1)
 
-        cls.user = user = m.User.objects.create(username="User 1")
+        cls.user = user = User.objects.create(username="User 1")
         m.Profile.objects.create(user=user, account=account_1)
         cls.sku = sku = m.StockKeepingUnit.objects.create(
             name="SKU 1",
@@ -594,7 +598,7 @@ class StockRulesVersionSerializerTestCase(TestCase):
         cls.form_1 = form_1 = m.Form.objects.create(name="Form 1")
         cls.project_1 = project_1 = m.Project.objects.create(name="Project 1", account=account_1)
 
-        cls.user = user = m.User.objects.create(username="User 1")
+        cls.user = user = User.objects.create(username="User 1")
         m.Profile.objects.create(user=user, account=account_1)
         cls.sku = sku = m.StockKeepingUnit.objects.create(
             name="SKU 1",

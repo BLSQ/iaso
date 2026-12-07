@@ -1,5 +1,45 @@
+# todo : do not change the order, as it might induces some circular dependencies. At some point, we should:
+# 1. Sort the imports
+# 2. Go through the code and fix every circular dependency induced
+# 3. re-enable ruff rules
+# P.S this structure is recommended by django actually, the __all__ is not necessary though ( https://docs.djangoproject.com/en/6.1/topics/db/models/#organizing-models-in-a-package )
 from .account import Account, AccountFeatureFlag
-from .base import *
+from .base import (
+    AGGREGATE,
+    ALIVE_STATUSES,
+    DERIVED,
+    ERRORED,
+    EXPORTED,
+    KILLED,
+    MONTH,
+    QUEUED,
+    EVENT,
+    RecordType,
+    RUNNING,
+    SKIPPED,
+    STATUS_TYPE_CHOICES,
+    SUCCESS,
+    AlgorithmRun,
+    ExportLog,
+    ExportRequest,
+    ExportStatus,
+    ExternalCredentials,
+    Group,
+    GroupSet,
+    KilledException,
+    Link,
+    Mapping,
+    MappingVersion,
+    MatchingAlgorithm,
+    Profile,
+    UserRole,
+    EVENT_TRACKER,
+    QUARTER,
+    Record,
+)
+from .org_unit import OrgUnit, OrgUnitChangeRequest, OrgUnitReferenceInstance, OrgUnitType
+from .instances import Instance, InstanceFile, InstanceLock, InstanceQuerySet
+from .project import Project
 from .bulk_create_user_csv_file import BulkCreateUserFile
 from .comment import CommentIaso
 from .data_source import DataSource, DataSourceVersionsSynchronization, SourceVersion
@@ -12,7 +52,6 @@ from .feature_flags import FeatureFlag, ProjectFeatureFlags
 from .form_ai import TemporaryForm
 from .forms import Form, FormAttachment, FormPredefinedFilter, FormVersion
 from .import_gpkg import ImportGPKG
-from .instances import Instance, InstanceFile, InstanceLock, InstanceQuerySet
 from .metric import MetricType, MetricValue
 from .microplanning import Assignment, Planning, PlanningConfig
 from .missions import (
@@ -24,12 +63,10 @@ from .missions import (
     MissionWithForms,
 )
 from .openhexa import OpenHEXAInstance, OpenHEXAWorkspace
-from .org_unit import OrgUnit, OrgUnitChangeRequest, OrgUnitReferenceInstance, OrgUnitType
 from .org_unit_change_request_configuration import OrgUnitChangeRequestConfiguration
 from .organization import Organization
 from .pages import IFRAME, POWERBI, RAW, SUPERSET, TEXT, Page
 from .payments import Payment, PaymentLot, PotentialPayment
-from .project import Project
 from .reports import Report, ReportVersion
 from .stocks import (
     StockImpacts,
@@ -47,98 +84,3 @@ from .team import Team
 from .tenant_users import TenantUser
 from .validation_workflow import ValidationNode, ValidationNodeTemplate, ValidationWorkflow
 from .workflow import Workflow, WorkflowChange, WorkflowFollowup, WorkflowVersion
-
-
-__all__ = [
-    "ERRORED",
-    "EXPORTED",
-    "IFRAME",
-    "KILLED",
-    "POWERBI",
-    "QUEUED",
-    "RAW",
-    "RUNNING",
-    "SKIPPED",
-    "STATUS_TYPE_CHOICES",
-    "SUCCESS",
-    "SUPERSET",
-    "TEXT",
-    "Account",
-    "AccountFeatureFlag",
-    "Assignment",
-    "BulkCreateUserFile",
-    "CommentIaso",
-    "DataSource",
-    "DataSourceVersionsSynchronization",
-    "Device",
-    "DeviceLog",
-    "DeviceOwnership",
-    "DevicePosition",
-    "Entity",
-    "EntityDuplicate",
-    "EntityDuplicateAnalyzis",
-    "EntityType",
-    "FeatureFlag",
-    "Form",
-    "FormAttachment",
-    "FormPredefinedFilter",
-    "FormVersion",
-    "ImportGPKG",
-    "Instance",
-    "InstanceFile",
-    "InstanceLock",
-    "InstanceQuerySet",
-    "KilledException",
-    "MetricType",
-    "MetricValue",
-    "Mission",
-    "MissionEntityType",
-    "MissionForm",
-    "MissionFormThroughForm",
-    "MissionOrgUnitType",
-    "MissionWithForms",
-    "OpenHEXAInstance",
-    "OpenHEXAWorkspace",
-    "OrgUnit",
-    "OrgUnitChangeRequest",
-    "OrgUnitChangeRequestConfiguration",
-    "OrgUnitReferenceInstance",
-    "OrgUnitType",
-    "Organization",
-    "Page",
-    "Payment",
-    "PaymentLot",
-    "Planning",
-    "PlanningConfig",
-    "PotentialPayment",
-    "Profile",
-    "Project",
-    "ProjectFeatureFlags",
-    "Report",
-    "ReportVersion",
-    "SourceVersion",
-    "StockImpacts",
-    "StockItem",
-    "StockItemRule",
-    "StockKeepingUnit",
-    "StockKeepingUnitChildren",
-    "StockLedgerItem",
-    "StockRulesVersion",
-    "StockRulesVersionsStatus",
-    "StorageDevice",
-    "StorageLogEntry",
-    "StoragePassword",
-    "Task",
-    "TaskLease",
-    "TaskLog",
-    "Team",
-    "TemporaryForm",
-    "TenantUser",
-    "ValidationNode",
-    "ValidationNodeTemplate",
-    "ValidationWorkflow",
-    "Workflow",
-    "WorkflowChange",
-    "WorkflowFollowup",
-    "WorkflowVersion",
-]

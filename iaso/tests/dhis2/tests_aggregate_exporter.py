@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 
 import responses
 
+from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import UploadedFile
 from django.test import TestCase
 
@@ -32,11 +33,12 @@ from iaso.models import (
     Project,
     SourceVersion,
     Task,
-    User,
 )
 
 
 logger = logging.getLogger(__name__)
+
+User = get_user_model()
 
 
 def load_dhis2_fixture(mapping_file):

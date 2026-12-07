@@ -33,6 +33,14 @@
         <xhtml:link rel="alternate" hreflang="fr" href="Nonefr/decisions/0000-use-one-api-endpoint-per-operation.html"/>
     </url>
     <url>
+        <loc>Nonedecisions/0001-introduce-organization-above-account.html</loc>
+        <lastmod>2026-12-07</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="Nonedecisions/0001-introduce-organization-above-account.html"/>
+        <xhtml:link rel="alternate" hreflang="es" href="Nonees/decisions/0001-introduce-organization-above-account.html"/>
+        <xhtml:link rel="alternate" hreflang="fr" href="Nonefr/decisions/0001-introduce-organization-above-account.html"/>
+    </url>
+    <url>
         <loc>Nonepages/more_about_iaso.html</loc>
         <lastmod>2026-12-07</lastmod>
         <changefreq>daily</changefreq>
@@ -665,6 +673,14 @@
         <xhtml:link rel="alternate" hreflang="es" href="Nonees/decisions/0000-use-one-api-endpoint-per-operation.html"/>
     </url>
     <url>
+        <loc>Nonefr/decisions/0001-introduce-organization-above-account.html</loc>
+        <lastmod>2026-12-07</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="fr" href="Nonefr/decisions/0001-introduce-organization-above-account.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="Nonedecisions/0001-introduce-organization-above-account.html"/>
+        <xhtml:link rel="alternate" hreflang="es" href="Nonees/decisions/0001-introduce-organization-above-account.html"/>
+    </url>
+    <url>
         <loc>Nonefr/pages/more_about_iaso.html</loc>
         <lastmod>2026-12-07</lastmod>
         <changefreq>daily</changefreq>
@@ -1295,6 +1311,14 @@
         <xhtml:link rel="alternate" hreflang="es" href="Nonees/decisions/0000-use-one-api-endpoint-per-operation.html"/>
         <xhtml:link rel="alternate" hreflang="en" href="Nonedecisions/0000-use-one-api-endpoint-per-operation.html"/>
         <xhtml:link rel="alternate" hreflang="fr" href="Nonefr/decisions/0000-use-one-api-endpoint-per-operation.html"/>
+    </url>
+    <url>
+        <loc>Nonees/decisions/0001-introduce-organization-above-account.html</loc>
+        <lastmod>2026-12-07</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="es" href="Nonees/decisions/0001-introduce-organization-above-account.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="Nonedecisions/0001-introduce-organization-above-account.html"/>
+        <xhtml:link rel="alternate" hreflang="fr" href="Nonefr/decisions/0001-introduce-organization-above-account.html"/>
     </url>
     <url>
         <loc>Nonees/pages/more_about_iaso.html</loc>

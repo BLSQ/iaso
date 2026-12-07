@@ -210,7 +210,7 @@ class StockItemSerializerTestCase(TestCase):
         cls.org_unit_type_1 = org_unit_type_1 = m.OrgUnitType.objects.create(name="Org unit type 1")
         cls.org_unit_type_2 = org_unit_type_2 = m.OrgUnitType.objects.create(name="Org unit type 2")
         cls.org_unit_1 = org_unit_1 = m.OrgUnit.objects.create(name="Org unit 1", org_unit_type=org_unit_type_1)
-        cls.org_unit_2 = org_unit_2 = m.OrgUnit.objects.create(name="Org unit 2", org_unit_type=org_unit_type_2)
+        cls.org_unit_2 = m.OrgUnit.objects.create(name="Org unit 2", org_unit_type=org_unit_type_2)
         cls.project_1 = project_1 = m.Project.objects.create(name="Project 1", account=account_1)
         cls.project_2 = project_2 = m.Project.objects.create(name="Project 2", account=account_2)
         org_unit_type_1.projects.set([project_1])

@@ -3,7 +3,7 @@ from django.db import migrations
 
 def create_feature_flags(apps, schema_editor):
     FeatureFlag = apps.get_model("iaso", "FeatureFlag")
-    x = FeatureFlag.objects.create(
+    FeatureFlag.objects.create(
         code="LIMIT_OU_DOWNLOAD_TO_ROOTS",
         name="Mobile: Limit download of orgunit to what the user has access to",
     )

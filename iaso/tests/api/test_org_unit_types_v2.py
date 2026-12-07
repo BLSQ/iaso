@@ -125,25 +125,25 @@ class OrgUnitTypesAPITestCase(APITestCase):
         """GET /orgunittypes/ with checks on the count of org units (all validation statuses)"""
 
         # Prepare org units
-        ou_type1_ok = m.OrgUnit.objects.create(
+        m.OrgUnit.objects.create(
             name="OU 1 ok",
             org_unit_type=self.org_unit_type_1,
             validation_status=m.OrgUnit.VALIDATION_VALID,
             version=self.version_1,
         )
-        ou_type1_new = m.OrgUnit.objects.create(
+        m.OrgUnit.objects.create(
             name="OU 1 new",
             org_unit_type=self.org_unit_type_1,
             validation_status=m.OrgUnit.VALIDATION_NEW,
             version=self.version_1,
         )
-        ou_type1_rejected = m.OrgUnit.objects.create(
+        m.OrgUnit.objects.create(
             name="OU 1 rejected",
             org_unit_type=self.org_unit_type_1,
             validation_status=m.OrgUnit.VALIDATION_REJECTED,
             version=self.version_1,
         )
-        ou_type2_ok = m.OrgUnit.objects.create(
+        m.OrgUnit.objects.create(
             name="OU 2 ok",
             org_unit_type=self.org_unit_type_2,
             validation_status=m.OrgUnit.VALIDATION_VALID,

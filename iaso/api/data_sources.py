@@ -210,7 +210,7 @@ class TestCredentialSerializer(serializers.Serializer):
             if err.code == 401:
                 self.raise_exception("dhis2_password")
             self.raise_exception("dhis2_url", err.description)
-        except requests.exceptions.ConnectionError as err2:
+        except requests.exceptions.ConnectionError:
             self.raise_exception("dhis2_url")
         except Exception as err:
             logging.exception(err)

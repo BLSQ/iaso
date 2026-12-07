@@ -513,7 +513,7 @@ class GroupsAPITestCase(APITestCase):
         # Create a second data source for testing
         second_data_source = m.DataSource.objects.create(name="Second source")
         second_version = m.SourceVersion.objects.create(data_source=second_data_source, number=1)
-        second_group = m.Group.objects.create(name="Second Group", source_version=second_version)
+        m.Group.objects.create(name="Second Group", source_version=second_version)
 
         # Add second data source to the project
         self.project_1.data_sources.add(second_data_source)
@@ -549,9 +549,7 @@ class GroupsAPITestCase(APITestCase):
         """GET /groups/dropdown/ with blockOfCountries filter"""
 
         # Create a group with block_of_countries=True
-        block_group = m.Group.objects.create(
-            name="Countries Block", source_version=self.source_version_1, block_of_countries=True
-        )
+        m.Group.objects.create(name="Countries Block", source_version=self.source_version_1, block_of_countries=True)
 
         self.client.force_authenticate(self.core_permission_user)
         response = self.client.get("/api/groups/dropdown/?blockOfCountries=true")
@@ -613,9 +611,7 @@ class GroupsAPITestCase(APITestCase):
         # Create a group for the secondary account
         secondary_account_data_source = m.DataSource.objects.create(name="Secondary source")
         secondary_account_version = m.SourceVersion.objects.create(data_source=secondary_account_data_source, number=1)
-        secondary_account_group = m.Group.objects.create(
-            name="Secondary Account Group", source_version=secondary_account_version
-        )
+        m.Group.objects.create(name="Secondary Account Group", source_version=secondary_account_version)
 
         # Add secondary account data source to a project
         secondary_account_project = m.Project.objects.create(

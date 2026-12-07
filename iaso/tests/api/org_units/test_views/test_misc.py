@@ -1896,11 +1896,6 @@ class OrgUnitAPITestCase(APITestCase):
         # Create test geojson data
         geom = str(MultiPolygon(Polygon([(0, 0), (0, 1), (1, 1), (0, 0)])))
 
-        # Store initial values for comparison
-        initial_name = org_unit.name
-        initial_source_ref = org_unit.source_ref
-        initial_groups = list(org_unit.groups.all())
-
         # Prepare update data
         update_data = {
             "name": "Updated Name ",  # extra white space to test name trimming

@@ -82,7 +82,7 @@ class FormsVersionAPITestCase(APITestCase):
     def test_form_version_to_questions_by_path(self):
         self.client.force_authenticate(self.yoda)
         with open("iaso/tests/fixtures/odk_valid_multi_select.xlsx", "rb") as xls_file:
-            response = self.client.post(
+            self.client.post(
                 "/api/formversions/",
                 data={"form_id": self.form_1.id, "xls_file": xls_file},
                 format="multipart",

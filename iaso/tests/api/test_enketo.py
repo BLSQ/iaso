@@ -206,7 +206,7 @@ class EnketoAPITestCase(APITestCase):
             content_type="application/json",
         )
 
-        year_month = timezone.now().strftime("%Y_%m")
+        timezone.now().strftime("%Y_%m")
 
         response = self.client.get(f"/api/enketo/edit/{instance.uuid}/")
         resp = response.json()
@@ -387,7 +387,7 @@ class EnketoAPITestCase(APITestCase):
         self.assertEqual("100000000", response.get("x-openrosa-accept-content-length"))
 
     def test_when_anonymous_get_formList_should_validate_formId_is_present(self):
-        instance = self.form_1.instances.first()
+        self.form_1.instances.first()
         response = self.client.get("/api/enketo/formList")
 
         self.assertEqual(response.content.decode(), "formID is required")

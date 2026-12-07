@@ -886,7 +886,7 @@ class OrgUnitChangeRequestAPITestCase(TaskAPITestCase):
         """
         Test that NEW change requests have correct conclusions based on field changes.
         """
-        change_request = m.OrgUnitChangeRequest.objects_include_deleted.create(
+        m.OrgUnitChangeRequest.objects_include_deleted.create(
             org_unit=self.org_unit, new_name="Foo", requested_fields=["new_name"]
         )
 
@@ -904,7 +904,7 @@ class OrgUnitChangeRequestAPITestCase(TaskAPITestCase):
         """
         Test that APPROVED change requests have correct conclusions based on field changes.
         """
-        change_request = m.OrgUnitChangeRequest.objects_include_deleted.create(
+        m.OrgUnitChangeRequest.objects_include_deleted.create(
             org_unit=self.org_unit,
             new_name="Foo",
             requested_fields=["new_name", "new_groups"],
@@ -930,7 +930,7 @@ class OrgUnitChangeRequestAPITestCase(TaskAPITestCase):
         """
         Test that REJECTED change requests have correct conclusions based on field changes.
         """
-        change_request = m.OrgUnitChangeRequest.objects_include_deleted.create(
+        m.OrgUnitChangeRequest.objects_include_deleted.create(
             org_unit=self.org_unit,
             new_name="Foo",
             requested_fields=["new_name", "new_groups"],

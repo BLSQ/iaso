@@ -331,7 +331,7 @@ class FastFlushTransactionTestCase(BaseTransactionTestCase, IasoTestCaseMixin):
 def try_json(response):
     try:
         return response.json()
-    except:
+    except Exception:
         return response.content
 
 

@@ -262,7 +262,7 @@ class CompletenessStatsV2ViewSet(viewsets.ViewSet):
                 "parent_org_unit": row_ou.parent.as_minimal_dict_with_parent() if row_ou.parent else None,
                 "has_children": has_children(row_ou),
             }
-            if temp_org_unit["has_geo_json"] == True:
+            if temp_org_unit["has_geo_json"] is True:
                 shape_queryset = OrgUnit.objects.all().filter(id=temp_org_unit["id"])
                 temp_org_unit["geo_json"] = geojson_queryset(shape_queryset, geometry_field="simplified_geom")
             return temp_org_unit

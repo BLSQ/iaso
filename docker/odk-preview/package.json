@@ -6,10 +6,12 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 8009",
     "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0 --port 8009"
+    "preview": "vite preview --host 0.0.0.0 --port 8009",
+    "build:fill": "vite build --config vite.fill.config.js"
   },
   "dependencies": {
     "@getodk/web-forms": "^1.1.1",
+    "@zxing/browser": "^0.2.1",
     "vue": "^3.5.29"
   },
   "devDependencies": {

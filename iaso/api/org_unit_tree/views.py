@@ -1,6 +1,6 @@
 import django_filters
 
-from django.db.models import Count, Q
+from django.db.models import Count, Q, QuerySet
 from drf_spectacular.utils import extend_schema
 from rest_framework import filters, permissions, serializers, viewsets
 from rest_framework.decorators import action
@@ -40,32 +40,18 @@ class OrgUnitTreeViewSet(viewsets.ModelViewSet):
         The filtering logic is splitted between `get_queryset()` and `OrgUnitTreeFilter`.
         I wish it was simpler but the filtering logic is quite complex.
         """
-        user = self.request.user
-
         querystring = OrgUnitTreeQuerystringSerializer(data=self.request.query_params)
         querystring.is_valid(raise_exception=True)
         force_full_tree = querystring.validated_data.get("force_full_tree")
         parent_id = querystring.validated_data.get("parent_id")
         validation_status = querystring.validated_data.get("validation_status", set())
 
-        if user.is_anonymous:
-            qs = OrgUnit.objects.all()
-        elif user.is_superuser or force_full_tree:
-            qs = OrgUnit.objects.filter(version__data_source__projects__account=user.iaso_profile.account)
-            qs = qs.select_related("version__data_source")
-            qs = qs.prefetch_related("version__data_source__projects__account")
-        else:
-            qs = OrgUnit.objects.filter_for_user(user)
+        qs = self.get_scoped_queryset(force_full_tree)
 
         display_root_level = not parent_id
 
         if display_root_level and self.action == "list":
-            force_full_tree = force_full_tree or user.is_superuser
-            if not force_full_tree and user.is_authenticated and user.iaso_profile.org_units.exists():
-                # Root level of the tree for this user (the user may be restricted to a subpart of the tree).
-                qs = qs.filter(id__in=user.iaso_profile.org_units.all())
-            else:
-                qs = qs.filter(parent__isnull=True)
+            qs = self.filter_root_level(qs, force_full_tree)
 
         qs = qs.only("id", "name", "validation_status", "version", "org_unit_type", "parent")
         qs = qs.order_by("name")
@@ -79,6 +65,26 @@ class OrgUnitTreeViewSet(viewsets.ModelViewSet):
         qs = qs.annotate(children_count=children_count)
 
         return qs
+
+    def get_scoped_queryset(self, force_full_tree: bool) -> QuerySet:
+        """The org units the request can see"""
+        user = self.request.user
+        if user.is_anonymous:
+            return OrgUnit.objects.all()
+        if user.is_superuser or force_full_tree:
+            qs = OrgUnit.objects.filter(version__data_source__projects__account=user.iaso_profile.account)
+            qs = qs.select_related("version__data_source")
+            return qs.prefetch_related("version__data_source__projects__account")
+        return OrgUnit.objects.filter_for_user(user)
+
+    def filter_root_level(self, qs: QuerySet, force_full_tree: bool) -> QuerySet:
+        """The first level of the tree"""
+        user = self.request.user
+        force_full_tree = force_full_tree or user.is_superuser
+        if not force_full_tree and user.is_authenticated and user.iaso_profile.org_units.exists():
+            # Root level of the tree for this user (the user may be restricted to a subpart of the tree).
+            return qs.filter(id__in=user.iaso_profile.org_units.all())
+        return qs.filter(parent__isnull=True)
 
     @action(detail=False, methods=["get"])
     def search(self, request):

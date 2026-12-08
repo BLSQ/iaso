@@ -1,4 +1,12 @@
+import os
+import sqlite3
+import tempfile
+
+import fiona
+
 from django.contrib.gis.geos import Point
+from fiona.crs import CRS
+from fiona.errors import DriverError
 
 from hat.audit.models import Modification
 from iaso.gpkg.import_gpkg import import_gpkg_file
@@ -435,6 +443,34 @@ class GPKGImport(TestCase):
                         validation_status="new",
                         description="",
                     )
+
+    def test_layers_are_only_read_as_geopackage(self):
+        """A file that is not a GeoPackage is refused, even when it has the tables the import expects
+        (here a plain SQLite database with a `groups` table and a `level-1-region` layer).
+        Not named *.gpkg: with that extension GDAL already picks its GeoPackage driver (the upload task names its
+        temporary file so), other names (e.g. with the import_geopackage command) let it pick another driver."""
+        source = DataSource.objects.create(name="test_not_a_geopackage")
+        source.projects.add(self.project)
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            path = os.path.join(tmp_dir, "not_a_geopackage.sqlite")
+            schema = {"geometry": "Point", "properties": {"ref": "str", "name": "str"}}
+            # LAUNDER=NO keeps the layer name as is (the SQLite driver would turn "-" into "_")
+            with fiona.open(
+                path, "w", driver="SQLite", schema=schema, crs=CRS.from_epsg(4326), layer="level-1-region", LAUNDER="NO"
+            ) as layer:
+                layer.write(
+                    {"geometry": {"type": "Point", "coordinates": (1, 2)}, "properties": {"ref": "r", "name": "n"}}
+                )
+            with sqlite3.connect(path) as conn:
+                conn.execute("CREATE TABLE groups (ref TEXT, name TEXT)")
+
+            with self.assertRaises(DriverError):
+                import_gpkg_file(
+                    path, source_name="test_not_a_geopackage", version_number=1, validation_status="new", description=""
+                )
+
+        self.assertFalse(OrgUnit.objects.exists(), "no org unit may be imported from a file that is not a GeoPackage")
 
     def test_import_without_projects_raises_error(self):
         """Test that importing a GPKG with a DataSource that has no projects raises an error"""

@@ -362,7 +362,8 @@ def import_gpkg_file2(
         if not layer_name.startswith("level-"):
             continue
 
-        colx = fiona.open(filename, mode="r", layer=layer_name)
+        # GeoPackage driver only: GDAL would otherwise pick a driver from the file content
+        colx = fiona.open(filename, mode="r", layer=layer_name, enabled_drivers=["GPKG"])
 
         _, depth, name = layer_name.split("-", maxsplit=2)
 

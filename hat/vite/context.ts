@@ -53,18 +53,24 @@ export const entryPoints = {
     common: path.resolve(hatDir, 'vite-common-entry.js'),
     iaso: path.resolve(hatDir, 'assets/js/apps/Iaso/index.tsx'),
     superset: path.resolve(hatDir, 'assets/js/supersetSDK.tsx'),
+    webforms_org_unit_picker: path.resolve(
+        hatDir,
+        'assets/js/webformsOrgUnitPicker.tsx',
+    ),
 } as const;
 
 export const rollupInputs = {
     common: 'vite-common-entry.js',
     iaso: 'assets/js/apps/Iaso/index.tsx',
     superset: 'assets/js/supersetSDK.tsx',
+    webforms_org_unit_picker: 'assets/js/webformsOrgUnitPicker.tsx',
 } as const;
 
 export const manifestEntryKeys: Record<keyof typeof entryPoints, string> = {
     common: rollupInputs.common,
     iaso: rollupInputs.iaso,
     superset: rollupInputs.superset,
+    webforms_org_unit_picker: rollupInputs.webforms_org_unit_picker,
 };
 
 export const iasoModuleAliases = {

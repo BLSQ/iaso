@@ -11,16 +11,19 @@ const getValidationStatus = (statusSettings: OrgUnitStatus[]): string => {
         .join('');
 };
 
-const baseApiUrl = '/api/orgunits/tree/';
+// Default base of the org unit endpoints; the web-forms page uses its token-scoped ones
+export const ORG_UNITS_API_URL = '/api/orgunits/';
+const treeUrl = (apiUrl: string): string => `${apiUrl}tree/`;
 
 export const getChildrenData = async (
     id: string,
     statusSettings: OrgUnitStatus[],
     version?: string | number,
     source?: string | number,
+    apiUrl: string = ORG_UNITS_API_URL,
 ): Promise<OrgUnit[]> => {
     try {
-        let url = `${baseApiUrl}?parent_id=${id}&ignoreEmptyNames=true${getValidationStatus(
+        let url = `${treeUrl(apiUrl)}?parent_id=${id}&ignoreEmptyNames=true${getValidationStatus(
             statusSettings,
         )}`;
         if (version) {
@@ -44,9 +47,10 @@ const makeUrl = (
     id?: string | number,
     type?: string,
     statusSettings: OrgUnitStatus[] = ['VALID'],
+    apiUrl: string = ORG_UNITS_API_URL,
 ): string => {
     const validationStatusString = getValidationStatus(statusSettings);
-    const defaultUrl = `${baseApiUrl}?ignoreEmptyNames=true${validationStatusString}`;
+    const defaultUrl = `${treeUrl(apiUrl)}?ignoreEmptyNames=true${validationStatusString}`;
     if (!id) return defaultUrl;
     switch (type) {
         case 'version':
@@ -62,9 +66,12 @@ export const getRootData = async (
     id?: string | number,
     type = 'source',
     statusSettings: OrgUnitStatus[] = ['VALID'],
+    apiUrl: string = ORG_UNITS_API_URL,
 ): Promise<OrgUnit[]> => {
     try {
-        const response = await getRequest(makeUrl(id, type, statusSettings));
+        const response = await getRequest(
+            makeUrl(id, type, statusSettings, apiUrl),
+        );
         return response.map((orgUnit: any) => ({
             ...orgUnit,
             id: orgUnit.id.toString(),
@@ -76,7 +83,6 @@ export const getRootData = async (
     }
 };
 
-const endpoint = `${baseApiUrl}search`;
 const search = (
     input1: string,
     input2?: string | number,
@@ -107,12 +113,14 @@ const makeSearchUrl = ({
     source,
     version,
     statusSettings = ['VALID'],
+    apiUrl = ORG_UNITS_API_URL,
 }: {
     value: string;
     count: number;
     source?: string | number;
     version?: string | number;
     statusSettings?: OrgUnitStatus[];
+    apiUrl?: string;
 }): string => {
     let searchType = '';
     if (source) {
@@ -121,7 +129,7 @@ const makeSearchUrl = ({
         searchType = 'version';
     }
     const searchId = source || version;
-    return `${endpoint}?${search(
+    return `${treeUrl(apiUrl)}search?${search(
         value,
         searchId,
         searchType,
@@ -135,12 +143,14 @@ export const searchOrgUnits = async ({
     source,
     version,
     statusSettings = ['VALID'],
+    apiUrl = ORG_UNITS_API_URL,
 }: {
     value: string;
     count: number;
     source?: string | number;
     version?: string | number;
     statusSettings?: OrgUnitStatus[];
+    apiUrl?: string;
 }): Promise<OrgUnit[]> => {
     try {
         const url = makeSearchUrl({
@@ -149,6 +159,7 @@ export const searchOrgUnits = async ({
             source,
             version,
             statusSettings,
+            apiUrl,
         });
         const result = await getRequest(url);
         return result.results;

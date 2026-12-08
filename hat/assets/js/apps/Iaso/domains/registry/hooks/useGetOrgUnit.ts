@@ -6,7 +6,10 @@ import { getRequest } from '../../../libs/Api';
 import { useSnackQuery } from '../../../libs/apiHooks';
 
 import { makeUrlWithParams } from '../../../libs/utils';
-import { TREEVIEW_ORG_UNIT_FIELDS } from '../../orgUnits/components/TreeView/requests';
+import {
+    ORG_UNITS_API_URL,
+    TREEVIEW_ORG_UNIT_FIELDS,
+} from '../../orgUnits/components/TreeView/requests';
 import { OrgUnit } from '../../orgUnits/types/orgUnit';
 import { OrgunitTypes } from '../../orgUnits/types/orgunitTypes';
 import { RegistryParams } from '../types';
@@ -16,7 +19,10 @@ type FetchOrgUnitsListResult = {
     fetchOrgUnit: (orgUnit: OrgUnit) => Promise<OrgUnit | Error>;
 };
 
-export const useFetchOrgUnits = (appId?: string): FetchOrgUnitsListResult => {
+export const useFetchOrgUnits = (
+    appId?: string,
+    apiUrl: string = ORG_UNITS_API_URL,
+): FetchOrgUnitsListResult => {
     const queryClient = useQueryClient();
     const [isFetching, setIsFetching] = useState(false);
 
@@ -25,7 +31,7 @@ export const useFetchOrgUnits = (appId?: string): FetchOrgUnitsListResult => {
             setIsFetching(true);
             try {
                 // Only used to find the ancestors to expand in the treeview.
-                const url = makeUrlWithParams(`/api/orgunits/${orgUnit.id}/`, {
+                const url = makeUrlWithParams(`${apiUrl}${orgUnit.id}/`, {
                     app_id: appId || undefined,
                     fields: TREEVIEW_ORG_UNIT_FIELDS,
                 });
@@ -46,7 +52,7 @@ export const useFetchOrgUnits = (appId?: string): FetchOrgUnitsListResult => {
                 );
             }
         },
-        [appId, queryClient],
+        [apiUrl, appId, queryClient],
     );
 
     return { fetchOrgUnit, isFetching };

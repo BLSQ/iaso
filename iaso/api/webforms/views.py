@@ -22,7 +22,7 @@ from iaso.api.org_unit_tree.filters import OrgUnitTreeFilter
 from iaso.api.org_unit_tree.views import OrgUnitTreeViewSet
 from iaso.dhis2.datavalue_exporter import InstanceExportError
 from iaso.models import Form, Instance, InstanceFile, OrgUnit, OrgUnitType, Project
-from iaso.webforms.session import WebFormSession
+from iaso.webforms.session import WebFormSession, account_has_webforms_flag
 from iaso.webforms.submissions import INSTANCE_FILE_FIELD, SubmissionConflict, save_submission
 from iaso.webforms.xml import OrgUnitPicker, prefill_instance_xml, prepare_form_xml
 
@@ -82,7 +82,7 @@ class WebFormDefinitionView(WebFormSessionView):
             )
 
         prepared_form = prepare_form_xml(form_version.file.read(), None if instance else org_unit)
-        account = session_account(session) if prepared_form.org_unit_pickers else None
+        account = session_account(session)
         return Response(
             {
                 "title": form.name,
@@ -98,6 +98,8 @@ class WebFormDefinitionView(WebFormSessionView):
                 "is_edit": session.is_edit,
                 # set when editing with another version than the submission's: answers may be dropped
                 "version_mismatch": version_mismatch(instance, form_version),
+                # a tester given the iaso_webforms permission, the rest of the account still uses Enketo
+                "is_preview": not account_has_webforms_flag(account),
             }
         )
 

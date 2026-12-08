@@ -52,11 +52,15 @@ class WebFormSession:
         return request.build_absolute_uri(f"/dashboard/webforms/{self.sign()}/")
 
 
+def account_has_webforms_flag(account: Account) -> bool:
+    return account.feature_flags.filter(code=WEBFORMS_FEATURE_FLAG).exists()
+
+
 def uses_webforms(account: Account, user: User | None = None) -> bool:
     """ODK web-forms instead of Enketo, opt-in: for the whole account (WEBFORMS feature flag), or for a user given the
     iaso_webforms permission directly or through a user role, to test it before the account switches. Only an
     explicit grant counts: a superuser implicitly has every permission and stays on Enketo."""
-    if account.feature_flags.filter(code=WEBFORMS_FEATURE_FLAG).exists():
+    if account_has_webforms_flag(account):
         return True
     if user is None or not user.is_authenticated:
         return False

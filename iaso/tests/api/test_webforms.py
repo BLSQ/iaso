@@ -433,6 +433,16 @@ class WebFormDefinitionTestCase(WebFormsTestCase):
         self.assertEqual(result["instance_files"], ["photo.jpg"])
         self.assertTrue(result["is_edit"])
 
+    def test_preview_only_for_an_account_without_the_flag(self):
+        session = WebFormSession(form_id=self.form.id, project_id=self.project.id).sign()
+
+        with_flag = self.assertJSONResponse(self.client.get(f"/api/webforms/{session}/"), status.HTTP_200_OK)
+        self.account.feature_flags.remove(self.webforms_flag)
+        tester_preview = self.assertJSONResponse(self.client.get(f"/api/webforms/{session}/"), status.HTTP_200_OK)
+
+        self.assertFalse(with_flag["is_preview"])
+        self.assertTrue(tester_preview["is_preview"])
+
     def test_invalid_token_is_forbidden(self):
         response = self.client.get("/api/webforms/not-a-token/")
 

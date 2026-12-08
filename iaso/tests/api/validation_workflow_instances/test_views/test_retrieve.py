@@ -813,4 +813,4 @@ class ValidationWorkflowInstanceAPIRetrieveTestCaseResubmissionWithNextByPass(Sw
         self.assertIsNotNone(self.validation_workflow.deleted_at)
 
         res = self.client.get(reverse("validation_workflow_instances-detail", kwargs={"pk": self.instance.pk}))
-        res_data = self.assertJSONResponse(res, status.HTTP_404_NOT_FOUND)
+        self.assertJSONResponse(res, status.HTTP_404_NOT_FOUND)

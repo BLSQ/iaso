@@ -23,6 +23,9 @@ from iaso.models.microplanning.planning_configs import PlanningConfig
 from iaso.test import FastFlushTransactionTestCase
 
 
+User = get_user_model()
+
+
 class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
     """
     Builds two fully-populated accounts (one to keep, one to delete) covering the
@@ -597,7 +600,7 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         )
         self.assertFalse(m.TemporaryForm.objects.filter(pk=other_models["temporary_form"].pk).exists())
         self.assertFalse(m.TenantUser.objects.filter(pk=other_models["tenant_user"].pk).exists())
-        self.assertFalse(m.User.objects.filter(pk=other_models["user"].pk).exists())
+        self.assertFalse(User.objects.filter(pk=other_models["user"].pk).exists())
         self.assertFalse(m.UserRole.objects.filter(pk=other_models["user_role"].pk).exists())
         self.assertFalse(m.ValidationNode.objects.filter(pk=other_models["validation_node"].pk).exists())
         self.assertFalse(
@@ -795,7 +798,7 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         )
         self.assertTrue(m.TemporaryForm.objects.filter(pk=other_models["temporary_form"].pk).exists())
         self.assertTrue(m.TenantUser.objects.filter(pk=other_models["tenant_user"].pk).exists())
-        self.assertTrue(m.User.objects.filter(pk=other_models["user"].pk).exists())
+        self.assertTrue(User.objects.filter(pk=other_models["user"].pk).exists())
         self.assertTrue(m.UserRole.objects.filter(pk=other_models["user_role"].pk).exists())
         self.assertTrue(m.ValidationNode.objects.filter(pk=other_models["validation_node"].pk).exists())
         self.assertTrue(

@@ -201,13 +201,6 @@ ignore = [
     # flake8-errmsg (EM).
     "EM101",   # raw-string-in-exception
     "EM102",   # f-string-in-exception
-    # Pyflakes (F).
-    "F403",    # undefined-local-with-import-star
-    "F405",    # undefined-local-with-import-star-usage
-    "F601",    # multi-value-repeated-key-literal
-    "F811",    # redefined-while-unused
-    "F821",    # undefined-name
-    "F841",    # unused-variable
     # pep8-naming (N).
     "N801",    # invalid-class-name
     "N802",    # invalid-function-name
@@ -235,6 +228,7 @@ lines-between-types = 1
 
 [tool.ruff.lint.per-file-ignores]
 "iaso/tests/*" = ["B021"]
+"iaso/models/__init__.py" = ["F401", "I001"]
 
 [tool.coverage.run]
 omit = [

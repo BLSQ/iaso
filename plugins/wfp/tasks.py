@@ -7,8 +7,7 @@ from iaso.management.commands.clean_up_duplicate_submissions import DRY_RUN_ARG
 from iaso.models.base import ExternalCredentials
 from plugins.wfp.aggregator import Aggregator
 from plugins.wfp.common import ETL
-
-from .models import *
+from plugins.wfp.models import Beneficiary
 
 
 logger = logging.getLogger(__name__)

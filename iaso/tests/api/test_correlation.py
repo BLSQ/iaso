@@ -423,7 +423,7 @@ class CorrelationAPITestCase(APITestCase):
         with open(f"iaso/tests/fixtures/{file_name}") as fp:
             self.client.post("/sync/form_upload/", {"xml_submission_file": fp}, format="multipart")
 
-        instance = m.Instance.objects.get(uuid=uuid)
+        m.Instance.objects.get(uuid=uuid)
         called_urls = [call.request.url for call in responses.calls]
         self.assertIn("https://dhis2.com/api/dataValueSets", called_urls)
         self.assertIn("https://dhis2.com/api/completeDataSetRegistrations", called_urls)

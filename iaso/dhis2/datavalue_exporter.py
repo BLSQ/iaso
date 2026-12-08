@@ -882,8 +882,6 @@ class DataValueExporter:
         export_request.continue_on_error = continue_on_error
         export_request.save()
 
-        fatal_errors = 0
-
         paginator = Paginator(
             export_request.exportstatus_set.prefetch_related("mapping_version")
             .prefetch_related("instance")

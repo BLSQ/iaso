@@ -101,7 +101,7 @@ class CommandTests(TestCase):
 
         # add new health center
 
-        org_unit = OrgUnit.objects.create(
+        OrgUnit.objects.create(
             name="new children",
             sub_source=source_ref,
             version=version_ref,

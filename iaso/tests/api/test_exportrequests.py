@@ -1,3 +1,4 @@
+from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point
 from django.core.files.uploadedfile import UploadedFile
 from rest_framework import status
@@ -6,6 +7,9 @@ from iaso import models as m
 from iaso.dhis2.export_request_builder import ExportRequestBuilder
 from iaso.models.common import ValidationWorkflowArtefactStatus
 from iaso.test import APITestCase
+
+
+User = get_user_model()
 
 
 class ExportRequestsAPITestCase(APITestCase):
@@ -29,7 +33,7 @@ class ExportRequestsAPITestCase(APITestCase):
         cls.project.unit_types.add(unit_type)
         cls.village_unit_type = unit_type
 
-        user = m.User.objects.create(username="link")
+        user = User.objects.create(username="link")
         user.set_password("tiredofplayingthesameagain")
         user.save()
         p = m.Profile(user=user, account=account)

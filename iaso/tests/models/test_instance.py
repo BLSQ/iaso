@@ -1,5 +1,6 @@
 from unittest import mock
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files import File
 from django.core.files.base import ContentFile
@@ -12,6 +13,9 @@ from iaso.odk import parsing
 from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION
 from iaso.test import APITestCase, FileUploadToTestCase, IasoTestCaseMixin, TestCase
 from iaso.tests.utils.query_profiler import QueryProfiler
+
+
+User = get_user_model()
 
 
 class InstanceBase(IasoTestCaseMixin):
@@ -630,7 +634,7 @@ class InstanceModelTestCase(TestCase, InstanceBase):
         john = self.create_user_with_profile(username="john", account=self.account)
         john.iaso_profile.projects.set([self.project_1])
         jim = self.create_user_with_profile(username="jim", account=self.account)
-        user_without_profile = m.User.objects.create(username="foo")
+        user_without_profile = User.objects.create(username="foo")
 
         # Instances.
         form_instance_1 = self.create_form_instance(form=self.form_1, project=self.project_1)

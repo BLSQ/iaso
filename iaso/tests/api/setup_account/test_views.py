@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
-from django.contrib.auth.models import Permission, User
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from rest_framework import status
 
 from hat.audit.models import SETUP_ACCOUNT_API, Modification
@@ -8,6 +9,9 @@ from iaso import models as m
 from iaso.api.setup_account.utils import DEFAULT_ACCOUNT_FEATURE_FLAGS, DEFAULT_PROJECT_FEATURE_FLAGS
 from iaso.modules import MODULES
 from iaso.test import APITestCase
+
+
+User = get_user_model()
 
 
 class SetupAccountApiTestCase(APITestCase):
@@ -21,14 +25,14 @@ class SetupAccountApiTestCase(APITestCase):
         version = m.SourceVersion.objects.create(data_source=cls.source, number=1)
         cls.account.default_version = version
         cls.account.save()
-        cls.user = m.User.objects.create(username="link")
+        cls.user = User.objects.create(username="link")
         cls.user.set_password("tiredofplayingthesameagain")
         cls.user.save()
         p = m.Profile(user=cls.user, account=cls.account)
         p.save()
 
-        cls.admin = m.User.objects.create_superuser(username="zelda", password="tiredofplayingthesameagain")
-        cls.user1 = m.User.objects.create_superuser(username="user1", password="tiredofplayingthesameagain")
+        cls.admin = User.objects.create_superuser(username="zelda", password="tiredofplayingthesameagain")
+        cls.user1 = User.objects.create_superuser(username="user1", password="tiredofplayingthesameagain")
         cls.password = "0123456789-password-####''''test-something-something'"
 
     def test_setupaccount_unauthorized(self):
@@ -66,7 +70,7 @@ class SetupAccountApiTestCase(APITestCase):
         self.assertEqual(result["feature_flags"], data["feature_flags"])
         self.assertCountEqual(created_account.feature_flags.values_list("code", flat=True), data["feature_flags"])
 
-        user = m.User.objects.get(username="unittest_username")
+        user = User.objects.get(username="unittest_username")
         self.assertEqual(user.first_name, "unittest_first_name")
         self.assertEqual(user.last_name, "unittest_last_name")
         self.assertEqual(user.email, "test@example.com")
@@ -160,7 +164,7 @@ class SetupAccountApiTestCase(APITestCase):
         response = self.client.post(self.BASE_URL, data=data, format="json")
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        user = m.User.objects.get(username="unittest_username")
+        user = User.objects.get(username="unittest_username")
         self.assertEqual(user.email, "")  # Empty string when no email provided
 
     def test_setup_account_email_invitation_without_password(self):
@@ -176,7 +180,7 @@ class SetupAccountApiTestCase(APITestCase):
         response = self.client.post(self.BASE_URL, data=data, format="json")
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
-        user = m.User.objects.get(username="unittest_username")
+        user = User.objects.get(username="unittest_username")
         self.assertEqual(user.email, "test@example.com")
         # User should have unusable password since no password was provided
         self.assertFalse(user.has_usable_password())
@@ -207,7 +211,7 @@ class SetupAccountApiTestCase(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(account.count(), 1)
         self.assertEqual(m.Profile.objects.filter(user__username="unittest_username").count(), 1)
-        self.assertEqual(m.User.objects.filter(username="unittest_username").count(), 1)
+        self.assertEqual(User.objects.filter(username="unittest_username").count(), 1)
         self.assertEqual(has_all_perms, True)
 
     def test_setup_account_without_feature_flags(self):
@@ -228,7 +232,7 @@ class SetupAccountApiTestCase(APITestCase):
         self.assertEqual(sorted(feature_flags), sorted(DEFAULT_ACCOUNT_FEATURE_FLAGS))
 
     def test_create_new_account_with_user_multi_account(self):
-        new_user = m.User.objects.create(username="multi_account_user", is_superuser=True)
+        new_user = User.objects.create(username="multi_account_user", is_superuser=True)
         m.TenantUser.objects.create(main_user=self.user1, account_user=new_user)
 
         self.client.force_authenticate(new_user)
@@ -250,7 +254,7 @@ class SetupAccountApiTestCase(APITestCase):
         self.assertEqual(response_data["created_account_id"], created_account.id)
 
     def test_create_new_account_via_no_super_user_multi_account(self):
-        new_user = m.User.objects.create(
+        new_user = User.objects.create(
             username="no_super_user_multi_account",
         )
         m.TenantUser.objects.create(main_user=self.user1, account_user=new_user)

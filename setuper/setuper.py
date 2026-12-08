@@ -247,7 +247,7 @@ if __name__ == "__main__":
         password = password or "".join(random.choices(string.ascii_letters + string.digits, k=16))
         create_local_django_superuser(username, password)
     elif server_url is None or username is None or password is None:
-        from credentials import *
+        from credentials import ADMIN_PASSWORD, ADMIN_USER_NAME, SERVER
 
         with contextlib.suppress(ModuleNotFoundError):
             server_url = SERVER if server_url is None else server_url

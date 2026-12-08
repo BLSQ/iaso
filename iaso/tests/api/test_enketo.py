@@ -5,7 +5,7 @@ from urllib.parse import parse_qs
 
 import responses
 
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
 from django.core.files import File
 from django.core.files.uploadedfile import SimpleUploadedFile, UploadedFile
 from django.test import override_settings
@@ -30,6 +30,8 @@ from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION, CORE_SUBMIS
 from iaso.test import APITestCase
 from iaso.tests.utils.query_profiler import QueryProfiler
 
+
+User = get_user_model()
 
 enketo_test_settings = {
     "ENKETO_API_TOKEN": "ENKETO_API_TOKEN_TEST",
@@ -60,8 +62,8 @@ class EnketoAPITestCase(APITestCase):
     project: m.Project
     jedi_council_corruscant: m.OrgUnit
     jedi_council: m.OrgUnit
-    yoda: m.User
-    gunther: m.User
+    yoda: User
+    gunther: User
 
     @classmethod
     def setUpTestData(cls):
@@ -206,7 +208,7 @@ class EnketoAPITestCase(APITestCase):
             content_type="application/json",
         )
 
-        year_month = timezone.now().strftime("%Y_%m")
+        timezone.now().strftime("%Y_%m")
 
         response = self.client.get(f"/api/enketo/edit/{instance.uuid}/")
         resp = response.json()
@@ -387,7 +389,7 @@ class EnketoAPITestCase(APITestCase):
         self.assertEqual("100000000", response.get("x-openrosa-accept-content-length"))
 
     def test_when_anonymous_get_formList_should_validate_formId_is_present(self):
-        instance = self.form_1.instances.first()
+        self.form_1.instances.first()
         response = self.client.get("/api/enketo/formList")
 
         self.assertEqual(response.content.decode(), "formID is required")

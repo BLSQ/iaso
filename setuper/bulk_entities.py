@@ -336,7 +336,7 @@ if __name__ == "__main__":
     password = args.password or args.account
 
     if server_url is None:
-        from credentials import *
+        from credentials import SERVER
 
         with contextlib.suppress(ModuleNotFoundError):
             server_url = SERVER

@@ -105,7 +105,7 @@ DEFAULT_SAMPLE = "1"
 
 def replace_path_converters(path):
     def repl(match):
-        full = match.group(0)
+        match.group(0)
         inside = match.group(1)
 
         if ":" in inside:

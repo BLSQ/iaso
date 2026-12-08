@@ -1,9 +1,15 @@
+import typing
+
 from types import ModuleType
 
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import QuerySet
 from rest_framework.exceptions import PermissionDenied
+
+
+if typing.TYPE_CHECKING:
+    from iaso.permissions.base import IasoPermission
 
 
 def load_permissions_from_module(

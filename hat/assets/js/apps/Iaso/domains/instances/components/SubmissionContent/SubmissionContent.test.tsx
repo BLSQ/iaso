@@ -237,4 +237,40 @@ describe('SubmissionContent', () => {
         await user.click(screen.getByLabelText('Show question IDs'));
         expect(screen.queryByText('Name')).not.toBeInTheDocument();
     });
+
+    it('hides the calculated fields on request', async () => {
+        const user = userEvent.setup();
+        renderWithThemeAndIntlProvider(
+            <SubmissionContent
+                formDescriptor={{
+                    ...formDescriptor,
+                    children: [
+                        ...(formDescriptor.children ?? []),
+                        {
+                            name: 'bmi',
+                            type: 'calculate',
+                            label: 'Body mass index',
+                        },
+                    ],
+                }}
+                instanceData={{ ...instanceData, bmi: '21.4' }}
+            />,
+        );
+        expect(screen.getByText('Body mass index')).toBeInTheDocument();
+        await user.click(screen.getByLabelText('Show calculated fields'));
+        expect(screen.queryByText('Body mass index')).not.toBeInTheDocument();
+        expect(screen.getByText('Name')).toBeInTheDocument();
+    });
+
+    it('offers no calculated fields toggle when the form has none', () => {
+        renderWithThemeAndIntlProvider(
+            <SubmissionContent
+                formDescriptor={formDescriptor}
+                instanceData={instanceData}
+            />,
+        );
+        expect(
+            screen.queryByLabelText('Show calculated fields'),
+        ).not.toBeInTheDocument();
+    });
 });

@@ -2436,6 +2436,7 @@
     "iaso.permissions.iaso_submissions_pii": "View personal data (PII) in submissions",
     "iaso.permissions.iaso_submissions_pii_tooltip": "Allows to see all the questions of the submissions, including the ones that are not whitelisted as non-personal data in their form",
     "iaso.instance.showAllQuestions": "Show all questions and their identifiers",
+    "iaso.instance.showCalculatedFields": "Show calculated fields",
     "iaso.plannings.label.mapExploreHintTeams": "Explore: each org unit is colored by the sub-team it is assigned to. Click it to open the sub-team and see how its area is split. Switch to Assign to change assignments.",
     "iaso.plannings.label.mapExploreHintUsers": "Explore: each org unit is colored by the user it is assigned to. Switch to Assign to change assignments.",
     "iaso.plannings.label.clearAssignmentsBelowOnUnassign": "Org units inside {name} were already assigned by its current assignee. Unassigning {name} removes those assignments.",

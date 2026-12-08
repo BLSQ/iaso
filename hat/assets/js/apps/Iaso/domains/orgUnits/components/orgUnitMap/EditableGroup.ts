@@ -107,7 +107,7 @@ class EditableGroup {
                 rectangle: false,
             },
             edit: {
-                edit: true,
+                edit: {},
                 featureGroup: this.group,
                 remove: true,
             },

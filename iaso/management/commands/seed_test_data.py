@@ -570,16 +570,17 @@ class Command(BaseCommand):
         xls_file="iaso/fixtures/seed_data/quantity_form.xlsx",
         xls_xml_file="iaso/fixtures/seed_data/quantity_form.xml",
     ):
-        form_version, created = FormVersion.objects.get_or_create(form=form, version_id=1)
-        form_version.created_by = user
-        # don't use uploadedFile in get_or_create, it will end up non-unique
-        form_version.file = UploadedFile(
-            # TODO: use better fixture
-            open(xls_xml_file)
-        )
-        form_version.xls_file = self.xls_file_for_form(xls_file, form)
+        with open(xls_xml_file) as f:
+            form_version, created = FormVersion.objects.get_or_create(form=form, version_id=1)
+            form_version.created_by = user
+            # don't use uploadedFile in get_or_create, it will end up non-unique
+            form_version.file = UploadedFile(
+                # TODO: use better fixture
+                f
+            )
+            form_version.xls_file = self.xls_file_for_form(xls_file, form)
 
-        form_version.save()
+            form_version.save()
 
         if not mapping_file:
             return form_version
@@ -607,8 +608,9 @@ class Command(BaseCommand):
     @transaction.atomic
     def seed_entities(self, source_version, form, form_version, account, project, entity_type, user):
         print("********* seeding entities")
-        reader = csv.DictReader(open("iaso/fixtures/seed_data/entity_names.csv"))
-        names = [line for line in reader]
+        with open("iaso/fixtures/seed_data/entity_names.csv") as file:
+            reader = csv.DictReader(file)
+            names = list(reader)
 
         for org_unit in source_version.orgunit_set.all()[0:1000]:
             name = names[randint(0, len(names) - 1)]
@@ -757,11 +759,8 @@ class Command(BaseCommand):
                         instance.json["instanceID"] = "uuid:" + str(uuid4())
                         instance.json["imei"] = "testimeivalue" + str(randint(1, 100))
 
-                        xml_string = (
-                            open("iaso/fixtures/seed_data/instance_template.xml")
-                            .read()
-                            .replace("REPLACEUUID", instance.json["instanceID"])
-                        )
+                        with open("iaso/fixtures/seed_data/instance_template.xml") as file:
+                            xml_string = file.read().replace("REPLACEUUID", instance.json["instanceID"])
                         buffer = BytesIO(xml_string.encode("utf-8"))
                         buffer.seek(0, 2)
                         file = InMemoryUploadedFile(
@@ -808,7 +807,7 @@ class Command(BaseCommand):
         # create XML
         root = etree.Element("data")
 
-        for k in instance.json.keys():
+        for k in instance.json:
             # another child with text
             if k != "version" and k != "_version" and k != "instanceID":
                 child = etree.Element(k)
@@ -876,8 +875,7 @@ class Command(BaseCommand):
         mission_cvs.forms.set(form_cvs)
         p.missions.set([mission_cvs])
 
-        child_index = 0
-        for region in country.children():
+        for child_index, region in enumerate(country.children()):
             assigned_team = basic_teams[child_index % len(basic_teams)]
             print(" assigning", region.name, assigned_team.name)
             p.assignment_set.get_or_create(org_unit=region, team=assigned_team)
@@ -887,8 +885,6 @@ class Command(BaseCommand):
                     # randomly assign a submission to the planning, so we have some data for the
                     # completeness stat
                     Instance.objects.filter(org_unit=child_org_unit, form__in=form_cvs).update(planning_id=p.id)
-
-            child_index += 1
 
         Planning.objects.get_or_create(
             project=self.project, name="planning-vaccination", team=team_main, org_unit=country

@@ -107,7 +107,8 @@ class Command(BaseCommand):
             project = Project.objects.get(id=project_id)
             main_out = get_or_create_org_unit_type(name=main_org_unit_name, project=project)
             print("Creating Org Unit Types")
-            data_dict = json.loads(open(data_dict_name).read())
+            with open(data_dict_name) as file:
+                data_dict = json.load(file)
             for parent in data_dict["parents"]:
                 out = get_or_create_org_unit_type(name=parent, project=project)
 

@@ -41,7 +41,7 @@ def apply_org_unit_search(queryset: QuerySet, value: str, prefix: str = "") -> Q
             refs = re.findall("[A-Za-z0-9_-]+", s)
             external_refs_filter = Q(**{f"{prefix}source_ref__in": refs})
             queryset = queryset.filter(external_refs_filter | internal_refs_filter)
-        except:
+        except Exception:
             queryset = queryset.filter(**{f"{prefix}source_ref__in": []})
             print("Failed parsing refs in search", value)
     elif value.startswith("codes:"):
@@ -73,7 +73,7 @@ def build_org_units_queryset(queryset, params, profile):
     version = params.get("version", None)
     default_version = params.get("defaultVersion", None)
     direct_children = params.get("onlyDirectChildren", None)
-    direct_children = False if direct_children == "false" else True
+    direct_children = direct_children != "false"
 
     org_unit_parent_id = params.get("orgUnitParentId", None)
     org_unit_parent_ids = params.get("orgUnitParentIds", None)
@@ -194,10 +194,7 @@ def build_org_units_queryset(queryset, params, profile):
         queryset = queryset.filter(~has_location)
 
     if parent_id:
-        if parent_id == "0":
-            queryset = queryset.filter(parent__isnull=True)
-        else:
-            queryset = queryset.filter(parent__id=parent_id)
+        queryset = queryset.filter(parent__isnull=True) if parent_id == "0" else queryset.filter(parent__id=parent_id)
 
     if roots_for_user:
         if profile.org_units.all():

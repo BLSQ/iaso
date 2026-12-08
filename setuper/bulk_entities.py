@@ -29,6 +29,7 @@ Usage:
 """
 
 import argparse
+import contextlib
 import io
 import json
 import sys
@@ -337,10 +338,8 @@ if __name__ == "__main__":
     if server_url is None:
         from credentials import *
 
-        try:
+        with contextlib.suppress(ModuleNotFoundError):
             server_url = SERVER
-        except ModuleNotFoundError:
-            pass
 
     if not server_url:
         sys.exit("ERROR: Value for server url is required (pass -s or set it in credentials.py)")

@@ -51,13 +51,9 @@ class AccountRetrieveCurrentSerializer(ModelSerializer):
 
         super().__init__(*args, **kwargs)
 
-        if self.other_account_qs is None:
-            if getattr(self.context.get("request", None), "user", None):
-                self.other_account_qs = (
-                    Account.objects.filter_for_user(self.context["request"].user)
-                    .exclude(id=self.instance.id)
-                    .distinct("id")
-                )
+        user = getattr(self.context.get("request", None), "user", None)
+        if self.other_account_qs is None and user:
+            self.other_account_qs = Account.objects.filter_for_user(user).exclude(id=self.instance.id).distinct("id")
 
     @extend_schema_field(OtherAccountSerializer(many=True, allow_null=True, allow_empty=True))
     def get_other_accounts(self, obj):

@@ -123,18 +123,24 @@ class OrgUnitImportSerializer(ModelSerializer):
         mission = data.get("mission")
         user = self.context.get("user", None)
 
-        if mission and user:
-            if mission.id not in MissionOrgUnitType.objects_include_deleted.filter_for_user(user=user).values_list(
-                "id", flat=True
-            ):
-                logger.warning(
-                    "Unexpected mission type",
-                    extra={
-                        "model": "OrgUnit",
-                        "mission_id": mission.id,
-                        "mission_type": mission.MISSION_TYPE,
-                        "from": "org_unit_creation",
-                        "org_unit_uuid": data.get("uuid"),
-                    },
+        if (
+            mission
+            and user
+            and (
+                mission.id
+                not in MissionOrgUnitType.objects_include_deleted.filter_for_user(user=user).values_list(
+                    "id", flat=True
                 )
+            )
+        ):
+            logger.warning(
+                "Unexpected mission type",
+                extra={
+                    "model": "OrgUnit",
+                    "mission_id": mission.id,
+                    "mission_type": mission.MISSION_TYPE,
+                    "from": "org_unit_creation",
+                    "org_unit_uuid": data.get("uuid"),
+                },
+            )
         return data

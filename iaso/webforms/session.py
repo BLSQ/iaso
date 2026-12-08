@@ -11,13 +11,16 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 
 from django.conf import settings
+from django.contrib.auth.models import Permission, User
 from django.core import signing
+from django.db.models import Q
 from django.http import HttpRequest
 
 from iaso.models import Account
+from iaso.permissions.core_permissions import CORE_WEBFORMS_PERMISSION
 
 
-ENKETO_FEATURE_FLAG = "ENKETO"
+WEBFORMS_FEATURE_FLAG = "WEBFORMS"
 SESSION_SALT = "iaso.webforms.session"
 
 
@@ -49,5 +52,16 @@ class WebFormSession:
         return request.build_absolute_uri(f"/dashboard/webforms/{self.sign()}/")
 
 
-def account_uses_enketo(account: Account) -> bool:
-    return account.feature_flags.filter(code=ENKETO_FEATURE_FLAG).exists()
+def uses_webforms(account: Account, user: User | None = None) -> bool:
+    """ODK web-forms instead of Enketo, opt-in: for the whole account (WEBFORMS feature flag), or for a user given the
+    iaso_webforms permission directly or through a user role, to test it before the account switches. Only an
+    explicit grant counts: a superuser implicitly has every permission and stays on Enketo."""
+    if account.feature_flags.filter(code=WEBFORMS_FEATURE_FLAG).exists():
+        return True
+    if user is None or not user.is_authenticated:
+        return False
+    return (
+        Permission.objects.filter(content_type__app_label="iaso", codename=CORE_WEBFORMS_PERMISSION.codename)
+        .filter(Q(user=user) | Q(group__user=user))
+        .exists()
+    )

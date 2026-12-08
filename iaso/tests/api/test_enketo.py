@@ -29,7 +29,6 @@ from iaso.odk import parsing
 from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION, CORE_SUBMISSIONS_UPDATE_PERMISSION
 from iaso.test import APITestCase
 from iaso.tests.utils.query_profiler import QueryProfiler
-from iaso.webforms.session import ENKETO_FEATURE_FLAG
 
 
 User = get_user_model()
@@ -69,11 +68,6 @@ class EnketoAPITestCase(APITestCase):
     @classmethod
     def setUpTestData(cls):
         star_wars = m.Account.objects.create(name="Star Wars")
-        # these tests cover the Enketo flow, accounts without the flag get ODK web-forms (see test_webforms)
-        enketo_flag, _ = m.AccountFeatureFlag.objects.get_or_create(
-            code=ENKETO_FEATURE_FLAG, defaults={"name": "Enketo"}
-        )
-        star_wars.feature_flags.add(enketo_flag)
 
         credentials, creds_created = m.ExternalCredentials.objects.get_or_create(
             name="Test export api", url="https://dhis2.com", login="admin", password="whocares", account=star_wars

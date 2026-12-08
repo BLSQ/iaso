@@ -22,6 +22,7 @@ from openpyxl import Workbook
 from iaso import periods
 from iaso.models import (
     Account,
+    AccountFeatureFlag,
     DataSource,
     Form,
     FormAttachment,
@@ -36,7 +37,7 @@ from iaso.models import (
 )
 from iaso.modules import MODULES
 from iaso.odk import parsing
-from iaso.webforms.session import ENKETO_FEATURE_FLAG
+from iaso.webforms.session import WEBFORMS_FEATURE_FLAG
 
 
 ACCOUNT_NAME = "Belgium web-forms demo"
@@ -163,7 +164,8 @@ class Command(BaseCommand):
 
         account, _ = Account.objects.get_or_create(name=ACCOUNT_NAME)
         account.modules = [module.codename for module in MODULES]
-        account.feature_flags.remove(ENKETO_FEATURE_FLAG)  # the point of the demo: web-forms
+        webforms_flag = AccountFeatureFlag.objects.get(code=WEBFORMS_FEATURE_FLAG)  # created by a migration
+        account.feature_flags.add(webforms_flag)  # the point of the demo: web-forms
         source, _ = DataSource.objects.get_or_create(name=f"{ACCOUNT_NAME} pyramid")
         version, _ = SourceVersion.objects.get_or_create(data_source=source, number=1)
         account.default_version = version
@@ -335,7 +337,7 @@ class Command(BaseCommand):
         )
         self.stdout.write(
             f"""
-Account "{ACCOUNT_NAME}" (no {ENKETO_FEATURE_FLAG} flag => ODK web-forms)
+Account "{ACCOUNT_NAME}" ({WEBFORMS_FEATURE_FLAG} flag => ODK web-forms)
 Login: {base}/login/  user / password: {USERNAME} / {PASSWORD}
 
 1. Authenticated (dashboard)
@@ -354,6 +356,8 @@ Login: {base}/login/  user / password: {USERNAME} / {PASSWORD}
 4. QR code scan + org unit picker (intent), what the mobile app does
    {base}/api/fill/{referral_form.uuid}/{health_centre.id}/2026Q4
 
-Compare with Enketo: add the {ENKETO_FEATURE_FLAG} flag to the account (Django admin > Accounts) and reopen the same links.
+Compare with Enketo: remove the {WEBFORMS_FEATURE_FLAG} flag from the account (Django admin > Accounts) and reopen the same links.
+Internal testing: without the flag, a user given the "Forms and submissions - ODK web-forms" permission (directly or
+through a user role) still gets web-forms from the dashboard; public links follow the account flag only.
 """
         )

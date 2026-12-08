@@ -163,6 +163,15 @@ const PERMISSIONS_MESSAGES: PermissionsMessages = defineMessages({
         id: 'iaso.permissions.tooltip.update_submission',
         defaultMessage: 'View and edit the forms submissions',
     },
+    iaso_webforms: {
+        id: 'iaso.permissions.webforms',
+        defaultMessage: 'Forms and submissions - ODK web-forms',
+    },
+    iaso_webforms_tooltip: {
+        id: 'iaso.permissions.tooltip.webforms',
+        defaultMessage:
+            'Fill and edit forms with ODK web-forms instead of Enketo (to test it before the account switches)',
+    },
     iaso_users: {
         id: 'iaso.permissions.users',
         defaultMessage: 'User management - Admin',

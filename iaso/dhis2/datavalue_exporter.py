@@ -31,7 +31,7 @@ def is_version_gte(v, ref="2.42"):
 def parse_description(dhis2_exception):
     try:
         resp = json.loads(dhis2_exception.description)
-    except:
+    except Exception:
         resp = {
             "status": "ERROR",
             "description": "non json response return by server: " + dhis2_exception.description,
@@ -151,7 +151,7 @@ class AggregateHandler(BaseHandler):
         errored = False
         mapping_errors = []
         question_mappings = form_mapping["question_mappings"]
-        for question_key in answers.keys():
+        for question_key in answers:
             if question_key in question_mappings:
                 try:
                     data_element = question_mappings[question_key]
@@ -205,7 +205,7 @@ class AggregateHandler(BaseHandler):
         export_log.sent = request
         try:
             export_log.received = resp_complete.json()
-        except:
+        except Exception:
             print("problem in making datset complete")
         export_log.url = api.base_url + "/completeDataSetRegistrations"
         export_log.save()
@@ -305,7 +305,7 @@ class EventHandler(BaseHandler):
 
         questions_by_name = export_status.mapping_version.form_version.questions_by_name()
 
-        for question_key in instance.json.keys():
+        for question_key in instance.json:
             if question_key in questions_by_name and questions_by_name[question_key]["type"] == "select all that apply":
                 question = questions_by_name[question_key]
                 for choice in question["children"]:
@@ -433,9 +433,8 @@ class EventHandler(BaseHandler):
 class EventTrackerHandler(BaseHandler):
     def get_instance_value(self, instance, question_key, mapping, answers):
         raw_value = answers[question_key]
-        if "iaso_field" in mapping:
-            if mapping["iaso_field"] == "instance.org_unit.source_ref":
-                raw_value = instance.org_unit.source_ref
+        if mapping.get("iaso_field", "") == "instance.org_unit.source_ref":
+            raw_value = instance.org_unit.source_ref
 
         return raw_value
 
@@ -484,19 +483,22 @@ class EventTrackerHandler(BaseHandler):
             event_errors = []
 
             for question_key in form_mapping["question_mappings"]:
-                if question_key in answers.keys():
+                if question_key in answers:
                     for mapping in question_mappings[question_key]:
-                        if "programStage" in mapping and mapping["programStage"] == program_stage_id:
-                            if "dataElement" in mapping:
-                                data_element = mapping["dataElement"]
-                                raw_value = self.get_instance_value(instance, question_key, mapping, answers)
+                        if (
+                            "programStage" in mapping
+                            and mapping["programStage"] == program_stage_id
+                            and "dataElement" in mapping
+                        ):
+                            data_element = mapping["dataElement"]
+                            raw_value = self.get_instance_value(instance, question_key, mapping, answers)
 
-                                data_value = {
-                                    "dataElement": data_element["id"],
-                                    "value": format_value(data_element, raw_value, self.orgunit_resolver),
-                                }
+                            data_value = {
+                                "dataElement": data_element["id"],
+                                "value": format_value(data_element, raw_value, self.orgunit_resolver),
+                            }
 
-                                event["dataValues"].append(data_value)
+                            event["dataValues"].append(data_value)
             if len(event["dataValues"]) > 0:
                 events.append(event)
             else:
@@ -520,7 +522,7 @@ class EventTrackerHandler(BaseHandler):
         }
 
         for question_key in form_mapping["question_mappings"]:
-            if question_key in answers.keys():
+            if question_key in answers:
                 for mapping in question_mappings[question_key]:
                     if "trackedEntityAttribute" in mapping:
                         tea = mapping["trackedEntityAttribute"]

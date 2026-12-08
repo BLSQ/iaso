@@ -62,7 +62,7 @@ from .serializers import OrgUnitTypeSerializer, OrgUnitWithFormStat, Params, Par
 
 def has_children(row_ou):
     children_count = row_ou.descendants().exclude(pk=row_ou.id).count()
-    return True if children_count > 0 else False
+    return children_count > 0
 
 
 @extend_schema(tags=["Completeness statistics", "v2"])
@@ -253,7 +253,7 @@ class CompletenessStatsV2ViewSet(viewsets.ViewSet):
                 "name": row_ou.name,
                 "id": row_ou.id,
                 "form_stats": row_ou.form_stats,
-                "has_geo_json": True if row_ou.simplified_geom else False,
+                "has_geo_json": bool(row_ou.simplified_geom),
                 "geo_json": None,
                 "latitude": row_ou.location.y if row_ou.location else None,
                 "longitude": row_ou.location.x if row_ou.location else None,
@@ -262,7 +262,7 @@ class CompletenessStatsV2ViewSet(viewsets.ViewSet):
                 "parent_org_unit": row_ou.parent.as_minimal_dict_with_parent() if row_ou.parent else None,
                 "has_children": has_children(row_ou),
             }
-            if temp_org_unit["has_geo_json"] == True:
+            if temp_org_unit["has_geo_json"] is True:
                 shape_queryset = OrgUnit.objects.all().filter(id=temp_org_unit["id"])
                 temp_org_unit["geo_json"] = geojson_queryset(shape_queryset, geometry_field="simplified_geom")
             return temp_org_unit
@@ -294,10 +294,7 @@ class CompletenessStatsV2ViewSet(viewsets.ViewSet):
 
             # fix a bug somewhere in django-cte and pagination that make the whole thing crash
             # if the set is empty
-            if paginator.count <= 0:
-                object_list = []
-            else:
-                object_list = [to_dict(ou) for ou in page.object_list]
+            object_list = [] if paginator.count <= 0 else [to_dict(ou) for ou in page.object_list]
             object_list = with_parent(object_list, False)
 
             paginated_res = {

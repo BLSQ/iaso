@@ -1,3 +1,4 @@
+import contextlib
 import operator
 
 from functools import reduce
@@ -111,10 +112,7 @@ class EntityTypeFilterBackend(filters.BaseFilterBackend):
 
         if entity_type_id is None:
             return queryset
-        if "," in entity_type_id:
-            entity_type_ids = entity_type_id.split(",")
-        else:
-            entity_type_ids = [int(entity_type_id)]
+        entity_type_ids = entity_type_id.split(",") if "," in entity_type_id else [int(entity_type_id)]
 
         entity_type_ids = [int(e) for e in entity_type_ids]
         queryset = queryset.filter(
@@ -166,16 +164,12 @@ class StartEndDateFilterBackend(filters.BaseFilterBackend):
         end_date = request.query_params.get("end_date")
 
         if start_date:
-            try:
+            with contextlib.suppress(ValueError):
                 queryset = queryset.filter(analyze__created_at__gte=date_string_to_start_of_day(start_date))
-            except ValueError:
-                pass
 
         if end_date:
-            try:
+            with contextlib.suppress(ValueError):
                 queryset = queryset.filter(analyze__created_at__lte=date_string_to_end_of_day(end_date))
-            except ValueError:
-                pass
 
         return queryset
 
@@ -258,16 +252,12 @@ class AnalysesStartDateEndDateFilterBackend(filters.BaseFilterBackend):
         end_date = request.query_params.get("end_date")
 
         if start_date:
-            try:
+            with contextlib.suppress(ValueError):
                 queryset = queryset.filter(created_at__gte=date_string_to_start_of_day(start_date))
-            except ValueError:
-                pass
 
         if end_date:
-            try:
+            with contextlib.suppress(ValueError):
                 queryset = queryset.filter(created_at__lte=date_string_to_end_of_day(end_date))
-            except ValueError:
-                pass
 
         return queryset
 

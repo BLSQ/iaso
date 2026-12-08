@@ -14,8 +14,9 @@ def setup_orgunits(iaso_client):
     }
 
     test_file = "data/small_sample.gpkg"
-    geopackage_file = {"file": (test_file, open(test_file, "rb"), "application/octet-stream")}
-    task = iaso_client.post("/api/tasks/create/importgpkg/", files=geopackage_file, data=data)
+    with open(test_file, "rb") as f:
+        geopackage_file = {"file": (test_file, f, "application/octet-stream")}
+        task = iaso_client.post("/api/tasks/create/importgpkg/", files=geopackage_file, data=data)
 
     print("-- Importing org units")
 

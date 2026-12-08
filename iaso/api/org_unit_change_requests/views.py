@@ -231,10 +231,7 @@ class OrgUnitChangeRequestViewSet(viewsets.ModelViewSet):
 
         queryset = self.filter_queryset(self.get_queryset()).filter(status=OrgUnitChangeRequest.Statuses.NEW)
 
-        if select_all:
-            queryset = queryset.exclude(pk__in=unselected_ids)
-        else:
-            queryset = queryset.filter(pk__in=selected_ids)
+        queryset = queryset.exclude(pk__in=unselected_ids) if select_all else queryset.filter(pk__in=selected_ids)
 
         ids = list(queryset.values_list("pk", flat=True))
 
@@ -260,12 +257,9 @@ class OrgUnitChangeRequestViewSet(viewsets.ModelViewSet):
 
         queryset = self.filter_queryset(self.get_queryset())
 
-        if select_all:
-            queryset = queryset.exclude(pk__in=unselected_ids)
-        else:
-            queryset = queryset.filter(pk__in=selected_ids)
+        queryset = queryset.exclude(pk__in=unselected_ids) if select_all else queryset.filter(pk__in=selected_ids)
 
-        queryset = queryset.filter(deleted_at__isnull=False if restore else True)
+        queryset = queryset.filter(deleted_at__isnull=not restore)
 
         now = timezone.now()
         for change_request in queryset:

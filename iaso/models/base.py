@@ -596,9 +596,7 @@ class Profile(models.Model):
 
     def has_a_team(self):
         team = self.user.teams.filter(deleted_at=None).first()
-        if team:
-            return True
-        return False
+        return bool(team)
 
     @cached_property
     def projects_ids(self) -> set[int]:

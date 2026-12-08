@@ -14,9 +14,7 @@ from .common.serializer_fields import UserRoleNameField
 
 class HasUserRolePermission(permissions.BasePermission):
     def has_permission(self, request, view):
-        if (not request.user.has_perm(CORE_USERS_ROLES_PERMISSION.full_name())) and request.method != "GET":
-            return False
-        return True
+        return request.user.has_perm(CORE_USERS_ROLES_PERMISSION.full_name()) or request.method == "GET"
 
 
 class PermissionSerializer(serializers.ModelSerializer):

@@ -4,6 +4,10 @@
         Thank you, your answers have been saved.
     </div>
     <div v-else-if="!definition" class="iaso-webforms-message">Loading form...</div>
+    <div v-if="definition?.is_preview && !error && !submitted" class="iaso-webforms-preview">
+        <strong>Feature preview:</strong> you are filling this form with ODK web-forms, the other users of
+        your account still use Enketo. Please report anything that doesn't behave as with Enketo.
+    </div>
     <div v-if="definition?.version_mismatch && !error && !submitted" class="iaso-webforms-warning">
         This submission was made with form version
         {{ definition.version_mismatch.submission_version }} and is opened with version
@@ -162,6 +166,16 @@ onMounted(async () => {
 
 .iaso-picker {
     margin-bottom: 1rem;
+}
+
+.iaso-webforms-preview {
+    font-family: sans-serif;
+    margin: 1rem auto 0;
+    max-width: 50rem;
+    padding: 0.75rem 1rem;
+    border-radius: 4px;
+    background: #e8f4fd;
+    color: #0d3c61;
 }
 
 .iaso-webforms-message.error {

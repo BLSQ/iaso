@@ -147,6 +147,9 @@ class ProfilesViewSet(ModelViewSet):
 
         qs = qs.with_editable_org_unit_types()
 
+        if self.action == "retrieve":
+            qs = qs.select_related("account__organization")
+
         if self.action == "list":
             if self.request.query_params.get("managedUsersOnly", "").lower() in ["true", "1"]:
                 qs = ManagedUsersPolicy.authorize_list(self.request.user, qs)

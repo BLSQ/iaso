@@ -1,15 +1,12 @@
 import React, { ReactElement, useMemo } from 'react';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditLocationIcon from '@mui/icons-material/EditLocation';
-import LinkIcon from '@mui/icons-material/Link';
-import LinkOffIcon from '@mui/icons-material/LinkOff';
 import LockIcon from '@mui/icons-material/Lock';
 import RestoreFromTrashIcon from '@mui/icons-material/RestoreFromTrash';
 import DialogContentText from '@mui/material/DialogContentText/DialogContentText';
 import { ExportButton, useSafeIntl } from 'bluesquare-components';
 import { UseMutateAsyncFunction } from 'react-query';
 import ConfirmCancelDialogComponent from '../../../components/dialogs/ConfirmCancelDialogComponent';
-import { Nullable } from '../../../types/utils';
 import { useSaveOrgUnit } from '../../orgUnits/hooks';
 import { ReAssignDialog } from '../components/CreateReAssignDialogComponent';
 import EnketoIcon from '../components/EnketoIcon';
@@ -17,7 +14,7 @@ import ExportInstancesDialogComponent from '../components/ExportInstancesDialogC
 import { usePostLockInstance } from '../hooks';
 import MESSAGES from '../messages';
 import { Instance } from '../types/instance';
-import { FormDef, useLinkOrgUnitToReferenceSubmission } from './speeddials';
+import { FormDef } from './speeddials';
 import { ReassignInstancePayload } from './useReassignInstance';
 
 export type SpeedDialAction = {
@@ -187,71 +184,4 @@ export const useEnketoAction = (currentInstance: Instance): SpeedDialAction => {
             disabled: currentInstance?.deleted,
         };
     }, [currentInstance?.deleted]);
-};
-
-type LinkToActionParams = {
-    currentInstance: Instance;
-    isReferenceInstance: boolean;
-    formId: number;
-    referenceFormId: Nullable<number>;
-};
-
-const renderTrigger = (isAlreadyLinked: boolean) => {
-    const LinkToOrgUnitTrigger = ({
-        openDialog,
-    }: {
-        openDialog: () => void;
-    }) => {
-        return isAlreadyLinked ? (
-            <LinkOffIcon onClick={openDialog} />
-        ) : (
-            <LinkIcon onClick={openDialog} />
-        );
-    };
-    return LinkToOrgUnitTrigger;
-};
-
-export const useLinkToOrgUnitAction = ({
-    currentInstance,
-    isReferenceInstance,
-    formId,
-    referenceFormId,
-}: LinkToActionParams): SpeedDialAction => {
-    const { formatMessage } = useSafeIntl();
-    const titleMessage = isReferenceInstance
-        ? MESSAGES.linkOffOrgUnitToInstanceReferenceTitle
-        : MESSAGES.linkOrgUnitToInstanceReferenceTitle;
-
-    const linkToSubmission = useLinkOrgUnitToReferenceSubmission({
-        formId,
-        referenceFormId,
-    });
-    return useMemo(() => {
-        return {
-            id: isReferenceInstance
-                ? 'linkOffOrgUnitReferenceSubmission'
-                : 'linkOrgUnitReferenceSubmission',
-            icon: (
-                // @ts-ignore
-                <ConfirmCancelDialogComponent
-                    titleMessage={titleMessage}
-                    onConfirm={() => linkToSubmission(currentInstance)}
-                    renderTrigger={renderTrigger(isReferenceInstance)}
-                >
-                    <DialogContentText id="alert-dialog-description">
-                        {formatMessage(
-                            MESSAGES.linkOrgUnitToInstanceReferenceWarning,
-                        )}
-                    </DialogContentText>
-                </ConfirmCancelDialogComponent>
-            ),
-            disabled: currentInstance?.deleted,
-        };
-    }, [
-        currentInstance,
-        formatMessage,
-        isReferenceInstance,
-        linkToSubmission,
-        titleMessage,
-    ]);
 };

@@ -61,10 +61,6 @@ const MESSAGES = defineMessages({
         defaultMessage: 'You must select at least one form first',
         id: 'iaso.instances.selectFormFirst',
     },
-    downloadXml: {
-        id: 'iaso.label.downloadXml',
-        defaultMessage: 'Download XML',
-    },
     viewOrgUnit: {
         id: 'iaso.label.viewOrgUnit',
         defaultMessage: 'View Org Unit',
@@ -1031,10 +1027,55 @@ const MESSAGES = defineMessages({
         id: 'iaso.forms.validationStatus',
         defaultMessage: 'Validation status',
     },
+    waitingForYourDecision: {
+        id: 'iaso.instance.waitingForYourDecision',
+        defaultMessage: 'Waiting for your decision',
+    },
+    pendingStep: {
+        id: 'iaso.instance.pendingStep',
+        defaultMessage:
+            'Step {order} of {total} · {step} · pending for {days, plural, =0 {less than a day} one {# day} other {# days}}',
+    },
+    resubmittedAfterRejection: {
+        id: 'iaso.instance.resubmittedAfterRejection',
+        defaultMessage: 'Resubmitted after a rejection',
+    },
+    resubmittedAfterYourRejection: {
+        id: 'iaso.instance.resubmittedAfterYourRejection',
+        defaultMessage: 'Resubmitted after your rejection',
+    },
     roleUserCount: {
         id: 'iaso.instance.roleUserCount',
         defaultMessage:
             '{role} — {count, plural, one {# user} other {# users}}',
+    },
+    approveStep: {
+        id: 'iaso.instance.approveStep',
+        defaultMessage: 'Approve step {order}',
+    },
+    submittedBy: {
+        id: 'iaso.instance.submittedBy',
+        defaultMessage: 'Submitted by',
+    },
+    submittedOn: {
+        id: 'iaso.instance.submittedOn',
+        defaultMessage: 'Submitted on',
+    },
+    lastUpdated: {
+        id: 'iaso.instance.lastUpdated',
+        defaultMessage: 'Last updated',
+    },
+    formVersion: {
+        id: 'iaso.instance.formVersion',
+        defaultMessage: 'Form version',
+    },
+    submissionStatus: {
+        id: 'iaso.instance.submissionStatus',
+        defaultMessage: 'Status',
+    },
+    stepOfTotal: {
+        id: 'iaso.instance.stepOfTotal',
+        defaultMessage: 'Step {order} of {total}',
     },
     stepNumberName: {
         id: 'iaso.instance.stepNumberName',
@@ -1047,6 +1088,22 @@ const MESSAGES = defineMessages({
     pendingWaitingOnYou: {
         id: 'iaso.instance.pendingWaitingOnYou',
         defaultMessage: 'Pending — waiting on you',
+    },
+    referenceSubmissionLabel: {
+        id: 'iaso.instance.referenceSubmissionLabel',
+        defaultMessage: 'Reference submission',
+    },
+    useAsReferenceSubmission: {
+        id: 'iaso.instance.useAsReferenceSubmission',
+        defaultMessage: 'Use as reference submission for {orgUnit}',
+    },
+    yes: {
+        id: 'iaso.label.yes',
+        defaultMessage: 'Yes',
+    },
+    no: {
+        id: 'iaso.label.no',
+        defaultMessage: 'No',
     },
     rejectSubmission: {
         id: 'iaso.instance.rejectSubmission',

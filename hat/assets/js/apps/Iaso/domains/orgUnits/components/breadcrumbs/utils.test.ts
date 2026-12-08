@@ -14,6 +14,7 @@ import {
 const theme = {
     palette: {
         warning: { main: 'warning-main' },
+        success: { main: 'success-main' },
         error: { main: 'error-main' },
         text: { primary: 'text-primary' },
     },
@@ -78,18 +79,17 @@ describe('useGetValidationStatusColor', () => {
         });
 
         expect(result.current('NEW')).toBe('warning-main');
+        expect(result.current('VALID')).toBe('success-main');
         expect(result.current('REJECTED')).toBe('error-main');
-        expect(result.current('VALID')).toBe('text-primary');
-        expect(result.current()).toBe('text-primary');
+        expect(result.current()).toBe('inherit');
     });
 
-    it('uses the given default color for a valid or missing status', () => {
+    it('uses the given default color when the status is missing', () => {
         const { result } = renderHook(
             () => useGetValidationStatusColor('white'),
             { wrapper: themeWrapper },
         );
 
-        expect(result.current('VALID')).toBe('white');
         expect(result.current()).toBe('white');
     });
 
@@ -100,6 +100,7 @@ describe('useGetValidationStatusColor', () => {
         );
 
         expect(result.current('NEW')).toBe('warning-main');
+        expect(result.current('VALID')).toBe('success-main');
         expect(result.current('REJECTED')).toBe('error-main');
     });
 
@@ -113,10 +114,11 @@ describe('useGetValidationStatusColor', () => {
             },
         );
 
-        expect(result.current('VALID')).toBe('white');
+        expect(result.current()).toBe('white');
 
         rerender({ defaultColor: 'black' });
-        expect(result.current('VALID')).toBe('black');
+        expect(result.current()).toBe('black');
+        expect(result.current('VALID')).toBe('success-main');
         expect(result.current('NEW')).toBe('warning-main');
     });
 });

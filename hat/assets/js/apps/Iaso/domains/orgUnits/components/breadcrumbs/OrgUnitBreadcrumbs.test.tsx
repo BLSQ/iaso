@@ -9,14 +9,17 @@ vi.mock('../LinkToOrgUnitWithTooltip', () => ({
     LinkToOrgUnitWithTooltip: ({
         orgUnit,
         replace,
+        params,
     }: {
         orgUnit: { id: number; name: string };
         replace?: boolean;
+        params?: Record<string, string>;
     }) => (
         <a
             href={`/orgUnitId/${orgUnit.id}`}
             data-testid={`breadcrumb-link-${orgUnit.id}`}
             data-replace={String(replace)}
+            data-params={JSON.stringify(params ?? {})}
         >
             {orgUnit.name}
         </a>
@@ -69,6 +72,21 @@ describe('OrgUnitBreadcrumbs', () => {
         expect(screen.getByTestId('breadcrumb-link-2')).toHaveAttribute(
             'data-replace',
             'true',
+        );
+    });
+
+    it('forwards params to ancestor links', () => {
+        renderWithThemeAndIntlProvider(
+            <OrgUnitBreadcrumbs orgUnit={mons} params={{ tab: 'map' }} />,
+        );
+
+        expect(screen.getByTestId('breadcrumb-link-1')).toHaveAttribute(
+            'data-params',
+            JSON.stringify({ tab: 'map' }),
+        );
+        expect(screen.getByTestId('breadcrumb-link-2')).toHaveAttribute(
+            'data-params',
+            JSON.stringify({ tab: 'map' }),
         );
     });
 

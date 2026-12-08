@@ -43,7 +43,7 @@ from iaso.enketo.enketo_xml import collect_values, inject_xml_find_uuid, parse_t
 from iaso.models import Form, Instance, InstanceFile, OrgUnit, Profile, Project
 from iaso.permissions.core_permissions import CORE_SUBMISSIONS_UPDATE_PERMISSION
 from iaso.utils.encryption import calculate_md5
-from iaso.webforms.session import WebFormSession, account_uses_enketo
+from iaso.webforms.session import WebFormSession, uses_webforms
 
 
 logger = getLogger(__name__)
@@ -129,7 +129,7 @@ def enketo_create_url(request):
         return error_response
 
     account = request.user.iaso_profile.account
-    if not account_uses_enketo(account):
+    if uses_webforms(account, request.user):
         form = get_object_or_404(Form.objects.filter(projects__account=account).distinct(), id=form_id)
         project = form.projects.filter(account=account).order_by("id").first()
         session = WebFormSession(
@@ -244,7 +244,8 @@ def enketo_public_create_url(request):
             status=400,
         )
 
-    if not account_uses_enketo(project.account):
+    # no Iaso user on public links (at most a DHIS2 one): the account decides
+    if uses_webforms(project.account):
         existing = instances.order_by("id").first() if form.single_per_period else None
         session = WebFormSession(
             form_id=form.id,
@@ -303,7 +304,7 @@ def enketo_public_launch(request, form_uuid, org_unit_id, period=None):
 
     org_unit = get_object_or_404(OrgUnit, id=org_unit_id)
     project = form.projects.order_by("id").first()
-    if project and not account_uses_enketo(project.account):
+    if project and uses_webforms(project.account):
         session = WebFormSession(form_id=form.id, org_unit_id=org_unit.id, period=period, project_id=project.id)
         return HttpResponseRedirect(session.page_url(request))
     uuid = str(uuid4())
@@ -375,7 +376,7 @@ def enketo_edit_url(request, instance_uuid):
         return JsonResponse({"error": "No such instance or not allowed"}, status=404)
     if error_response := invalid_return_url_response(request.GET.get("return_url")):
         return error_response
-    if not account_uses_enketo(request.user.iaso_profile.account):
+    if uses_webforms(request.user.iaso_profile.account, request.user):
         # latest version by default; another version of the same form on request (e.g. the submission's own,
         # editing with the latest drops answers to questions removed, renamed or moved since)
         form_version_id = request.GET.get("form_version_id")

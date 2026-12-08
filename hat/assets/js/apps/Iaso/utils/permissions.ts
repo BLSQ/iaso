@@ -51,6 +51,7 @@ const STOCK_MANAGEMENT = 'iaso_stock_management';
 const METRIC_TYPES = 'iaso_metric_types';
 const VALIDATION_WORKFLOWS = 'iaso_validation_workflows';
 const PIPELINE_MANAGEMENT = 'iaso_pipeline_management';
+const WEBFORMS = 'iaso_webforms';
 
 export {
     ACCOUNT_MANAGEMENT,
@@ -103,5 +104,6 @@ export {
     USERS_MANAGEMENT,
     USER_ROLES,
     VALIDATION_WORKFLOWS,
+    WEBFORMS,
     WORKFLOWS,
 };

@@ -1,5 +1,6 @@
 import responses
 
+from django.contrib.auth.models import AnonymousUser, Group, Permission
 from django.core import signing
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
@@ -7,11 +8,15 @@ from rest_framework import status
 
 from hat.audit.models import Modification
 from iaso import models as m
-from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION, CORE_SUBMISSIONS_UPDATE_PERMISSION
+from iaso.permissions.core_permissions import (
+    CORE_FORMS_PERMISSION,
+    CORE_SUBMISSIONS_UPDATE_PERMISSION,
+    CORE_WEBFORMS_PERMISSION,
+)
 from iaso.test import APITestCase
 from iaso.tests.api.test_enketo import enketo_test_settings
 from iaso.tests.webforms.test_xml import PICKER_FORM_XML
-from iaso.webforms.session import ENKETO_FEATURE_FLAG, WebFormSession
+from iaso.webforms.session import WEBFORMS_FEATURE_FLAG, WebFormSession, uses_webforms
 
 
 FORM_XML = """<?xml version="1.0"?>
@@ -72,6 +77,8 @@ class WebFormsTestCase(APITestCase):
     @classmethod
     def setUpTestData(cls):
         cls.account = m.Account.objects.create(name="Belgium")
+        cls.webforms_flag, _ = m.AccountFeatureFlag.objects.get_or_create(code=WEBFORMS_FEATURE_FLAG)
+        cls.account.feature_flags.add(cls.webforms_flag)
         source = m.DataSource.objects.create(name="Belgium pyramid")
         version = m.SourceVersion.objects.create(data_source=source, number=1)
         cls.account.default_version = version
@@ -153,7 +160,7 @@ class WebFormSessionTestCase(WebFormsTestCase):
 
 
 class EnketoEndpointsDispatchTestCase(WebFormsTestCase):
-    """Without the ENKETO flag, the existing Enketo endpoints return a web-forms url instead"""
+    """With the WEBFORMS flag, the existing Enketo endpoints return a web-forms url instead"""
 
     def test_dashboard_create_returns_web_forms_url_without_creating_instance(self):
         self.client.force_authenticate(self.user)
@@ -189,9 +196,8 @@ class EnketoEndpointsDispatchTestCase(WebFormsTestCase):
 
     @override_settings(ENKETO=enketo_test_settings)
     @responses.activate
-    def test_dashboard_create_keeps_enketo_when_account_has_flag(self):
-        enketo_flag, _ = m.AccountFeatureFlag.objects.get_or_create(code=ENKETO_FEATURE_FLAG)
-        self.account.feature_flags.add(enketo_flag)
+    def test_dashboard_create_keeps_enketo_without_flag_nor_permission(self):
+        self.account.feature_flags.remove(self.webforms_flag)
         self.client.force_authenticate(self.user)
         responses.add(
             responses.POST,
@@ -206,6 +212,31 @@ class EnketoEndpointsDispatchTestCase(WebFormsTestCase):
         result = self.assertJSONResponse(response, status.HTTP_201_CREATED)
         self.assertEqual(result, {"edit_url": "https://enketo_url.host.test/edit/belgium"})
         self.assertEqual(m.Instance.objects.count(), 1, "the Enketo flow creates the instance upfront")
+
+    def test_dashboard_create_and_edit_use_web_forms_for_a_tester_without_flag(self):
+        self.account.feature_flags.remove(self.webforms_flag)
+        tester = self.create_user_with_profile(
+            username="belgian_tester",
+            account=self.account,
+            permissions=[CORE_FORMS_PERMISSION, CORE_SUBMISSIONS_UPDATE_PERMISSION, CORE_WEBFORMS_PERMISSION],
+        )
+        instance = self.create_instance()
+        self.client.force_authenticate(tester)
+
+        create = self.client.post(
+            "/api/enketo/create/", {"form_id": self.form.id, "org_unit_id": self.org_unit.id}, format="json"
+        )
+        edit = self.client.get(f"/api/enketo/edit/{instance.uuid}/")
+
+        self.assertEqual(
+            self.session_from_url(self.assertJSONResponse(create, status.HTTP_201_CREATED)["edit_url"]).user_id,
+            tester.id,
+        )
+        self.assertEqual(
+            self.session_from_url(self.assertJSONResponse(edit, status.HTTP_201_CREATED)["edit_url"]).instance_id,
+            instance.id,
+        )
+        self.assertFalse(m.Instance.objects.exclude(id=instance.id).exists(), "no Enketo instance created upfront")
 
     def test_dashboard_edit_returns_web_forms_url(self):
         instance = self.create_instance()
@@ -267,6 +298,50 @@ class EnketoEndpointsDispatchTestCase(WebFormsTestCase):
             (session.form_id, session.org_unit_id, session.period), (self.form.id, self.org_unit.id, "2026Q4")
         )
         self.assertIsNone(session.user_id)
+
+
+class UsesWebFormsTestCase(WebFormsTestCase):
+    """Opt-in: the account's WEBFORMS flag, or a user given the permission explicitly (internal testing)"""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.account.feature_flags.remove(cls.webforms_flag)
+
+    def test_account_with_the_flag(self):
+        self.account.feature_flags.add(self.webforms_flag)
+
+        self.assertTrue(uses_webforms(self.account))
+        self.assertTrue(uses_webforms(self.account, self.user))
+
+    def test_account_without_the_flag_keeps_enketo(self):
+        self.assertFalse(uses_webforms(self.account))
+        self.assertFalse(uses_webforms(self.account, self.user))
+
+    def test_user_given_the_permission(self):
+        tester = self.create_user_with_profile(
+            username="belgian_tester", account=self.account, permissions=[CORE_WEBFORMS_PERMISSION]
+        )
+
+        self.assertTrue(uses_webforms(self.account, tester))
+        self.assertFalse(uses_webforms(self.account), "public links don't follow a user's permission")
+
+    def test_user_given_the_permission_through_a_user_role(self):
+        group = Group.objects.create(name="Belgium web-forms testers")
+        group.permissions.add(Permission.objects.get(codename=CORE_WEBFORMS_PERMISSION.codename))
+        m.UserRole.objects.create(group=group, account=self.account)
+        self.user.groups.add(group)
+
+        self.assertTrue(uses_webforms(self.account, self.user))
+
+    def test_superuser_without_explicit_permission_keeps_enketo(self):
+        admin = self.create_user_with_profile(username="belgian_admin", account=self.account, is_superuser=True)
+
+        self.assertTrue(admin.has_perm(CORE_WEBFORMS_PERMISSION.full_name()), "a superuser has every permission")
+        self.assertFalse(uses_webforms(self.account, admin))
+
+    def test_anonymous_user_follows_the_account(self):
+        self.assertFalse(uses_webforms(self.account, AnonymousUser()))
 
 
 class EditFormVersionTestCase(WebFormsTestCase):

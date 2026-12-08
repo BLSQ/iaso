@@ -456,7 +456,8 @@ def import_gpkg_file2(
             task.report_progress_and_stop_if_killed(
                 progress_message=f"processing layer : {layer_name} total_org_unit : {total_org_unit}"
             )
-        colx = fiona.open(filename, mode="r", layer=layer_name)
+        # GeoPackage driver only: GDAL would otherwise pick a driver from the file content
+        colx = fiona.open(filename, mode="r", layer=layer_name, enabled_drivers=["GPKG"])
 
         _, depth, name = layer_name.split("-", maxsplit=2)
 

@@ -61,10 +61,6 @@ const MESSAGES = defineMessages({
         defaultMessage: 'You must select at least one form first',
         id: 'iaso.instances.selectFormFirst',
     },
-    downloadXml: {
-        id: 'iaso.label.downloadXml',
-        defaultMessage: 'Download XML',
-    },
     viewOrgUnit: {
         id: 'iaso.label.viewOrgUnit',
         defaultMessage: 'View Org Unit',
@@ -913,6 +909,10 @@ const MESSAGES = defineMessages({
         defaultMessage: 'Show question IDs',
         id: 'iaso.instance.showQuestionIds',
     },
+    showCalculatedFields: {
+        defaultMessage: 'Show calculated fields',
+        id: 'iaso.instance.showCalculatedFields',
+    },
     showAllQuestions: {
         defaultMessage: 'Show all questions and their identifiers',
         id: 'iaso.instance.showAllQuestions',
@@ -1030,6 +1030,131 @@ const MESSAGES = defineMessages({
     validation_status: {
         id: 'iaso.forms.validationStatus',
         defaultMessage: 'Validation status',
+    },
+    waitingForYourDecision: {
+        id: 'iaso.instance.waitingForYourDecision',
+        defaultMessage: 'Waiting for your decision',
+    },
+    pendingStep: {
+        id: 'iaso.instance.pendingStep',
+        defaultMessage:
+            'Step {order} of {total} · {step} · pending for {days, plural, =0 {less than a day} one {# day} other {# days}}',
+    },
+    resubmittedAfterRejection: {
+        id: 'iaso.instance.resubmittedAfterRejection',
+        defaultMessage: 'Resubmitted after a rejection',
+    },
+    resubmittedAfterYourRejection: {
+        id: 'iaso.instance.resubmittedAfterYourRejection',
+        defaultMessage: 'Resubmitted after your rejection',
+    },
+    roleUserCount: {
+        id: 'iaso.instance.roleUserCount',
+        defaultMessage:
+            '{role} — {count, plural, one {# user} other {# users}}',
+    },
+    approveStep: {
+        id: 'iaso.instance.approveStep',
+        defaultMessage: 'Approve step {order}',
+    },
+    submittedBy: {
+        id: 'iaso.instance.submittedBy',
+        defaultMessage: 'Submitted by',
+    },
+    submittedOn: {
+        id: 'iaso.instance.submittedOn',
+        defaultMessage: 'Submitted on',
+    },
+    lastUpdated: {
+        id: 'iaso.instance.lastUpdated',
+        defaultMessage: 'Last updated',
+    },
+    formVersion: {
+        id: 'iaso.instance.formVersion',
+        defaultMessage: 'Form version',
+    },
+    submissionStatus: {
+        id: 'iaso.instance.submissionStatus',
+        defaultMessage: 'Status',
+    },
+    stepOfTotal: {
+        id: 'iaso.instance.stepOfTotal',
+        defaultMessage: 'Step {order} of {total}',
+    },
+    stepNumberName: {
+        id: 'iaso.instance.stepNumberName',
+        defaultMessage: 'Step {order} — {name}',
+    },
+    notStarted: {
+        id: 'iaso.instance.notStarted',
+        defaultMessage: 'Not started',
+    },
+    pendingWaitingOnYou: {
+        id: 'iaso.instance.pendingWaitingOnYou',
+        defaultMessage: 'Pending — waiting on you',
+    },
+    referenceSubmissionLabel: {
+        id: 'iaso.instance.referenceSubmissionLabel',
+        defaultMessage: 'Reference submission',
+    },
+    useAsReferenceSubmission: {
+        id: 'iaso.instance.useAsReferenceSubmission',
+        defaultMessage: 'Use as reference submission for {orgUnit}',
+    },
+    yes: {
+        id: 'iaso.label.yes',
+        defaultMessage: 'Yes',
+    },
+    no: {
+        id: 'iaso.label.no',
+        defaultMessage: 'No',
+    },
+    rejectSubmission: {
+        id: 'iaso.instance.rejectSubmission',
+        defaultMessage: 'Reject submission',
+    },
+    rejectSubmissionNamed: {
+        id: 'iaso.instance.rejectSubmissionNamed',
+        defaultMessage: 'Reject submission {name}',
+    },
+    rejectSendsBackTo: {
+        id: 'iaso.instance.rejectSendsBackTo',
+        defaultMessage:
+            'Rejecting at step {order} sends the submission back to {submitter} at {orgUnit} for correction.',
+    },
+    rejectSendsBack: {
+        id: 'iaso.instance.rejectSendsBack',
+        defaultMessage:
+            'Rejecting at step {order} sends the submission back to its submitter for correction.',
+    },
+    rejectLaterStepsWait: {
+        id: 'iaso.instance.rejectLaterStepsWait',
+        defaultMessage:
+            '{laterCount, plural, one {Step {laterSteps}} other {Steps {laterSteps}}} will not be notified ' +
+            'until it is resubmitted and approved again at ' +
+            '{againCount, plural, one {step {stepsAgain}} other {steps {stepsAgain}}}.',
+    },
+    reasonForRejection: {
+        id: 'iaso.instance.reasonForRejection',
+        defaultMessage: 'Reason for rejection',
+    },
+    rejectionVisibility: {
+        id: 'iaso.instance.rejectionVisibility',
+        defaultMessage:
+            'Visible to the submitter and to every validator in the chain.',
+    },
+    characterCount: {
+        id: 'iaso.instance.characterCount',
+        defaultMessage:
+            '{count, plural, one {# character} other {# characters}}',
+    },
+    validationModule: {
+        id: 'iaso.instance.validationModule',
+        defaultMessage: 'Module: Validation workflows · {workflow}',
+    },
+    earlierVersions: {
+        id: 'iaso.instance.earlierVersions',
+        defaultMessage: 'Earlier versions',
     },
 });
 

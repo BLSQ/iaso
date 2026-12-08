@@ -3,10 +3,6 @@ import React, { FunctionComponent } from 'react';
 import { LoadingSpinner } from 'bluesquare-components';
 import { UseMutateAsyncFunction } from 'react-query';
 import {
-    hasFeatureFlag,
-    SHOW_LINK_INSTANCE_REFERENCE,
-} from '../../../utils/featureFlags';
-import {
     useCheckUserHasWritePermissionOnOrgunit,
     useCurrentUser,
 } from '../../../utils/usersUtils';
@@ -21,7 +17,6 @@ import {
     useDeleteAction,
     useEditLocationWithGpsAction,
     useEnketoAction,
-    useLinkToOrgUnitAction,
     useLockAction,
 } from '../hooks/speedDialActions';
 import { SpeedDialAction } from '../hooks/speedDialActions';
@@ -32,10 +27,6 @@ import SpeedDialInstanceActions from './SpeedDialInstanceActions';
 
 type Props = {
     currentInstance: Instance;
-    params: {
-        instanceId: string;
-        referenceFormId?: string;
-    };
     reassignInstance: UseMutateAsyncFunction<
         unknown,
         unknown,
@@ -46,22 +37,12 @@ type Props = {
 
 const SpeedDialInstance: FunctionComponent<Props> = props => {
     const {
-        params: { referenceFormId },
         currentInstance,
-        currentInstance: {
-            form_id: formId,
-            is_instance_of_reference_form: isInstanceOfReferenceForm,
-            is_reference_instance: isReferenceInstance,
-        },
+        currentInstance: { form_id: formId },
         reassignInstance,
     } = props;
     const { data: formDef } = useGetFormDefForInstance(formId);
     const currentUser = useCurrentUser();
-    const hasfeatureFlag = hasFeatureFlag(
-        currentUser,
-        SHOW_LINK_INSTANCE_REFERENCE,
-    );
-
     const hasUpdateSubmissionPermission = userHasPermission(
         'iaso_update_submission',
         currentUser,
@@ -86,9 +67,6 @@ const SpeedDialInstance: FunctionComponent<Props> = props => {
         formLong === orgUnit?.longitude &&
         formAltitude === orgUnit?.altitude;
 
-    const isLinkActionEnabled =
-        hasfeatureFlag && isInstanceOfReferenceForm && hasOrgUnitPermission;
-
     const baseActions = useBaseActions(
         currentInstance,
         reassignInstance,
@@ -103,13 +81,6 @@ const SpeedDialInstance: FunctionComponent<Props> = props => {
     const lockAction = useLockAction(currentInstance);
 
     const enketoAction = useEnketoAction(currentInstance);
-
-    const linkOrgUnitAction = useLinkToOrgUnitAction({
-        currentInstance,
-        isReferenceInstance,
-        formId,
-        referenceFormId: referenceFormId ? parseInt(referenceFormId, 10) : null,
-    });
 
     const { mutate: softDeleteInstance, isLoading: isDeleting } =
         useDeleteInstance();
@@ -137,10 +108,6 @@ const SpeedDialInstance: FunctionComponent<Props> = props => {
     }
 
     actions.unshift(lockAction, enketoAction);
-
-    if (isLinkActionEnabled) {
-        actions.push(linkOrgUnitAction);
-    }
 
     return currentInstance?.can_user_modify && hasUpdateSubmissionPermission ? (
         <>

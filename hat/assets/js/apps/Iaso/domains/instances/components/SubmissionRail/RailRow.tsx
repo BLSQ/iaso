@@ -7,22 +7,23 @@ import Typography from '@mui/material/Typography/Typography';
 import { Accordion } from 'Iaso/components/Accordion/Accordion';
 import { SxStyles } from 'Iaso/types/general';
 
-export type RailRowTone = 'muted' | 'info' | 'success' | 'warning';
+export type RailRowTone = 'muted' | 'info' | 'success' | 'warning' | 'error';
 
-const toneStyles: Record<
-    RailRowTone,
-    { backgroundColor: string; color: string }
-> = {
-    muted: { backgroundColor: 'grey.100', color: 'text.disabled' },
-    info: { backgroundColor: 'action.hover', color: 'primary.main' },
-    success: { backgroundColor: 'success.light', color: 'success.dark' },
-    warning: { backgroundColor: 'warning.light', color: 'warning.dark' },
+const toneStyles: Record<RailRowTone, { color: string }> = {
+    muted: { color: 'text.disabled' },
+    info: { color: 'primary.main' },
+    success: { color: 'success.dark' },
+    warning: { color: 'warning.dark' },
+    error: { color: 'error.dark' },
 };
 
 const styles: SxStyles = {
+    // each row is its own card, the rail spaces them out
     root: {
-        border: 0,
-        '&:not(:last-of-type)': {
+        borderRadius: 1,
+        overflow: 'hidden',
+        // the shared Accordion drops the bottom border of stacked rows
+        '&:not(:last-child)': {
             borderBottom: 1,
             borderColor: 'divider',
         },
@@ -46,14 +47,6 @@ const styles: SxStyles = {
         minWidth: 0,
         overflow: 'hidden',
     },
-    iconContainer: {
-        width: 32,
-        height: 32,
-        borderRadius: 1,
-        display: 'grid',
-        placeItems: 'center',
-        flex: '0 0 auto',
-    },
     label: {
         flex: '0 0 auto',
         fontSize: 14,
@@ -65,6 +58,8 @@ const styles: SxStyles = {
         // leftover space, not content width — otherwise the row grows instead of truncating
         flex: '1 1 0%',
         minWidth: 0,
+        // pushed against the expand chevron, at the right end of the row
+        textAlign: 'right',
         overflow: 'hidden',
         textOverflow: 'ellipsis',
         whiteSpace: 'nowrap',
@@ -100,18 +95,13 @@ export const RailRow: FunctionComponent<Props> = ({
 }) => {
     const tones = toneStyles[tone];
     return (
-        <Accordion
-            defaultExpanded={defaultExpanded}
-            // the shared Accordion draws a full border per row; inside the rail
-            // Paper we only want a divider between rows
-            sx={styles.root}
-        >
+        <Accordion defaultExpanded={defaultExpanded} sx={styles.root}>
             <AccordionSummary
                 expandIcon={<ExpandMoreIcon fontSize="small" />}
                 sx={styles.accordionSummary}
             >
                 <Box sx={styles.accordionSummaryContainer}>
-                    <Box sx={{ ...styles.iconContainer, ...tones }}>{icon}</Box>
+                    <Box sx={tones}>{icon}</Box>
                     <Typography sx={styles.label}>{label}</Typography>
                     {state && (
                         <Typography

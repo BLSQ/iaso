@@ -27,6 +27,13 @@ export type NextByPass = {
     user_roles?: Array<{ id: number; name: string }>;
 };
 
+export type TimelineRequiredRole = {
+    id: number;
+    name: string;
+    /** Active users of the account holding the role */
+    user_count: number;
+};
+
 export type Timeline = {
     id: number;
     name: string;
@@ -42,9 +49,13 @@ export type Timeline = {
         | 'NEW_VERSION'
         | 'SUBMISSION';
     updated_by?: string;
+    updated_by_id?: number | null;
+    /** Roles of the step held by the user who completed it */
+    updated_by_roles?: Array<{ id: number; name: string }>;
     type: 'NEXT_BYPASS' | 'TIMELINE' | 'NEXT_STEP';
     user_can_do_actions: boolean;
     order: number;
+    required_roles?: TimelineRequiredRole[];
 };
 
 export type ValidationNodeRetrieveResponseSubmission = {
@@ -58,6 +69,8 @@ export type ValidationNodeRetrieveResponseSubmission = {
 
 export type ValidationNodeRetrieveResponse = {
     workflow: string;
+    /** Values of the form's label keys, e.g. a reference number */
+    display_name?: string | null;
     total_steps: number;
     validation_status: 'APPROVED' | 'REJECTED' | 'PENDING';
     submissions?: ValidationNodeRetrieveResponseSubmission[];

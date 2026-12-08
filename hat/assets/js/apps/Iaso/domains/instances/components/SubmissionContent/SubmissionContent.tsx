@@ -32,7 +32,9 @@ import InstanceFileContentBasic from '../InstanceFileContentBasic';
 import { Descriptor } from '../InstanceFileContentRich';
 import { SubmissionTreeSection } from './SubmissionTreeSection';
 import {
+    hasCalculatedFields,
     keepSummaryFields,
+    removeCalculatedFields,
     removeHiddenFields,
     useFilteredSubmissionTree,
     useSubmissionTree,
@@ -134,6 +136,7 @@ export const SubmissionContent: FunctionComponent<Props> = ({
     const { locale: uiLocale } = useLocale();
     const [query, setQuery] = useState('');
     const [showQuestionIds, setShowQuestionIds] = useState(false);
+    const [showCalculated, setShowCalculated] = useState(true);
     const [twoColumns, setTwoColumns] = useState(false);
     const [toggledKeys, setToggledKeys] = useState<Set<string>>(
         () => new Set(),
@@ -164,8 +167,15 @@ export const SubmissionContent: FunctionComponent<Props> = ({
     const hasSummary = Boolean(summaryFields?.length);
     // the toggle reveals the questions hidden from the summary, and searching
     // looks into all questions
+    const formHasCalculatedFields = useMemo(
+        () => hasCalculatedFields(tree),
+        [tree],
+    );
     const visibleTree = useMemo(() => {
-        const allowedTree = removeHiddenFields(tree, hiddenFields ?? []);
+        const withoutHidden = removeHiddenFields(tree, hiddenFields ?? []);
+        const allowedTree = showCalculated
+            ? withoutHidden
+            : removeCalculatedFields(withoutHidden);
         return hasSummary && !showQuestionIds && !isSearching
             ? keepSummaryFields(allowedTree, summaryFields ?? [])
             : allowedTree;
@@ -176,6 +186,7 @@ export const SubmissionContent: FunctionComponent<Props> = ({
         tree,
         summaryFields,
         hiddenFields,
+        showCalculated,
     ]);
     const { tree: shownTree, matchCount } = useFilteredSubmissionTree(
         visibleTree,
@@ -306,6 +317,29 @@ export const SubmissionContent: FunctionComponent<Props> = ({
                             </Typography>
                         }
                     />
+                    {formHasCalculatedFields && (
+                        <FormControlLabel
+                            control={
+                                <Switch
+                                    size="small"
+                                    checked={showCalculated}
+                                    onChange={event =>
+                                        setShowCalculated(event.target.checked)
+                                    }
+                                />
+                            }
+                            label={
+                                <Typography
+                                    variant="body2"
+                                    sx={styles.showQuestionIdsLabel}
+                                >
+                                    {formatMessage(
+                                        MESSAGES.showCalculatedFields,
+                                    )}
+                                </Typography>
+                            }
+                        />
+                    )}
                     <ToggleButtonGroup
                         size="small"
                         exclusive

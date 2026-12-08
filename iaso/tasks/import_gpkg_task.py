@@ -23,6 +23,7 @@ def import_gpkg_task(import_gpkg_id: int, task: Task):
         total = import_gpkg_file2(
             path,
             source=ig.data_source,
+            account=task.account,
             version_number=ig.version_number,
             validation_status=OrgUnit.VALIDATION_VALID if ig.default_valid else OrgUnit.VALIDATION_NEW,
             user=user,

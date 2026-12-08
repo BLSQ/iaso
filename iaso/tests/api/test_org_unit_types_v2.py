@@ -448,6 +448,32 @@ class OrgUnitTypesAPITestCase(APITestCase):
         self.assertJSONResponse(response, status.HTTP_200_OK)
         self.assertValidOrgUnitTypeData(response.json())
 
+    def test_org_unit_type_update_projects_keeps_other_accounts_links(self):
+        self.org_unit_type_1.projects.add(self.wrong_project)
+        self.client.force_authenticate(self.jane)
+
+        response = self.client.patch(
+            f"{self.BASE_URL}{self.org_unit_type_1.id}/", data={"project_ids": [self.esd.id]}, format="json"
+        )
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertCountEqual(self.org_unit_type_1.projects.all(), [self.esd, self.wrong_project])
+
+    def test_org_unit_type_update_reference_forms_keeps_other_accounts_links(self):
+        self.org_unit_type_1.reference_forms.add(self.reference_form_wrong_project)
+        self.client.force_authenticate(self.jane)
+
+        response = self.client.patch(
+            f"{self.BASE_URL}{self.org_unit_type_1.id}/",
+            data={"project_ids": [self.ead.id], "reference_forms_ids": [self.reference_form.id]},
+            format="json",
+        )
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertCountEqual(
+            self.org_unit_type_1.reference_forms.all(), [self.reference_form, self.reference_form_wrong_project]
+        )
+
     def test_org_unit_type_partial_update_ok(self):
         """PATCH /orgunittypes/<org_unit_type_id>/: 200 OK"""
 

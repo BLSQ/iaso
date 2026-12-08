@@ -41,6 +41,31 @@ class CreateInUserOrganizationMixin:
         return super().create(validated_data)
 
 
+class UpdateOnlyCallerAccountLinksMixin:
+    """
+    An org unit type can be used by several accounts of an organization: an update replaces only the
+    projects and reference forms of the caller's account, other accounts' links are left alone.
+    """
+
+    def update(self, instance, validated_data):
+        account = self.context["request"].user.iaso_profile.account
+        projects = validated_data.pop("projects", None)
+        reference_forms = validated_data.pop("reference_forms", None)
+        instance = super().update(instance, validated_data)
+        if projects is not None:
+            self._replace_account_links(instance.projects, projects, Project.objects.filter(account=account))
+        if reference_forms is not None:
+            self._replace_account_links(
+                instance.reference_forms, reference_forms, Form.objects.filter(projects__account=account)
+            )
+        return instance
+
+    @staticmethod
+    def _replace_account_links(manager, new_objects, account_objects):
+        manager.remove(*manager.filter(id__in=account_objects).exclude(id__in=[obj.id for obj in new_objects]))
+        manager.add(*new_objects)
+
+
 def validate_reference_forms(data):
     """
     Validate that reference forms are linked to the right project.
@@ -54,7 +79,9 @@ def validate_reference_forms(data):
 
 
 # Kept for the mobile
-class OrgUnitTypeSerializerV1(CreateInUserOrganizationMixin, DynamicFieldsModelSerializerBackwardCompatible):
+class OrgUnitTypeSerializerV1(
+    CreateInUserOrganizationMixin, UpdateOnlyCallerAccountLinksMixin, DynamicFieldsModelSerializerBackwardCompatible
+):
     """
     V1 kept for mobile where sub_types is actually `allow_creating_sub_unit_types`
 
@@ -149,7 +176,9 @@ class OrgUnitTypeSerializerV1(CreateInUserOrganizationMixin, DynamicFieldsModelS
         return super().to_representation(instance)
 
 
-class OrgUnitTypeSerializerV2(CreateInUserOrganizationMixin, DynamicFieldsModelSerializerBackwardCompatible):
+class OrgUnitTypeSerializerV2(
+    CreateInUserOrganizationMixin, UpdateOnlyCallerAccountLinksMixin, DynamicFieldsModelSerializerBackwardCompatible
+):
     """This one is a bit cryptic: sub_unit_types is only needed for "root" org unit types
     (the ones returned by the viewset queryset), and they need to be filtered by app_id,
     hence the SerializerMethodField()"""

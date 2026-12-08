@@ -14,6 +14,7 @@ from iaso.api.mobile.entity import (
     filter_on_app_id,
     get_possible_form_versions,
 )
+from iaso.api.query_params import WITH_COUNT
 from iaso.models import Entity, EntityType, Project
 
 
@@ -114,7 +115,6 @@ class MobileEntityTypesViewSet(ModelViewSet):
         detail=False,
         methods=["get"],
         url_path=r"(?P<type_pk>\d+)/entities",
-        pagination_class=MobileEntitiesSetPagination,
         results_key="results",
     )
     def get_entities_by_types(self, *args, **kwargs):
@@ -141,7 +141,12 @@ class MobileEntityTypesViewSet(ModelViewSet):
         else:
             queryset = filter_for_mobile_entity(queryset, user, self.request)
 
-        queryset = queryset.select_related("entity_type", "attributes").order_by("id")
+        queryset = queryset.select_related("entity_type", "attributes")
+        if WITH_COUNT in self.request.query_params:
+            # Opt-in: the pagination of /api/mobile/entities/ (count and page in one query, or no count), ordered by
+            # id. Without it the response stays as every app version parses it: count, next, previous, results.
+            self.pagination_class = MobileEntitiesSetPagination
+            queryset = queryset.order_by("id")
 
         page = self.paginate_queryset(queryset)
         serializer = MobileEntitySerializer(

@@ -1071,8 +1071,8 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
         url = f"/api/mobile/entitytypes/{self.entity_type.pk}/entities/"
         json_content = json.dumps({"in": ["Bel", {"var": "name"}]})
 
-        # project of the app_id, entity type ids of the project, page with its count, instances prefetch, form versions
-        with self.assertNumQueries(5), CaptureQueriesContext(connection) as ctx:
+        # project of the app_id, entity type ids of the project, count, page, instances prefetch, form versions
+        with self.assertNumQueries(6), CaptureQueriesContext(connection) as ctx:
             response = self.client.get(url, {"app_id": self.project.app_id, "json_content": json_content})
 
         response_json = self.assertJSONResponse(response, status.HTTP_200_OK)
@@ -1092,12 +1092,37 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
         )
         return self.assertJSONResponse(response, status.HTTP_200_OK)
 
+    def test_entities_by_type_default_response_unchanged(self):
+        """Without with_count, the response every app version parses (apps before 3.0.9 need a non-null count)."""
+        m.FormVersion.objects.create(form=self.form_1, version_id="1")
+        entities = self.create_entities_named("Belgium", "France", "Luxembourg")
+        self.client.force_authenticate(self.yoda)
+        url = f"/api/mobile/entitytypes/{self.entity_type.pk}/entities/"
+
+        page_1 = self.get_entities_by_type(limit=2)
+
+        self.assertEqual(
+            {key: value for key, value in page_1.items() if key != "results"},
+            {
+                "count": 3,
+                "next": f"http://testserver{url}?app_id={self.project.app_id}&limit=2&page=2",
+                "previous": None,
+            },
+        )
+        page_2 = self.get_entities_by_type(limit=2, page=2, cursor=encode_cursor("entities", entities[0].id))
+
+        self.assertEqual(page_2["count"], 3, "without with_count, cursor is ignored: the page is counted")
+        self.assertCountEqual(
+            [result["id"] for result in page_1["results"] + page_2["results"]],
+            [str(entity.uuid) for entity in entities],
+        )
+
     def test_entities_by_type_pages_like_the_entities_list(self):
         m.FormVersion.objects.create(form=self.form_1, version_id="1")
         belgium, france, luxembourg = self.create_entities_named("Belgium", "France", "Luxembourg")
         self.client.force_authenticate(self.yoda)
 
-        response_json = self.get_entities_by_type(limit=2)
+        response_json = self.get_entities_by_type(limit=2, with_count="true")
 
         self.assertResponseCompliantToSwagger(response_json, "PaginatedMobileEntityList")
         self.assertEqual(
@@ -1114,7 +1139,9 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
         )
         self.assertEqual([result["id"] for result in response_json["results"]], [str(belgium.uuid), str(france.uuid)])
 
-        response_json = self.get_entities_by_type(limit=2, page=2, cursor=response_json["next_cursor"])
+        response_json = self.get_entities_by_type(
+            limit=2, page=2, cursor=response_json["next_cursor"], with_count="true"
+        )
 
         self.assertEqual([result["id"] for result in response_json["results"]], [str(luxembourg.uuid)])
         self.assertIsNone(response_json["count"], "a page served by the cursor isn't counted")

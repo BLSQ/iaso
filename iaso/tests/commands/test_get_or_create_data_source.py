@@ -29,3 +29,5 @@ class GetOrCreateDataSourceTestCase(TestCase):
     def test_new_data_source_with_unknown_organization_is_refused(self):
         with self.assertRaisesMessage(CommandError, "Organization 0 doesn't exist"):
             get_or_create_data_source("Pyramid", 0)
+
+        self.assertFalse(DataSource.objects.exists())

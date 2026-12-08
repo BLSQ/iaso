@@ -65,7 +65,7 @@ describe('OrgUnitBreadcrumbs', () => {
             'data-params',
             JSON.stringify({ orgUnitId: '3' }),
         );
-        expect(belgiumLink).toHaveAttribute('data-color', 'mediumGray.main');
+        expect(belgiumLink).toHaveAttribute('data-color', 'inherit');
         expect(hainautLink).toHaveTextContent('Hainaut');
         expect(
             screen.queryByTestId('breadcrumb-link-3'),

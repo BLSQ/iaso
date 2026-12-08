@@ -1,9 +1,23 @@
 import React, { FunctionComponent } from 'react';
 import Breadcrumbs from '@mui/material/Breadcrumbs/Breadcrumbs';
 import Typography from '@mui/material/Typography/Typography';
+import { SxStyles } from '../../../../types/general';
 import { OrgUnit } from '../../types/orgUnit';
 import { LinkToOrgUnitWithTooltip } from '../LinkToOrgUnitWithTooltip';
 import { useOrgUnitBreadCrumbs } from './utils';
+
+const styles: SxStyles = {
+    breadcrumbs: {
+        '& a, & .MuiTypography-root': {
+            display: 'inline-block',
+            maxWidth: '30ch',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+            verticalAlign: 'bottom',
+        },
+    },
+};
 
 type Props = {
     separator?: string;
@@ -26,14 +40,7 @@ export const OrgUnitBreadcrumbs: FunctionComponent<Props> = ({
             separator={separator}
             sx={{
                 color: defaultColor,
-                '& a, & .MuiTypography-root': {
-                    display: 'inline-block',
-                    maxWidth: '30ch',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    verticalAlign: 'bottom',
-                },
+                ...styles.breadcrumbs,
             }}
         >
             {React.Children.toArray(

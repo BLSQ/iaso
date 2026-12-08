@@ -69,21 +69,26 @@ vi.mock('bluesquare-components', async importOriginal => {
 });
 
 vi.mock('../../components/nav/TopBarComponent', () => ({
-    default: () => <div data-testid="top-bar" />,
+    default: ({ children }: { children?: React.ReactNode }) => (
+        <div data-testid="top-bar">{children}</div>
+    ),
 }));
 
 vi.mock('./components/breadcrumbs/OrgUnitBreadcrumbs', () => ({
     OrgUnitBreadcrumbs: ({
         orgUnit,
         replace,
+        params,
     }: {
         orgUnit: { id: number };
         replace?: boolean;
+        params?: Record<string, string>;
     }) => (
         <div
             data-testid="breadcrumbs"
             data-org-unit-id={orgUnit.id}
             data-replace={String(replace)}
+            data-params={JSON.stringify(params ?? {})}
         />
     ),
 }));
@@ -245,6 +250,10 @@ describe('OrgUnitDetail - breadcrumbs', () => {
         const breadcrumbs = screen.getByTestId('breadcrumbs');
         expect(breadcrumbs).toHaveAttribute('data-org-unit-id', '1');
         expect(breadcrumbs).toHaveAttribute('data-replace', 'false');
+        expect(breadcrumbs).toHaveAttribute(
+            'data-params',
+            JSON.stringify({ tab: 'infos' }),
+        );
     });
 
     it.each([
@@ -256,16 +265,15 @@ describe('OrgUnitDetail - breadcrumbs', () => {
         'images',
         'comments',
     ])('does not render breadcrumbs when the %s tab is active', tab => {
-            mockUseParamsObject.mockReturnValue({
-                accountId: '1',
-                orgUnitId: '1',
-                tab,
-            });
-            renderWithThemeAndIntlProvider(<OrgUnitDetail />);
+        mockUseParamsObject.mockReturnValue({
+            accountId: '1',
+            orgUnitId: '1',
+            tab,
+        });
+        renderWithThemeAndIntlProvider(<OrgUnitDetail />);
 
-            expect(screen.queryByTestId('breadcrumbs')).not.toBeInTheDocument();
-        },
-    );
+        expect(screen.queryByTestId('breadcrumbs')).not.toBeInTheDocument();
+    });
 
     it('does not render breadcrumbs when creating a new org unit', () => {
         mockUseParamsObject.mockReturnValue({

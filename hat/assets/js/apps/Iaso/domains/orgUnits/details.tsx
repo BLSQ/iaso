@@ -398,17 +398,21 @@ const OrgUnitDetail: FunctionComponent = () => {
             }
         }
     }, [originalOrgUnit, links, sources, isNewOrgunit, sourcesSelected]);
+    const breadcrumbParams = useMemo(
+        () => ({
+            tab: params.tab,
+        }),
+        [params.tab],
+    );
     return (
         <section className={classes.root}>
             <TopBar title={title} displayBackButton goBack={goBack}>
-                {originalOrgUnit && !isNewOrgunit && (
+                {originalOrgUnit && !isNewOrgunit && params.tab === 'infos' && (
                     <Box sx={{ mx: 4 }}>
                         <OrgUnitBreadcrumbs
                             orgUnit={originalOrgUnit}
                             replace={false}
-                            params={{
-                                tab: params.tab,
-                            }}
+                            params={breadcrumbParams}
                             defaultColor="white"
                         />
                     </Box>

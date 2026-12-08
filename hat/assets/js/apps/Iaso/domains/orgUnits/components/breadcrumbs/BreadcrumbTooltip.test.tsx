@@ -36,7 +36,7 @@ describe('BreadcrumbTooltip', () => {
     });
 
     it.each([
-        ['VALID', 'Valid', 'MuiChip-colorSuccess'],
+        ['VALID', 'Validated', 'MuiChip-colorSuccess'],
         ['NEW', 'New', 'MuiChip-colorWarning'],
         ['REJECTED', 'Rejected', 'MuiChip-colorError'],
     ] as const)('labels a %s org unit as %s', (status, label, colorClass) => {

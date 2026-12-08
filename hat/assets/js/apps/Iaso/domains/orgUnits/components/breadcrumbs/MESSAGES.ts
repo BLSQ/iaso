@@ -10,7 +10,7 @@ export const MESSAGES = defineMessages({
         id: 'iaso.label.rejected',
     },
     VALID: {
-        defaultMessage: 'Valid',
+        defaultMessage: 'Validated',
         id: 'iaso.label.valid',
     },
     details: {

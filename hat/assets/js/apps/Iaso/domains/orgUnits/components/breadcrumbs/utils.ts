@@ -1,7 +1,5 @@
-import { useCallback, useMemo } from 'react';
-import { useTheme } from '@mui/material/styles';
+import { useMemo } from 'react';
 import { OrgUnit } from '../../types/orgUnit';
-import { OrgUnitStatus } from '../../types/orgUnit';
 
 type BreadCrumbsArgs = {
     orgUnit?: OrgUnit;
@@ -36,25 +34,4 @@ export const useOrgUnitBreadCrumbs = ({
     return useMemo(() => {
         return getBreadcrumbs({ orgUnit }).reverse();
     }, [orgUnit]);
-};
-
-export const useGetValidationStatusColor = (
-    defaultColor = 'inherit',
-): ((validationStatus?: OrgUnitStatus) => string) => {
-    const theme = useTheme();
-    return useCallback(
-        (validationStatus?: OrgUnitStatus) => {
-            switch (validationStatus) {
-                case 'NEW':
-                    return theme.palette.warning.main;
-                case 'VALID':
-                    return theme.palette.success.main;
-                case 'REJECTED':
-                    return theme.palette.error.main;
-                default:
-                    return defaultColor ?? theme.palette.text.primary;
-            }
-        },
-        [theme, defaultColor],
-    );
 };

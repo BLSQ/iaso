@@ -88,6 +88,6 @@ describe('LinkToOrgUnitWithTooltip', () => {
         expect(tooltip).toHaveTextContent('Mons');
         expect(tooltip).toHaveTextContent('District');
         expect(tooltip).toHaveTextContent('Id 3');
-        expect(tooltip).toHaveTextContent('Valid');
+        expect(tooltip).toHaveTextContent('Validated');
     });
 });

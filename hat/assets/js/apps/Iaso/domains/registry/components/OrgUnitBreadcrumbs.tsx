@@ -5,14 +5,12 @@ import { useOrgUnitBreadCrumbs } from '../../orgUnits/components/breadcrumbs/uti
 import { OrgUnit } from '../../orgUnits/types/orgUnit';
 import { LinkToRegistry } from './LinkToRegistry';
 
-const defaultStyles: Record<string, React.CSSProperties> = {
-    link: { color: 'mediumGray.main' },
-};
 type Props = {
     separator?: string;
     orgUnit: OrgUnit;
     params?: Record<string, string>;
     replace?: boolean;
+    defaultColor?: string;
 };
 
 export const OrgUnitBreadcrumbs: FunctionComponent<Props> = ({
@@ -20,6 +18,7 @@ export const OrgUnitBreadcrumbs: FunctionComponent<Props> = ({
     orgUnit,
     params = {},
     replace = true,
+    defaultColor = 'inherit',
 }) => {
     const breadcrumbs = useOrgUnitBreadCrumbs({ orgUnit });
     return (
@@ -39,7 +38,7 @@ export const OrgUnitBreadcrumbs: FunctionComponent<Props> = ({
                             orgUnit={ou}
                             replace={replace}
                             params={params}
-                            linkStyle={defaultStyles.link}
+                            linkStyle={{ color: defaultColor }}
                         />
                     );
                 }),

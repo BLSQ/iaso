@@ -50,7 +50,7 @@ const defaultStyle: React.CSSProperties = {
  * @prop size: Button size of the IconButton. Requires `useIcon` to be `true`
  * @prop iconSize: size of the Icon of the IconButton. Requires `useIcon` to be `true`
  * @prop className: a className for styling
- * @prop sx: a style object for styling
+ * @prop linkStyle: a style object for styling the link
  */
 
 export const LinkTo: FunctionComponent<Props> = ({

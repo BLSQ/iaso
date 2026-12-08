@@ -40,6 +40,7 @@ from iaso.enketo.enketo_xml import collect_values, inject_xml_find_uuid, parse_t
 from iaso.models import Form, Instance, InstanceFile, OrgUnit, Profile, Project
 from iaso.permissions.core_permissions import CORE_SUBMISSIONS_UPDATE_PERMISSION
 from iaso.utils.encryption import calculate_md5
+from iaso.webforms.session import WebFormSession, account_uses_enketo
 
 
 logger = getLogger(__name__)
@@ -99,6 +100,20 @@ def enketo_create_url(request):
     period = request.data.get("period", None)
     org_unit_id = request.data.get("org_unit_id")
     return_url = request.data.get("return_url", None)
+
+    account = request.user.iaso_profile.account
+    if not account_uses_enketo(account):
+        form = get_object_or_404(Form.objects.filter(projects__account=account).distinct(), id=form_id)
+        project = form.projects.filter(account=account).order_by("id").first()
+        session = WebFormSession(
+            form_id=form.id,
+            org_unit_id=org_unit_id,
+            period=period,
+            project_id=project.id if project else None,
+            user_id=request.user.id,
+            return_url=return_url,
+        )
+        return JsonResponse({"edit_url": session.page_url(request)}, status=201)
 
     uuid = str(uuid4())
     now = timezone.now()
@@ -198,6 +213,20 @@ def enketo_public_create_url(request):
             status=400,
         )
 
+    if not account_uses_enketo(project.account):
+        existing = instances.order_by("id").first() if form.single_per_period else None
+        session = WebFormSession(
+            form_id=form.id,
+            instance_id=existing.id if existing else None,
+            org_unit_id=org_unit.id,
+            period=period,
+            project_id=project.id,
+            user_id=profile.user.id if profile else None,
+            return_url=return_url,
+            to_export=to_export == "true",
+        )
+        return JsonResponse({"url": session.page_url(request)}, status=201)
+
     if instances.count() == 1 and form.single_per_period:  # edition
         instance = instances.first()
 
@@ -240,6 +269,10 @@ def enketo_public_launch(request, form_uuid, org_unit_id, period=None):
     form = get_object_or_404(Form, uuid=form_uuid)
 
     org_unit = get_object_or_404(OrgUnit, id=org_unit_id)
+    project = form.projects.order_by("id").first()
+    if project and not account_uses_enketo(project.account):
+        session = WebFormSession(form_id=form.id, org_unit_id=org_unit.id, period=period, project_id=project.id)
+        return HttpResponseRedirect(session.page_url(request))
     uuid = str(uuid4())
     now = timezone.now()
     i = Instance(
@@ -307,6 +340,25 @@ def enketo_edit_url(request, instance_uuid):
 
     if instance is None:
         return JsonResponse({"error": "No such instance or not allowed"}, status=404)
+    if not account_uses_enketo(request.user.iaso_profile.account):
+        # latest version by default; another version of the same form on request (e.g. the submission's own,
+        # editing with the latest drops answers to questions removed, renamed or moved since)
+        form_version_id = request.GET.get("form_version_id")
+        if form_version_id and (
+            not form_version_id.isdigit() or not instance.form.form_versions.filter(id=form_version_id).exists()
+        ):
+            return JsonResponse({"error": "form_version_id is not a version of this form"}, status=400)
+        session = WebFormSession(
+            form_id=instance.form_id,
+            instance_id=instance.id,
+            form_version_id=int(form_version_id) if form_version_id else None,
+            org_unit_id=instance.org_unit_id,
+            period=instance.period,
+            project_id=instance.project_id,
+            user_id=request.user.id,
+            return_url=request.GET.get("return_url"),
+        )
+        return JsonResponse({"edit_url": session.page_url(request)}, status=201)
     try:
         instance.to_export = False  # could be controlled but, by default, for a normal edit, no auto export
         edit_url = _build_url_for_edition(request, instance, request.user.id)

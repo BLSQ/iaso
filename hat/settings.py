@@ -179,6 +179,9 @@ ENKETO = {
     "ENKETO_API_INSTANCE_PATH": "/api_v2/instance",
 }
 
+# How long a link to an ODK web-forms page (iaso/webforms) stays valid, in seconds
+WEBFORMS_SESSION_MAX_AGE = env.int("WEBFORMS_SESSION_MAX_AGE", default=24 * 60 * 60)
+
 TEST_RUNNER = "redgreenunittest.django.runner.RedGreenDiscoverRunner"
 
 LOGGING: dict[str, Any] = {

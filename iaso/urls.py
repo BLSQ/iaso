@@ -2,7 +2,7 @@ from typing import Union
 
 from django.conf import settings
 from django.contrib import auth
-from django.urls import URLPattern, URLResolver, include, path
+from django.urls import URLPattern, URLResolver, include, path, re_path
 from rest_framework_extensions.routers import ExtendedDefaultRouter
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView  # type: ignore
 
@@ -19,6 +19,14 @@ from iaso.api.tasks.create.org_units_bulk_update import OrgUnitsBulkUpdate
 from iaso.api.tasks.create.payments_bulk_update import PaymentsBulkUpdate
 from iaso.api.tasks.create.profiles_bulk_update import ProfilesBulkUpdate
 from iaso.api.validation_workflows.views_mobile import ValidationWorkflowMobileViewSet
+from iaso.api.webforms.views import (
+    WebFormAttachmentView,
+    WebFormDefinitionView,
+    WebFormInstanceFileView,
+    WebFormOrgUnitTreeViewSet,
+    WebFormOrgUnitView,
+    WebFormSubmissionView,
+)
 from plugins.router import router as plugins_router
 
 from .api.account_feature_flags.views import AccountFeatureFlagViewSet
@@ -324,6 +332,34 @@ urlpatterns: URLList = [
         "fill/<form_uuid>/<org_unit_id>/<period>",
         view=enketo_public_launch,
         name="enketo_public_launch",
+    ),
+    path("webforms/<str:token>/", view=WebFormDefinitionView.as_view(), name="webforms-definition"),
+    path(
+        "webforms/<str:token>/attachments/<str:file_name>",
+        view=WebFormAttachmentView.as_view(),
+        name="webforms-attachment",
+    ),
+    path(
+        "webforms/<str:token>/instance_files/<str:file_name>",
+        view=WebFormInstanceFileView.as_view(),
+        name="webforms-instance-file",
+    ),
+    path("webforms/<str:token>/submission/", view=WebFormSubmissionView.as_view(), name="webforms-submission"),
+    path(
+        "webforms/<str:token>/orgunits/tree/",
+        view=WebFormOrgUnitTreeViewSet.as_view({"get": "list"}),
+        name="webforms-org-units-tree",
+    ),
+    # the picker calls tree/search without a trailing slash
+    re_path(
+        r"^webforms/(?P<token>[^/]+)/orgunits/tree/search/?$",
+        view=WebFormOrgUnitTreeViewSet.as_view({"get": "search"}),
+        name="webforms-org-units-tree-search",
+    ),
+    path(
+        "webforms/<str:token>/orgunits/<int:org_unit_id>/",
+        view=WebFormOrgUnitView.as_view(),
+        name="webforms-org-unit",
     ),
     path("enketo/create/", view=enketo_create_url, name="enketo-create-url"),
     path("enketo/public_create_url/", view=enketo_public_create_url, name="enketo_public_create_url"),

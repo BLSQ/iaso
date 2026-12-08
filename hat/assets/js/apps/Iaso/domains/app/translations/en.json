@@ -2501,5 +2501,19 @@
     "iaso.mappings.checkDataSource": "Check the data source",
     "iaso.mappings.dhis2InvalidCredentials": "Search unavailable: DHIS2 rejected the credentials of this data source.",
     "iaso.mappings.dhis2NoCredentials": "Search unavailable: no DHIS2 credentials are configured on this data source.",
-    "iaso.mappings.dhis2Unavailable": "Search unavailable: DHIS2 could not be reached. Try again later or check its URL."
+    "iaso.mappings.dhis2Unavailable": "Search unavailable: DHIS2 could not be reached. Try again later or check its URL.",
+    "iaso.instance.stepNumberName": "Step {order} — {name}",
+    "iaso.instance.notStarted": "Not started",
+    "iaso.instance.pendingWaitingOnYou": "Pending — waiting on you",
+    "iaso.instance.characterCount": "{count, plural, one {# character} other {# characters}}",
+    "iaso.instance.rejectionVisibility": "Visible to the submitter and to every validator in the chain.",
+    "iaso.instance.reasonForRejection": "Reason for rejection",
+    "iaso.instance.rejectLaterStepsWait": "{laterCount, plural, one {Step {laterSteps}} other {Steps {laterSteps}}} will not be notified until it is resubmitted and approved again at {againCount, plural, one {step {stepsAgain}} other {steps {stepsAgain}}}.",
+    "iaso.instance.rejectSendsBack": "Rejecting at step {order} sends the submission back to its submitter for correction.",
+    "iaso.instance.rejectSendsBackTo": "Rejecting at step {order} sends the submission back to {submitter} at {orgUnit} for correction.",
+    "iaso.instance.rejectSubmissionNamed": "Reject submission {name}",
+    "iaso.instance.rejectSubmission": "Reject submission",
+    "iaso.instance.validationModule": "Module: Validation workflows · {workflow}",
+    "iaso.instance.earlierVersions": "Earlier versions",
+    "iaso.instance.roleUserCount": "{role} — {count, plural, one {# user} other {# users}}"
 }

@@ -40,6 +40,15 @@ the count of page 1 is kept for display. `page` is still sent: a server without 
 support returns no `next_cursor`, so the script keeps paging (and counting) by page number.
 --no-cursor pages by page number only, counting every page (the old app behaviour).
 
+Then, with --search N, the online duplicate search (FindEntitiesOnline.kt) for N of the synced entities:
+  - GET /api/mobile/entitytypes/<entity_type_id>/entities/?app_id=...&json_content=<jsonlogic>, no limit/page:
+    the app reads `results` (EntitiesResponse.entities) of that single response, nothing else
+  - the jsonlogic is built like FiltersToJsonLogic.kt: one `==` on a field, `and` of several. The fields are the
+    entity type's `fields_duplicate_search` (from GET /api/mobile/entitytypes/), else its `fields_list_view`, and
+    the values come from the synced entity's defining instance
+  - each search must return the entity it was built from; `count` must not be null (apps before 3.0.9 parse it as
+    non-null)
+
 Usage:
     uv run setuper/emulate_mobile_sync.py --app-id myaccount
     uv run setuper/emulate_mobile_sync.py --app-id myaccount --username bob --password secret
@@ -49,12 +58,15 @@ Usage:
     uv run setuper/emulate_mobile_sync.py --app-id myaccount --skip-entities   # pyramid and stock only
     uv run setuper/emulate_mobile_sync.py --app-id myaccount --skip-pyramid --skip-entities   # stock only
     uv run setuper/emulate_mobile_sync.py --app-id myaccount --stock-since 2026-10-01T00:00:00Z
+    uv run setuper/emulate_mobile_sync.py --app-id myaccount --skip-pyramid --max-pages 1 --search 20
+    uv run setuper/emulate_mobile_sync.py --app-id myaccount --skip-pyramid --max-pages 1 --search 20 --search-fields name
 
 Credentials/server default to setuper/credentials.py (the same file setuper.py uses)
 when present; override with --server/--username/--password.
 """
 
 import argparse
+import json
 import sys
 import time
 
@@ -94,13 +106,17 @@ def get_feature_flags(server, headers, app_id):
     return {flag["code"] for flag in r.json().get("feature_flags", [])}
 
 
-def sync_paginated(server, headers, path, params, label, max_pages=None, use_cursor=False, results_key="results"):
+def sync_paginated(
+    server, headers, path, params, label, max_pages=None, use_cursor=False, results_key="results", rows=None
+):
     """Follow `has_next` exactly like FetchEntities.kt's do-while loop: never uses
     count/pages to decide how many pages to request, only has_next.
 
     With use_cursor, the logic the app would follow: always send `page`, add `cursor` only
     when the previous page returned a `next_cursor`. A server without cursor support returns
-    none, so the next page is fetched (and counted) by page number, the old way."""
+    none, so the next page is fetched (and counted) by page number, the old way.
+
+    `rows`, when given, collects the results of every page."""
     page = 1
     total = 0
     server_count = None
@@ -127,6 +143,8 @@ def sync_paginated(server, headers, path, params, label, max_pages=None, use_cur
         if data.get("roots") is not None:
             print(f"  [{label}] roots: {data['roots']}")
         total += len(results)
+        if rows is not None:
+            rows.extend(results)
         if data.get("count") is not None:
             server_count = data["count"]
         has_next = data.get("has_next", False)
@@ -151,6 +169,79 @@ def sync_paginated(server, headers, path, params, label, max_pages=None, use_cur
     elapsed = time.perf_counter() - t0
     print(f"[{label}] done: {total} rows over {page} page(s) ({cursor_pages} by cursor) in {elapsed:.2f}s\n")
     return total, page, elapsed
+
+
+def defining_values(entity, fields):
+    """The entity's answers to `fields`, from its defining instance (as the app has them after the sync)."""
+    for instance in entity["instances"]:
+        if instance["id"] == entity["defining_instance_id"]:
+            return {field: instance["json"][field] for field in fields if instance["json"].get(field) not in (None, "")}
+    return {}
+
+
+def to_json_logic(values):
+    """FiltersToJsonLogic.kt: one EQUALS filter as is, several in an `and`."""
+    filters = [{"==": [{"var": field}, value]} for field, value in values.items()]
+    # JSONObject.toString() keeps non-ASCII characters as they are, it doesn't \u-escape them.
+    return json.dumps(filters[0] if len(filters) == 1 else {"and": filters}, ensure_ascii=False)
+
+
+def search_entities_online(server, headers, app_id, entities, searches, search_fields=None, with_count=None):
+    """FindEntitiesOnline.kt for `searches` synced entities spread over the list: returns (searches, misses, s).
+
+    `search_fields`: the fields the user filled in, instead of all the type's duplicate search fields.
+    `with_count`: sent as is when given, like a future app (today's app doesn't send it)."""
+    r = requests.get(f"{server}/api/mobile/entitytypes/", params={"app_id": app_id}, headers=headers)
+    r.raise_for_status()
+    # The sync serializes entity_type_id as a string, entitytypes ids are numbers.
+    entity_types = {str(entity_type["id"]): entity_type for entity_type in r.json()["results"]}
+
+    candidates = []
+    for entity in entities:
+        entity_type = entity_types.get(str(entity["entity_type_id"]))
+        if entity_type is None:
+            continue
+        fields = search_fields or entity_type["fields_duplicate_search"] or entity_type["fields_list_view"]
+        values = defining_values(entity, fields)
+        if values:
+            candidates.append((entity, values))
+    if not candidates:
+        print("[search] no synced entity has a value for its type's duplicate search / list view fields\n")
+        return 0, 0, 0.0
+    step = max(1, len(candidates) // searches)
+    sample = candidates[::step][:searches]
+
+    misses = 0
+    t0 = time.perf_counter()
+    for entity, values in sample:
+        search_t0 = time.perf_counter()
+        r = requests.get(
+            f"{server}/api/mobile/entitytypes/{entity['entity_type_id']}/entities/",
+            params={
+                "app_id": app_id,
+                "json_content": to_json_logic(values),
+                **({"with_count": with_count} if with_count else {}),
+            },
+            headers=headers,
+        )
+        search_elapsed = time.perf_counter() - search_t0
+        r.raise_for_status()
+        data = r.json()
+        found_ids = {found["id"] for found in data["results"]}
+        found = entity["id"] in found_ids
+        misses += not found
+        problems = []
+        if not found:
+            problems.append("entity NOT in results")
+        if data.get("count") is None and with_count != "false":
+            problems.append("count is null: apps before 3.0.9 can't parse it")
+        print(
+            f"  [search] {values}: {len(data['results'])} results (count={data.get('count')}) "
+            f"in {search_elapsed:.2f}s{' -- ' + ', '.join(problems) if problems else ''}"
+        )
+    elapsed = time.perf_counter() - t0
+    print(f"[search] done: {len(sample)} searches, {misses} without their entity, in {elapsed:.2f}s\n")
+    return len(sample), misses, elapsed
 
 
 def main():
@@ -208,7 +299,30 @@ def main():
         help="Follow next_cursor (keyset pagination) after page 1, only page 1 is counted; "
         "--no-cursor pages by page number, counting every page",
     )
+    parser.add_argument(
+        "--search",
+        type=int,
+        default=0,
+        metavar="N",
+        help="After the entity sync, run the online duplicate search for N synced entities (needs the entity sync)",
+    )
+    parser.add_argument(
+        "--search-with-count",
+        choices=["true", "false"],
+        default=None,
+        help="Send with_count with --search, like a future app (default: not sent, like today's app)",
+    )
+    parser.add_argument(
+        "--search-fields",
+        type=lambda value: value.split(","),
+        default=None,
+        help="Comma-separated fields the user fills in for --search (default: the type's duplicate search fields, "
+        "else its list view fields)",
+    )
     args = parser.parse_args()
+
+    if args.search and args.skip_entities:
+        parser.error("--search needs the entity sync: drop --skip-entities")
 
     if not args.username or not args.password:
         parser.error("--username/--password required (or set ADMIN_USER_NAME/ADMIN_PASSWORD in setuper/credentials.py)")
@@ -242,6 +356,7 @@ def main():
         count_kind = "cursor when the server supports it" if args.cursor else "page numbers, count on every page"
         print(f"\n=== Entity sync emulation: app_id={args.app_id} ({sync_kind}, {count_kind}) ===")
 
+        synced_entities = [] if args.search else None
         entity_params = {"app_id": args.app_id}
         if args.since:
             entity_params["limit_date"] = args.since
@@ -254,6 +369,7 @@ def main():
             "entities",
             max_pages=args.max_pages,
             use_cursor=args.cursor,
+            rows=synced_entities,
         )
 
         if not args.skip_deleted:
@@ -266,6 +382,18 @@ def main():
                 max_pages=args.max_pages,
                 use_cursor=args.cursor,
             )
+
+    if args.search:
+        print(f"\n=== Online search emulation: app_id={args.app_id} ({args.search} synced entities) ===")
+        timings["search"] = search_entities_online(
+            args.server,
+            headers,
+            args.app_id,
+            synced_entities,
+            args.search,
+            args.search_fields,
+            args.search_with_count,
+        )
 
     stock = args.stock if args.stock is not None else "MOBILE_STOCK" in feature_flags
     if stock:
@@ -288,7 +416,10 @@ def main():
 
     print("=== Summary ===")
     for stage, (rows, pages, seconds) in timings.items():
-        print(f"{stage + ':':10} {rows} rows / {pages} page(s) / {seconds:.2f}s")
+        if stage == "search":
+            print(f"{stage + ':':10} {rows} searches / {pages} without their entity / {seconds:.2f}s")
+        else:
+            print(f"{stage + ':':10} {rows} rows / {pages} page(s) / {seconds:.2f}s")
     print(f"total wall time: {sum(seconds for _, _, seconds in timings.values()):.2f}s")
 
 

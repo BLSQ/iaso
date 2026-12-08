@@ -163,7 +163,9 @@ class DataSourceSerializer(serializers.ModelSerializer):
         if project_ids:
             projects = account.project_set.filter(id__in=project_ids)
             if projects:
-                data_source.projects.set(projects, clear=True)
+                # Only the caller's account links change: other accounts' projects using the source keep their link.
+                data_source.projects.remove(*data_source.projects.filter(account=account).exclude(id__in=projects))
+                data_source.projects.add(*projects)
 
         return data_source
 

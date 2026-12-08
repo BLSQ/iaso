@@ -19,6 +19,7 @@ export const buildConfig = (isProd: boolean) => ({
             common: entryPoints.common,
             iaso: entryPoints.iaso,
             superset: entryPoints.superset,
+            webforms_org_unit_picker: entryPoints.webforms_org_unit_picker,
         },
         output: {
             entryFileNames: isProd ? '[name]-[hash].js' : '[name].js',

@@ -12,19 +12,19 @@ import re
 from dataclasses import asdict, dataclass
 
 from lxml import etree  # type: ignore
-from lxml.etree import XMLParser
 
 from iaso.enketo.enketo_xml import (
     ORG_UNIT_INJECTABLE_QUESTION_NAMES,
     build_substitutions,
     remove_constant_calculations_of_injectables,
+    submission_xml_parser,
 )
 from iaso.models import Instance, OrgUnit
 from iaso.utils.emoji import fix_emoji
 
 
 def _parse(xml: bytes):
-    return etree.fromstring(fix_emoji(xml.decode("utf-8")), parser=XMLParser(huge_tree=True, recover=True))
+    return etree.fromstring(fix_emoji(xml.decode("utf-8")), parser=submission_xml_parser())
 
 
 def _find_by_local_name(root, question_name: str):

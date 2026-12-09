@@ -823,6 +823,27 @@ class MobileOrgUnitAPITestCase(APITestCase):
         data = self.assertJSONResponse(response, status.HTTP_200_OK)
         self.assertEqual([instance["id"] for instance in data["instances"]], [new_instance.id])
 
+    def test_reference_instances_limit(self):
+        """`limit` still sets the page size of the reference instances (10 by default), with the same response keys"""
+        for name in ["Belgium form", "France form"]:
+            form = Form.objects.create(name=name)
+            instance = Instance.objects.create(
+                form=form, org_unit=self.raditz, form_version=FormVersion.objects.create(form=form, version_id=1)
+            )
+            OrgUnitReferenceInstance.objects.create(org_unit=self.raditz, instance=instance, form=form)
+        self.client.force_authenticate(self.user)
+
+        response = self.client.get(
+            f"{BASE_URL}{self.raditz.pk}/reference_instances/", data={APP_ID: BASE_APP_ID, LIMIT: 1, PAGE: 2}
+        )
+
+        response_data = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual(len(response_data.pop("instances")), 1)
+        self.assertEqual(
+            response_data,
+            {"count": 2, "has_next": False, "has_previous": True, "page": 2, "pages": 2, "limit": 1},
+        )
+
     @time_machine.travel("2023-10-26T09:00:00.000Z", tick=False)
     def test_reference_instances(self):
         # Instance 1.

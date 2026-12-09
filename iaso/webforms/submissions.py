@@ -9,10 +9,10 @@ from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
 from django.utils import timezone
 from lxml import etree  # type: ignore
-from lxml.etree import XMLParser
 
 from hat.audit.models import INSTANCE_API, log_modification
 from hat.sync.views import create_instance_file
+from iaso.enketo.enketo_xml import submission_xml_parser
 from iaso.models import Form, Instance
 from iaso.webforms.session import WebFormSession
 
@@ -27,7 +27,7 @@ class SubmissionConflict(Exception):
 
 
 def instance_uuid_from_xml(xml: bytes) -> str:
-    root = etree.fromstring(xml, parser=XMLParser(huge_tree=True, recover=True))
+    root = etree.fromstring(xml, parser=submission_xml_parser())
     instance_ids = root.xpath(".//*[local-name() = 'meta']/*[local-name() = 'instanceID']/text()")
     return instance_ids[0].removeprefix("uuid:") if instance_ids else ""
 
@@ -51,7 +51,7 @@ def _replace_attachments(instance: Instance, files: dict[str, UploadedFile], xml
 
 
 def _xml_values(xml: bytes) -> set[str]:
-    root = etree.fromstring(xml, parser=XMLParser(huge_tree=True, recover=True))
+    root = etree.fromstring(xml, parser=submission_xml_parser())
     return {text.strip() for text in root.itertext() if text.strip()}
 
 

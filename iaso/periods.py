@@ -363,7 +363,7 @@ class DayPeriod(Period):
 
     @property
     def parts(self):
-        year, month, day = int(self.value[:4]), int(self.value[4:6]), int(self.value[6:])
+        year, month = int(self.value[:4]), int(self.value[4:6])
         return year, month
 
     def next_period(self):

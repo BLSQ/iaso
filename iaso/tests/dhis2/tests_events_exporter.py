@@ -7,6 +7,7 @@ from unittest import mock
 
 import responses
 
+from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point
 from django.core.files.uploadedfile import UploadedFile
 from django.test import TestCase
@@ -33,11 +34,12 @@ from iaso.models import (
     Project,
     SourceVersion,
     Task,
-    User,
 )
 
 
 logger = logging.getLogger(__name__)
+
+User = get_user_model()
 
 
 def mock_system_info_old_dhis2_version():

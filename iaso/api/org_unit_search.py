@@ -129,26 +129,19 @@ def build_org_units_queryset(queryset, params, profile):
         queryset = queryset.filter(instance__created_at__range=[date_from, date_to]).distinct()
 
     if has_instances is not None:
+        instances = Instance.objects.filter(org_unit__isnull=False)
+        if profile is not None:
+            instances = instances.filter(project__account=profile.account)
         if has_instances == "true":
-            ids_with_instances = (
-                Instance.objects.filter(org_unit__isnull=False)
-                .exclude(file="")
-                .exclude(deleted=True)
-                .values_list("org_unit_id", flat=True)
-            )
+            ids_with_instances = instances.exclude(file="").exclude(deleted=True).values_list("org_unit_id", flat=True)
             queryset = queryset.filter(id__in=ids_with_instances)
         if has_instances == "false":
-            ids_with_instances = (
-                Instance.objects.filter(org_unit__isnull=False)
-                .exclude(file="")
-                .exclude(deleted=True)
-                .values_list("org_unit_id", flat=True)
-            )
+            ids_with_instances = instances.exclude(file="").exclude(deleted=True).values_list("org_unit_id", flat=True)
             queryset = queryset.exclude(id__in=ids_with_instances)
         if has_instances == "duplicates":
             ids_with_duplicate_instances = (
-                Instance.objects.with_status()
-                .filter(org_unit__isnull=False, status=Instance.STATUS_DUPLICATED)
+                instances.with_status()
+                .filter(status=Instance.STATUS_DUPLICATED)
                 .exclude(file="")
                 .exclude(deleted=True)
                 .values_list("org_unit_id", flat=True)
@@ -269,12 +262,18 @@ def build_org_units_queryset(queryset, params, profile):
     return queryset
 
 
-def annotate_query(queryset, count_instances, count_per_form, forms):
+def annotate_query(queryset, count_instances, count_per_form, forms, account=None):
+    account_instances = Q(instance__project__account=account) if account is not None else Q()
     if count_instances:
         queryset = queryset.annotate(
             instances_count=Count(
                 "instance",
-                filter=(~Q(instance__file="") & ~Q(instance__device__test_device=True) & ~Q(instance__deleted=True)),
+                filter=(
+                    ~Q(instance__file="")
+                    & ~Q(instance__device__test_device=True)
+                    & ~Q(instance__deleted=True)
+                    & account_instances
+                ),
                 distinct=True,
             )
         )
@@ -287,7 +286,8 @@ def annotate_query(queryset, count_instances, count_per_form, forms):
                         Q(instance__form_id=frm.id)
                         & ~Q(instance__file="")
                         & ~Q(instance__device__test_device=True)
-                        & ~Q(instance__deleted=True),
+                        & ~Q(instance__deleted=True)
+                        & account_instances,
                         then=1,
                     ),
                     default=0,

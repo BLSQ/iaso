@@ -325,13 +325,12 @@ def dhis2_ou_importer(
         source.default_version = version
         source.save()
 
-    # if there is no default source version on account, set it as such
-    # TODO: investigate: what happens if source.projects is None here?
-    account = source.projects.first().account  # type: ignore
-    # TODO: investigate: what happens if account is None here?
-    if not account.default_version:  # type: ignore
-        account.default_version = version  # type: ignore
-        account.save()  # type: ignore
+    # if there is no default source version on the account launching the import, set it as such
+    # (the source can be used by several accounts of an organization)
+    account = the_task.account  # type: ignore
+    if not account.default_version:
+        account.default_version = version
+        account.save()
 
     # name of group to an orgunit type. If an orgunit belong to one of these group it will get that type
     group_type_dict: dict[str, OrgUnitType] = {}

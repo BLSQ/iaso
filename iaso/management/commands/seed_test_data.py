@@ -159,7 +159,9 @@ class Command(BaseCommand):
             proj.feature_flags.add(flag_auth, flag_auto_upload)
 
         datasource, _ds_created = DataSource.objects.get_or_create(
-            name="reference_play_test" + dhis2_version, credentials=credentials
+            name="reference_play_test" + dhis2_version,
+            credentials=credentials,
+            defaults={"organization": account.organization},
         )
         datasource.projects.add(project)
         source_version, _created = SourceVersion.objects.get_or_create(number=1, data_source=datasource)
@@ -180,7 +182,9 @@ class Command(BaseCommand):
         page.save()
         user.pages.add(page)
 
-        orgunit_type, created = OrgUnitType.objects.get_or_create(name="FosaPlay", short_name="FosaPlay")
+        orgunit_type, created = OrgUnitType.objects.get_or_create(
+            name="FosaPlay", short_name="FosaPlay", defaults={"organization": account.organization}
+        )
         orgunit_type.projects.add(project)
         site = Site.objects.first()
         content_type = ContentType.objects.filter(model="orgunit").first()

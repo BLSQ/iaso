@@ -1,6 +1,11 @@
+from django.contrib.auth import get_user_model
+
 from iaso import models as m
 from iaso.models.tenant_users import UserCreationData, UsernameAlreadyExistsError, get_unique_username
 from iaso.test import TestCase
+
+
+User = get_user_model()
 
 
 class TenantUserModelTestCase(TestCase):
@@ -15,7 +20,7 @@ class TenantUserModelTestCase(TestCase):
 
         cls.single_user = cls.create_user_with_profile(username="john", email="john@doe.com", account=cls.account_1)
 
-        cls.multi_main_user = m.User.objects.create(username="main_user", email="main_user@health.org")
+        cls.multi_main_user = User.objects.create(username="main_user", email="main_user@health.org")
         cls.multi_main_user.set_password("p4ssword")
         cls.multi_main_user.save()
         cls.multi_account_user_1 = cls.create_user_with_profile(
@@ -33,7 +38,7 @@ class TenantUserModelTestCase(TestCase):
         )
 
     def test_str(self):
-        user_without_profile = m.User.objects.create(username="no_profile", email="no_profile@health.org")
+        user_without_profile = User.objects.create(username="no_profile", email="no_profile@health.org")
         tenant_user_without_profile = m.TenantUser.objects.create(
             main_user=self.multi_main_user, account_user=user_without_profile
         )
@@ -90,7 +95,7 @@ class TenantUserManagerTestCase(TestCase):
         unique_username = get_unique_username(username, account_name)
         self.assertEqual(unique_username, "user_account_foo")
 
-        username = "x" * m.User._meta.get_field("username").max_length
+        username = "x" * User._meta.get_field("username").max_length
         account_name = "too_long"
         unique_username = get_unique_username(username, account_name)
         self.assertEqual(len(unique_username), 150)
@@ -107,7 +112,7 @@ class TenantUserManagerTestCase(TestCase):
         self.assertIsNone(tenant_account_user)
 
         # Users.
-        self.assertEqual(m.User.objects.count(), 1)
+        self.assertEqual(User.objects.count(), 1)
         self.assertEqual(new_user.username, self.user_creation_data.username)
         self.assertEqual(new_user.email, self.user_creation_data.email)
         self.assertEqual(new_user.first_name, self.user_creation_data.first_name)
@@ -130,7 +135,7 @@ class TenantUserManagerTestCase(TestCase):
         """
         The user already exists and has multiple accounts: add an account.
         """
-        main_user = m.User.objects.create(username=self.user_creation_data.username, email="john@doe.com")
+        main_user = User.objects.create(username=self.user_creation_data.username, email="john@doe.com")
         main_user.set_password("p4ssword")
         main_user.save()
 
@@ -146,7 +151,7 @@ class TenantUserManagerTestCase(TestCase):
         )
         m.TenantUser.objects.create(main_user=main_user, account_user=account_user_2)
 
-        self.assertEqual(m.User.objects.count(), 3)
+        self.assertEqual(User.objects.count(), 3)
         self.assertEqual(m.TenantUser.objects.count(), 2)
 
         new_user, tenant_main_user, tenant_account_user = m.TenantUser.objects.create_user_or_tenant_user(
@@ -157,15 +162,15 @@ class TenantUserManagerTestCase(TestCase):
         self.assertIsNotNone(tenant_account_user)
 
         # Users.
-        self.assertEqual(m.User.objects.count(), 4)
-        main_user = m.User.objects.get(username="john_doe")
-        account_user_1 = m.User.objects.get(
+        self.assertEqual(User.objects.count(), 4)
+        main_user = User.objects.get(username="john_doe")
+        account_user_1 = User.objects.get(
             username=get_unique_username(self.user_creation_data.username, account_1.name)
         )
-        account_user_2 = m.User.objects.get(
+        account_user_2 = User.objects.get(
             username=get_unique_username(self.user_creation_data.username, account_2.name)
         )
-        account_user_3 = new_user = m.User.objects.get(
+        account_user_3 = new_user = User.objects.get(
             username=get_unique_username(self.user_creation_data.username, self.user_creation_data.account.name)
         )
 
@@ -199,7 +204,7 @@ class TenantUserManagerTestCase(TestCase):
         other_account_user.set_password("p4ssword")
         other_account_user.save()
 
-        self.assertEqual(m.User.objects.count(), 1)
+        self.assertEqual(User.objects.count(), 1)
         self.assertEqual(m.TenantUser.objects.count(), 0)
 
         new_user, tenant_main_user, tenant_account_user = m.TenantUser.objects.create_user_or_tenant_user(
@@ -210,12 +215,12 @@ class TenantUserManagerTestCase(TestCase):
         self.assertIsNotNone(tenant_account_user)
 
         # Users.
-        self.assertEqual(m.User.objects.count(), 3)
-        main_user = m.User.objects.get(username="john_doe")
-        account_user_1 = m.User.objects.get(
+        self.assertEqual(User.objects.count(), 3)
+        main_user = User.objects.get(username="john_doe")
+        account_user_1 = User.objects.get(
             username=get_unique_username(self.user_creation_data.username, other_account.name)
         )
-        account_user_2 = new_user = m.User.objects.get(
+        account_user_2 = new_user = User.objects.get(
             username=get_unique_username(self.user_creation_data.username, self.user_creation_data.account.name)
         )
 
@@ -241,7 +246,7 @@ class TenantUserManagerTestCase(TestCase):
         """
         The user already exists and doesn't have a profile.
         """
-        user = m.User.objects.create(username=self.user_creation_data.username, email="john@doe.com")
+        user = User.objects.create(username=self.user_creation_data.username, email="john@doe.com")
         user.set_password("p4ssword")
         user.save()
 
@@ -253,9 +258,9 @@ class TenantUserManagerTestCase(TestCase):
         self.assertIsNotNone(tenant_account_user)
 
         # Users.
-        self.assertEqual(m.User.objects.count(), 2)
-        main_user = m.User.objects.get(id=user.pk)
-        account_user = m.User.objects.get(
+        self.assertEqual(User.objects.count(), 2)
+        main_user = User.objects.get(id=user.pk)
+        account_user = User.objects.get(
             username=get_unique_username(self.user_creation_data.username, self.user_creation_data.account.name)
         )
 

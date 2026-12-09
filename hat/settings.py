@@ -108,7 +108,7 @@ try:
     with open(os.path.join(BASE_DIR, "pyproject.toml")) as opened_file:
         pyproject_toml = rtoml.load(opened_file)
     version = pyproject_toml["project"]["version"]
-except Exception as e:
+except Exception:
     version = "error - unknown version"
 IASO_VERSION = version
 

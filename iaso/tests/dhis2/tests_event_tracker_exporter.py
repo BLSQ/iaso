@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 
 import responses
 
+from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point
 from django.core.files import File
 from django.core.files.uploadedfile import UploadedFile
@@ -33,10 +34,11 @@ from iaso.models import (
     Project,
     SourceVersion,
     Task,
-    User,
 )
 from iaso.odk import parsing
 
+
+User = get_user_model()
 
 logger = logging.getLogger(__name__)
 

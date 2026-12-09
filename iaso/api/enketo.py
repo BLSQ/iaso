@@ -5,6 +5,7 @@ from logging import getLogger
 from uuid import uuid4
 
 from bs4 import BeautifulSoup as Soup  # type: ignore
+from django.contrib.auth import get_user_model
 from django.http import (
     HttpRequest,
     HttpResponse,
@@ -36,12 +37,14 @@ from iaso.enketo import (
 )
 from iaso.enketo.enketo_url import generate_signed_url
 from iaso.enketo.enketo_xml import collect_values, inject_xml_find_uuid, parse_to_structured_dict
-from iaso.models import Form, Instance, InstanceFile, OrgUnit, Profile, Project, User
+from iaso.models import Form, Instance, InstanceFile, OrgUnit, Profile, Project
 from iaso.permissions.core_permissions import CORE_SUBMISSIONS_UPDATE_PERMISSION
 from iaso.utils.encryption import calculate_md5
 
 
 logger = getLogger(__name__)
+
+User = get_user_model()
 
 
 def public_url_for_enketo(request: HttpRequest, path):

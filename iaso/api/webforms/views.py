@@ -6,6 +6,7 @@ The signed token in the url is the only credential: it is minted by /api/enketo/
 
 from __future__ import annotations
 
+import mimetypes
 import os
 
 from django.core import signing
@@ -40,11 +41,23 @@ def session_instance(session: WebFormSession) -> Instance:
     return get_object_or_404(Instance.non_deleted_objects.select_related("org_unit"), id=session.instance_id)
 
 
+# the page reads files with fetch() and web-forms previews them itself: only media keep their type, anything else
+# (html, svg, xml, ...) is opaque, and a file opened directly is a download, so nobody's upload runs on Iaso's domain
+# (SecurityMiddleware adds nosniff)
+PREVIEWED_CONTENT_TYPES = ("image/jpeg", "image/png", "image/gif", "image/webp", "audio/", "video/")
+
+
 def stream_file(file_field, file_name: str) -> FileResponse:
+    name = os.path.basename(file_name)
+    content_type, _ = mimetypes.guess_type(name)
+    if not content_type or not content_type.startswith(PREVIEWED_CONTENT_TYPES):
+        content_type = "application/octet-stream"
     try:
-        return FileResponse(file_field.open("rb"), filename=os.path.basename(file_name))
+        response = FileResponse(file_field.open("rb"), as_attachment=True, filename=name, content_type=content_type)
     except FileNotFoundError:
         raise Http404 from None
+    response["Content-Security-Policy"] = "sandbox"
+    return response
 
 
 def version_mismatch(instance: Instance | None, form_version) -> dict | None:

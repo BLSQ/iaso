@@ -53,6 +53,7 @@ class OpenHEXAWorkspaceAdmin(admin.ModelAdmin):
     form = OpenHEXAWorkspaceAdminForm
     list_display = (
         "account",
+        "organization",
         "openhexa_instance",
         "slug",
         "created_at",
@@ -65,6 +66,10 @@ class OpenHEXAWorkspaceAdmin(admin.ModelAdmin):
     list_filter = (
         "openhexa_instance",
         "account",
+        "organization",
         "created_at",
         "updated_at",
     )
+    list_select_related = ("account", "organization", "openhexa_instance")
+    # Filled from the account on save
+    readonly_fields = ("organization",)

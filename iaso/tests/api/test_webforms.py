@@ -528,6 +528,43 @@ class WebFormDefinitionTestCase(WebFormsTestCase):
         self.assertEqual(b"".join(own.streaming_content), b"jpg")
         self.assertEqual(other.status_code, status.HTTP_404_NOT_FOUND)
 
+    def assertServedAsDownload(self, response, file_name, content_type, content):
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(b"".join(response.streaming_content), content)
+        self.assertEqual(response["Content-Type"], content_type, f"{file_name} content type")
+        self.assertEqual(response["Content-Disposition"], f'attachment; filename="{file_name}"')
+        self.assertEqual(response["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(response["Content-Security-Policy"], "sandbox")
+
+    def test_instance_files_are_downloads_and_only_media_keep_their_content_type(self):
+        instance = self.create_instance()
+        files = {
+            "photo.jpg": "image/jpeg",
+            "voice.mp3": "audio/mpeg",
+            "page.html": "application/octet-stream",
+            "drawing.svg": "application/octet-stream",
+            "data.xml": "application/octet-stream",
+            "no_extension": "application/octet-stream",
+        }
+        for name in files:
+            m.InstanceFile.objects.create(instance=instance, name=name, file=SimpleUploadedFile(name, name.encode()))
+        session = WebFormSession(form_id=self.form.id, instance_id=instance.id).sign()
+
+        for name, content_type in files.items():
+            with self.subTest(file=name):
+                response = self.client.get(f"/api/webforms/{session}/instance_files/{name}")
+                self.assertServedAsDownload(response, name, content_type, name.encode())
+
+    def test_form_attachment_is_a_download(self):
+        m.FormAttachment.objects.create(
+            form=self.form, name="villages.csv", md5="belgium", file=SimpleUploadedFile("villages.csv", b"name\nGhent")
+        )
+        session = WebFormSession(form_id=self.form.id).sign()
+
+        response = self.client.get(f"/api/webforms/{session}/attachments/villages.csv")
+
+        self.assertServedAsDownload(response, "villages.csv", "application/octet-stream", b"name\nGhent")
+
     def test_page_renders_the_form_container(self):
         session = WebFormSession(form_id=self.form.id)
 

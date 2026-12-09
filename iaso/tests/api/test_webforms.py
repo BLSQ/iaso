@@ -374,6 +374,49 @@ class EnketoEndpointsDispatchTestCase(WebFormsTestCase):
         self.assertIsNone(session.user_id)
 
 
+class DashboardCreateOrgUnitTestCase(WebFormsTestCase):
+    """/api/enketo/create/ only accepts an org unit the user can see: their account, their part of the tree"""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        version = cls.org_unit.version
+        cls.ixelles = m.OrgUnit.objects.create(name="Ixelles", parent=cls.org_unit, version=version)
+        cls.antwerp = m.OrgUnit.objects.create(name="Antwerp", version=version)
+        cls.user.iaso_profile.org_units.add(cls.org_unit)
+
+    def create(self, org_unit_id):
+        self.client.force_authenticate(self.user)
+        return self.client.post(
+            "/api/enketo/create/", {"form_id": self.form.id, "org_unit_id": org_unit_id}, format="json"
+        )
+
+    def assertOrgUnitRefused(self, org_unit_id):
+        result = self.assertJSONResponse(self.create(org_unit_id), status.HTTP_404_NOT_FOUND)
+        self.assertEqual(result, {"error": "No such org unit or not allowed"})
+        self.assertFalse(m.Instance.objects.exists(), "no empty Enketo instance for a refused org unit")
+
+    def test_org_unit_in_the_user_tree_is_accepted(self):
+        result = self.assertJSONResponse(self.create(self.ixelles.id), status.HTTP_201_CREATED)
+
+        self.assertEqual(self.session_from_url(result["edit_url"]).org_unit_id, self.ixelles.id)
+
+    def test_org_unit_of_another_account_is_refused_with_web_forms_and_enketo(self):
+        self.assertOrgUnitRefused(self.other_org_unit.id)
+        self.account.feature_flags.remove(self.webforms_flag)
+        self.assertOrgUnitRefused(self.other_org_unit.id)
+
+    def test_org_unit_outside_the_user_tree_is_refused_with_web_forms_and_enketo(self):
+        self.assertOrgUnitRefused(self.antwerp.id)
+        self.account.feature_flags.remove(self.webforms_flag)
+        self.assertOrgUnitRefused(self.antwerp.id)
+
+    def test_unknown_or_invalid_org_unit_id_is_refused(self):
+        for org_unit_id in [0, "Brussels"]:
+            with self.subTest(org_unit_id=org_unit_id):
+                self.assertOrgUnitRefused(org_unit_id)
+
+
 class PublicFillLinkOrgUnitTestCase(WebFormsTestCase):
     """/api/fill/ is anonymous: no user tree to restrict to, but the org unit must be in the form's account pyramid"""
 

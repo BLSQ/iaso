@@ -8,6 +8,10 @@ from plugins.wfp.answers import first_of, safe_float
 
 
 MALARIA_TREATMENT = "Malaria treatment"
+OIL = "oil_ml"
+CSB_TYPES = ("csb", "csb1", "csb2")
+SACHETS = "_total_number_of_sachets"
+SACHETS_RUTF = "_total_number_of_sachets_rutf"
 
 
 def extract_assistance(data):
@@ -84,77 +88,111 @@ def extract_medicines(data):
 
 
 def extract_rations(data):
-    """Extract ration / food assistance from form data."""
+    """Extract ration / food assistance from form data.
+
+    A ration is counted in the packets of its type the form computes (see ``ration_packet_fields``): the quantity
+    really handed over, the one typed in when given manually. Only the forms (or versions) without them are read in
+    sachets (`_total_number_of_sachets`, an estimate from the days until the next visit that can be a fraction, e.g.
+    2.43 weeks of WSB++) or in their own unit (LNDF in kg). RUTF is only counted in sachets.
+    """
     items = []
+    if main_ration := _main_ration(data):
+        items.append(main_ration)
 
-    # Primary ration fields (ration_to_distribute / ration)
-    if data.get("ration_to_distribute") is not None or data.get("ration") is not None:
-        quantity = safe_float(data.get("quantity"), 0)
-        if data.get("_total_number_of_sachets") not in (None, ""):
-            quantity = safe_float(data["_total_number_of_sachets"], 0)
-        elif data.get("_csb_packets") is not None:
-            quantity = safe_float(data["_csb_packets"], 0)
+    for field in ("ration_type_tsfp", "ration_type_otp"):
+        if programme_ration := _program_ration(data, field):
+            items.append(programme_ration)
+            break
 
-        ration_type = data.get("ration_to_distribute") or data.get("ration") or ""
-        ration_size = data.get("ration_size") or data.get("ration_limit")
-
-        if ration_type:
-            items.append(
-                {
-                    "type": ration_type,
-                    "quantity": quantity or 0,
-                    "ration_size": ration_size,
-                }
-            )
-
-    # TSFP-specific ration
-    if data.get("ration_type_tsfp") is not None:
-        quantity = 0
-        if data.get("_total_number_of_sachets") not in (None, ""):
-            quantity = safe_float(data["_total_number_of_sachets"], 0)
-        items.append(
-            {
-                "type": data["ration_type_tsfp"],
-                "quantity": quantity,
-                "ration_size": data.get("ration_size") or data.get("ration_limit"),
-            }
-        )
-    # OTP-specific ration
-    elif data.get("ration_type_otp") is not None:
-        quantity = 0
-        if data.get("_total_number_of_sachets") not in (None, ""):
-            quantity = safe_float(data["_total_number_of_sachets"], 0)
-        items.append(
-            {
-                "type": data["ration_type_otp"],
-                "quantity": quantity,
-            }
-        )
-    # Generic ration type, unless the ration was already found above: `ration_type` is then only its label (e.g.
-    # "WSB+" of "wsb"). The TSFP and OTP ration types are None here, as handled by the branches above.
-    elif not items and (ration_type := first_of(data, "ration_type", "ration")):
-        quantity = 0
-        ration_size = ""
-
-        if ration_type in ("csb", "csb1", "csb2"):
-            quantity = safe_float(data.get("_csb_packets"), data.get("_total_number_of_sachets", 0))
-        elif ration_type == "lndf":
-            quantity = safe_float(data.get("_lndf_kgs"), 0)
-        elif _get_ration_type_any(data) == "cbt":
-            ration_size = data.get("ration_size") or data.get("ration_limit")
-        elif ration_type in ("rusf", "rutf"):
-            sachets = data.get("_total_number_of_sachets")
-            sachets_rutf = data.get("_total_number_of_sachets_rutf")
-            if sachets in ("", ".") or (sachets_rutf is not None and sachets_rutf in ("", ".")):
-                quantity = 0
-            else:
-                quantity = safe_float(sachets or sachets_rutf, 0)
-
-        items.append({"type": ration_type, "quantity": quantity, "ration_size": ration_size or None})
+    if not items and (generic_ration := _generic_ration(data)):
+        items.append(generic_ration)
 
     return items
 
 
-def _get_ration_type_any(data):
-    """Get ration type from any of the possible fields."""
-    return data.get("ration_type_tsfp") or data.get("ration") or data.get("ration_type") or data.get("ration_type_otp")
+def _main_ration(data):
+    """The ration to distribute (`ration`, on the older forms)."""
+    ration_type = data.get("ration_to_distribute") or data.get("ration")
+    if not ration_type:
+        return None
+    return {
+        "type": ration_type,
+        "quantity": _packets(data, ration_type, SACHETS, "_csb_packets", "quantity"),
+        "ration_size": _ration_size(data),
+    }
+
+
+def _program_ration(data, ration_type_field):
+    """Extract ration information from TSFP or OTP forms."""
+    ration_type = data.get(ration_type_field)
+    if ration_type is None:
+        return None
+    ration = {"type": ration_type, "quantity": _packets(data, ration_type, SACHETS), "ration_size": _ration_size(data)}
+    return ration
+
+
+def _generic_ration(data):
+    """The ration of `ration_type`, counted in its own unit: CSB in packets (else sachets), LNDF in kg, RUSF/RUTF in
+    packets (else sachets) and the others in packets. Only the cash (CBT) has a ration size.
+    """
+    ration_type = data.get("ration_type")
+    if not ration_type:
+        return None
+
+    ration_size = None
+    if ration_type in CSB_TYPES:
+        quantity = safe_float(first_of(data, "_csb_packets", SACHETS), 0)
+    elif ration_type == "lndf":
+        quantity = safe_float(data.get("_lndf_kgs"), 0)
+    else:
+        quantity = _packets(data, ration_type, default=None)
+        if ration_type == "cbt":
+            ration_size = _ration_size(data)
+        elif quantity is None and ration_type in ("rusf", "rutf"):
+            quantity = _sachets(data)
+
+    return {"type": ration_type, "quantity": quantity or 0, "ration_size": ration_size or None}
+
+
+def _packets(data, ration_type, *fallback_fields, default=0):
+    """The packets given of a ration type, else the first of *fallback_fields* filled."""
+    return safe_float(first_of(data, *ration_packet_fields(ration_type), *fallback_fields), default)
+
+
+def _sachets(data):
+    """The RUSF/RUTF sachets given: none when a total is left blank ("" or "." when it could not be calculated)."""
+    fields = (SACHETS, SACHETS_RUTF)
+    if any(data.get(field) in ("", ".") for field in fields):
+        return 0
+    return safe_float(first_of(data, *fields), 0)
+
+
+def _ration_size(data):
+    return first_of(data, "ration_size", "ration_limit")
+
+
+def ration_packet_fields(ration_type):
+    """Fields that can hold the packets given of a ration type.
+
+    `_<type>_packets` on the PBWG and BSFP/NSEP forms (`_lns_packets` for lns_mq), the totals on the child forms (e.g.
+    `_total_wsb_packets`, `_total_lns_packets` for lns_mq).
+    """
+    base = ration_type.split("_")[0]
+    return (
+        f"_{ration_type}_packets",
+        f"_total_{ration_type}_packets",
+        f"_total_{base}_packets",
+        f"_{base}_packets",
+    )
+
+
+def ration_quantity_fields(ration_type):
+    """Fields that can hold the quantity given of a ration type: its packets, else its sachets (e.g.
+    `_total_number_of_sachets_rutf`). The cash is in `_cash_total`, or `_cash_amount` on the PBWG forms, and the oil
+    in `_oil_total_ml`.
+    """
+    if ration_type == "cash_voucher":
+        return ("_cash_total", "_cash_amount")
+    if ration_type == OIL:
+        return ("_oil_total_ml",)
+    return (*ration_packet_fields(ration_type), f"_total_number_of_sachets_{ration_type}")

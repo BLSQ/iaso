@@ -22,10 +22,15 @@ from rest_framework.views import APIView
 from iaso.api.org_unit_tree.filters import OrgUnitTreeFilter
 from iaso.api.org_unit_tree.views import OrgUnitTreeViewSet
 from iaso.dhis2.datavalue_exporter import InstanceExportError
-from iaso.models import Form, Instance, InstanceFile, OrgUnit, OrgUnitType, Project
+from iaso.models import Form, FormVersion, Instance, InstanceFile, OrgUnit, OrgUnitType, Project
 from iaso.webforms.session import WebFormSession, account_has_webforms_flag
 from iaso.webforms.submissions import INSTANCE_FILE_FIELD, SubmissionConflict, save_submission
-from iaso.webforms.xml import OrgUnitPicker, prefill_instance_xml, prepare_form_xml
+from iaso.webforms.xml import (
+    OrgUnitPicker,
+    descriptor_has_org_unit_picker,
+    prefill_instance_xml,
+    prepare_form_xml,
+)
 
 
 def load_session(token: str) -> WebFormSession:
@@ -123,6 +128,19 @@ def session_account(session: WebFormSession):
     return (project or projects.filter(forms__id=session.form_id).order_by("id").first()).account
 
 
+def load_picker_session(token: str) -> WebFormSession:
+    """The org unit endpoints only serve the pickers: a form without one (an anonymous survey, ...) can't list the
+    account's org units"""
+    session = load_session(token)
+    form_versions = FormVersion.objects.filter(form_id=session.form_id)
+    if session.form_version_id:
+        form_versions = form_versions.filter(id=session.form_version_id)
+    form_version = form_versions.order_by("-created_at").only("form_descriptor").first()
+    if form_version is None or not descriptor_has_org_unit_picker(form_version.form_descriptor):
+        raise Http404
+    return session
+
+
 def session_org_units(session: WebFormSession) -> QuerySet:
     """What the org unit pickers of a session can show: the account's default version, within the user's org units
     when the session has a user"""
@@ -165,7 +183,7 @@ class WebFormOrgUnitTreeViewSet(OrgUnitTreeViewSet):
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
-        self.session = load_session(kwargs["token"])
+        self.session = load_picker_session(kwargs["token"])
 
     def get_scoped_queryset(self, force_full_tree: bool) -> QuerySet:
         return session_org_units(self.session)
@@ -188,7 +206,7 @@ TREE_ORG_UNIT_FIELDS = ("id", "name", "validation_status", "org_unit_type_id", "
 class WebFormOrgUnitView(WebFormSessionView):
     def get(self, request, token, org_unit_id):
         """An org unit with its ancestors (nested `parent`), what the picker needs to expand the tree to it"""
-        session = load_session(token)
+        session = load_picker_session(token)
         org_unit = get_object_or_404(session_org_units(session).values(*TREE_ORG_UNIT_FIELDS), id=org_unit_id)
         ancestor_ids = [int(ancestor_id) for ancestor_id in str(org_unit["path"]).split(".")[:-1]]
         ancestors = {

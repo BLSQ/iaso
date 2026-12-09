@@ -1,6 +1,11 @@
 from django.test import SimpleTestCase
 
-from iaso.webforms.xml import OrgUnitPicker, parse_org_unit_picker, prepare_form_xml
+from iaso.webforms.xml import (
+    OrgUnitPicker,
+    descriptor_has_org_unit_picker,
+    parse_org_unit_picker,
+    prepare_form_xml,
+)
 
 
 PICKER_FORM_XML = b"""<?xml version="1.0"?>
@@ -82,3 +87,27 @@ class PrepareFormXmlTestCase(SimpleTestCase):
         self.assertIn('<bind nodeset="/data/site/facility/ou_name" type="string" required="true()"/>', prepared.xml)
         self.assertIn('<bind nodeset="/data/site/facility/note" type="string" readonly="true()"/>', prepared.xml)
         self.assertIn('<bind nodeset="/data/meta/instanceID" type="string" readonly="true()"/>', prepared.xml)
+
+
+class DescriptorHasOrgUnitPickerTestCase(SimpleTestCase):
+    PICK_OU = "ex:org.bluesquare.iaso.action.pick_ou(map='id:ou_id')"
+
+    def descriptor(self, group: dict) -> dict:
+        return {"type": "survey", "children": [{"type": "text", "name": "name"}, group]}
+
+    def test_picker_in_a_repeat(self):
+        repeat = {"type": "repeat", "name": "sites", "children": [{"type": "group", "intent": self.PICK_OU}]}
+
+        self.assertTrue(descriptor_has_org_unit_picker(self.descriptor(repeat)))
+
+    def test_picker_intent_only_in_the_control(self):
+        group = {"type": "group", "control": {"intent": self.PICK_OU}}
+
+        self.assertTrue(descriptor_has_org_unit_picker(self.descriptor(group)))
+
+    def test_no_picker(self):
+        other_app = {"type": "group", "intent": "ex:org.example.scanner(mode='qr')"}
+
+        self.assertFalse(descriptor_has_org_unit_picker(self.descriptor(other_app)))
+        self.assertFalse(descriptor_has_org_unit_picker(self.descriptor({"type": "group", "name": "plain"})))
+        self.assertFalse(descriptor_has_org_unit_picker(None))

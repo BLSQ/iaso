@@ -66,8 +66,12 @@ export type Filters = {
     referral?: string;
 };
 
-// new admitted / existing followups: admitted / followed up in the visit period
-export type BeneficiaryCategory = 'new_admissions' | 'existing_followups';
+// new admitted / existing followups: admitted / followed up in the visit period;
+// exited: exited a journey in the visit period, without any journey still ongoing
+export type BeneficiaryCategory =
+    | 'new_admissions'
+    | 'existing_followups'
+    | 'exited';
 
 export type Params = Filters & {
     accountId?: string;

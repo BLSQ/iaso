@@ -86,6 +86,7 @@ class WebFormsTestCase(APITestCase):
         cls.account.default_version = version
         cls.account.save()
         cls.project = m.Project.objects.create(name="Belgium project", app_id="be.survey", account=cls.account)
+        source.projects.add(cls.project)
         cls.org_unit = m.OrgUnit.objects.create(name="Brussels", source_ref="BE-BRU", version=version)
         cls.form = m.Form.objects.create(name="Belgium survey", form_id="belgium_survey", single_per_period=True)
         cls.form.projects.add(cls.project)
@@ -107,6 +108,13 @@ class WebFormsTestCase(APITestCase):
         )
         cls.other_form = m.Form.objects.create(name="France survey", form_id="france_survey")
         cls.other_form.projects.add(cls.other_project)
+        other_source = m.DataSource.objects.create(name="France pyramid")
+        other_source.projects.add(cls.other_project)
+        cls.other_org_unit = m.OrgUnit.objects.create(
+            name="Paris",
+            source_ref="FR-PAR",
+            version=m.SourceVersion.objects.create(data_source=other_source, number=1),
+        )
 
     def create_instance(self, name="Belgium answer", period="2026Q4"):
         uuid = f"uuid-{name.replace(' ', '-')}"
@@ -366,6 +374,43 @@ class EnketoEndpointsDispatchTestCase(WebFormsTestCase):
         self.assertIsNone(session.user_id)
 
 
+class PublicFillLinkOrgUnitTestCase(WebFormsTestCase):
+    """/api/fill/ is anonymous: no user tree to restrict to, but the org unit must be in the form's account pyramid"""
+
+    def test_org_unit_of_another_account_is_not_found_with_web_forms(self):
+        response = self.client.get(f"/api/fill/{self.form.uuid}/{self.other_org_unit.id}/2026Q4")
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_org_unit_of_another_account_is_not_found_with_enketo(self):
+        self.account.feature_flags.remove(self.webforms_flag)
+
+        response = self.client.get(f"/api/fill/{self.form.uuid}/{self.other_org_unit.id}/2026Q4")
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertFalse(m.Instance.objects.exists(), "no empty Enketo instance for a refused org unit")
+
+    def test_org_unit_of_any_version_of_the_account_pyramid_is_accepted(self):
+        previous_version = m.SourceVersion.objects.create(data_source=self.org_unit.version.data_source, number=0)
+        old_brussels = m.OrgUnit.objects.create(name="Brussels (old)", version=previous_version)
+
+        response = self.client.get(f"/api/fill/{self.form.uuid}/{old_brussels.id}/2026Q4")
+
+        self.assertEqual(response.status_code, status.HTTP_302_FOUND)
+        self.assertEqual(self.session_from_url(response["Location"]).org_unit_id, old_brussels.id)
+
+    def test_org_unit_of_a_pyramid_shared_by_several_projects_is_accepted(self):
+        second_project = m.Project.objects.create(
+            name="Belgium second project", app_id="be.second", account=self.account
+        )
+        self.org_unit.version.data_source.projects.add(second_project)
+        self.form.projects.add(second_project)
+
+        response = self.client.get(f"/api/fill/{self.form.uuid}/{self.org_unit.id}/2026Q4")
+
+        self.assertEqual(response.status_code, status.HTTP_302_FOUND)
+
+
 class UsesWebFormsTestCase(WebFormsTestCase):
     """Opt-in: the account's WEBFORMS flag, or a user given the permission explicitly (internal testing)"""
 
@@ -615,9 +660,7 @@ class WebFormOrgUnitPickerTestCase(WebFormsTestCase):
             version=version,
             validation_status=m.OrgUnit.VALIDATION_NEW,
         )
-        france_version = m.SourceVersion.objects.create(
-            data_source=m.DataSource.objects.create(name="France pyramid"), number=1
-        )
+        france_version = cls.other_org_unit.version
         cls.other_account.default_version = france_version
         cls.other_account.save()
         m.OrgUnit.objects.create(

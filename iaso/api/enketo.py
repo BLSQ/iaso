@@ -286,11 +286,18 @@ def enketo_public_create_url(request):
         return JsonResponse({"error": str(error)}, status=409)
 
 
+def form_account_org_units(form: Form):
+    """The org units of the pyramids (data sources) of the form's account"""
+    account_ids = form.projects.values("account_id")
+    return OrgUnit.objects.filter(version__data_source__projects__account_id__in=account_ids).distinct()
+
+
 # TODO : Check if this is used
 def enketo_public_launch(request, form_uuid, org_unit_id, period=None):
     form = get_object_or_404(Form, uuid=form_uuid)
 
-    org_unit = get_object_or_404(OrgUnit, id=org_unit_id)
+    # anonymous: no user to restrict to a part of the tree, but never an org unit of another account
+    org_unit = get_object_or_404(form_account_org_units(form), id=org_unit_id)
     project = form.projects.order_by("id").first()
     if project and uses_webforms(project.account):
         session = WebFormSession(form_id=form.id, org_unit_id=org_unit.id, period=period, project_id=project.id)

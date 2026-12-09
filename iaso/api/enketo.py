@@ -1,10 +1,14 @@
+from __future__ import annotations
+
 import contextlib
 import os
 
 from logging import getLogger
+from urllib.parse import urlparse
 from uuid import uuid4
 
 from bs4 import BeautifulSoup as Soup  # type: ignore
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.http import (
     HttpRequest,
@@ -46,6 +50,20 @@ from iaso.webforms.session import WebFormSession, uses_webforms
 logger = getLogger(__name__)
 
 User = get_user_model()
+
+
+def is_allowed_return_url(return_url: str) -> bool:
+    """The form page (Enketo or web-forms) sends the browser to return_url after submit: an https url only (http too
+    in DEBUG, for a local dashboard), never javascript: or data:, which would run on the form page's domain."""
+    url = urlparse(return_url)
+    allowed_schemes = ("https", "http") if settings.DEBUG else ("https",)
+    return url.scheme in allowed_schemes and bool(url.netloc)
+
+
+def invalid_return_url_response(return_url: str | None) -> JsonResponse | None:
+    if return_url and not is_allowed_return_url(return_url):
+        return JsonResponse({"error": "return_url must be an https url"}, status=400)
+    return None
 
 
 def public_url_for_enketo(request: HttpRequest, path):
@@ -100,6 +118,8 @@ def enketo_create_url(request):
     period = request.data.get("period", None)
     org_unit_id = request.data.get("org_unit_id")
     return_url = request.data.get("return_url", None)
+    if error_response := invalid_return_url_response(return_url):
+        return error_response
 
     account = request.user.iaso_profile.account
     if uses_webforms(account, request.user):
@@ -161,6 +181,8 @@ def enketo_public_create_url(request):
     source_ref = request.GET.get("external_org_unit_id")
     to_export = request.GET.get("to_export", False)
     return_url = request.GET.get("return_url", None)
+    if error_response := invalid_return_url_response(return_url):
+        return error_response
 
     external_user_id = request.GET.get("external_user_id")
     try:
@@ -341,6 +363,8 @@ def enketo_edit_url(request, instance_uuid):
 
     if instance is None:
         return JsonResponse({"error": "No such instance or not allowed"}, status=404)
+    if error_response := invalid_return_url_response(request.GET.get("return_url")):
+        return error_response
     if uses_webforms(request.user.iaso_profile.account, request.user):
         # latest version by default; another version of the same form on request (e.g. the submission's own,
         # editing with the latest drops answers to questions removed, renamed or moved since)

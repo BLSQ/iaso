@@ -19,6 +19,8 @@ from iaso.tests.webforms.test_xml import PICKER_FORM_XML
 from iaso.webforms.session import WEBFORMS_FEATURE_FLAG, WebFormSession, uses_webforms
 
 
+RETURN_URL = "https://belgium.example.org/dashboard/registry"
+
 FORM_XML = """<?xml version="1.0"?>
 <h:html xmlns="http://www.w3.org/2002/xforms" xmlns:h="http://www.w3.org/1999/xhtml"
         xmlns:jr="http://openrosa.org/javarosa" xmlns:orx="http://openrosa.org/xforms">
@@ -159,6 +161,79 @@ class WebFormSessionTestCase(WebFormsTestCase):
             WebFormSession.load(token)
 
 
+class ReturnUrlTestCase(WebFormsTestCase):
+    """The form page sends the browser to return_url after submit: the endpoints that make its link refuse anything
+    but an https url, with Enketo as with web-forms"""
+
+    REFUSED_RETURN_URLS = [
+        "javascript:alert(document.cookie)",
+        "data:text/html,<script>alert(1)</script>",
+        "http://belgium.example.org/dashboard",
+        "//belgium.example.org/dashboard",
+        "/dashboard/registry",
+        "https:belgium.example.org",
+    ]
+
+    def setUp(self):
+        super().setUp()
+        self.instance = self.create_instance()
+
+    def link_responses(self, return_url):
+        """endpoint -> response of each endpoint making a link to the form page"""
+        self.client.force_authenticate(self.user)
+        create = self.client.post(
+            "/api/enketo/create/",
+            {"form_id": self.form.id, "org_unit_id": self.org_unit.id, "return_url": return_url},
+            format="json",
+        )
+        edit = self.client.get(f"/api/enketo/edit/{self.instance.uuid}/", {"return_url": return_url})
+        self.client.force_authenticate(None)
+        public_create = self.client.get(
+            "/api/enketo/public_create_url/",
+            {
+                "token": self.project.external_token,
+                "form_id": self.form.form_id,
+                "external_org_unit_id": self.org_unit.source_ref,
+                "period": "2026Q4",
+                "return_url": return_url,
+            },
+        )
+        return {"create": create, "edit": edit, "public_create_url": public_create}
+
+    def assertReturnUrlRefused(self, return_url):
+        for endpoint, response in self.link_responses(return_url).items():
+            with self.subTest(endpoint=endpoint, return_url=return_url):
+                result = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(result, {"error": "return_url must be an https url"})
+        self.assertEqual(m.Instance.objects.count(), 1, "no Enketo instance created for a refused link")
+
+    def test_web_forms_links_refuse_a_return_url_other_than_https(self):
+        for return_url in self.REFUSED_RETURN_URLS:
+            self.assertReturnUrlRefused(return_url)
+
+    def test_enketo_links_refuse_a_return_url_other_than_https(self):
+        self.account.feature_flags.remove(self.webforms_flag)
+        for return_url in self.REFUSED_RETURN_URLS:
+            self.assertReturnUrlRefused(return_url)
+
+    def test_web_forms_links_keep_an_https_return_url(self):
+        for endpoint, response in self.link_responses(RETURN_URL).items():
+            with self.subTest(endpoint=endpoint):
+                result = self.assertJSONResponse(response, status.HTTP_201_CREATED)
+                self.assertEqual(self.session_from_url(result.get("edit_url") or result["url"]).return_url, RETURN_URL)
+
+    @override_settings(DEBUG=True)
+    def test_http_return_url_allowed_in_debug_for_a_local_dashboard(self):
+        self.client.force_authenticate(self.user)
+
+        response = self.client.get(
+            f"/api/enketo/edit/{self.instance.uuid}/", {"return_url": "http://localhost:8081/dashboard"}
+        )
+
+        result = self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        self.assertEqual(self.session_from_url(result["edit_url"]).return_url, "http://localhost:8081/dashboard")
+
+
 class EnketoEndpointsDispatchTestCase(WebFormsTestCase):
     """With the WEBFORMS flag, the existing Enketo endpoints return a web-forms url instead"""
 
@@ -167,7 +242,7 @@ class EnketoEndpointsDispatchTestCase(WebFormsTestCase):
 
         response = self.client.post(
             "/api/enketo/create/",
-            {"form_id": self.form.id, "org_unit_id": self.org_unit.id, "period": "2026Q4", "return_url": "/back"},
+            {"form_id": self.form.id, "org_unit_id": self.org_unit.id, "period": "2026Q4", "return_url": RETURN_URL},
             format="json",
         )
 
@@ -180,7 +255,7 @@ class EnketoEndpointsDispatchTestCase(WebFormsTestCase):
                 period="2026Q4",
                 project_id=self.project.id,
                 user_id=self.user.id,
-                return_url="/back",
+                return_url=RETURN_URL,
             ),
         )
         self.assertFalse(m.Instance.objects.exists(), "the instance is only created on submission")
@@ -242,13 +317,13 @@ class EnketoEndpointsDispatchTestCase(WebFormsTestCase):
         instance = self.create_instance()
         self.client.force_authenticate(self.user)
 
-        response = self.client.get(f"/api/enketo/edit/{instance.uuid}/", {"return_url": "/back"})
+        response = self.client.get(f"/api/enketo/edit/{instance.uuid}/", {"return_url": RETURN_URL})
 
         result = self.assertJSONResponse(response, status.HTTP_201_CREATED)
         session = self.session_from_url(result["edit_url"])
         self.assertEqual(session.instance_id, instance.id)
         self.assertEqual(session.user_id, self.user.id)
-        self.assertEqual(session.return_url, "/back")
+        self.assertEqual(session.return_url, RETURN_URL)
 
     def test_public_create_url_with_external_user_edits_the_existing_single_per_period_submission(self):
         instance = self.create_instance()
@@ -695,7 +770,9 @@ class WebFormSubmissionTestCase(WebFormsTestCase):
             instance=instance, name="old.jpg", file=SimpleUploadedFile("old.jpg", b"jpg")
         )
         editor = self.create_user_with_profile(username="belgian_editor", account=self.account)
-        session = WebFormSession(form_id=self.form.id, instance_id=instance.id, user_id=editor.id, return_url="/back")
+        session = WebFormSession(
+            form_id=self.form.id, instance_id=instance.id, user_id=editor.id, return_url=RETURN_URL
+        )
 
         response = self.post_submission(
             session,
@@ -704,7 +781,7 @@ class WebFormSubmissionTestCase(WebFormsTestCase):
         )
 
         result = self.assertJSONResponse(response, status.HTTP_201_CREATED)
-        self.assertEqual(result, {"instance_id": instance.id, "return_url": "/back"})
+        self.assertEqual(result, {"instance_id": instance.id, "return_url": RETURN_URL})
         instance.refresh_from_db()
         old_photo.refresh_from_db()
         self.assertEqual(instance.json["name"], "Edited answer")

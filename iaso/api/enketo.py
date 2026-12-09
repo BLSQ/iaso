@@ -8,7 +8,6 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 from bs4 import BeautifulSoup as Soup  # type: ignore
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.http import (
     HttpRequest,
@@ -53,16 +52,16 @@ User = get_user_model()
 
 
 def is_allowed_return_url(return_url: str) -> bool:
-    """The form page (Enketo or web-forms) sends the browser to return_url after submit: an https url only (http too
-    in DEBUG, for a local dashboard), never javascript: or data:, which would run on the form page's domain."""
+    """The form page (Enketo or web-forms) sends the browser to return_url after submit: an http(s) url only, never
+    javascript: or data:, which would run on the form page's domain. http stays allowed for callers (DHIS2, a
+    self-hosted dashboard) served without TLS."""
     url = urlparse(return_url)
-    allowed_schemes = ("https", "http") if settings.DEBUG else ("https",)
-    return url.scheme in allowed_schemes and bool(url.netloc)
+    return url.scheme in ("https", "http") and bool(url.netloc)
 
 
 def invalid_return_url_response(return_url: str | None) -> JsonResponse | None:
     if return_url and not is_allowed_return_url(return_url):
-        return JsonResponse({"error": "return_url must be an https url"}, status=400)
+        return JsonResponse({"error": "return_url must be an http(s) url"}, status=400)
     return None
 
 

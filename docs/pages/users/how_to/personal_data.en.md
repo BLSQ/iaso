@@ -20,6 +20,8 @@ A form that has no personal data setting is not restricted: everybody sees all i
 3. In **Questions without personal data (non-PII)**, select the questions that can be shown to everybody (for example the age group, the date or the diagnosis).
 4. Save the form.
 
+![Personal data settings in the form](./personal_data_attachments/personal_data_form_settings.png)
+
 !!! warning "A question that is not listed is hidden"
     Only the questions you select are shown to the users without the permission. Any other question is treated as personal data, **including the questions you add in a later version of the form**. After uploading a new version, check the list.
 
@@ -32,6 +34,8 @@ Users who must see the personal data (for example the data manager or the clinic
 1. Go to **Menu > Admin > Users** and open the user.
 2. In **Permissions**, tick **View personal data (PII) in submissions**.
 3. Save.
+
+![The personal data permission in the user permissions](./personal_data_attachments/personal_data_user_permission.png)
 
 Without this permission, a user can still see, filter and export the questions listed as without personal data.
 

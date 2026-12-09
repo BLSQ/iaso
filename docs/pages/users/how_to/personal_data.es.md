@@ -20,6 +20,8 @@ Un formulario sin ajuste de datos personales no tiene restricciones: todo el mun
 3. En **Preguntas sin datos personales (no PII)**, seleccione las preguntas que se pueden mostrar a todos (por ejemplo, el grupo de edad, la fecha o el diagnóstico).
 4. Guarde el formulario.
 
+![Ajustes de datos personales en el formulario](./personal_data_attachments/personal_data_form_settings.png)
+
 !!! warning "Una pregunta no listada se oculta"
     Solo las preguntas que usted selecciona son visibles para los usuarios sin el permiso. Cualquier otra pregunta se trata como un dato personal, **incluidas las preguntas que se añadan en una versión posterior del formulario**. Después de subir una nueva versión, revise la lista.
 
@@ -32,6 +34,8 @@ Los usuarios que deben ver los datos personales (por ejemplo, el gestor de datos
 1. Vaya a **Menú > Admin > Users** y abra el usuario.
 2. En **Permissions**, marque **Ver datos personales (PII) de los envíos**.
 3. Guarde.
+
+![El permiso de datos personales en los permisos del usuario](./personal_data_attachments/personal_data_user_permission.png)
 
 Sin este permiso, un usuario sigue pudiendo ver, filtrar y exportar las preguntas listadas como sin datos personales.
 

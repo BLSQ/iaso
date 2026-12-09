@@ -20,6 +20,8 @@ Un formulaire sans réglage de données personnelles n'est pas restreint : tout 
 3. Dans **Questions sans données personnelles (non-PII)**, sélectionnez les questions qui peuvent être montrées à tout le monde (par exemple la tranche d'âge, la date ou le diagnostic).
 4. Enregistrez le formulaire.
 
+![Réglages des données personnelles dans le formulaire](./personal_data_attachments/personal_data_form_settings.png)
+
 !!! warning "Une question non listée est masquée"
     Seules les questions que vous sélectionnez sont visibles par les utilisateurs sans la permission. Toute autre question est traitée comme une donnée personnelle, **y compris les questions ajoutées dans une version ultérieure du formulaire**. Après avoir téléversé une nouvelle version, vérifiez la liste.
 
@@ -32,6 +34,8 @@ Les utilisateurs qui doivent voir les données personnelles (par exemple le gest
 1. Allez dans **Menu > Admin > Utilisateurs** et ouvrez l'utilisateur.
 2. Dans **Permissions**, cochez **Voir les données personnelles (PII) des soumissions**.
 3. Enregistrez.
+
+![La permission sur les données personnelles dans les permissions de l'utilisateur](./personal_data_attachments/personal_data_user_permission.png)
 
 Sans cette permission, un utilisateur peut toujours voir, filtrer et exporter les questions listées comme sans données personnelles.
 

@@ -1,9 +1,12 @@
+from datetime import timedelta
+
 import responses
 
 from django.contrib.auth.models import AnonymousUser, Group, Permission
 from django.core import signing
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
+from django.utils import timezone
 from rest_framework import status
 
 from hat.audit.models import Modification
@@ -61,6 +64,22 @@ FORM_DESCRIPTOR = {
             "type": "group",
             "name": "meta",
             "children": [{"type": "calculate", "name": "instanceID"}],
+        },
+    ],
+}
+
+PICK_OU_INTENT = "ex:org.bluesquare.iaso.action.pick_ou(map='id:ou_id;name:ou_name',ou_type='Health facility')"
+# as pyxform stores an intent group: on the group and in its control
+PICKER_FORM_DESCRIPTOR = {
+    **FORM_DESCRIPTOR,
+    "children": [
+        *FORM_DESCRIPTOR["children"],
+        {
+            "type": "group",
+            "name": "facility",
+            "intent": PICK_OU_INTENT,
+            "control": {"intent": PICK_OU_INTENT},
+            "children": [{"type": "text", "name": "ou_id"}, {"type": "text", "name": "ou_name"}],
         },
     ],
 }
@@ -703,6 +722,7 @@ class WebFormOrgUnitPickerTestCase(WebFormsTestCase):
             version=version,
             validation_status=m.OrgUnit.VALIDATION_NEW,
         )
+        cls.form.form_versions.update(form_descriptor=PICKER_FORM_DESCRIPTOR)
         france_version = cls.other_org_unit.version
         cls.other_account.default_version = france_version
         cls.other_account.save()
@@ -726,8 +746,8 @@ class WebFormOrgUnitPickerTestCase(WebFormsTestCase):
         return WebFormSession(form_id=self.form.id, project_id=self.project.id, user_id=self.user.id)
 
     def test_tree_roots_are_the_account_roots(self):
-        with self.assertNumQueries(2):
-            # project + account, root org units with their children count
+        with self.assertNumQueries(3):
+            # form version descriptor (has a picker), project + account, root org units with their children count
             roots = self.get("tree/", validation_status="VALID")
 
         self.assertEqual(self.names(roots), ["Flanders", "Wallonia"])  # Brussels is NEW
@@ -801,6 +821,30 @@ class WebFormOrgUnitPickerTestCase(WebFormsTestCase):
 
         self.assertJSONResponse(other_account, status.HTTP_404_NOT_FOUND)
         self.assertJSONResponse(outside_user_org_units, status.HTTP_404_NOT_FOUND)
+
+    def assertOrgUnitEndpointsNotFound(self, session):
+        for path in ["tree/", "tree/search/?search=health", f"{self.ghent.id}/"]:
+            with self.subTest(path=path):
+                response = self.client.get(f"/api/webforms/{session.sign()}/orgunits/{path}")
+
+                self.assertJSONResponse(response, status.HTTP_404_NOT_FOUND)
+
+    def test_form_without_picker_lists_no_org_unit(self):
+        self.form.form_versions.update(form_descriptor=FORM_DESCRIPTOR)
+
+        self.assertOrgUnitEndpointsNotFound(WebFormSession(form_id=self.form.id))
+
+    def test_form_version_of_the_session_decides(self):
+        without_picker = m.FormVersion.objects.create(
+            form=self.form,
+            version_id="1",
+            file=SimpleUploadedFile("belgium_survey_v1.xml", FORM_XML.encode()),
+            form_descriptor=FORM_DESCRIPTOR,
+        )
+        m.FormVersion.objects.filter(id=without_picker.id).update(created_at=timezone.now() - timedelta(days=30))
+
+        self.assertOrgUnitEndpointsNotFound(WebFormSession(form_id=self.form.id, form_version_id=without_picker.id))
+        self.get("tree/", WebFormSession(form_id=self.form.id))  # the latest version has the picker
 
     def test_invalid_token_is_forbidden(self):
         for path in ["tree/", "tree/search", f"{self.ghent.id}/"]:

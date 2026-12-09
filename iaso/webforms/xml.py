@@ -84,6 +84,17 @@ def parse_org_unit_picker(ref: str, intent: str) -> OrgUnitPicker | None:
     )
 
 
+def descriptor_has_org_unit_picker(descriptor: dict | None) -> bool:
+    """Whether a form descriptor (pyxform JSON, stored on the form version) has an org unit picker intent: no need
+    to read the form XML"""
+    if not descriptor:
+        return False
+    intent = descriptor.get("intent") or descriptor.get("control", {}).get("intent")
+    if intent and parse_org_unit_picker("", intent):
+        return True
+    return any(descriptor_has_org_unit_picker(child) for child in descriptor.get("children", []))
+
+
 def _body_elements_with(root, attribute: str):
     return root.xpath(f".//*[local-name() = 'body']//*[@{attribute}]")
 

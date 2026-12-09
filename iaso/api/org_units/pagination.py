@@ -1,4 +1,4 @@
-from django.db.models import Q
+from django.db.models import QuerySet
 from rest_framework import serializers
 from rest_framework.response import Response
 
@@ -10,15 +10,20 @@ from iaso.models import OrgUnit
 SHAPE_RESULTS_MAX = 1000
 
 
-def after_org_unit(org_unit_id: int) -> Q:
-    """The org units listed after `org_unit_id` in the mobile `path, id` ordering (Postgres sorts null paths last)."""
+def org_units_after(queryset: QuerySet, org_unit_id: int, limit: int) -> list:
+    """The first `limit` org units after `org_unit_id` in the mobile `path, id` ordering (Postgres sorts null paths
+    last, by id). Not one `path > P OR path IS NULL` query: with the OR, Postgres can't start the index scan at the
+    cursor and reads every previous org unit again on each page. The null paths are only read once the others run
+    out."""
     try:
         path = OrgUnit.objects.values_list("path", flat=True).get(id=org_unit_id)
     except OrgUnit.DoesNotExist as e:
         raise serializers.ValidationError({CURSOR: "The org unit of this cursor no longer exists."}) from e
     if path is None:
-        return Q(path__isnull=True, id__gt=org_unit_id)
-    return Q(path__gt=path) | Q(path__isnull=True)
+        return list(queryset.filter(path__isnull=True, id__gt=org_unit_id)[:limit])
+    results = list(queryset.filter(path__gt=path)[:limit])
+    # a full page slices [:0]: Django runs no query
+    return results + list(queryset.filter(path__isnull=True)[: limit - len(results)])
 
 
 class MobileOrgUnitsSetPagination(CursorPaginatorSchemaMixin, Paginator):
@@ -64,7 +69,7 @@ class MobileOrgUnitsSetPagination(CursorPaginatorSchemaMixin, Paginator):
         if not page_size:
             return None
         self.request = request
-        results = list(queryset.filter(after_org_unit(cursor_id))[: page_size + 1])
+        results = org_units_after(queryset, cursor_id, page_size + 1)
         self.next_exists = len(results) > page_size
         results = results[:page_size]
         self.count = None

@@ -605,6 +605,27 @@ class MobileOrgUnitAPITestCase(APITestCase):
             [self.bardock.id, self.raditz.id, self.gohan.id, self.goten.id, belgium.id, france.id]
         )
 
+    def test_orgunits_list_cursor_never_ors_null_paths(self):
+        """`path > P OR path IS NULL` makes Postgres read the index from the start on every page (the OFFSET cost the
+        cursor removes): the null paths are a separate query, run once the others run out"""
+        common = {"version": self.sw_version_2, "validation_status": OrgUnit.VALIDATION_VALID}
+        belgium = OrgUnit.objects.create(name="Belgium", org_unit_type=self.warriors, **common)
+        OrgUnit.objects.filter(id=belgium.id).update(path=None)
+        self.client.force_authenticate(self.user)
+        cache.clear()
+
+        with CaptureQueriesContext(connection) as context:
+            org_units, _ = self.get_all_pages(follow_cursor=True, **{LIMIT: 1})
+
+        self.assertEqual([org_unit["id"] for org_unit in org_units][-2:], [self.goten.id, belgium.id])
+        null_path_queries = [query["sql"] for query in context if '"iaso_orgunit"."path" IS NULL' in query["sql"]]
+        self.assertEqual(
+            len(null_path_queries),
+            2,
+            "null paths read only once the others run out: the goten page (to know a next page exists), then belgium",
+        )
+        self.assertFalse([sql for sql in null_path_queries if " OR " in sql], "no `path > P OR path IS NULL`")
+
     def test_orgunits_list_cache_is_per_cursor(self):
         """Same `page`, different `cursor`: a client switching to cursors mid-sync must not get a cached page"""
         self.client.force_authenticate(self.user)

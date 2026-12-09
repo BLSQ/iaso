@@ -163,12 +163,11 @@ class WebFormSessionTestCase(WebFormsTestCase):
 
 class ReturnUrlTestCase(WebFormsTestCase):
     """The form page sends the browser to return_url after submit: the endpoints that make its link refuse anything
-    but an https url, with Enketo as with web-forms"""
+    but an http(s) url, with Enketo as with web-forms"""
 
     REFUSED_RETURN_URLS = [
         "javascript:alert(document.cookie)",
         "data:text/html,<script>alert(1)</script>",
-        "http://belgium.example.org/dashboard",
         "//belgium.example.org/dashboard",
         "/dashboard/registry",
         "https:belgium.example.org",
@@ -204,34 +203,26 @@ class ReturnUrlTestCase(WebFormsTestCase):
         for endpoint, response in self.link_responses(return_url).items():
             with self.subTest(endpoint=endpoint, return_url=return_url):
                 result = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
-                self.assertEqual(result, {"error": "return_url must be an https url"})
+                self.assertEqual(result, {"error": "return_url must be an http(s) url"})
         self.assertEqual(m.Instance.objects.count(), 1, "no Enketo instance created for a refused link")
 
-    def test_web_forms_links_refuse_a_return_url_other_than_https(self):
+    def test_web_forms_links_refuse_a_return_url_other_than_http_or_https(self):
         for return_url in self.REFUSED_RETURN_URLS:
             self.assertReturnUrlRefused(return_url)
 
-    def test_enketo_links_refuse_a_return_url_other_than_https(self):
+    def test_enketo_links_refuse_a_return_url_other_than_http_or_https(self):
         self.account.feature_flags.remove(self.webforms_flag)
         for return_url in self.REFUSED_RETURN_URLS:
             self.assertReturnUrlRefused(return_url)
 
-    def test_web_forms_links_keep_an_https_return_url(self):
-        for endpoint, response in self.link_responses(RETURN_URL).items():
-            with self.subTest(endpoint=endpoint):
-                result = self.assertJSONResponse(response, status.HTTP_201_CREATED)
-                self.assertEqual(self.session_from_url(result.get("edit_url") or result["url"]).return_url, RETURN_URL)
-
-    @override_settings(DEBUG=True)
-    def test_http_return_url_allowed_in_debug_for_a_local_dashboard(self):
-        self.client.force_authenticate(self.user)
-
-        response = self.client.get(
-            f"/api/enketo/edit/{self.instance.uuid}/", {"return_url": "http://localhost:8081/dashboard"}
-        )
-
-        result = self.assertJSONResponse(response, status.HTTP_201_CREATED)
-        self.assertEqual(self.session_from_url(result["edit_url"]).return_url, "http://localhost:8081/dashboard")
+    def test_web_forms_links_keep_an_http_or_https_return_url(self):
+        # http: a DHIS2 server or a self-hosted dashboard served without TLS
+        for return_url in [RETURN_URL, "http://dhis2.belgium.example.org/dhis-web-dataentry/index.action"]:
+            for endpoint, response in self.link_responses(return_url).items():
+                with self.subTest(endpoint=endpoint, return_url=return_url):
+                    result = self.assertJSONResponse(response, status.HTTP_201_CREATED)
+                    session = self.session_from_url(result.get("edit_url") or result["url"])
+                    self.assertEqual(session.return_url, return_url)
 
 
 class EnketoEndpointsDispatchTestCase(WebFormsTestCase):

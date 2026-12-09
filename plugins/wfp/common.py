@@ -32,8 +32,7 @@ from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Cast, Coalesce, Concat, Extract, ExtractMonth, ExtractYear, Substr
 from django.utils import timezone
 
-from iaso.models import Entity, EntityType, TaskLog
-from iaso.models.base import Instance
+from iaso.models import Entity, EntityType, Instance, TaskLog
 from plugins.wfp.answers import first_of, safe_float, safe_int
 from plugins.wfp.form_ids import (
     ADMISSION_FORMS,

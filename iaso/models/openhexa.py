@@ -1,5 +1,6 @@
 from django.db import models
 
+from iaso.models.organization import OrganizationFromAccountMixin
 from iaso.utils.models.encrypted_text_field import EncryptedTextField
 from iaso.utils.models.soft_deletable import (
     DefaultSoftDeletableManager,
@@ -25,7 +26,7 @@ class OpenHEXAInstance(models.Model):
         return f"{self.name} {self.url}"
 
 
-class OpenHEXAWorkspace(SoftDeletableModel):
+class OpenHEXAWorkspace(OrganizationFromAccountMixin, SoftDeletableModel):
     class Meta:
         indexes = [
             models.Index(fields=["slug"]),

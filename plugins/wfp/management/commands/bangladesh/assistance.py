@@ -13,10 +13,9 @@ import json
 
 from plugins.wfp.answers import first_of, safe_float
 from plugins.wfp.form_ids import BANGLADESH_MEDICAL_FORMS, BANGLADESH_RATION_FORMS
-from plugins.wfp.steps import extract_medicines, extract_rations, given_items
+from plugins.wfp.steps import OIL, extract_medicines, extract_rations, given_items, ration_quantity_fields
 
 
-OIL = "oil_ml"
 SELECTED_RATION_PREFIX = "_selected_"
 # How an assistance was given on the BSFP/NSEP assistance forms (`assistance_given`).
 ASSISTANCE_KINDS = ("in_kind", "cash_voucher", "other")
@@ -38,7 +37,11 @@ def extract_bangladesh_rations(data):
 
     The rations added up in the BSFP/NSEP totals, else the rations selected, else the ones of the `ration_repeat`
     group, else the single ration of the form. Then the other ration given besides them, and the oil.
+
+    Nothing when the beneficiary opted out of the assistance, whatever ration the form still records.
     """
+    if str(data.get("opt_out_of_assistance")) == "1":
+        return []
     items = (
         _extract_total_rations(data)
         or _extract_selected_rations(data)
@@ -53,27 +56,6 @@ def extract_bangladesh_rations(data):
     if oil and not any(item["type"] == OIL for item in items):
         items.append(oil)
     return items
-
-
-def _ration_quantity_fields(ration_type):
-    """Fields that can hold the quantity of a ration type given with others.
-
-    `_<type>_packets` on the PBWG forms; the totals on the child forms (e.g. `_total_wsb_packets`,
-    `_total_number_of_sachets_rutf`, and `_total_lns_packets` for lns_mq), and `_lns_packets` for lns_mq on the
-    BSFP/NSEP forms. The cash is in `_cash_amount` on the PBWG forms.
-    """
-    if ration_type == "cash_voucher":
-        return ("_cash_total", "_cash_amount")
-    if ration_type == OIL:
-        return ("_oil_total_ml",)
-    base = ration_type.split("_")[0]
-    return (
-        f"_{ration_type}_packets",
-        f"_total_{ration_type}_packets",
-        f"_total_{base}_packets",
-        f"_total_number_of_sachets_{ration_type}",
-        f"_{base}_packets",
-    )
 
 
 def _repeat_entries(data):
@@ -101,7 +83,7 @@ def _extract_total_rations(data):
         return []
     items = []
     for ration_type in TOTAL_RATION_TYPES:
-        quantity = safe_float(first_of(data, *_ration_quantity_fields(ration_type)), 0)
+        quantity = safe_float(first_of(data, *ration_quantity_fields(ration_type)), 0)
         if quantity > 0:
             items.append({"type": ration_type, "quantity": quantity})
     for entry in _repeat_entries(data):
@@ -129,7 +111,7 @@ def _extract_selected_rations(data):
         if not field.startswith(SELECTED_RATION_PREFIX) or value in (None, ""):
             continue
         ration_type = field[len(SELECTED_RATION_PREFIX) :]
-        quantity = first_of(data, *_ration_quantity_fields(ration_type))
+        quantity = first_of(data, *ration_quantity_fields(ration_type))
         if quantity is not None:
             items.append({"type": ration_type, "quantity": safe_float(quantity, 0)})
     return items

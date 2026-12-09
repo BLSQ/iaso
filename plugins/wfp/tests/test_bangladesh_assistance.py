@@ -128,6 +128,24 @@ class BangladeshRationsTestCase(SimpleTestCase):
     def test_opted_out_gives_nothing(self):
         self.assertEqual(extract_bangladesh_rations(BSFP_OPTED_OUT), [])
 
+    def test_opted_out_gives_nothing_even_with_a_ration_recorded(self):
+        # The totals are 0, so the single ration (`ration_given`) would otherwise be read.
+        data = {
+            **BSFP_OPTED_OUT,
+            "assistance_given": "in_kind",
+            "ration_given": "lns_mq",
+            "ration_quantity": "28",
+            "another_ration_provided": "1",
+            "other_ration_specify": "LNS-MQ",
+            "other_ration_quantity": "28",
+        }
+        self.assertEqual(extract_bangladesh_rations(data), [])
+
+    def test_totals_at_zero_fall_back_to_the_single_ration(self):
+        # Earlier versions of the BSFP/NSEP forms: no totals, the ration given is only in `ration_given`.
+        data = {**BSFP_IN_KIND, "_lns_packets": "0"}
+        self.assertEqual(extract_bangladesh_rations(data), [{"type": "lns_mq", "quantity": 28.0}])
+
     def test_main_assistance_typed_in_as_other(self):
         data = {
             "_lns_packets": "0",
@@ -294,3 +312,36 @@ class SharedFormsOfOtherCountriesTestCase(SimpleTestCase):
         # South Sudan "wfp_coda_pbwg_assistance": `ration_type` is the label of `ration`.
         data = {"ration": "csb", "ration_type": "CSB++: 1 packet per week", "_total_number_of_sachets": "4"}
         self.assertEqual(extract_rations(data), [{"type": "csb", "quantity": 4.0, "ration_size": None}])
+
+
+class RationPacketsTestCase(SimpleTestCase):
+    """A ration is counted in the packets of its type the form computes, not in the sachets estimated from the days."""
+
+    def test_packets_rather_than_a_fraction_of_weeks(self):
+        # wfp_coda_pbwg_assistance_followup: 17 days of WSB++ are 2.43 "sachets", but 2 packets are given.
+        data = {"ration": "wsbp", "_wsbp_packets": "2", "_wsb_packets": "0", "_total_number_of_sachets": "2.43"}
+        self.assertEqual(extract_rations(data), [{"type": "wsbp", "quantity": 2.0, "ration_size": None}])
+
+    def test_packets_typed_in_manually(self):
+        # child_assistance_follow_up_2: 3 packets of RUSF typed in, for 5 days (5 sachets).
+        data = {
+            "ration_type_tsfp": "rusf",
+            "quantity_manual": "3",
+            "_rusf_packets": "3",
+            "_total_number_of_sachets": "5",
+        }
+        self.assertEqual(extract_rations(data), [{"type": "rusf", "quantity": 3.0, "ration_size": None}])
+
+    def test_tsfp_cereals_in_packets(self):
+        # child_assistance_follow_up_2 / ethiopia_child_assistance_follow_up: no sachets for the cereals.
+        for ration_type, field in (("wsb", "_wsb_packets"), ("csb", "_csb_packets")):
+            with self.subTest(ration_type):
+                data = {"ration_type_tsfp": ration_type, field: "2", "_total_number_of_sachets": ""}
+                self.assertEqual(extract_rations(data), [{"type": ration_type, "quantity": 2.0, "ration_size": None}])
+
+    def test_sachets_without_packets(self):
+        # RUTF, and the versions of the forms without packets.
+        data = {"ration_type_otp": "rutf", "_total_number_of_sachets": "70", "_total_number_of_sachets_rutf": "70"}
+        self.assertEqual(extract_rations(data), [{"type": "rutf", "quantity": 70.0, "ration_size": None}])
+        data = {"ration_type_tsfp": "rusf", "_total_number_of_sachets": "14"}
+        self.assertEqual(extract_rations(data), [{"type": "rusf", "quantity": 14.0, "ration_size": None}])

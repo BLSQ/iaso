@@ -119,6 +119,11 @@ def enketo_create_url(request):
     return_url = request.data.get("return_url", None)
     if error_response := invalid_return_url_response(return_url):
         return error_response
+    if org_unit_id is not None and not (
+        str(org_unit_id).isdigit() and OrgUnit.objects.filter_for_user(request.user).filter(id=org_unit_id).exists()
+    ):
+        # another account's or outside the user's part of the tree
+        return JsonResponse({"error": "No such org unit or not allowed"}, status=404)
 
     account = request.user.iaso_profile.account
     if uses_webforms(account, request.user):

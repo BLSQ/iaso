@@ -95,6 +95,7 @@ class EnketoAPITestCase(APITestCase):
         cls.project = m.Project.objects.create(
             name="Hydroponic gardens", app_id="stars.empire.agriculture.hydroponics", account=star_wars
         )
+        sw_source.projects.add(cls.project)
 
         cls.form_1 = m.Form.objects.create(
             name="Hydroponics study", form_id="hydro_1", period_type=m.MONTH, single_per_period=True
@@ -1312,7 +1313,6 @@ class EnketoAPITestCase(APITestCase):
         )
         # /api/fill/ only accepts an org unit of the form's account pyramid
         form_with_injectables.projects.add(self.project)
-        self.sw_source.projects.add(self.project)
 
         with open("iaso/tests/fixtures/form_rapide_1666691000_with_injectables.xml") as f:
             m.FormVersion.objects.create(

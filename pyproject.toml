@@ -13,6 +13,7 @@ dependencies = [
     "cmr-emulator==1.2.0", # https://pypi.org/project/cmr-emulator/ - SwissTPH impact emulator (SNT plugin)
     "cryptography==45.0.7", # https://github.com/pyca/cryptography
     "dateparser==1.2.0", # https://github.com/scrapinghub/dateparser/tags
+    "defusedxml==0.7.1", # https://github.com/tiran/defusedxml - XML from users (submissions)
     "dhis2-py==2.3.0", # https://github.com/davidhuser/dhis2.py/tags
     "django~=4.2",
     "django-allauth==0.54.0", # https://github.com/pennersr/django-allauth/tags

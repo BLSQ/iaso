@@ -68,6 +68,8 @@ SECRET_KEY = env.str("SECRET_KEY", default=None)
 # sessions, password reset tokens and other signed data stay valid during the rollover.
 # Comma separated list of keys, e.g. SECRET_KEY_FALLBACKS=old_key_1,old_key_2
 SECRET_KEY_FALLBACKS = env.list("SECRET_KEY_FALLBACKS", default=[], delimiter=",")
+# Old keys still accepted to verify JWTs (new JWTs are always signed with SECRET_KEY), see iaso/auth/tokens.py.
+JWT_SECRET_KEY_FALLBACKS = SECRET_KEY_FALLBACKS
 
 # SECURITY WARNING: keep the encryption key used in production secret!
 ENCRYPTED_TEXT_FIELD_KEY = env.str("ENCRYPTED_TEXT_FIELD_KEY", default=None)
@@ -564,6 +566,9 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=3651),
     "TOKEN_OBTAIN_SERIALIZER": "iaso.serializers.CustomTokenObtainPairSerializer",
     "ROTATE_REFRESH_TOKENS": True,
+    # Accept tokens signed with JWT_SECRET_KEY_FALLBACKS and refuse blacklisted access tokens.
+    "AUTH_TOKEN_CLASSES": ("iaso.auth.tokens.IasoAccessToken",),
+    "TOKEN_REFRESH_SERIALIZER": "iaso.auth.tokens.IasoTokenRefreshSerializer",
 }
 
 AWS_S3_REGION_NAME = env.str("AWS_S3_REGION_NAME", default="eu-central-1")

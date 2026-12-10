@@ -129,7 +129,6 @@ def create_or_update_orgunit(
     data: OrgUnitData,
     source_version: SourceVersion,
     validation_status: str,
-    ref_group: dict[str, Group],
     task=None,
 ) -> OrgUnit:
     props = data["properties"]
@@ -171,29 +170,38 @@ def create_or_update_orgunit(
             orgunit.simplified_geom = simplify_geom(geom)
 
     orgunit.save(skip_calculate_path=True)
+    return orgunit
 
+
+def get_groups(props: dict[str, str], ref_group: dict[str, Group], orgunit: OrgUnit) -> Optional[list[Group]]:
+    """The groups the org unit should be in, or None if the gpkg has no group_refs column (groups left untouched)"""
     if "group_refs" not in props:
-        # the column is not here we don't touch the group
-        pass
-    elif not props["group_refs"]:
+        return None
+    if not props["group_refs"]:
         # if it's an empty string or null we will remove all groups presumably
         # I previously wanted to differentiate the case of empty str vs null but QGIS don't show the difference
         #  in the ui so it's perilous
-        if orgunit is not None and orgunit.id is not None:
-            orgunit.groups.clear()
-    elif props["group_refs"]:
-        group_refs = props["group_refs"].split(",")
-        group_refs = [ref.strip().replace(OLD_INTERNAL_REF, NEW_INTERNAL_REF) for ref in group_refs]
+        return []
+    group_refs = props["group_refs"].split(",")
+    group_refs = [ref.strip().replace(OLD_INTERNAL_REF, NEW_INTERNAL_REF) for ref in group_refs]
+    try:
+        return [ref_group[ref] for ref in group_refs if ref]
+    except KeyError:
+        raise ValueError(f"Bad GPKG group {group_refs} for {orgunit} don't exist in input or SourceVersion") from None
 
-        try:
-            groups = [ref_group[ref] for ref in group_refs if ref]
-        except KeyError:
-            raise ValueError(
-                f"Bad GPKG group {group_refs} for {orgunit} don't exist in input or SourceVersion"
-            ) from None
-        orgunit.groups.set(groups)
 
-    return orgunit
+def set_groups(groups_per_orgunit: dict[int, list[Group]]):
+    """Same as orgunit.groups.set(groups) for each org unit, in a few bulk queries"""
+    through = OrgUnit.groups.through
+    orgunit_ids = list(groups_per_orgunit.keys())
+    for start in range(0, len(orgunit_ids), BATCH_SIZE):
+        through.objects.filter(orgunit_id__in=orgunit_ids[start : start + BATCH_SIZE]).delete()
+    links = [
+        through(orgunit_id=orgunit_id, group_id=group.id)
+        for orgunit_id, groups in groups_per_orgunit.items()
+        for group in {group.id: group for group in groups}.values()
+    ]
+    through.objects.bulk_create(links, batch_size=BATCH_SIZE)
 
 
 def get_ref(inst: Union[OrgUnit, Group]) -> str:
@@ -373,6 +381,8 @@ def import_gpkg_file2(
     modifications_to_log: list[tuple[Optional[OrgUnit], OrgUnit]] = []
     total_org_unit = 0
 
+    groups_per_orgunit: dict[int, list[Group]] = {}
+
     # Layer are OrgUnit's Type
     layers_name = fiona.listlayers(filename)
     for layer_name in layers_name:
@@ -403,7 +413,10 @@ def import_gpkg_file2(
                 ref = ref.replace(OLD_INTERNAL_REF, NEW_INTERNAL_REF)
 
             existing_ou = ref_ou.get(ref)
-            orgunit = create_or_update_orgunit(existing_ou, row, version, validation_status, ref_group, task)
+            orgunit = create_or_update_orgunit(existing_ou, row, version, validation_status, task)
+            groups = get_groups(row["properties"], ref_group, orgunit)
+            if groups is not None:
+                groups_per_orgunit[orgunit.id] = groups
 
             if task and total_org_unit % 500 == 0:
                 task.report_progress_and_stop_if_killed(
@@ -443,6 +456,12 @@ def import_gpkg_file2(
         ou.parent = parent_ou
         ou.source_ref = ou.source_ref.replace(OLD_INTERNAL_REF, NEW_INTERNAL_REF)
         ou.save()
+
+    if task:
+        task.report_progress_and_stop_if_killed(
+            progress_message=f"saving groups of {len(groups_per_orgunit)} org units"
+        )
+    set_groups(groups_per_orgunit)
 
     recalculate_missing_paths_if_necessary(version, task)
 

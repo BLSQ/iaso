@@ -827,6 +827,8 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
         m.FormVersion.objects.create(form=self.form_1, version_id="1")
         bertrand, bernadette = self.create_person("Bertrand"), self.create_person("Bernadette")
         self.assertFalse(self.project.needs_authentication)
+        self.assertEqual(self.entity_type.account, self.account)
+        self.assertEqual({project.account for project in self.form_1.projects.all()}, {self.account})
         self.assertNotEqual(self.yop_solo.iaso_profile.account, self.account)
         json_content = json.dumps({"in": ["Ber", {"var": "name"}]})
         self.client.force_authenticate(self.yoda)
@@ -840,7 +842,7 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
         response_json = self.get_entities_of_type(json_content=json_content)
 
         self.assertEqual(response_json["count"], 0)
-        self.assertEqual(response_json["results"], [], "entities of another account leak through the search")
+        self.assertEqual(response_json["results"], [], "the search only returns entities of the user's account")
 
     def test_entities_by_type_ignores_another_account(self):
         """Same call without json_content (the sync path): filtered on the caller's account."""

@@ -7,8 +7,10 @@ from django.conf import settings
 from django.contrib.auth import login
 from django.contrib.auth.models import User
 from django.contrib.sites.shortcuts import get_current_site
-from django.http import HttpResponseBadRequest, HttpResponseRedirect
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseRedirect
+from rest_framework import status
 from rest_framework_simplejwt import authentication  # type: ignore
+from rest_framework_simplejwt.exceptions import InvalidToken  # type: ignore
 from rest_framework_simplejwt.tokens import RefreshToken  # type: ignore
 
 
@@ -20,7 +22,10 @@ def token_auth(request):
         return HttpResponseBadRequest("missing token")
 
     jta = authentication.JWTTokenUserAuthentication()
-    validated_token = jta.get_validated_token(token)
+    try:
+        validated_token = jta.get_validated_token(token)
+    except InvalidToken:  # invalid, expired or blacklisted
+        return HttpResponse("invalid token", status=status.HTTP_401_UNAUTHORIZED)
     user_id = validated_token["user_id"]
     user = User.objects.get(id=user_id)
     login(request, user, "django.contrib.auth.backends.ModelBackend")

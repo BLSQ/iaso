@@ -10,7 +10,14 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.settings import api_settings
 
-from iaso.api.common import DeletionFilterBackend, HasPermission, ModelViewSet, Paginator, TimestampField
+from iaso.api.common import (
+    CursorPaginatorSchemaMixin,
+    DeletionFilterBackend,
+    HasPermission,
+    ModelViewSet,
+    Paginator,
+    TimestampField,
+)
 from iaso.api.query_params import CURSOR, LIMIT, PAGE, encode_cursor, get_cursor_id
 from iaso.api.serializers import AppIdSerializer
 from iaso.models import Entity, FormVersion, Instance
@@ -161,7 +168,7 @@ class MobileEntitySerializer(serializers.ModelSerializer):
         return obj.entity_type.name if obj.entity_type else None
 
 
-class MobileEntitiesSetPagination(Paginator):
+class MobileEntitiesSetPagination(CursorPaginatorSchemaMixin, Paginator):
     """
     DRF's default pagination issues two separate queries: one for `.count()`, one for the page
     slice. Both re-run the same (expensive, for this endpoint) entity filtering. `Window` lets
@@ -181,29 +188,6 @@ class MobileEntitiesSetPagination(Paginator):
     page_size = 1000
     max_page_size = 1000
     cursor_model = "entities"
-
-    def get_schema_operation_parameters(self, view):
-        return [
-            *super().get_schema_operation_parameters(view),
-            {
-                "name": CURSOR,
-                "required": False,
-                "in": "query",
-                "description": "`next_cursor` of the previous page: returns the rows after it, `count` and `pages` are then null.",
-                "schema": {"type": "string"},
-            },
-        ]
-
-    def get_paginated_response_schema(self, schema):
-        response_schema = super().get_paginated_response_schema(schema)
-        for key in ("count", "pages"):
-            response_schema["properties"][key]["nullable"] = True
-        response_schema["properties"]["next_cursor"] = {
-            "type": "string",
-            "nullable": True,
-            "description": "Pass it as `cursor` to get the next page, null on the last page.",
-        }
-        return response_schema
 
     def get_iaso_page_number(self, request):
         try:

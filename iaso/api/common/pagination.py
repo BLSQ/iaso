@@ -74,7 +74,7 @@ class CursorPaginatorSchemaMixin:
                 "name": CURSOR,
                 "required": False,
                 "in": "query",
-                "description": "`next_cursor` of the previous page: returns the rows after it, `count` and `pages` are then null.",
+                "description": "Should be the value of `next_cursor` received from the previous page. It returns the rows after it. When a value is passed, the values of `count `and `pages` are always null.",
                 "schema": {"type": "string"},
             },
         ]

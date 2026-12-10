@@ -802,6 +802,58 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
         response_json = self.assertJSONResponse(response, status.HTTP_200_OK)
         self.assertEqual(response_json["count"], 0)
 
+    def create_person(self, name):
+        registration = self.create_form_instance(
+            project=self.project, org_unit=self.ou_country, form=self.form_1, json={"_version": "1", "name": name}
+        )
+        entity = m.Entity.objects.create(
+            name=name, entity_type=self.entity_type, attributes=registration, account=self.account
+        )
+        registration.entity = entity
+        registration.save()
+        return entity
+
+    def get_entities_of_type(self, **params):
+        response = self.client.get(
+            f"/api/mobile/entitytypes/{self.entity_type.pk}/entities/", {"app_id": self.project.app_id, **params}
+        )
+        return self.assertJSONResponse(response, status.HTTP_200_OK)
+
+    def test_search_entities_by_type_ignores_another_account(self):
+        """Online search through another account's project that doesn't need authentication: nothing found.
+
+        The project, its form and its entity type all belong to `self.account`, not to the caller's account.
+        """
+        m.FormVersion.objects.create(form=self.form_1, version_id="1")
+        bertrand, bernadette = self.create_person("Bertrand"), self.create_person("Bernadette")
+        self.assertFalse(self.project.needs_authentication)
+        self.assertNotEqual(self.yop_solo.iaso_profile.account, self.account)
+        json_content = json.dumps({"in": ["Ber", {"var": "name"}]})
+        self.client.force_authenticate(self.yoda)
+        self.assertCountEqual(
+            [result["id"] for result in self.get_entities_of_type(json_content=json_content)["results"]],
+            [str(bertrand.uuid), str(bernadette.uuid)],
+            "the search matches both entities for a user of their account",
+        )
+        self.client.force_authenticate(self.yop_solo)
+
+        response_json = self.get_entities_of_type(json_content=json_content)
+
+        self.assertEqual(response_json["count"], 0)
+        self.assertEqual(response_json["results"], [], "entities of another account leak through the search")
+
+    def test_entities_by_type_ignores_another_account(self):
+        """Same call without json_content (the sync path): filtered on the caller's account."""
+        m.FormVersion.objects.create(form=self.form_1, version_id="1")
+        self.create_person("Bertrand")
+        self.create_person("Bernadette")
+        self.client.force_authenticate(self.yop_solo)
+
+        response_json = self.get_entities_of_type()
+
+        self.assertEqual(response_json["count"], 0)
+        self.assertEqual(response_json["results"], [])
+
     def test_list_entities_no_duplicates_when_reference_form_shared_across_projects(self):
         """A reference form linked to several projects must not duplicate entities in the response
         (guards the join -> `entity_type__in=EntityType.objects.filter(...)` subquery rewrite in

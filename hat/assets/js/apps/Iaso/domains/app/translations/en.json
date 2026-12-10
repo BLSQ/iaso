@@ -2501,5 +2501,22 @@
     "iaso.mappings.checkDataSource": "Check the data source",
     "iaso.mappings.dhis2InvalidCredentials": "Search unavailable: DHIS2 rejected the credentials of this data source.",
     "iaso.mappings.dhis2NoCredentials": "Search unavailable: no DHIS2 credentials are configured on this data source.",
-    "iaso.mappings.dhis2Unavailable": "Search unavailable: DHIS2 could not be reached. Try again later or check its URL."
+    "iaso.mappings.dhis2Unavailable": "Search unavailable: DHIS2 could not be reached. Try again later or check its URL.",
+    "iaso.plannings.label.samplings": "Samplings",
+    "iaso.plannings.label.samplingsDialogInfos": "Sampling pipelines run in OpenHEXA and create an org unit group. Using a sampling adds its group to the org unit groups of every level.",
+    "iaso.plannings.label.samplingLevels": "Levels",
+    "iaso.plannings.label.samplingSucceeded": "Succeeded",
+    "iaso.plannings.label.samplingRunning": "Running",
+    "iaso.plannings.label.samplingFailed": "Failed",
+    "iaso.plannings.label.noSamplings": "No sampling yet for this planning.",
+    "iaso.plannings.label.onlySucceededSamplingsCanBeUsed": "Running and failed samplings cannot be used.",
+    "iaso.plannings.label.useThisSampling": "Use this sampling",
+    "iaso.plannings.label.samplingUnknownLevels": "The sampled levels of sampling {id} are unknown, so they cannot be matched with the planning levels.",
+    "iaso.plannings.label.samplingLevelsCountMismatch": "Sampling {id} has {sampledCount, plural, one {# sampled level} other {# sampled levels}} but the planning has {planningCount, plural, one {# level} other {# levels}} below the root. Launch a new sampling or adjust the team hierarchy.",
+    "iaso.plannings.label.samplingLevelDepthMismatch": "In sampling {id}, {typeName} is not at the depth of level {levelNumber}. Launch a new sampling or adjust the team hierarchy.",
+    "iaso.plannings.label.samplingPipelines": "Sampling pipelines",
+    "iaso.plannings.label.newSampling": "New sampling",
+    "iaso.plannings.label.samplingLevelsFollowPlanning": "Levels follow the levels of the planning. Set a quantity for each level.",
+    "iaso.plannings.label.samplingLevelWithoutType": "This level has no org unit type yet. Set it in \"Org units to assign\" first.",
+    "iaso.plannings.label.sampledOrgUnitType": "Sampled org unit type"
 }

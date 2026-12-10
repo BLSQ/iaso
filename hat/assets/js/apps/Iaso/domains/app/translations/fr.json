@@ -2499,5 +2499,22 @@
     "iaso.mappings.checkDataSource": "Vérifier la source de données",
     "iaso.mappings.dhis2InvalidCredentials": "Recherche indisponible : DHIS2 a refusé les identifiants de cette source de données.",
     "iaso.mappings.dhis2NoCredentials": "Recherche indisponible : aucun identifiant DHIS2 n'est configuré sur cette source de données.",
-    "iaso.mappings.dhis2Unavailable": "Recherche indisponible : impossible de joindre DHIS2. Réessayez plus tard ou vérifiez son adresse."
+    "iaso.mappings.dhis2Unavailable": "Recherche indisponible : impossible de joindre DHIS2. Réessayez plus tard ou vérifiez son adresse.",
+    "iaso.plannings.label.samplings": "Échantillonnages",
+    "iaso.plannings.label.samplingsDialogInfos": "Les pipelines d'échantillonnage tournent dans OpenHEXA et créent un groupe d'unités d'organisation. Utiliser un échantillonnage ajoute son groupe aux groupes d'unités d'organisation de chaque niveau.",
+    "iaso.plannings.label.samplingLevels": "Niveaux",
+    "iaso.plannings.label.samplingSucceeded": "Réussi",
+    "iaso.plannings.label.samplingRunning": "En cours",
+    "iaso.plannings.label.samplingFailed": "Échoué",
+    "iaso.plannings.label.noSamplings": "Pas encore d'échantillonnage pour ce planning.",
+    "iaso.plannings.label.onlySucceededSamplingsCanBeUsed": "Les échantillonnages en cours ou échoués ne peuvent pas être utilisés.",
+    "iaso.plannings.label.useThisSampling": "Utiliser cet échantillonnage",
+    "iaso.plannings.label.samplingUnknownLevels": "Les niveaux échantillonnés de l'échantillonnage {id} sont inconnus, ils ne peuvent donc pas être comparés aux niveaux du planning.",
+    "iaso.plannings.label.samplingLevelsCountMismatch": "L'échantillonnage {id} a {sampledCount, plural, one {# niveau échantillonné} other {# niveaux échantillonnés}} mais le planning a {planningCount, plural, one {# niveau} other {# niveaux}} sous la racine. Lancez un nouvel échantillonnage ou adaptez la hiérarchie des équipes.",
+    "iaso.plannings.label.samplingLevelDepthMismatch": "Dans l'échantillonnage {id}, {typeName} n'est pas à la profondeur du niveau {levelNumber}. Lancez un nouvel échantillonnage ou adaptez la hiérarchie des équipes.",
+    "iaso.plannings.label.samplingPipelines": "Pipelines d'échantillonnage",
+    "iaso.plannings.label.newSampling": "Nouvel échantillonnage",
+    "iaso.plannings.label.samplingLevelsFollowPlanning": "Les niveaux suivent ceux du planning. Indiquez une quantité pour chaque niveau.",
+    "iaso.plannings.label.samplingLevelWithoutType": "Ce niveau n'a pas encore de type d'unité d'organisation. Définissez-le d'abord dans « Unités d'organisation à assigner ».",
+    "iaso.plannings.label.sampledOrgUnitType": "Type d'unité d'organisation échantillonné"
 }

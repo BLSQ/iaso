@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-16 16:04+0000\n"
+"POT-Creation-Date: 2026-12-10 09:00+0000\n"
 "PO-Revision-Date: 2025-02-06 10:24+0100\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -39,7 +39,7 @@ msgstr "Cette fonctionnalité est désactivée pour votre compte."
 msgid "The related module(s) are not activated for your account."
 msgstr "Le ou les modules associés ne sont pas activés pour votre compte."
 
-#: iaso/api/common/serializer.py
+#: iaso/api/common/serializer/list.py
 #, python-brace-format
 msgid "{lookup_field}s provided are not unique"
 msgstr "Les {lookup_field}s fournis ne sont pas uniques"
@@ -276,16 +276,16 @@ msgid ""
 msgstr ""
 "Une configuration de planning avec ce niveau existe déjà pour ce planning."
 
-#: iaso/api/microplanning/plannings_nested_assignments/serializers/bulk.py
+#: iaso/api/microplanning/plannings_nested_assignments/serializers/assign.py
 msgid "Exactly one of team or user must be set."
 msgstr "Il faut renseigner soit une équipe, soit un utilisateur."
 
-#: iaso/api/microplanning/plannings_nested_assignments/serializers/bulk.py
+#: iaso/api/microplanning/plannings_nested_assignments/serializers/assign.py
 msgid "The parent of each org unit must be assigned to a team."
 msgstr ""
 "Le parent de chaque unité d'organisation doit être assigné à une équipe."
 
-#: iaso/api/microplanning/plannings_nested_assignments/serializers/bulk.py
+#: iaso/api/microplanning/plannings_nested_assignments/serializers/assign.py
 msgid ""
 "The assignee must be a member of the team owning the parent of each org unit."
 msgstr ""
@@ -472,14 +472,14 @@ msgid "Can't parse geo_json"
 msgstr "Impossible d'analyser le champ geo_json"
 
 #: iaso/api/org_units/views.py
-msgid "You cannot create an Org Unit without a parent"
-msgstr "Vous ne pouvez pas créer une unité organisationnelle sans parent"
-
-#: iaso/api/org_units/views.py
 msgid "An org unit cannot be moved under itself or one of its descendants"
 msgstr ""
 "Une unité organisationnelle ne peut pas être déplacée sous elle-même ou sous "
 "l'un de ses descendants"
+
+#: iaso/api/org_units/views.py
+msgid "You cannot create an Org Unit without a parent"
+msgstr "Vous ne pouvez pas créer une unité organisationnelle sans parent"
 
 #: iaso/api/org_units/views.py
 msgid "Group must be in the same source version"
@@ -1423,7 +1423,7 @@ msgstr "Editer la mission"
 msgid "Read mission"
 msgstr "Lire la mission"
 
-#: iaso/tasks/copy_version.py iaso/tasks/export_mobile_app_setup_for_user.py
+#: iaso/tasks/copy_version.py iaso/tasks/mobile_app_setup/progress.py
 #: iaso/tasks/process_mobile_bulk_upload.py
 msgid "Starting"
 msgstr "Démarrage"

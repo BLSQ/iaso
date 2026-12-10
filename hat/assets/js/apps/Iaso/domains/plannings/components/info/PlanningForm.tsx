@@ -1,4 +1,4 @@
-import React, { FC } from 'react';
+import React, { FC, useCallback } from 'react';
 import EditNoteIcon from '@mui/icons-material/EditNote';
 import Card from '@mui/material/Card/Card';
 import Stack from '@mui/material/Stack/Stack';
@@ -8,6 +8,8 @@ import { FormikProvider } from 'formik';
 import DatesRange from 'Iaso/components/filters/DatesRange';
 import InputComponent from 'Iaso/components/forms/InputComponent';
 import { ToggleButtonGroupInput } from 'Iaso/components/forms/ToggleButtonGroupInput';
+import { useGetPipelineConfig } from 'Iaso/domains/openHexa/hooks/useGetPipelineConfig';
+import { useGetPipelinesDropdown } from 'Iaso/domains/openHexa/hooks/useGetPipelines';
 import { useGetProjectsDropDown } from 'Iaso/domains/projects/hooks/requests/useGetProjectsDropDown';
 import { SxStyles } from 'Iaso/types/general';
 import { useGetPublishingStatusOptions } from '../../constants';
@@ -29,9 +31,18 @@ export const PlanningForm: FC = () => {
     const { data: projectsDropdown, isFetching: isFetchingProjects } =
         useGetProjectsDropDown();
     const publishingStatusOptions = useGetPublishingStatusOptions();
+    const { data: pipelineConfig } = useGetPipelineConfig();
+    const isOpenHexaConfigured = Boolean(pipelineConfig?.configured);
+    const { data: pipelineOptions, isFetching: isFetchingPipelines } =
+        useGetPipelinesDropdown(isOpenHexaConfigured);
 
     const { values, setFieldValue, setFieldTouched } = formik;
     const { onChange, getErrors } = usePlanningFieldHandlers(formik);
+    const onChangePipelines = useCallback(
+        (keyValue: string, value?: string) =>
+            onChange(keyValue, value ? value.split(',') : []),
+        [onChange],
+    );
 
     // converting undefined to null for the API
     const onChangeDate = (keyValue: string, value: any) => {
@@ -108,6 +119,20 @@ export const PlanningForm: FC = () => {
                     required
                     disabled={isReadOnly}
                 />
+                {isOpenHexaConfigured && (
+                    <InputComponent
+                        type="select"
+                        multi
+                        keyValue="pipelineUuids"
+                        onChange={onChangePipelines}
+                        value={values.pipelineUuids}
+                        errors={getErrors('pipelineUuids')}
+                        label={MESSAGES.samplingPipelines}
+                        options={pipelineOptions ?? []}
+                        loading={isFetchingPipelines}
+                        disabled={isReadOnly}
+                    />
+                )}
             </FormikProvider>
         </Card>
     );

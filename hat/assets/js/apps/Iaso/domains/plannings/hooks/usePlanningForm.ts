@@ -20,7 +20,7 @@ import { usePlanningValidation } from './validation';
 const toDatePickerFormat = (date?: string) =>
     date ? moment(date).format('L') : undefined;
 
-// Pipelines and target types aren't edited in the form, so they are only sent when duplicating.
+// Target types aren't edited in the form, so they are only sent when duplicating.
 const getDuplicateOnlyValues = (
     planning: Planning,
     formatMessage: FormatMessage,
@@ -29,7 +29,7 @@ const getDuplicateOnlyValues = (
         name: planning.name,
     }),
     publishingStatus: 'draft',
-    pipelineUuids: planning.pipeline_uuids,
+    selected_sampling_result_id: null,
     targetOrgUnitTypes: (planning.target_org_unit_type_details ?? []).map(
         type => type.id,
     ),
@@ -82,6 +82,8 @@ export const usePlanningForm = (
         selectedOrgUnit: planning?.org_unit_details?.id,
         selectedTeam: planning?.team_details?.id,
         levels: configsToLevels(savedConfigs),
+        selected_sampling_result_id: planning?.selected_sampling_result?.id,
+        pipelineUuids: planning?.pipeline_uuids ?? [],
     };
 
     return useFormik({

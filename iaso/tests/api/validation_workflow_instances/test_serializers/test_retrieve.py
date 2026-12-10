@@ -66,7 +66,9 @@ class NodePositionsTestCase(SimpleTestCase):
 
 class VersionsTestCase(SimpleTestCase):
     def test_each_version_ends_when_the_next_one_starts(self):
-        node = lambda day, status: SimpleNamespace(created_at=at(day), status=status)
+        def node(day, status):
+            return SimpleNamespace(created_at=at(day), status=status)
+
         third = node(9, ValidationNodeStatus.NEW_VERSION)
         second = node(5, ValidationNodeStatus.NEW_VERSION)
         first = node(1, ValidationNodeStatus.SUBMISSION)

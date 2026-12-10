@@ -60,6 +60,8 @@ class OrgUnitData(TypedDict):
     type: Optional[OrgUnitType]
 
 
+BATCH_SIZE = 500
+
 OLD_INTERNAL_REF = "iaso#"
 NEW_INTERNAL_REF = "iaso:"
 
@@ -448,9 +450,13 @@ def import_gpkg_file2(
         task.report_progress_and_stop_if_killed(
             progress_message=f"storing log_modifications total_org_unit : {total_org_unit}"
         )
-    for old_ou, new_ou in modifications_to_log:
-        # Possible optimisation, crate a bulk update
-        audit_models.log_modification(old_ou, new_ou, source=audit_models.GPKG_IMPORT, user=user)
+    # serialized geometries are big: build and save the modifications batch by batch
+    for start in range(0, len(modifications_to_log), BATCH_SIZE):
+        modifications = [
+            audit_models.log_modification(old_ou, new_ou, source=audit_models.GPKG_IMPORT, user=user, save=False)
+            for old_ou, new_ou in modifications_to_log[start : start + BATCH_SIZE]
+        ]
+        audit_models.Modification.objects.bulk_create(modifications)
     return total_org_unit
 
 

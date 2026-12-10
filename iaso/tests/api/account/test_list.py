@@ -47,6 +47,22 @@ class TestAccountList(SwaggerTestCaseMixin, APITestCase):
         res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
         self.assertValidData(res_data, 2)
 
+    def test_list_returns_each_account_organization(self):
+        self.client.force_authenticate(self.jane_doe)
+        # Organizations come with the accounts: no query per account.
+        with self.assertNumQueries(4):
+            res = self.client.get(reverse("accounts-list"))
+        res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
+
+        organizations = {account["id"]: account["organization"] for account in res_data["results"]}
+        self.assertEqual(
+            organizations,
+            {
+                account.pk: {"id": account.organization_id, "name": account.organization.name}
+                for account in [self.account, self.other_account]
+            },
+        )
+
     def test_permissions(self):
         res = self.client.get(reverse("accounts-list"))
         self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)

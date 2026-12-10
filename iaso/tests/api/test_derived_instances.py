@@ -17,15 +17,16 @@ class DerivedInstancesTests(APITestCase):
         return result
 
     def build_instance(self, form, score):
-        instance = m.Instance()
-        instance.org_unit = self.org_unit
-        instance.period = "2018Q1"
-        instance.json = {"satisfaction_score": score}
+        with open("iaso/tests/fixtures/hydroponics_test_upload.xml") as f:
+            instance = m.Instance()
+            instance.org_unit = self.org_unit
+            instance.period = "2018Q1"
+            instance.json = {"satisfaction_score": score}
 
-        instance.file = UploadedFile(open("iaso/tests/fixtures/hydroponics_test_upload.xml"))
-        instance.form = form
-        instance.project = self.project
-        instance.save()
+            instance.file = UploadedFile(f)
+            instance.form = form
+            instance.project = self.project
+            instance.save()
         return instance
 
     def setUp(self):

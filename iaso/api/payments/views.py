@@ -362,7 +362,7 @@ class PaymentLotsViewSet(ModelViewSet):
             payment.annotated_count_org_unit_change,
         ]
 
-        counts_by_forms = [forms_count_by_payment[payment.id].get(form_id, 0) for form_id in forms.keys()]
+        counts_by_forms = [forms_count_by_payment[payment.id].get(form_id, 0) for form_id in forms]
         row += counts_by_forms
 
         return row

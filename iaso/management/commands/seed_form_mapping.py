@@ -78,10 +78,9 @@ class Command(BaseCommand):
         print("******** Unmapped questions but might be ok")
         form = Form.objects.get(form_id=options["form_id"])
         for field in form.possible_fields:
-            if field not in mapping["question_mappings"]:
-                if field in usual_ona_meta or field in usual_dc_meta:
-                    status = "WARN usually data collect metadata should not be in the program"
-                    print(field, status)
+            if field not in mapping["question_mappings"] and (field in usual_ona_meta or field in usual_dc_meta):
+                status = "WARN usually data collect metadata should not be in the program"
+                print(field, status)
         print("******** data elements in the program but not in the form at all")
         for missing_data_element in missing_data_elements:
             print(missing_data_element)

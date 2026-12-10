@@ -93,7 +93,7 @@ class OrgUnitSerializer(TimestampSerializerMixin, serializers.ModelSerializer):
         return org_unit.version.data_source.id if org_unit.version else None
 
     def get_has_geo_json(self, org_unit):
-        return True if org_unit.simplified_geom else False
+        return bool(org_unit.simplified_geom)
 
     def get_latitude(self, org_unit):
         return org_unit.location.y if org_unit.location else None

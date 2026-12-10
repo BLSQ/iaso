@@ -1,5 +1,6 @@
 import typing
 
+from django.contrib.auth import get_user_model
 from rest_framework import status
 
 from iaso import models as m
@@ -8,9 +9,12 @@ from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION, CORE_PROJEC
 from iaso.test import APITestCase
 
 
+User = get_user_model()
+
+
 class AppsAPITestCase(APITestCase):
-    user_with_projects_permission: m.User
-    user_without_projects_permission: m.User
+    user_with_projects_permission: User
+    user_without_projects_permission: User
     project_1: m.Project
     project_2: m.Project
     flag_1: m.FeatureFlag

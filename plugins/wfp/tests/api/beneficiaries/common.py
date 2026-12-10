@@ -18,6 +18,7 @@ BENEFICIARIES_URL = "/api/wfp/beneficiaries/"
 FACILITIES_URL = f"{BENEFICIARIES_URL}facilities/"
 CODA_EXPORT_URL = f"{BENEFICIARIES_URL}export/coda/"
 RAW_EXPORT_URL = f"{BENEFICIARIES_URL}export/raw/"
+EXPORT_PERIOD = {"visit_date_after": "2026-05-01", "visit_date_before": "2026-05-31"}
 # The permissions of the two pages (Beneficiary Export and Beneficiary Extraction)
 ALL_PERMISSIONS = [WFP_BENEFICIARY_EXPORT_PERMISSION, WFP_BENEFICIARY_EXTRACTION_PERMISSION]
 ELIGIBLE_EXPORT_URL = f"{BENEFICIARIES_URL}export/eligible/"

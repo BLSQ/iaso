@@ -131,10 +131,7 @@ class FormsViewSet(ModelViewSet):
             attachment_exists = FormAttachment.objects.filter(form_id=OuterRef("pk"))
             queryset = queryset.annotate(has_attachments=Exists(attachment_exists))
 
-        if not self.request.user.is_anonymous:
-            profile = self.request.user.iaso_profile
-        else:
-            profile = False
+        profile = self.request.user.iaso_profile if not self.request.user.is_anonymous else False
 
         if is_field_referenced("instance_updated_at", requested_fields, order) and not is_request_from_manifest:
             latest_instance = Instance.objects.filter(form=OuterRef("pk")).order_by("-updated_at")

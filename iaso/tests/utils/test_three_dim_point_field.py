@@ -36,7 +36,7 @@ class ThreeDimPointFieldTestCase(TestCase):
             "longitude": None,
             "altitude": 10.0,
         }
-        with self.assertRaises(ValidationError) as error:
+        with self.assertRaises(ValidationError):
             field.to_internal_value(data)
 
     def test_to_representation(self):

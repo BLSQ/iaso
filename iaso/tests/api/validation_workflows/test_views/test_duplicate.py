@@ -190,9 +190,11 @@ class ValidationWorkflowAPIDuplicateTestCase(BaseValidationWorkflowAPITestCase):
     def test_duplicate_gives_up_after_max_attempts(self):
         ValidationWorkflow.objects.create(name="Random name (copy)", account=self.account)
 
-        with mock.patch.object(ValidationWorkflow, "get_duplicate_name", return_value="Random name (copy)"):
-            with self.assertRaises(IntegrityError):
-                self.validation_workflow.duplicate(self.john_wick)
+        with (
+            mock.patch.object(ValidationWorkflow, "get_duplicate_name", return_value="Random name (copy)"),
+            self.assertRaises(IntegrityError),
+        ):
+            self.validation_workflow.duplicate(self.john_wick)
 
         self.assertEqual(ValidationWorkflow.objects.filter(account=self.account, name="Random name (copy)").count(), 1)
 

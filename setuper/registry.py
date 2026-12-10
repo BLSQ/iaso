@@ -35,9 +35,10 @@ def setup_registry(account_name, iaso_client):
 
     test_file = "data/registry-population_commune.xlsx"
     data = {"form_id": form_id, "xls_file": test_file}
-    form_files = {"xls_file": open(test_file, "rb")}
 
-    form_version = iaso_client.post("/api/formversions/", files=form_files, data=data)
+    with open(test_file, "rb") as xls_file:
+        form_files = {"xls_file": xls_file}
+        form_version = iaso_client.post("/api/formversions/", files=form_files, data=data)
 
     ou_type = iaso_client.get(
         f"/api/v2/orgunittypes/{health_area_type_id}/?fields=id,reference_forms_ids,allow_creating_sub_unit_types,allow_creating_sub_unit_type_ids,sub_unit_types,sub_unit_type_ids,project_ids,projects"

@@ -239,10 +239,7 @@ class SSOCallbackView(OAuth2View):
     def dispatch(self, request, *args, **kwargs):
         if "error" in request.GET or "code" not in request.GET:
             auth_error = request.GET.get("error", None)
-            if auth_error == self.adapter.login_cancelled_error:
-                error = AuthError.CANCELLED
-            else:
-                error = AuthError.UNKNOWN
+            error = AuthError.CANCELLED if auth_error == self.adapter.login_cancelled_error else AuthError.UNKNOWN
             return render_authentication_error(request, self.adapter.provider_id, error=error)
         app = self.adapter.get_provider().get_app(request)
         client = self.get_client(request, app)

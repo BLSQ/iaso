@@ -70,6 +70,10 @@ msgid "Unauthorized"
 msgstr "Non autorisé"
 
 #: iaso/api/enketo.py
+msgid "This form has no version yet: upload an XLSForm first"
+msgstr "Ce formulaire n'a pas encore de version : importez d'abord un XLSForm"
+
+#: iaso/api/enketo.py
 msgid ""
 "There are multiple submissions for this period and organizational unit, "
 "please log in the dashboard to fix."

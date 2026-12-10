@@ -7,7 +7,7 @@ from rest_framework import serializers
 
 from iaso.api.common import ModelSerializer
 from iaso.api.common.serializer_fields import CountryAwarePhoneNumberField
-from iaso.models import OrgUnit, OrgUnitType, Profile, Project, TenantUser, UserRole
+from iaso.models import OrgUnit, OrgUnitType, Profile, Project, TenantUser, UserRole, get_account_config
 from iaso.models.tenant_users import UserCreationData, UsernameAlreadyExistsError
 
 
@@ -150,7 +150,7 @@ class ProfileCreateSerializer(ModelSerializer):
         )
 
         try:
-            if account.enforce_password_validation and validated_data.get("password"):
+            if get_account_config(account).enforce_password_validation and validated_data.get("password"):
                 validate_password(password=validated_data["password"], user=user)
         except django_exceptions.ValidationError as e:
             raise serializers.ValidationError({"password": e.messages}) from e

@@ -26,6 +26,7 @@ from iaso.models import (
     Project,
     ProjectFeatureFlags,
     SourceVersion,
+    get_account_config,
 )
 from iaso.modules import MODULES
 from iaso.odk import parsing
@@ -178,10 +179,9 @@ class SetupAccountSerializer(serializers.Serializer):
         )
         account.feature_flags.set(validated_data.get("feature_flags"))
 
-        if account.enforce_password_validation and password:
+        if get_account_config(account).enforce_password_validation and password:
             try:
-                if account.enforce_password_validation:
-                    validate_password(password=password, user=user)
+                validate_password(password=password, user=user)
             except django_exceptions.ValidationError as e:
                 raise serializers.ValidationError({"password": e.messages}) from e
 

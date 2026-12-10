@@ -12,7 +12,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from iaso.api.form_versions.serializers import FormVersionSerializer
-from iaso.models import Form, TemporaryForm
+from iaso.models import Form, TemporaryForm, get_account_config
 from iaso.modules import MODULE_FORM_AI
 from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION
 
@@ -76,8 +76,7 @@ def form_ai_chat(request):
     conversation_history = serializer.validated_data.get("conversation_history", [])
     existing_form_odk_id = serializer.validated_data.get("existing_form_odk_id")
 
-    account = request.user.iaso_profile.account
-    api_key = account.anthropic_api_key or None
+    api_key = get_account_config(request.user.iaso_profile.account).anthropic_api_key
     if not api_key:
         return Response(
             {"error": "Form AI API key is not configured for this account. Please contact your administrator."},

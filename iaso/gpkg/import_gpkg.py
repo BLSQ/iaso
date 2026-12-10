@@ -10,7 +10,6 @@ import fiona  # type: ignore
 from django.contrib.auth.models import User
 from django.contrib.gis.geos import MultiPolygon, Point, Polygon
 from django.db import transaction
-from django.db.models import Q
 
 from hat.audit import models as audit_models
 from iaso.models import Account, DataSource, Group, OrgUnit, OrgUnitType, SourceVersion, Task
@@ -130,6 +129,7 @@ def create_or_update_orgunit(
     source_version: SourceVersion,
     validation_status: str,
     task=None,
+    parent: Optional[OrgUnit] = None,
 ) -> OrgUnit:
     props = data["properties"]
     geometry = data["geometry"]
@@ -142,6 +142,8 @@ def create_or_update_orgunit(
     name = validate_required_property(props, "name")
     orgunit.name = name
     orgunit.org_unit_type = data["type"]
+    if parent is not None:
+        orgunit.parent = parent
 
     if validation_status is not None:
         orgunit.validation_status = validation_status
@@ -202,6 +204,48 @@ def set_groups(groups_per_orgunit: dict[int, list[Group]]):
         for group in {group.id: group for group in groups}.values()
     ]
     through.objects.bulk_create(links, batch_size=BATCH_SIZE)
+
+
+def update_paths(version: SourceVersion, orgunits: list[OrgUnit]):
+    """Set the path of every org unit of the version from its parents, in bulk (instead of a save() per org unit)
+
+    The given in-memory org units get their path too, so the audit log has it.
+    """
+    parent_ids: dict[int, Optional[int]] = {}
+    current_paths: dict[int, Optional[str]] = {}
+    for orgunit_id, parent_id, path in OrgUnit.objects.filter(version=version).values_list("id", "parent_id", "path"):
+        parent_ids[orgunit_id] = parent_id
+        current_paths[orgunit_id] = str(path) if path is not None else None
+    # parents in another version keep their path
+    outside_parent_ids = {parent_id for parent_id in parent_ids.values() if parent_id and parent_id not in parent_ids}
+    paths: dict[Optional[int], str] = {
+        orgunit_id: str(path)
+        for orgunit_id, path in OrgUnit.objects.filter(id__in=outside_parent_ids).values_list("id", "path")
+        if path is not None
+    }
+
+    def path_of(orgunit_id: int) -> str:
+        ancestors_without_path = []
+        while orgunit_id is not None and orgunit_id not in paths:
+            ancestors_without_path.append(orgunit_id)
+            if len(ancestors_without_path) > len(parent_ids):
+                raise ValueError(f"Cycle in the parents of org unit {orgunit_id}")
+            orgunit_id = parent_ids.get(orgunit_id)
+        path = paths.get(orgunit_id, "")
+        for ancestor_id in reversed(ancestors_without_path):
+            path = f"{path}.{ancestor_id}" if path else str(ancestor_id)
+            paths[ancestor_id] = path
+        return path
+
+    to_update = [
+        OrgUnit(id=orgunit_id, path=path_of(orgunit_id))
+        for orgunit_id in parent_ids
+        if path_of(orgunit_id) != current_paths[orgunit_id]
+    ]
+    OrgUnit.objects.bulk_update(to_update, ["path"], batch_size=BATCH_SIZE)
+
+    for orgunit in orgunits:
+        orgunit.path = paths[orgunit.id]
 
 
 def get_ref(inst: Union[OrgUnit, Group]) -> str:
@@ -383,17 +427,16 @@ def import_gpkg_file2(
 
     groups_per_orgunit: dict[int, list[Group]] = {}
 
-    # Layer are OrgUnit's Type
-    layers_name = fiona.listlayers(filename)
+    # Layer are OrgUnit's Type, sorted by depth so parents are usually created before their children
+    layers_name = sorted(
+        (name for name in fiona.listlayers(filename) if name.startswith("level-")),
+        key=lambda name: int(name.split("-", maxsplit=2)[1]),
+    )
     for layer_name in layers_name:
         if task:
             task.report_progress_and_stop_if_killed(
                 progress_message=f"processing layer : {layer_name} total_org_unit : {total_org_unit}"
             )
-        # layers to import must be named level-{depth}-{name}
-        if not layer_name.startswith("level-"):
-            continue
-
         colx = fiona.open(filename, mode="r", layer=layer_name)
 
         _, depth, name = layer_name.split("-", maxsplit=2)
@@ -412,8 +455,17 @@ def import_gpkg_file2(
             if ref and ref.startswith(OLD_INTERNAL_REF):
                 ref = ref.replace(OLD_INTERNAL_REF, NEW_INTERNAL_REF)
 
+            parent_ref = None
+            if row["properties"].get("parent_ref"):  # Only validate if it has a non-empty value
+                parent_ref = validate_property(row["properties"], "parent_ref")
+                if parent_ref and parent_ref.startswith(OLD_INTERNAL_REF):
+                    parent_ref = parent_ref.replace(OLD_INTERNAL_REF, NEW_INTERNAL_REF)
+
             existing_ou = ref_ou.get(ref)
-            orgunit = create_or_update_orgunit(existing_ou, row, version, validation_status, task)
+            # set the parent right away if it's already there, the others are set after all are created
+            orgunit = create_or_update_orgunit(
+                existing_ou, row, version, validation_status, task, parent=ref_ou.get(parent_ref)
+            )
             groups = get_groups(row["properties"], ref_group, orgunit)
             if groups is not None:
                 groups_per_orgunit[orgunit.id] = groups
@@ -426,12 +478,6 @@ def import_gpkg_file2(
             ref = get_ref(orgunit)  # if ref was null in gpkg
             ref_ou[ref] = orgunit
 
-            parent_ref = None
-            if row["properties"].get("parent_ref"):  # Only validate if it has a non-empty value
-                parent_ref = validate_property(row["properties"], "parent_ref", orgunit.name)
-                if parent_ref and parent_ref.startswith(OLD_INTERNAL_REF):
-                    parent_ref = parent_ref.replace(OLD_INTERNAL_REF, NEW_INTERNAL_REF)
-
             to_update_with_parent.append((ref, parent_ref))
             # we will log the modification after we set the parent
             if orgunit.location is not None or orgunit.geom is not None:
@@ -443,19 +489,20 @@ def import_gpkg_file2(
             progress_value=80,
             progress_message=f"processing parents : total_org_unit : {total_org_unit} to_update_with_parent : {len(to_update_with_parent)}",
         )
-    for parent_count, (ref, parent_ref) in enumerate(to_update_with_parent):
+    to_save_with_parent = []
+    for ref, parent_ref in to_update_with_parent:
         ou = ref_ou[ref]
         if parent_ref and parent_ref not in ref_ou:
             raise ValueError(f"Bad GPKG parent {parent_ref} for {ou} don't exist in input or SourceVersion")
-
-        if task and parent_count % 1000 == 0:
-            task.report_progress_and_stop_if_killed(
-                progress_message=f"processing parent : parent_count : #{parent_count}"
-            )
         parent_ou = ref_ou[parent_ref] if parent_ref else None
+        if ou.parent_id != (parent_ou.id if parent_ou else None):
+            to_save_with_parent.append(ou)
         ou.parent = parent_ou
-        ou.source_ref = ou.source_ref.replace(OLD_INTERNAL_REF, NEW_INTERNAL_REF)
-        ou.save()
+    if task:
+        task.report_progress_and_stop_if_killed(
+            progress_message=f"saving parents : {len(to_save_with_parent)} parents set after creation"
+        )
+    OrgUnit.objects.bulk_update(to_save_with_parent, ["parent"], batch_size=BATCH_SIZE)
 
     if task:
         task.report_progress_and_stop_if_killed(
@@ -463,7 +510,9 @@ def import_gpkg_file2(
         )
     set_groups(groups_per_orgunit)
 
-    recalculate_missing_paths_if_necessary(version, task)
+    if task:
+        task.report_progress_and_stop_if_killed(progress_message="calculating paths")
+    update_paths(version, list(ref_ou.values()))
 
     if task:
         task.report_progress_and_stop_if_killed(
@@ -477,28 +526,3 @@ def import_gpkg_file2(
         ]
         audit_models.Modification.objects.bulk_create(modifications)
     return total_org_unit
-
-
-def recalculate_missing_paths_if_necessary(version, task):
-    empty_paths_before = OrgUnit.objects.filter(version=version).filter(Q(path__isnull=True) | Q(path=[])).count()
-
-    if empty_paths_before == 0:
-        return
-
-    # this case might happen if the layers per type didn't specify the correct level-x
-    # and so processing children before parents, leading to path "null"
-
-    top_parents = OrgUnit.objects.filter(version=version).filter(parent_id__isnull=True)
-
-    if task:
-        task.report_progress_and_stop_if_killed(progress_message=f"updating path from {top_parents.count()} parents")
-
-    for top_parent in top_parents:
-        # normally this will trigger the children too, so probably a bit excessive at least the whole pyramid will be consistent
-        top_parent.save(force_recalculate=True)
-
-    empty_paths_after = OrgUnit.objects.filter(version=version).filter(Q(path__isnull=True) | Q(path=[])).count()
-    if task:
-        task.report_progress_and_stop_if_killed(
-            progress_message=f"update path complete : empty_paths_before {empty_paths_before} empty_paths_after {empty_paths_after}"
-        )

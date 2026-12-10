@@ -7,6 +7,8 @@ from typing import Optional
 import fiona
 
 from django.contrib.gis.geos import Point
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from hat.audit.models import Modification, serialize_instance
 from iaso.gpkg.export_gpkg import CREATE_GROUPS_TABLE_QUERY, INSERT_TABLE_IN_GPKG_CONTENT
@@ -655,6 +657,22 @@ class GPKGIncrementalImport(TestCase):
         self.assertEqual(vaccination_modification.past_value, [])
         self.assertEqual(serialized(vaccination_modification.new_value), serialized(serialize_instance(vaccination)))
 
+    def test_audit_log_path_when_the_parent_comes_in_a_later_layer(self):
+        self.import_gpkg(
+            {
+                "level-3-Province": [
+                    {"ref": "BE-WLG", "name": "Liège", "parent_ref": "BE-WAL-E", "geometry": point(5.5, 50.6)}
+                ],
+                "level-2-Region": [{"ref": "BE-WAL-E", "name": "East Wallonia", "parent_ref": "BE"}],
+            }
+        )
+
+        liege = OrgUnit.objects.get(version=self.version, source_ref="BE-WLG")
+        east_wallonia = OrgUnit.objects.get(version=self.version, source_ref="BE-WAL-E")
+        new_values = Modification.objects.get(object_id=liege.id, source="gpkg_import").new_value[0]["fields"]
+        self.assertEqual(new_values["parent"], east_wallonia.id)
+        self.assertEqual(new_values["path"], f"{self.belgium.id}.{east_wallonia.id}.{liege.id}")
+
     def test_org_units_without_geometry_or_location_are_not_in_the_audit_log(self):
         self.import_gpkg(
             {
@@ -665,3 +683,23 @@ class GPKGIncrementalImport(TestCase):
 
         logged_ids = Modification.objects.filter(source="gpkg_import").values_list("object_id", flat=True)
         self.assertCountEqual(logged_ids, [str(self.antwerp.id)])
+
+    # Performance
+
+    def test_one_query_per_extra_org_unit(self):
+        """Parents, paths, groups and audit log are saved in bulk: only the org unit itself is saved one by one"""
+
+        def import_new_org_units(prefix: str, count: int) -> int:
+            rows = [
+                {"ref": f"{prefix}-{i}", "name": f"{prefix} {i}", "parent_ref": "BE-VAN", "group_refs": "grp-hospitals"}
+                | {"geometry": point(4.4, 51.2)}
+                for i in range(count)
+            ]
+            with CaptureQueriesContext(connection) as queries:
+                self.import_gpkg({"level-4-Facility": rows}, groups=[("grp-hospitals", "Hospitals")])
+            return len(queries)
+
+        queries_for_2 = import_new_org_units("Ghent hospital", 2)
+        queries_for_12 = import_new_org_units("Liège hospital", 12)
+
+        self.assertLessEqual(queries_for_12 - queries_for_2, 10, "at most one query (INSERT) per extra org unit")

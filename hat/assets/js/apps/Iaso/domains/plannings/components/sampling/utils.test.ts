@@ -9,6 +9,7 @@ import {
     getSampledTypeNames,
     getSamplingMismatch,
     getSamplingStatus,
+    removeSamplingGroupFromLevels,
 } from './utils';
 
 const makeSampling = ({
@@ -156,5 +157,24 @@ describe('getDefaultLqasParameters', () => {
             org_unit_type_exceptions: ['', ''],
             org_unit_type_criteria: ['RURAL/URBAN', 'RURAL/URBAN'],
         });
+    });
+});
+
+describe('removeSamplingGroupFromLevels', () => {
+    it('removes the sampling group from every level and keeps the other groups', () => {
+        const levels: PlanningLevel[] = [
+            {
+                orgUnitTypeIds: [1],
+                groups: [
+                    { id: 5, name: 'Rural' },
+                    { id: 10, name: 'Sampling' },
+                ],
+            },
+            { orgUnitTypeIds: [2], groups: [{ id: 10, name: 'Sampling' }] },
+        ];
+        expect(removeSamplingGroupFromLevels(levels, 10)).toEqual([
+            { orgUnitTypeIds: [1], groups: [{ id: 5, name: 'Rural' }] },
+            { orgUnitTypeIds: [2], groups: [] },
+        ]);
     });
 });

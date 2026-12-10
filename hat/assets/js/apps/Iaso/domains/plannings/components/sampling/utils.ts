@@ -121,6 +121,15 @@ export const applySamplingGroupToLevels = (
         return { ...level, groups: [...otherGroups, samplingGroup] };
     });
 
+export const removeSamplingGroupFromLevels = (
+    levels: PlanningLevel[],
+    samplingGroupId: number,
+): PlanningLevel[] =>
+    levels.map(level => ({
+        ...level,
+        groups: level.groups.filter(group => group.id !== samplingGroupId),
+    }));
+
 export const canLaunchSampling = (planning: Planning): boolean => {
     const isPublished = Boolean(planning.published_at);
     const hasStarted = Boolean(

@@ -43,3 +43,20 @@ export const useGetPlanningSamplings = (
         },
     });
 };
+
+export const getPlanningSamplingQueryKey = (samplingId?: number | null) => [
+    'planningSampling',
+    samplingId,
+];
+
+export const useGetPlanningSampling = (
+    samplingId?: number | null,
+): UseQueryResult<SamplingResult, Error> =>
+    useSnackQuery({
+        queryKey: getPlanningSamplingQueryKey(samplingId),
+        queryFn: () => getRequest(`${SAMPLINGS_API_URL}${samplingId}/`),
+        options: {
+            enabled: Boolean(samplingId),
+            staleTime: Infinity,
+        },
+    });

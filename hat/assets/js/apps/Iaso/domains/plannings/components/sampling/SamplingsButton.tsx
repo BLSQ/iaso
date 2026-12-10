@@ -2,7 +2,6 @@ import React, { FC, useCallback, useMemo, useState } from 'react';
 import ScienceOutlinedIcon from '@mui/icons-material/ScienceOutlined';
 import Button from '@mui/material/Button/Button';
 import { useSafeIntl } from 'bluesquare-components';
-import { useQueryClient } from 'react-query';
 import { SxStyles } from 'Iaso/types/general';
 import { usePlanningContext } from '../../contexts/PlanningContext';
 import MESSAGES from '../../messages';
@@ -10,11 +9,8 @@ import { SamplingResult } from '../../types';
 import { LevelOrgUnitType } from '../orgUnitLevels/types';
 import { OpenhexaIntegrationDrawer } from './OpenhexaIntegrationDrawer';
 import { SamplingsDialog } from './SamplingsDialog';
-import {
-    applySamplingGroupToLevels,
-    canLaunchSampling,
-    getPlanningLevelTypes,
-} from './utils';
+import { useUsedSampling } from './useUsedSampling';
+import { canLaunchSampling, getPlanningLevelTypes } from './utils';
 
 const styles = {
     button: { alignSelf: 'flex-start' },
@@ -35,9 +31,7 @@ export const SamplingsButton: FC<Props> = ({ levelsCount, types }) => {
         pipelineUuids = [],
         selected_sampling_result_id: usedSamplingId,
     } = formik.values;
-    const { setFieldValue } = formik;
     const [view, setView] = useState<View>('closed');
-    const queryClient = useQueryClient();
 
     const openSamplings = useCallback(() => setView('samplings'), []);
     const openNewSampling = useCallback(() => setView('newSampling'), []);
@@ -53,32 +47,13 @@ export const SamplingsButton: FC<Props> = ({ levelsCount, types }) => {
         [planning, pipelineUuids],
     );
 
-    const [usedSamplingGroupId, setUsedSamplingGroupId] = useState(
-        planning?.selected_sampling_result?.group_id,
-    );
-    const applySampling = useCallback(
+    const { applySampling } = useUsedSampling(levelsCount);
+    const handleUseSampling = useCallback(
         (sampling: SamplingResult) => {
-            if (!sampling.group_id) return;
-            // The sampling group is new: refresh the level group options so they include it.
-            queryClient.invalidateQueries('groups');
-            const samplingGroup = {
-                id: sampling.group_id,
-                name: sampling.group_details?.name ?? `${sampling.group_id}`,
-            };
-            setFieldValue(
-                'levels',
-                applySamplingGroupToLevels(
-                    levels,
-                    levelsCount,
-                    samplingGroup,
-                    usedSamplingGroupId,
-                ),
-            );
-            setFieldValue('selected_sampling_result_id', sampling.id);
-            setUsedSamplingGroupId(sampling.group_id);
+            applySampling(sampling);
             setView('closed');
         },
-        [levels, levelsCount, queryClient, setFieldValue, usedSamplingGroupId],
+        [applySampling],
     );
 
     if (!planningWithFormPipelines || !pipelineUuids.length) return null;
@@ -96,7 +71,7 @@ export const SamplingsButton: FC<Props> = ({ levelsCount, types }) => {
             <SamplingsDialog
                 isOpen={view === 'samplings'}
                 onClose={close}
-                onUse={applySampling}
+                onUse={handleUseSampling}
                 onNewSampling={openNewSampling}
                 canLaunch={canLaunchSampling(planningWithFormPipelines)}
                 planning={planningWithFormPipelines}
@@ -111,7 +86,7 @@ export const SamplingsButton: FC<Props> = ({ levelsCount, types }) => {
                 onClose={openSamplings}
                 levelTypes={levelTypes}
                 types={types}
-                onUse={applySampling}
+                onUse={handleUseSampling}
                 canUse={!isReadOnly}
             />
         </>

@@ -19,15 +19,14 @@ class FormVersionTestCase(FileUploadToTestCase):
     def test_upload_to_happy_path(self):
         # Upload with a user that belongs to a (correctly named) account
         version_id = "20250828"
-        with open(self.XML_FILE_PATH, "rb") as xml_file:
-            with open(self.XLSX_FILE_PATH, "rb") as xlsx_file:
-                form_version = FormVersion.objects.create(
-                    form=self.form_1,
-                    created_by=self.user_1,
-                    version_id=version_id,
-                    file=UploadedFile(xml_file),
-                    xls_file=UploadedFile(xlsx_file),
-                )
+        with open(self.XML_FILE_PATH, "rb") as xml_file, open(self.XLSX_FILE_PATH, "rb") as xlsx_file:
+            form_version = FormVersion.objects.create(
+                form=self.form_1,
+                created_by=self.user_1,
+                version_id=version_id,
+                file=UploadedFile(xml_file),
+                xls_file=UploadedFile(xlsx_file),
+            )
 
         expected_xml_file_name = (
             f"{self.account_1.short_sanitized_name}_{self.account_1.id}/form_versions/form_1_{version_id}.xml"
@@ -40,14 +39,13 @@ class FormVersionTestCase(FileUploadToTestCase):
 
     def test_upload_to_no_account(self):
         version_id = "20250828"
-        with open(self.XML_FILE_PATH, "rb") as xml_file:
-            with open(self.XLSX_FILE_PATH, "rb") as xlsx_file:
-                form_version = FormVersion.objects.create(
-                    form=self.form_1,
-                    version_id=version_id,  # no created_by
-                    file=UploadedFile(xml_file),
-                    xls_file=UploadedFile(xlsx_file),
-                )
+        with open(self.XML_FILE_PATH, "rb") as xml_file, open(self.XLSX_FILE_PATH, "rb") as xlsx_file:
+            form_version = FormVersion.objects.create(
+                form=self.form_1,
+                version_id=version_id,  # no created_by
+                file=UploadedFile(xml_file),
+                xls_file=UploadedFile(xlsx_file),
+            )
 
         expected_xml_file_name = f"unknown_account/form_versions/form_1_{version_id}.xml"
         self.assertEqual(form_version.file.name, expected_xml_file_name)
@@ -56,15 +54,14 @@ class FormVersionTestCase(FileUploadToTestCase):
 
     def test_upload_to_invalid_account_name(self):
         version_id = "20250828"
-        with open(self.XML_FILE_PATH, "rb") as xml_file:
-            with open(self.XLSX_FILE_PATH, "rb") as xlsx_file:
-                form_version = FormVersion.objects.create(
-                    form=self.form_2,
-                    created_by=self.user_2,
-                    version_id=version_id,
-                    file=UploadedFile(xml_file),
-                    xls_file=UploadedFile(xlsx_file),
-                )
+        with open(self.XML_FILE_PATH, "rb") as xml_file, open(self.XLSX_FILE_PATH, "rb") as xlsx_file:
+            form_version = FormVersion.objects.create(
+                form=self.form_2,
+                created_by=self.user_2,
+                version_id=version_id,
+                file=UploadedFile(xml_file),
+                xls_file=UploadedFile(xlsx_file),
+            )
 
         expected_xml_file_name = f"invalid_name_{self.account_2.id}/form_versions/form_2_{version_id}.xml"
         self.assertEqual(form_version.file.name, expected_xml_file_name)
@@ -73,15 +70,14 @@ class FormVersionTestCase(FileUploadToTestCase):
 
     def test_upload_to_user_no_profile(self):
         version_id = "20250828"
-        with open(self.XML_FILE_PATH, "rb") as xml_file:
-            with open(self.XLSX_FILE_PATH, "rb") as xlsx_file:
-                form_version = FormVersion.objects.create(
-                    form=self.form_1,
-                    created_by=self.user_no_profile,
-                    version_id=version_id,
-                    file=UploadedFile(xml_file),
-                    xls_file=UploadedFile(xlsx_file),
-                )
+        with open(self.XML_FILE_PATH, "rb") as xml_file, open(self.XLSX_FILE_PATH, "rb") as xlsx_file:
+            form_version = FormVersion.objects.create(
+                form=self.form_1,
+                created_by=self.user_no_profile,
+                version_id=version_id,
+                file=UploadedFile(xml_file),
+                xls_file=UploadedFile(xlsx_file),
+            )
 
         expected_xml_file_name = f"unknown_account/form_versions/form_1_{version_id}.xml"
         self.assertEqual(form_version.file.name, expected_xml_file_name)

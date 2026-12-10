@@ -204,10 +204,7 @@ def consume_response(response, output_dir):
     else:
         size_mb = len(response.content) / 1024 / 1024
         signature = hashlib.sha1(response.content).hexdigest()
-        if is_textual:
-            body = response.content.decode()
-        else:
-            body = "binary content"
+        body = response.content.decode() if is_textual else "binary content"
 
     return [size_mb, body, is_textual, signature]
 
@@ -327,9 +324,8 @@ class Command(BaseCommand):
         self.log(f"Headers: {response.headers}")
         self.log(f"Status: {response.status_code}")
 
-        if print_response:
-            if is_textual:
-                self.log("Body:\n", body)
+        if print_response and is_textual:
+            self.log("Body:\n", body)
 
         self.log(f"Response size: ({size_mb:.2f} MB)")
         self.log(f"Response SHA1: {signature}")

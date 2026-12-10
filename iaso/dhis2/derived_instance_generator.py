@@ -22,7 +22,7 @@ def generate_instance_xml(instance, form_version):
     # create XML
     root = etree.Element("data")
 
-    for k in instance.json.keys():
+    for k in instance.json:
         # another child with text
         if k != "_version":
             child = etree.Element(k)

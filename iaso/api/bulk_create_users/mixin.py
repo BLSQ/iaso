@@ -237,9 +237,8 @@ class BulkCreateUserSerializerFileMixin(serializers.Serializer):
                         ),
                     )
                 )
-            if k in ["profile_language"]:
-                if v:
-                    row[k] = v.lower()  # e.g to map FR to fr
+            if k == "profile_language" and v:
+                row[k] = v.lower()  # e.g to map FR to fr
         return {k: v for k, v in row.items() if v}
 
     def get_data_from_file(self, file):

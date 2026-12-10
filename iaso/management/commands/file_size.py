@@ -105,7 +105,10 @@ class Command(BaseCommand):
     @staticmethod
     def calculate_import_gpkg_file_size(account: Account) -> int:
         """Calculate the ImportGPKG size for an account"""
-        imports = ImportGPKG.objects.filter(data_source__projects__account=account)
+        # Imports without an account (made before it was stored) fall back to the accounts using the source
+        imports = ImportGPKG.objects.filter(
+            Q(account=account) | Q(account__isnull=True, data_source__projects__account=account)
+        ).distinct()
         return Command.sum_size(map(lambda x: x.file, imports))
 
     @staticmethod

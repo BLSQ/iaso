@@ -123,16 +123,25 @@ class BeneficiaryDetailsSerializer(serializers.Serializer):
 class VisitPeriodSerializer(serializers.Serializer):
     """The visit period filter of the beneficiaries page, of its list and of its exports.
 
-    `visit_date_after` and `visit_date_before` (YYYY-MM-DD, both included, both optional), validated as `start_date`
-    and `end_date`. Each error is reported on the field to correct, so that the page can show it next to it.
+    `visit_date_after` and `visit_date_before` (YYYY-MM-DD, both included), validated as `start_date` and `end_date`.
+    Both are optional, unless `period_required` is set by a subclass. Each error is reported on the field to correct,
+    so that the page can show it next to it.
     """
 
     default_error_messages = {
         "end_before_start": _("The end date must be after the start date."),
     }
 
+    period_required = False
+
     visit_date_after = serializers.DateField(required=False, source="start_date")
     visit_date_before = serializers.DateField(required=False, source="end_date")
+
+    def get_fields(self):
+        fields = super().get_fields()
+        for name in ("visit_date_after", "visit_date_before"):
+            fields[name].required = self.period_required
+        return fields
 
     def validate(self, attrs):
         start_date, end_date = attrs.get("start_date"), attrs.get("end_date")
@@ -141,6 +150,13 @@ class VisitPeriodSerializer(serializers.Serializer):
                 {"visit_date_before": self.error_messages["end_before_start"]}, code="end_before_start"
             )
         return attrs
+
+
+class ExtractionExportParamsSerializer(VisitPeriodSerializer):
+    """The period of the CODA 2.0 and raw data exports: both dates are required, so that these exports never download
+    all the beneficiaries of the account (the page disables them until a period is chosen)."""
+
+    period_required = True
 
 
 class EligibleExportParamsSerializer(VisitPeriodSerializer):

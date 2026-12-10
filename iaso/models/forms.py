@@ -239,7 +239,7 @@ class Form(SoftDeletableModel):
             if len(self.latest_versions) > 0:
                 return self.latest_versions[0]
             return None
-        except AttributeError as e:
+        except AttributeError:
             # WARN form loaded without approtiate queryset.with_latest_version(), might trigger n+1 select
             return self.form_versions.order_by("-created_at").first()
 

@@ -3,7 +3,8 @@ import csv
 from django.contrib.gis.geos import Point
 from django.core.management.base import BaseCommand
 
-from iaso.models import DataSource, OrgUnit, OrgUnitType, SourceVersion
+from iaso.management.data_sources import add_organization_argument, get_or_create_data_source
+from iaso.models import OrgUnit, OrgUnitType, SourceVersion
 
 
 class Command(BaseCommand):
@@ -14,6 +15,7 @@ class Command(BaseCommand):
         parser.add_argument("org_unit_type_csv_file", type=str)
         parser.add_argument("source_name", type=str)
         parser.add_argument("version", type=int)
+        add_organization_argument(parser)
 
     def handle(self, *args, **options):
         file_name = options.get("org_unit_csv_file")
@@ -21,7 +23,7 @@ class Command(BaseCommand):
         source_name = options.get("source_name")
         version = options.get("version")
 
-        source, created = DataSource.objects.get_or_create(name=source_name)
+        source = get_or_create_data_source(source_name, options.get("organization_id"))
         version, created = SourceVersion.objects.get_or_create(number=version, data_source=source)
 
         OrgUnit.objects.filter(sub_source=source_name).delete()  # warning: dangerous

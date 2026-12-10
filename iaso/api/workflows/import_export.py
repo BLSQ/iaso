@@ -4,7 +4,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from iaso.api.common import HasPermission
-from iaso.models import Account, Workflow
+from iaso.models import Account
 from iaso.models.entity import EntityType
 from iaso.models.forms import Form
 from iaso.models.workflow import Workflow, WorkflowChange, WorkflowFollowup, WorkflowVersion, WorkflowVersionsStatus

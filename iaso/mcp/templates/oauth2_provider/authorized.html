@@ -17,8 +17,9 @@
 {% block body %}
   <div>
     <h2>Authorization successful</h2>
-    <p class="subtitle">{% if tools %}Enabling tools for your session…{% else %}You can close this tab.{% endif %}</p>
+    <p class="subtitle">Returning to your app…</p>
     <p class="nav-links">
+      <a href="{{ redirect_uri }}">Continue</a>
       <a href="/mcp/">MCP tools</a>
       <a href="/">Back to IASO</a>
     </p>
@@ -45,19 +46,17 @@
 {% block scripts %}
 <script>
   var redirectUri = "{{ redirect_uri|escapejs }}";
-  fetch(redirectUri, { mode: "no-cors" }).then(function () {
-    var items = document.querySelectorAll(".scopes li");
-    items.forEach(function (item, i) {
-      setTimeout(function () { item.classList.add("enabled"); }, (i + 1) * 150);
-    });
-    if (items.length) {
-      setTimeout(function () {
-        var subtitle = document.querySelector(".subtitle");
-        if (subtitle) subtitle.textContent = "All tools enabled. You can close this tab, or continue below.";
-      }, (items.length + 1) * 150);
-    }
-  }).catch(function () {
-    window.location.href = redirectUri;
+  // A navigation for every client, as with a plain OAuth redirect: the Claude
+  // desktop app only receives the code when the browser loads the callback.
+  window.location.replace(redirectUri);
+  // A custom scheme (cursor://) hands over to the app and leaves this page open.
+  var items = document.querySelectorAll(".scopes li");
+  items.forEach(function (item, i) {
+    setTimeout(function () { item.classList.add("enabled"); }, (i + 1) * 150);
   });
+  setTimeout(function () {
+    var subtitle = document.querySelector(".subtitle");
+    if (subtitle) subtitle.textContent = "All tools enabled. You can close this tab.";
+  }, (items.length + 1) * 150);
 </script>
 {% endblock %}

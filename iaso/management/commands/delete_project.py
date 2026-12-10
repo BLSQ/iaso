@@ -53,7 +53,7 @@ class Command(BaseCommand):
             try:
                 print("Instance delete", Instance.objects.filter(form__in=forms).delete())
                 f.delete_hard()
-            except:
+            except Exception:
                 print(
                     "can't hard delete form ",
                     f,

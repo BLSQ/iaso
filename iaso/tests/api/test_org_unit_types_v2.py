@@ -125,25 +125,25 @@ class OrgUnitTypesAPITestCase(APITestCase):
         """GET /orgunittypes/ with checks on the count of org units (all validation statuses)"""
 
         # Prepare org units
-        ou_type1_ok = m.OrgUnit.objects.create(
+        m.OrgUnit.objects.create(
             name="OU 1 ok",
             org_unit_type=self.org_unit_type_1,
             validation_status=m.OrgUnit.VALIDATION_VALID,
             version=self.version_1,
         )
-        ou_type1_new = m.OrgUnit.objects.create(
+        m.OrgUnit.objects.create(
             name="OU 1 new",
             org_unit_type=self.org_unit_type_1,
             validation_status=m.OrgUnit.VALIDATION_NEW,
             version=self.version_1,
         )
-        ou_type1_rejected = m.OrgUnit.objects.create(
+        m.OrgUnit.objects.create(
             name="OU 1 rejected",
             org_unit_type=self.org_unit_type_1,
             validation_status=m.OrgUnit.VALIDATION_REJECTED,
             version=self.version_1,
         )
-        ou_type2_ok = m.OrgUnit.objects.create(
+        m.OrgUnit.objects.create(
             name="OU 2 ok",
             org_unit_type=self.org_unit_type_2,
             validation_status=m.OrgUnit.VALIDATION_VALID,
@@ -447,6 +447,32 @@ class OrgUnitTypesAPITestCase(APITestCase):
         )
         self.assertJSONResponse(response, status.HTTP_200_OK)
         self.assertValidOrgUnitTypeData(response.json())
+
+    def test_org_unit_type_update_projects_keeps_other_accounts_links(self):
+        self.org_unit_type_1.projects.add(self.wrong_project)
+        self.client.force_authenticate(self.jane)
+
+        response = self.client.patch(
+            f"{self.BASE_URL}{self.org_unit_type_1.id}/", data={"project_ids": [self.esd.id]}, format="json"
+        )
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertCountEqual(self.org_unit_type_1.projects.all(), [self.esd, self.wrong_project])
+
+    def test_org_unit_type_update_reference_forms_keeps_other_accounts_links(self):
+        self.org_unit_type_1.reference_forms.add(self.reference_form_wrong_project)
+        self.client.force_authenticate(self.jane)
+
+        response = self.client.patch(
+            f"{self.BASE_URL}{self.org_unit_type_1.id}/",
+            data={"project_ids": [self.ead.id], "reference_forms_ids": [self.reference_form.id]},
+            format="json",
+        )
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertCountEqual(
+            self.org_unit_type_1.reference_forms.all(), [self.reference_form, self.reference_form_wrong_project]
+        )
 
     def test_org_unit_type_partial_update_ok(self):
         """PATCH /orgunittypes/<org_unit_type_id>/: 200 OK"""

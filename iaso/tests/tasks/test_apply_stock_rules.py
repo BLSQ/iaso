@@ -38,9 +38,8 @@ class ParseQuestionValueTestCase(TestCase):
 
     def test_raises_for_invalid_values(self):
         for raw in ["abc", "12.5", 3.14, float("nan"), float("inf"), [1], {"a": 1}]:
-            with self.subTest(raw=raw):
-                with self.assertRaises(ValueError):
-                    _parse_question_value(raw)
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                _parse_question_value(raw)
 
 
 class ApplyStockRulesTaskTestCase(TestCase):

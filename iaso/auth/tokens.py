@@ -92,6 +92,10 @@ def log_blacklisted_access_token_use(payload: dict[str, Any]) -> None:
     )
 
 
+class BlacklistedAccessTokenError(TokenError):
+    """Raised for a valid access token whose `jti` is in `BlacklistedAccessToken`."""
+
+
 class IasoAccessToken(FallbackKeysTokenMixin, AccessToken):
     """Access token verified with the current or a fallback key, refused if its `jti` is blacklisted."""
 
@@ -103,7 +107,7 @@ class IasoAccessToken(FallbackKeysTokenMixin, AccessToken):
         jti = self.payload[api_settings.JTI_CLAIM]
         if BlacklistedAccessToken.objects.filter(jti=jti).exists():
             log_blacklisted_access_token_use(self.payload)
-            raise TokenError(_("Token is blacklisted"))
+            raise BlacklistedAccessTokenError(_("Token is blacklisted"))
 
 
 class IasoRefreshToken(FallbackKeysTokenMixin, RefreshToken):

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import jwt
 
 from django.test import override_settings
@@ -290,3 +292,100 @@ class TokenAuthLinkAPITestCase(APITestCase):
     def test_missing_token_is_a_bad_request(self):
         response = self.client.get(self.BASE_URL, {"next": "/dashboard/"})
         self.assertEqual(status.HTTP_400_BAD_REQUEST, response.status_code)
+
+
+class FormUploadAPITestCase(APITestCase):
+    """`/sync/form_upload/` can be called anonymously, uses the access token to find the user, refuses blacklisted ones."""
+
+    BASE_URL = "/sync/form_upload/"
+    FILE_NAME = "land_speeder.xml"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.account = m.Account.objects.create(name="Account name")
+        cls.user = cls.create_user_with_profile(username="user", account=cls.account)
+
+    def setUp(self):
+        super().setUp()
+        self.token = AccessToken.for_user(self.user)
+
+    def upload(self, authorization: str | None = None):
+        if authorization:
+            self.client.credentials(HTTP_AUTHORIZATION=authorization)
+        with open(f"iaso/tests/fixtures/{self.FILE_NAME}") as fp:
+            return self.client.post(self.BASE_URL, {"xml_submission_file": fp}, format="multipart")
+
+    def assert_uploaded_by(self, response, user):
+        self.assertEqual(status.HTTP_201_CREATED, response.status_code)
+        instance = m.Instance.objects.get(file_name=self.FILE_NAME)
+        self.assertEqual(user, instance.created_by)
+
+    def assert_refused(self, response):
+        self.assertEqual(status.HTTP_401_UNAUTHORIZED, response.status_code)
+        self.assertFalse(m.Instance.objects.filter(file_name=self.FILE_NAME).exists())
+
+    def test_anonymous_upload(self):
+        response = self.upload()
+        self.assert_uploaded_by(response, None)
+
+    def test_current_key_sets_the_user(self):
+        raw_token = str(self.token)
+        response = self.upload(f"Bearer {raw_token}")
+        self.assert_uploaded_by(response, self.user)
+
+    def test_non_bearer_header_is_anonymous(self):
+        raw_token = str(self.token)
+        response = self.upload(f"Token: {raw_token}")
+        self.assert_uploaded_by(response, None)
+
+    def test_bearer_without_token_is_anonymous(self):
+        response = self.upload("Bearer")
+        self.assert_uploaded_by(response, None)
+
+    def test_bearer_with_extra_values_is_anonymous(self):
+        raw_token = str(self.token)
+        response = self.upload(f"Bearer {raw_token} extra")
+        self.assert_uploaded_by(response, None)
+
+    @override_settings(JWT_SECRET_KEY_FALLBACKS=[OLD_KEY])
+    def test_fallback_key_sets_the_user(self):
+        raw_token = sign(self.token, OLD_KEY)
+        response = self.upload(f"Bearer {raw_token}")
+        self.assert_uploaded_by(response, self.user)
+
+    @override_settings(JWT_SECRET_KEY_FALLBACKS=[])
+    def test_old_key_without_fallback_keys_is_anonymous(self):
+        raw_token = sign(self.token, OLD_KEY)
+        response = self.upload(f"Bearer {raw_token}")
+        self.assert_uploaded_by(response, None)
+
+    @override_settings(JWT_SECRET_KEY_FALLBACKS=[OLD_KEY])
+    def test_unknown_key_is_anonymous(self):
+        raw_token = sign(self.token, UNKNOWN_KEY)
+        response = self.upload(f"Bearer {raw_token}")
+        self.assert_uploaded_by(response, None)
+
+    def test_malformed_token_is_anonymous(self):
+        response = self.upload("Bearer not-a-jwt")
+        self.assert_uploaded_by(response, None)
+
+    def test_token_of_deleted_user_is_anonymous(self):
+        other_user = self.create_user_with_profile(username="other", account=self.account)
+        other_token = AccessToken.for_user(other_user)
+        raw_token = str(other_token)
+        other_user.delete()
+        response = self.upload(f"Bearer {raw_token}")
+        self.assert_uploaded_by(response, None)
+
+    def test_blacklisted_token_is_refused(self):
+        m.BlacklistedAccessToken.objects.create(jti=self.token["jti"], user_id=self.user.id)
+        raw_token = str(self.token)
+        response = self.upload(f"Bearer {raw_token}")
+        self.assert_refused(response)
+
+    @override_settings(JWT_SECRET_KEY_FALLBACKS=[OLD_KEY])
+    def test_blacklisted_token_signed_with_fallback_key_is_refused(self):
+        m.BlacklistedAccessToken.objects.create(jti=self.token["jti"], user_id=self.user.id)
+        raw_token = sign(self.token, OLD_KEY)
+        response = self.upload(f"Bearer {raw_token}")
+        self.assert_refused(response)

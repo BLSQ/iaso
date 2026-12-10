@@ -9,9 +9,9 @@ from django.contrib.auth.models import User
 from django.contrib.sites.shortcuts import get_current_site
 from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseRedirect
 from rest_framework import status
-from rest_framework_simplejwt import authentication  # type: ignore
-from rest_framework_simplejwt.exceptions import InvalidToken  # type: ignore
-from rest_framework_simplejwt.tokens import RefreshToken  # type: ignore
+from rest_framework_simplejwt import authentication
+from rest_framework_simplejwt.exceptions import InvalidToken
+from rest_framework_simplejwt.tokens import RefreshToken
 
 
 def token_auth(request):

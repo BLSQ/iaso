@@ -40,9 +40,8 @@ class RemoveRepeatInstancesTestCase(SimpleTestCase):
 
     def test_unknown_instance(self):
         for path in ("child[4]", "child[2]/toy[2]", "household/child[1]"):
-            with self.subTest(path=path):
-                with self.assertRaisesMessage(NoSuchElement, path):
-                    remove_repeat_instances(SUBMISSION, [path])
+            with self.subTest(path=path), self.assertRaisesMessage(NoSuchElement, path):
+                remove_repeat_instances(SUBMISSION, [path])
 
     def test_no_entity_expanded(self):
         xml = (

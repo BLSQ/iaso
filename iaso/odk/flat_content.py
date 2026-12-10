@@ -184,12 +184,11 @@ class FlatContent:
         self, question: _Question, value: Any, path: str, saved_path: str, field_name: str, result: Answers
     ):
         counted = "jr:count" in (question.node.get("control") or {})
-        if value is None or (isinstance(value, list) and None in value):
-            if counted:
-                result.problems.append(
-                    ContentProblem("INVALID", field_name, "Its instances follow its count: change the count instead")
-                )
-                return
+        if counted and (value is None or (isinstance(value, list) and None in value)):
+            result.problems.append(
+                ContentProblem("INVALID", field_name, "Its instances follow its count: change the count instead")
+            )
+            return
         if value is None:
             result.removed.append((field_name, f"{saved_path}[*]"))
             return

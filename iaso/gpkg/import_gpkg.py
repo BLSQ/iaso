@@ -1,6 +1,7 @@
 import math
 import sqlite3
 
+from collections.abc import Iterable
 from copy import deepcopy
 from datetime import datetime, timezone
 from typing import Optional, Union
@@ -60,6 +61,7 @@ class OrgUnitData(TypedDict):
 
 
 BATCH_SIZE = 500
+AUDIT_BATCH_MAX_COORDINATES = 10_000
 
 OLD_INTERNAL_REF = "iaso#"
 NEW_INTERNAL_REF = "iaso:"
@@ -192,18 +194,30 @@ def get_groups(props: dict[str, str], ref_group: dict[str, Group], orgunit: OrgU
         raise ValueError(f"Bad GPKG group {group_refs} for {orgunit} don't exist in input or SourceVersion") from None
 
 
-def set_groups(groups_per_orgunit: dict[int, list[Group]]):
-    """Same as orgunit.groups.set(groups) for each org unit, in a few bulk queries"""
+def set_groups(group_ids_per_orgunit: dict[int, list[int]]):
+    """Same as orgunit.groups.set(groups) for each org unit, in a few bulk queries per batch of org units"""
     through = OrgUnit.groups.through
-    orgunit_ids = list(groups_per_orgunit.keys())
+    orgunit_ids = list(group_ids_per_orgunit.keys())
     for start in range(0, len(orgunit_ids), BATCH_SIZE):
-        through.objects.filter(orgunit_id__in=orgunit_ids[start : start + BATCH_SIZE]).delete()
-    links = [
-        through(orgunit_id=orgunit_id, group_id=group.id)
-        for orgunit_id, groups in groups_per_orgunit.items()
-        for group in {group.id: group for group in groups}.values()
-    ]
-    through.objects.bulk_create(links, batch_size=BATCH_SIZE)
+        batch_ids = orgunit_ids[start : start + BATCH_SIZE]
+        through.objects.filter(orgunit_id__in=batch_ids).delete()
+        through.objects.bulk_create(
+            through(orgunit_id=orgunit_id, group_id=group_id)
+            for orgunit_id in batch_ids
+            for group_id in dict.fromkeys(group_ids_per_orgunit[orgunit_id])
+        )
+
+
+def bulk_update_in_batches(orgunits: Iterable[OrgUnit], fields: list[str]):
+    """bulk_update() batch by batch: bulk_update(batch_size=...) prepares all the batches before saving the first"""
+    batch = []
+    for orgunit in orgunits:
+        batch.append(orgunit)
+        if len(batch) == BATCH_SIZE:
+            OrgUnit.objects.bulk_update(batch, fields)
+            batch = []
+    if batch:
+        OrgUnit.objects.bulk_update(batch, fields)
 
 
 def update_paths(version: SourceVersion, orgunits: list[OrgUnit]):
@@ -237,12 +251,12 @@ def update_paths(version: SourceVersion, orgunits: list[OrgUnit]):
             paths[ancestor_id] = path
         return path
 
-    to_update = [
-        OrgUnit(id=orgunit_id, path=path_of(orgunit_id))
+    changed_paths = (
+        OrgUnit(id=orgunit_id, path=path)
         for orgunit_id in parent_ids
-        if path_of(orgunit_id) != current_paths[orgunit_id]
-    ]
-    OrgUnit.objects.bulk_update(to_update, ["path"], batch_size=BATCH_SIZE)
+        if (path := path_of(orgunit_id)) != current_paths[orgunit_id]
+    )
+    bulk_update_in_batches(changed_paths, ["path"])
 
     for orgunit in orgunits:
         orgunit.path = paths[orgunit.id]
@@ -425,7 +439,7 @@ def import_gpkg_file2(
     modifications_to_log: list[tuple[Optional[OrgUnit], OrgUnit]] = []
     total_org_unit = 0
 
-    groups_per_orgunit: dict[int, list[Group]] = {}
+    group_ids_per_orgunit: dict[int, list[int]] = {}
 
     # Layer are OrgUnit's Type, sorted by depth so parents are usually created before their children
     layers_name = sorted(
@@ -468,7 +482,7 @@ def import_gpkg_file2(
             )
             groups = get_groups(row["properties"], ref_group, orgunit)
             if groups is not None:
-                groups_per_orgunit[orgunit.id] = groups
+                group_ids_per_orgunit[orgunit.id] = [group.id for group in groups]
 
             if task and total_org_unit % 500 == 0:
                 task.report_progress_and_stop_if_killed(
@@ -502,13 +516,13 @@ def import_gpkg_file2(
         task.report_progress_and_stop_if_killed(
             progress_message=f"saving parents : {len(to_save_with_parent)} parents set after creation"
         )
-    OrgUnit.objects.bulk_update(to_save_with_parent, ["parent"], batch_size=BATCH_SIZE)
+    bulk_update_in_batches(to_save_with_parent, ["parent"])
 
     if task:
         task.report_progress_and_stop_if_killed(
-            progress_message=f"saving groups of {len(groups_per_orgunit)} org units"
+            progress_message=f"saving groups of {len(group_ids_per_orgunit)} org units"
         )
-    set_groups(groups_per_orgunit)
+    set_groups(group_ids_per_orgunit)
 
     if task:
         task.report_progress_and_stop_if_killed(progress_message="calculating paths")
@@ -518,11 +532,16 @@ def import_gpkg_file2(
         task.report_progress_and_stop_if_killed(
             progress_message=f"storing log_modifications total_org_unit : {total_org_unit}"
         )
-    # serialized geometries are big: build and save the modifications batch by batch
-    for start in range(0, len(modifications_to_log), BATCH_SIZE):
-        modifications = [
+    # serialized geometries are big: save the modifications batch by batch, in smaller batches for shapes
+    modifications, coordinates = [], 0
+    for old_ou, new_ou in modifications_to_log:
+        modifications.append(
             audit_models.log_modification(old_ou, new_ou, source=audit_models.GPKG_IMPORT, user=user, save=False)
-            for old_ou, new_ou in modifications_to_log[start : start + BATCH_SIZE]
-        ]
-        audit_models.Modification.objects.bulk_create(modifications)
+        )
+        for orgunit in (old_ou, new_ou):
+            coordinates += orgunit.geom.num_coords if orgunit is not None and orgunit.geom else 1
+        if len(modifications) == BATCH_SIZE or coordinates >= AUDIT_BATCH_MAX_COORDINATES:
+            audit_models.Modification.objects.bulk_create(modifications)
+            modifications, coordinates = [], 0
+    audit_models.Modification.objects.bulk_create(modifications)
     return total_org_unit

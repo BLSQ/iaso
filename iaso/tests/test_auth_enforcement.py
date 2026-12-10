@@ -105,7 +105,7 @@ DEFAULT_SAMPLE = "1"
 
 def replace_path_converters(path):
     def repl(match):
-        full = match.group(0)
+        match.group(0)
         inside = match.group(1)
 
         if ":" in inside:
@@ -143,10 +143,7 @@ def list_all_real_paths(resolver=None, prefix=""):
         if isinstance(pattern, URLPattern):
             raw = str(pattern.pattern)
 
-            if raw.startswith("^"):  # regex
-                path = expand_regex_pattern(raw)
-            else:  # path() pattern
-                path = replace_path_converters(raw)
+            path = expand_regex_pattern(raw) if raw.startswith("^") else replace_path_converters(raw)
 
             yield "/" + prefix + path
 

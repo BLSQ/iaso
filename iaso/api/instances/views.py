@@ -365,13 +365,13 @@ class InstancesViewSet(viewsets.ViewSet):
         if file_format == FileFormatEnum.XLSX:
             filename = filename + ".xlsx"
             content_type = CONTENT_TYPE_XLSX
-            tmp = tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False)
-            tabular.export_django_query_to_xlsx_via_duckdb(export_queryset, tmp.name, "Forms", columns, sub_columns)
+            with tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as tmp:
+                tabular.export_django_query_to_xlsx_via_duckdb(export_queryset, tmp.name, "Forms", columns, sub_columns)
         elif file_format == FileFormatEnum.CSV:
             filename = filename + ".csv"
             content_type = CONTENT_TYPE_CSV
-            tmp = tempfile.NamedTemporaryFile(suffix=".csv", delete=False)
-            tabular.export_django_query_to_csv_via_duckdb(export_queryset, tmp.name, columns)
+            with tempfile.NamedTemporaryFile(suffix=".csv", delete=False) as tmp:
+                tabular.export_django_query_to_csv_via_duckdb(export_queryset, tmp.name, columns)
         else:
             raise ValueError(f"Unknown file format requested: {file_format}")
 
@@ -641,7 +641,7 @@ class InstancesViewSet(viewsets.ViewSet):
         except parquet.UnknownQuestionNamesError as error:
             raise serializers.ValidationError({"error": str(error)}) from error
 
-        tmp = tempfile.NamedTemporaryFile(suffix=".parquet", delete=False)
+        tmp = tempfile.NamedTemporaryFile(suffix=".parquet", delete=False)  # noqa: SIM115
 
         parquet.export_django_query_to_parquet_via_duckdb(export_queryset, tmp.name, mapping)
 
@@ -846,7 +846,7 @@ class InstancesViewSet(viewsets.ViewSet):
             with transaction.atomic():
                 for instance in instances_query.iterator():
                     original = copy(instance)
-                    if is_deletion == True:
+                    if is_deletion:
                         instance.soft_delete()
                     else:
                         instance.restore()
@@ -1297,16 +1297,18 @@ def import_data(instances, user, app_id, api_import=None, cache: Optional[Instan
             instance.location = Point(x=longitude, y=latitude, z=altitude, srid=4326)
         instance.save()
 
-        if instance.form.change_request_mode == CR_MODE_IF_REFERENCE_FORM:
-            if instance.form in instance.org_unit.org_unit_type.reference_forms.all():
-                oucr = OrgUnitChangeRequest()
-                oucr.org_unit = instance.org_unit
-                if user and not user.is_anonymous:
-                    oucr.created_by = user
-                oucr.save()
-                oucr.new_reference_instances.set([instance])
-                oucr.requested_fields = ["new_reference_instances"]
-                oucr.save()
+        if (
+            instance.form.change_request_mode == CR_MODE_IF_REFERENCE_FORM
+            and instance.form in instance.org_unit.org_unit_type.reference_forms.all()
+        ):
+            oucr = OrgUnitChangeRequest()
+            oucr.org_unit = instance.org_unit
+            if user and not user.is_anonymous:
+                oucr.created_by = user
+            oucr.save()
+            oucr.new_reference_instances.set([instance])
+            oucr.requested_fields = ["new_reference_instances"]
+            oucr.save()
 
         rtn_instances.append(instance)
 
@@ -1342,7 +1344,7 @@ def _entity_correctness_score(entity):
         score += 100
     if entity.attributes:
         score += 10
-    if entity.attributes and entity.attributes.file and not entity.attributes.file == "":
+    if entity.attributes and entity.attributes.file and entity.attributes.file != "":
         score += 1
 
     return score

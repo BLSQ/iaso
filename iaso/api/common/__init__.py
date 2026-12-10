@@ -4,7 +4,7 @@ from .exceptions import Custom403Exception
 from .filter_backends import DeletionFilterBackend
 from .filters import CharInFilter, NumberInFilter
 from .mixin import CSVExportMixin
-from .pagination import EtlPaginator, Paginator
+from .pagination import CursorPaginatorSchemaMixin, EtlPaginator, Paginator
 from .permissions import GenericReadWritePerm, HasPermission, IsAdminOrSuperUser, ReadOnlyOrHasPermission
 from .serializer import (
     DropdownOptionsSerializer,
@@ -25,6 +25,7 @@ __all__ = [
     "CSVExportMixin",
     "CharInFilter",
     "ChoiceEnum",
+    "CursorPaginatorSchemaMixin",
     "Custom403Exception",
     "DateTimestampField",
     "DeletionFilterBackend",

@@ -243,7 +243,7 @@ class OrgUnitAPITestCase(APITestCase):
         new_counts = self.counts()
         diff = {}
 
-        for model in new_counts.keys():
+        for model in new_counts:
             diff[model] = new_counts[model] - self.old_counts[model]
 
         self.assertTrue(set(createds.items()).issubset(set(diff.items())))
@@ -567,14 +567,12 @@ class OrgUnitAPITestCase(APITestCase):
             response = get_at_date(date)
             self.assertJSONResponse(response, status.HTTP_200_OK)
             self.assertEqual(response.json()["count"], len(org_units))
-            i = 0
-            for org_unit in org_units:
+            for i, org_unit in enumerate(org_units):
                 self.assertEqual(
                     response.json()["orgunits"][i]["id"],
                     org_unit.id,
                     msg=f"{org_unit.name} not found at position {i} for date {date}",
                 )
-                i += 1
 
         check_answer(
             "9-10-2025",
@@ -660,6 +658,39 @@ class OrgUnitAPITestCase(APITestCase):
         self.assertEqual(response.json()["count"], 1)
         ou_id = response.json()["orgunits"][0]["id"]
         self.assertEqual(ou_id, self.jedi_council_corruscant.id)
+
+    def search_org_units(self, **search):
+        search = {"validation_status": "all", "orgUnitParentId": None, **search}
+        response = self.client.get("/api/orgunits/", {"order": "id", "limit": 50, "searches": json.dumps([search])})
+        return self.assertJSONResponse(response, status.HTTP_200_OK)["orgunits"]
+
+    def create_org_unit_with_other_account_instance(self):
+        other_project = m.Project.objects.create(
+            name="Avengers project", app_id="avengers", account=m.Account.objects.get(name="MCU")
+        )
+        org_unit = m.OrgUnit.objects.create(
+            name="Shared council", org_unit_type=self.jedi_council, version=self.sw_version_1
+        )
+        self.create_form_instance(form=self.reference_form, period="202003", org_unit=org_unit, project=other_project)
+        return org_unit
+
+    def test_org_unit_has_instances_search_ignores_other_accounts_instances(self):
+        org_unit = self.create_org_unit_with_other_account_instance()
+        self.client.force_authenticate(self.yoda)
+
+        with_instances = {ou["id"] for ou in self.search_org_units(hasInstances="true")}
+        without_instances = {ou["id"] for ou in self.search_org_units(hasInstances="false")}
+
+        self.assertNotIn(org_unit.id, with_instances)
+        self.assertIn(org_unit.id, without_instances)
+
+    def test_org_unit_instances_count_ignores_other_accounts_instances(self):
+        org_unit = self.create_org_unit_with_other_account_instance()
+        self.client.force_authenticate(self.yoda)
+
+        [found] = self.search_org_units(search=f"ids:{org_unit.id}")
+
+        self.assertEqual(found["instances_count"], 0)
 
     def test_org_unit_instance_dates_search(self):
         """GET /orgunits/ with a search based on dates"""
@@ -1308,6 +1339,21 @@ class OrgUnitAPITestCase(APITestCase):
         # Should have same version as the default version for the account
         self.assertEqual(ou.version, self.star_wars.default_version)
 
+    def test_create_org_unit_with_another_organization_type_is_refused(self):
+        other_organization_type = m.OrgUnitType.objects.create(
+            name="Avengers", short_name="Av", organization=m.Account.objects.get(name="MCU").organization
+        )
+        self.client.force_authenticate(self.yoda)
+
+        response = self.client.post(
+            self.ORG_UNIT_CREATE_URL,
+            format="json",
+            data={"name": "Test ou", "org_unit_type_id": other_organization_type.pk, "opening_date": "01-01-2024"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertFalse(m.OrgUnit.objects.filter(name="Test ou").exists())
+
     def test_create_org_unit_fail_on_parent_not_found(self):
         # returning a 404 is strange, but it was the current behaviour
         self.client.force_authenticate(self.yoda)
@@ -1898,11 +1944,6 @@ class OrgUnitAPITestCase(APITestCase):
         # Create test geojson data
         geom = str(MultiPolygon(Polygon([(0, 0), (0, 1), (1, 1), (0, 0)])))
 
-        # Store initial values for comparison
-        initial_name = org_unit.name
-        initial_source_ref = org_unit.source_ref
-        initial_groups = list(org_unit.groups.all())
-
         # Prepare update data
         update_data = {
             "name": "Updated Name ",  # extra white space to test name trimming
@@ -1971,6 +2012,38 @@ class OrgUnitAPITestCase(APITestCase):
         # Verify other fields remain unchanged from previous update
         self.assertEqual(org_unit.source_ref, "NEW_REF_123")
         self.assertEqual(org_unit.validation_status, "VALID")
+
+    def test_edit_org_unit_partial_update_with_another_organization_type_is_refused(self):
+        other_organization_type = m.OrgUnitType.objects.create(
+            name="Avengers", short_name="Av", organization=m.Account.objects.get(name="MCU").organization
+        )
+        self.client.force_authenticate(self.yoda)
+
+        response = self.client.patch(
+            f"/api/orgunits/{self.jedi_council_corruscant.id}/",
+            data={"org_unit_type_id": other_organization_type.pk},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.jedi_council_corruscant.refresh_from_db()
+        self.assertEqual(self.jedi_council_corruscant.org_unit_type, self.jedi_council)
+
+    def test_edit_org_unit_partial_update_with_own_organization_type(self):
+        own_organization_type = m.OrgUnitType.objects.create(
+            name="Sith", short_name="Si", organization=self.star_wars.organization
+        )
+        self.client.force_authenticate(self.yoda)
+
+        response = self.client.patch(
+            f"/api/orgunits/{self.jedi_council_corruscant.id}/",
+            data={"org_unit_type_id": own_organization_type.pk},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.jedi_council_corruscant.refresh_from_db()
+        self.assertEqual(self.jedi_council_corruscant.org_unit_type, own_organization_type)
 
     def test_edit_org_unit_partial_update_geo_json(self):
         user = self.yoda

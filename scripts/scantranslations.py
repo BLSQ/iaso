@@ -4,10 +4,8 @@ import sys
 
 
 def load_json(path_to_file):
-    file = open(path_to_file)
-    result = json.load(file)
-    file.close()
-    return result
+    with open(path_to_file) as file:
+        return json.load(file)
 
 
 def generate_diff(keys, source_dict):

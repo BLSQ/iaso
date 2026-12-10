@@ -1,8 +1,12 @@
+from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from rest_framework import status
 
 from iaso import models as m
 from iaso.test import APITestCase
+
+
+User = get_user_model()
 
 
 class CommentApiTestCase(APITestCase):
@@ -22,11 +26,11 @@ class CommentApiTestCase(APITestCase):
 
         cls.orgunit = m.OrgUnit.objects.create(version=version)
 
-        cls.user = user = m.User.objects.create(username="link")
+        cls.user = user = User.objects.create(username="link")
         p = m.Profile(user=user, account=account)
         p.save()
 
-        # admin = m.User.objects.create_superuser(username="zelda", password="tiredofplayingthesameagain")
+        # admin = User.objects.create_superuser(username="zelda", password="tiredofplayingthesameagain")
         # cls.admin = admin
 
     def test_setupaccount_unauth_post(self):

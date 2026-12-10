@@ -142,11 +142,9 @@ class PotentialPaymentSerializer(serializers.ModelSerializer):
     def get_can_see_change_requests(self, obj):
         change_requests = self.get_change_requests(obj)
         blocked_change_requests = [
-            change_request for change_request in change_requests if change_request["can_see_change_request"] == False
+            change_request for change_request in change_requests if change_request["can_see_change_request"] is False
         ]
-        if blocked_change_requests:
-            return False
-        return True
+        return not blocked_change_requests
 
 
 class PaymentLotCreateSerializer(serializers.Serializer):

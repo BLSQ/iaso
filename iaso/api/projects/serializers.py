@@ -156,9 +156,9 @@ class ProjectSerializer(ModelSerializer):
                     )
                 self.validate_configuration(f_f, f_f_object)
                 validated_feature_flags.append(f_f)
-            if needs_authentication:  # Line should be removed when this field is removed
-                if not self.needs_authentication_based_on_feature_flags(validated_feature_flags):
-                    validated_feature_flags.append({"featureflag": {"code": FeatureFlag.REQUIRE_AUTHENTICATION}})
+            # needs_authentication should be removed when this field is removed
+            if needs_authentication and not self.needs_authentication_based_on_feature_flags(validated_feature_flags):
+                validated_feature_flags.append({"featureflag": {"code": FeatureFlag.REQUIRE_AUTHENTICATION}})
         return validated_feature_flags
 
     def create(self, validated_data):
@@ -274,8 +274,7 @@ class ProjectSerializer(ModelSerializer):
                     f"Value '{value}' for {key} is supposed to be {key_type} but {type(value)} provided"
                 ) from None
 
-            if key_type == "url":
-                if urlparse(value).scheme not in ["http", "https"]:
-                    raise serializers.ValidationError(
-                        f"Value for {key} is supposed to be an URL, '{value}' is not a valid URL"
-                    )
+            if key_type == "url" and urlparse(value).scheme not in ["http", "https"]:
+                raise serializers.ValidationError(
+                    f"Value for {key} is supposed to be an URL, '{value}' is not a valid URL"
+                )

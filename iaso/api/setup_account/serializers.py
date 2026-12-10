@@ -203,6 +203,7 @@ class SetupAccountSerializer(serializers.Serializer):
         # Link data source to projects and source version
         data_source.projects.set([initial_project])
         data_source.default_version = source_version
+        data_source.organization = account.organization
         data_source.save()
 
         # Create a main org unit type and org unit if requested
@@ -215,6 +216,7 @@ class SetupAccountSerializer(serializers.Serializer):
                 name="Main org unit type",
                 short_name="Main ou type",
                 depth=0,
+                organization=account.organization,
             )
             main_org_unit_type.projects.set([initial_project])
 

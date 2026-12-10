@@ -44,6 +44,7 @@ then launch the delete command with appropriate account to delete (or don't spec
 
 """
 
+import contextlib
 import random
 import time
 import traceback
@@ -69,12 +70,12 @@ from django.utils import timezone
 from hat.audit.models import Modification
 from iaso.models import (
     Account,
-    AccountFeatureFlag,
     CommentIaso,
     Form,
     MatchingAlgorithm,
     MissionFormThroughForm,
     OpenHEXAInstance,
+    Organization,
     OrgUnitType,
     RecordType,
     ReportVersion,
@@ -170,7 +171,10 @@ _OUT_OF_GRAPH_CLEANUP_NOTES = [
     OutOfGraphCleanupNote(label="iaso.MatchingAlgorithm", reason="linked via projects M2M"),
     OutOfGraphCleanupNote(label="iaso.RecordType", reason="linked via projects M2M"),
     OutOfGraphCleanupNote(label="iaso.Device", reason="linked via projects M2M"),
-    OutOfGraphCleanupNote(label="iaso.AccountFeatureFlag", reason="linked via Account.feature_flags M2M, not a FK"),
+    OutOfGraphCleanupNote(
+        label="iaso.Account.feature_flags (M2M links only)",
+        reason="AccountFeatureFlag is a global catalog shared across accounts — only the links are removed",
+    ),
     OutOfGraphCleanupNote(
         label="iaso.CommentIaso",
         reason="GenericForeignKey (content_type + object_pk) to OrgUnit, not a real FK",
@@ -182,6 +186,10 @@ _OUT_OF_GRAPH_CLEANUP_NOTES = [
     OutOfGraphCleanupNote(
         label="iaso.OpenHEXAInstance",
         reason="upstream of OpenHEXAWorkspace, same shape as auth.User/Profile — OpenHEXAWorkspace.openhexa_instance points outward",
+    ),
+    OutOfGraphCleanupNote(
+        label="iaso.Organization",
+        reason="upstream of Account, same shape as OpenHEXAInstance — Account.organization points outward",
     ),
     OutOfGraphCleanupNote(
         label="iaso.ReportVersion",
@@ -739,10 +747,8 @@ class Command(BaseCommand):
     # -----------------------------------------------------------------------
     def _pre_deletion_clean_up(self, accounts_to_delete):
         self._log("Pre-deletion cleanup: clearing users_profile, orphan Instance, InstanceFile, OrgUnit...")
-        try:
+        with contextlib.suppress(django.db.utils.ProgrammingError):
             self._delete_with_sql("DELETE FROM users_profile", label="users_profile")
-        except django.db.utils.ProgrammingError:
-            pass
 
         # Instances with no form (PROTECT FK — must go before any Form cleanup)
         no_form = Instance.objects.filter(form=None)
@@ -832,6 +838,7 @@ class Command(BaseCommand):
 
         # OpenHEXAWorkspace are deleted after Accounts are deleted (CASCADE), so any OHInstance without any workspace has to be deleted
         self._delete_qs(OpenHEXAInstance.objects.filter(openhexa_workspaces__isnull=True), label="OpenHEXAInstance")
+        self._delete_qs(Organization.objects.filter(accounts__isnull=True), label="Organization[no account]")
 
         # the following models have no link at all with Account
         if _Dashboard is not None:
@@ -1110,9 +1117,16 @@ class Command(BaseCommand):
                 label=f"vector_control_apiimport[app_id={app_id}]",
             )
 
-        # ---- Step 5c: Out-of-graph — AccountFeatureFlag (M2M with Account) ----
-        with self._doing(f"account={account.id} AccountFeatureFlag"):
-            self._delete_qs(AccountFeatureFlag.objects.filter(account=account), label="AccountFeatureFlag")
+        # ---- Step 5c: Out-of-graph — Account.feature_flags M2M links ----
+        # AccountFeatureFlag is a global catalog shared by every account: only this account's
+        # links are removed, the flags themselves must survive for the other accounts.
+        with self._doing(f"account={account.id} Account.feature_flags links"):
+            feature_flag_links = Account.feature_flags.through.objects.filter(account=account)
+            if self.dry_run:
+                self._log(f"  [DRY RUN] Account.feature_flags links: ~{feature_flag_links.count()}")
+            else:
+                deleted_count, _ = feature_flag_links.delete()
+                self._log(f"  Account.feature_flags links: {deleted_count} deleted")
 
         # ---- Step 5d: Out-of-graph — ExportRequest / ExportLog (no FK to Account at all; only
         # reachable via ExportStatus.instance, which cascaded away with this account's Instances

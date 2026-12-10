@@ -10,7 +10,4 @@ class HasAccountAndProfile(permissions.BasePermission):
         if not getattr(user, "iaso_profile", None):
             return False
 
-        if not getattr(user.iaso_profile, "account", None):
-            return False
-
-        return True
+        return bool(getattr(user.iaso_profile, "account", None))

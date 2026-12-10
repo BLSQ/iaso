@@ -13,7 +13,7 @@ from django.db import transaction
 from django.db.models import Q
 
 from hat.audit import models as audit_models
-from iaso.models import DataSource, Group, OrgUnit, OrgUnitType, SourceVersion, Task
+from iaso.models import Account, DataSource, Group, OrgUnit, OrgUnitType, SourceVersion, Task
 from iaso.models.org_unit import get_or_create_org_unit_type
 from iaso.utils.gis import simplify_geom
 
@@ -24,14 +24,12 @@ except ImportError:
     TypedDict = type
 
 
-def get_or_create_org_unit_type_and_assign_project(name: str, projects: list, depth: int) -> OrgUnitType:
-    """Get or create the OUT '(in the scope of the project's account) then assign it to all projects"""
-    # TODO: check what happens if the project has no account?
-    # Use the first project for account and preferred_project
-    first_project = projects[0]
-    out = get_or_create_org_unit_type(
-        name=name, depth=depth, account=first_project.account, preferred_project=first_project
-    )  # type: ignore
+def get_or_create_org_unit_type_and_assign_project(
+    name: str, account: Account, projects: list, depth: int
+) -> OrgUnitType:
+    """Get or create the OUT (in the scope of the account) then assign it to all projects"""
+    preferred_project = next(project for project in projects if project.account_id == account.id)
+    out = get_or_create_org_unit_type(name=name, depth=depth, account=account, preferred_project=preferred_project)
     # Assign to all projects in the source
     for project in projects:
         out.projects.add(project)
@@ -81,10 +79,8 @@ def convert_to_geography(geom_type: str, coordinates: list):
             return None
         # For some reason point in iaso are in 3D
 
-        if len(coordinates) == 2:
-            geom = Point(*coordinates, z=0)  # type: ignore
-        else:
-            geom = Point(*coordinates)
+        geom = Point(*coordinates, z=0) if len(coordinates) == 2 else Point(*coordinates)
+
     elif geom_type == "polygon":
         geom = MultiPolygon(Polygon(*coordinates))
     elif geom_type == "multipolygon":
@@ -108,7 +104,7 @@ def create_or_update_group(group: Group, ref: str, name: str, version: SourceVer
 
 def apply_date_field(field_name: str, props: dict[str, str], orgunit: OrgUnit, task):
     # if the field is not the geopackage don't touch the orgunit
-    if field_name not in props.keys():
+    if field_name not in props:
         return
 
     new_date = props.get(field_name)
@@ -137,11 +133,9 @@ def create_or_update_orgunit(
     props = data["properties"]
     geometry = data["geometry"]
 
-    if not orgunit:
-        orgunit = OrgUnit()
-    else:
-        # Make a copy, so we can do the audit log, otherwise we would edit in place
-        orgunit = deepcopy(orgunit)
+    orgunit = (
+        OrgUnit() if not orgunit else deepcopy(orgunit)
+    )  # Make a copy, so we can do the audit log, otherwise we would edit in place
 
     # Validate required name
     name = validate_required_property(props, "name")
@@ -262,6 +256,27 @@ def validate_property(props: dict[str, str], property_name: str, orgunit_name: s
     return None
 
 
+def get_import_account(
+    source: DataSource, account: Optional[Account], user: Optional[User], task: Optional[Task]
+) -> Account:
+    """
+    The account the import is made for: a data source can be used by several accounts of an organization.
+
+    Given explicitly, or else the task's, or else the user's, or else the only account using the source.
+    """
+    if account is not None:
+        return account
+    if task is not None:
+        return task.account
+    profile = getattr(user, "iaso_profile", None) if user is not None else None
+    if profile is not None:
+        return profile.account
+    accounts = list(Account.objects.filter(project__in=source.projects.all()).distinct())
+    if len(accounts) != 1:
+        raise ValueError(f"DataSource {source.id} is used by {len(accounts)} accounts: pass the account to import for")
+    return accounts[0]
+
+
 @transaction.atomic
 def import_gpkg_file(filename, source_name, version_number, validation_status, description):
     source, created = DataSource.objects.get_or_create(name=source_name)
@@ -281,6 +296,7 @@ def import_gpkg_file2(
     user: Optional[User],
     description,
     task: Optional[Task],
+    account: Optional[Account] = None,
 ):
     if version_number is None:
         last_version = source.versions.all().order_by("number").last()
@@ -306,9 +322,9 @@ def import_gpkg_file2(
     if not source_projects.exists():
         raise ValueError("DataSource must have at least one project assigned")
 
-    # Use the first project for account access
-    first_project = source_projects.first()
-    account = first_project.account  # type: ignore
+    account = get_import_account(source, account, user, task)
+    if not source_projects.filter(account=account).exists():
+        raise ValueError(f"DataSource isn't used by any project of account {account.id}")
     if not account.default_version:  # type: ignore
         if task:
             task.report_progress_and_stop_if_killed(
@@ -371,7 +387,7 @@ def import_gpkg_file2(
         _, depth, name = layer_name.split("-", maxsplit=2)
 
         # Create org unit type for all projects in the source (org units are shared across projects in the source)
-        org_unit_type = get_or_create_org_unit_type_and_assign_project(name, list(source_projects), int(depth))
+        org_unit_type = get_or_create_org_unit_type_and_assign_project(name, account, list(source_projects), int(depth))
 
         # collect all the OrgUnit to create from this layer
         row: OrgUnitData
@@ -396,11 +412,10 @@ def import_gpkg_file2(
             ref_ou[ref] = orgunit
 
             parent_ref = None
-            if "parent_ref" in row["properties"]:
-                if row["properties"]["parent_ref"]:  # Only validate if it has a non-empty value
-                    parent_ref = validate_property(row["properties"], "parent_ref", orgunit.name)
-                    if parent_ref and parent_ref.startswith(OLD_INTERNAL_REF):
-                        parent_ref = parent_ref.replace(OLD_INTERNAL_REF, NEW_INTERNAL_REF)
+            if row["properties"].get("parent_ref"):  # Only validate if it has a non-empty value
+                parent_ref = validate_property(row["properties"], "parent_ref", orgunit.name)
+                if parent_ref and parent_ref.startswith(OLD_INTERNAL_REF):
+                    parent_ref = parent_ref.replace(OLD_INTERNAL_REF, NEW_INTERNAL_REF)
 
             to_update_with_parent.append((ref, parent_ref))
             # we will log the modification after we set the parent
@@ -413,9 +428,7 @@ def import_gpkg_file2(
             progress_value=80,
             progress_message=f"processing parents : total_org_unit : {total_org_unit} to_update_with_parent : {len(to_update_with_parent)}",
         )
-    parent_count = 0
-    for ref, parent_ref in to_update_with_parent:
-        parent_count += 1
+    for parent_count, (ref, parent_ref) in enumerate(to_update_with_parent):
         ou = ref_ou[ref]
         if parent_ref and parent_ref not in ref_ou:
             raise ValueError(f"Bad GPKG parent {parent_ref} for {ou} don't exist in input or SourceVersion")

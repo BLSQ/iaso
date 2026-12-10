@@ -5,7 +5,8 @@ import responses
 from django.test import TestCase
 from django.utils import timezone
 
-from plugins.wfp.models import *
+from iaso.models import Account, OrgUnit
+from plugins.wfp.models import Dhis2SyncResults
 
 
 def load_fixture(mapping_file):

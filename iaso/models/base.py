@@ -3,7 +3,7 @@ from __future__ import annotations
 from logging import getLogger
 
 from django.contrib import auth
-from django.contrib.auth.models import AnonymousUser, User
+from django.contrib.auth.models import AnonymousUser
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.db import models
 from django.db.models import Exists, OuterRef, Q
@@ -12,16 +12,16 @@ from django.utils.translation import gettext_lazy as _
 from phonenumber_field.modelfields import PhoneNumberField
 from phonenumbers.phonenumberutil import region_code_for_number
 
-from iaso.models import Account
+from iaso import periods
+from iaso.models.account import Account
 from iaso.models.data_source import DataSource, SourceVersion
 from iaso.models.org_unit import OrgUnit
+from iaso.models.project import Project
 from iaso.utils.colors import DEFAULT_COLOR
+from iaso.utils.models.color import ColorField
 
-from .. import periods
-from ..utils.models.color import ColorField
-from .instances import Instance
-from .project import Project
 
+User = auth.get_user_model()
 
 logger = getLogger(__name__)
 
@@ -596,9 +596,7 @@ class Profile(models.Model):
 
     def has_a_team(self):
         team = self.user.teams.filter(deleted_at=None).first()
-        if team:
-            return True
-        return False
+        return bool(team)
 
     @cached_property
     def projects_ids(self) -> set[int]:
@@ -686,7 +684,7 @@ class ExportStatus(models.Model):
     id = models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")
 
     export_request = models.ForeignKey(ExportRequest, on_delete=models.CASCADE)
-    instance = models.ForeignKey(Instance, on_delete=models.CASCADE)
+    instance = models.ForeignKey("Instance", on_delete=models.CASCADE)
     status = models.TextField(choices=STATUS_TYPE_CHOICES, default=QUEUED)
     mapping_version = models.ForeignKey(MappingVersion, on_delete=models.CASCADE)
 

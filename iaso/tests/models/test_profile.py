@@ -1,17 +1,22 @@
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 
 from iaso import models as m
+from iaso.models import UserRole
 from iaso.models.team import Team
 from iaso.test import TestCase
 from iaso.utils.colors import DEFAULT_COLOR
+
+
+User = get_user_model()
 
 
 class ProfileModelTestCase(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.account = m.Account.objects.create(name="test")
-        cls.team_user = m.User.objects.create(username="team_user")
-        cls.solo_user = m.User.objects.create(username="solo_user")
+        cls.team_user = User.objects.create(username="team_user")
+        cls.solo_user = User.objects.create(username="solo_user")
         cls.profile1 = m.Profile.objects.create(account=cls.account, user=cls.team_user)
         cls.profile2 = m.Profile.objects.create(account=cls.account, user=cls.solo_user)
         cls.project1 = cls.account.project_set.create(name="project1")
@@ -29,11 +34,11 @@ class ProfileModelTestCase(TestCase):
         org_unit_type_town = m.OrgUnitType.objects.create(name="Town")
 
         group_1 = Group.objects.create(name="Group 1")
-        user_role_1 = m.UserRole.objects.create(group=group_1, account=self.account)
+        user_role_1 = UserRole.objects.create(group=group_1, account=self.account)
         user_role_1.editable_org_unit_types.set([org_unit_type_district])
 
         group_2 = Group.objects.create(name="Group 2")
-        user_role_2 = m.UserRole.objects.create(group=group_2, account=self.account)
+        user_role_2 = UserRole.objects.create(group=group_2, account=self.account)
         user_role_2.editable_org_unit_types.set([org_unit_type_town, org_unit_type_region])
 
         with self.assertNumQueries(2):
@@ -80,11 +85,11 @@ class ProfileModelTestCase(TestCase):
         org_unit_type_district = m.OrgUnitType.objects.create(name="District")
 
         group_1 = Group.objects.create(name="Group 1")
-        user_role_1 = m.UserRole.objects.create(group=group_1, account=self.account)
+        user_role_1 = UserRole.objects.create(group=group_1, account=self.account)
         user_role_1.editable_org_unit_types.set([org_unit_type_country])
 
         group_2 = Group.objects.create(name="Group 2")
-        user_role_2 = m.UserRole.objects.create(group=group_2, account=self.account)
+        user_role_2 = UserRole.objects.create(group=group_2, account=self.account)
         user_role_2.editable_org_unit_types.set([org_unit_type_region])
 
         self.profile1.user_roles.set([user_role_1, user_role_2])

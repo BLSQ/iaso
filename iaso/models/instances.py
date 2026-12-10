@@ -356,11 +356,9 @@ class InstanceQuerySet(django_cte.CTEQuerySet, ValidationWorkflowArtefactQuerySe
         if form_version_ids:
             queryset = queryset.filter(form_version_id__in=form_version_ids.split(","))
 
-        if show_deleted:
-            queryset = queryset.filter(deleted=True)
-        else:
-            # whatever don't show deleted submissions
-            queryset = queryset.exclude(deleted=True)
+        queryset = (
+            queryset.filter(deleted=True) if show_deleted else queryset.exclude(deleted=True)
+        )  # whatever don't show deleted submissions
 
         if entity_id:
             queryset = queryset.filter(entity_id=entity_id)
@@ -1000,9 +998,7 @@ class Instance(MissionArtefact, ValidationWorkflowArtefact):
         # can user access this orgunit
         from iaso.models import OrgUnit  # Local import to prevent loop
 
-        if OrgUnit.objects.filter_for_user(user).filter(id=highest_lock.top_org_unit_id).exists():
-            return True
-        return False
+        return OrgUnit.objects.filter_for_user(user).filter(id=highest_lock.top_org_unit_id).exists()
 
     @property
     def has_org_unit(self):

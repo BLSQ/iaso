@@ -121,7 +121,7 @@ class OpenHexaPipelinesViewSet(ViewSet):
             logger.info(f"Retrieved {len(items)} pipelines for workspace {workspace_slug}")
             return Response({"results": items})
 
-        except Exception as e:
+        except Exception:
             logger.exception(f"Could not retrieve pipelines for workspace {workspace_slug}")
             return Response({"error": _("Failed to retrieve pipelines")}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
@@ -242,7 +242,7 @@ class OpenHexaPipelinesViewSet(ViewSet):
             serializer = TaskResponseSerializer(task)
             return Response({"task": serializer.data}, status=status.HTTP_201_CREATED)
 
-        except Exception as e:
+        except Exception:
             logger.exception(f"Could not launch pipeline {pipeline_id}")
             return Response({"error": _("Failed to launch pipeline")}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
@@ -343,7 +343,7 @@ class OpenHexaPipelinesViewSet(ViewSet):
 
         except Http404:
             return Response({"error": _("Task not found")}, status=status.HTTP_404_NOT_FOUND)
-        except Exception as e:
+        except Exception:
             logger.exception(f"Could not update task {task_id}")
             return Response({"error": _("Failed to update task")}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 

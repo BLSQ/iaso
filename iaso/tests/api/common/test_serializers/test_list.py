@@ -183,12 +183,11 @@ class TestIasoPkRelatedField(APITestCase):
         }
 
         for action_name, expected in expected_queries.items():
-            with self.subTest(action=action_name):
-                with self.assertNumQueries(expected):
-                    res = self.post(
-                        action_name, self.single_payload if action_name.startswith("single-") else self.multiple_payload
-                    )
-                    self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+            with self.subTest(action=action_name), self.assertNumQueries(expected):
+                res = self.post(
+                    action_name, self.single_payload if action_name.startswith("single-") else self.multiple_payload
+                )
+                self.assertEqual(res.status_code, status.HTTP_201_CREATED)
 
 
 @override_settings(ROOT_URLCONF=UrlPattern)
@@ -348,9 +347,8 @@ class TestIasoSlugRelatedField(APITestCase):
         }
 
         for action_name, expected in expected_queries.items():
-            with self.subTest(action=action_name):
-                with self.assertNumQueries(expected):
-                    res = self.post(
-                        action_name, self.single_payload if action_name.startswith("single-") else self.multiple_payload
-                    )
-                    self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+            with self.subTest(action=action_name), self.assertNumQueries(expected):
+                res = self.post(
+                    action_name, self.single_payload if action_name.startswith("single-") else self.multiple_payload
+                )
+                self.assertEqual(res.status_code, status.HTTP_201_CREATED)

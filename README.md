@@ -619,19 +619,36 @@ To start scanning files, you'll need to set two environment variables in Iaso:
 Iaso and ClamAV will communicate over the default ClamAV port, `3310`, through a TCP socket.
 If you need to use another port, you'll need to edit the `docker/docker-compose-clamav.yml` file and provide the new port to Iaso through the `CLAMAV_PORT` environment variable.
 
-## Test and serving forms from Iaso mobile application
+## Ngrok
 
-To test your forms on the mobile app follow those steps:
+Install from [ngrok.com](https://ngrok.com/), then tunnel Django:
 
-### 1 - Setup Ngrok
+```shell
+ngrok http 8081
+```
 
-Download and setup Ngrok on https://ngrok.com/. Start it with `ngrok http 8081`.
+Run Iaso on 8081 as you usually do (`python manage.py runserver 8081` or docker compose).
 
-### 2 - Set up the mobile app
+**Mobile app:** developer mode (tap the Iaso icon 10 times at start) → ⋮ → **Change server URL** → the ngrok `https://…` URL → refresh data. You can keep `npm run dev` for the web UI on localhost.
 
-Once Ngrok installed and running you have to run the app in developer mode (tap 10 times on the Iaso icon at start ) and connect the mobile app to your server
-by selecting the 3 dots in the top right corner and select "change server url". When connected to your server, refresh
-all data and your app will be ready and connected to your development server.
+**Why not `npm run dev` for the web UI on ngrok?** In dev, Django serves the page on 8081 but Vite serves the JavaScript on 3000. A tunnel on 8081 does not expose Vite, and a browser on your ngrok URL cannot load `localhost:3000`. That split already existed with Webpack. Vite’s dev setup is harder to fold behind Django (lots of small requests, different dev-only URLs), so we do not support “full dev + one ngrok URL” today—use `TEST_PROD` below instead.
+
+**Web UI on the ngrok URL:** serve the built frontend from Django:
+
+Docker:
+
+```shell
+TEST_PROD=true docker compose up
+```
+
+Host:
+
+```shell
+npm run build:prod
+TEST_PROD=true python manage.py runserver 8081
+```
+
+Then open the ngrok URL. After frontend changes: `npm run build:prod` (host), or `TEST_PROD=true docker compose run --rm frontend` (Docker).
 
 ## Testing and service forms from Iaso App In Android Studio Emulator
 

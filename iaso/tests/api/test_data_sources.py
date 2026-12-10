@@ -111,6 +111,7 @@ class DataSourcesAPITestCase(APITestCase):
         )
 
         self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        self.assertEqual(m.DataSource.objects.get(name="test_name").organization, self.account.organization)
 
     def test_datasource_post_without_credentials(self):
         """POST /datasource/ without credentials should NOT fail"""
@@ -238,6 +239,37 @@ class DataSourcesAPITestCase(APITestCase):
         self.assertEqual(self.data_source.name, data["name"])
         self.assertEqual(self.data_source.read_only, data["read_only"])
         self.assertEqual(self.data_source.description, data["description"])
+
+    def test_datasource_update_projects_keeps_other_accounts_links(self):
+        _, _, _, other_account_project = self.create_account_datasource_version_project(
+            source_name="Other source", account_name="Other account", project_name="Other project"
+        )
+        self.data_source.projects.add(self.project2, other_account_project)
+        self.client.force_authenticate(self.joe)
+
+        response = self.client.put(
+            f"/api/datasources/{self.data_source.id}/",
+            format="json",
+            data={"name": self.data_source.name, "project_ids": [self.project2.id]},
+        )
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertCountEqual(self.data_source.projects.all(), [self.project2, other_account_project])
+
+    def test_datasource_update_projects_ignores_other_accounts_project_ids(self):
+        _, _, _, other_account_project = self.create_account_datasource_version_project(
+            source_name="Other source", account_name="Other account", project_name="Other project"
+        )
+        self.client.force_authenticate(self.joe)
+
+        response = self.client.put(
+            f"/api/datasources/{self.data_source.id}/",
+            format="json",
+            data={"name": self.data_source.name, "project_ids": [self.project2.id, other_account_project.id]},
+        )
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertCountEqual(self.data_source.projects.all(), [self.project2])
 
     def test_datasource_update_default_version(self):
         self.client.force_authenticate(self.joe)

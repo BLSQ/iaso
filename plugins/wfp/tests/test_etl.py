@@ -7,6 +7,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from iaso import models as m
+from iaso.models import Account, OrgUnit
 from plugins.wfp.common import (
     ETL,
     extract_bangladesh_exit_type,
@@ -15,7 +16,7 @@ from plugins.wfp.common import (
     extract_exit_type,
     extract_form_visit_date,
 )
-from plugins.wfp.models import *
+from plugins.wfp.models import Beneficiary, Journey, Step, Visit
 
 
 def load_fixture(mapping_file):

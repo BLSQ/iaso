@@ -14,6 +14,7 @@ from plugins.wfp.api.beneficiaries.serializers import (
     BeneficiaryDetailsSerializer,
     BeneficiarySerializer,
     EligibleExportParamsSerializer,
+    ExtractionExportParamsSerializer,
     SubmissionFieldsSerializer,
     VisitPeriodSerializer,
 )
@@ -58,6 +59,7 @@ class BeneficiaryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     `order` sorts the beneficiaries and `visits_order` (`date`, `-date`, `number` or `-number`) the visits of each
     journey, by date by default.
     The `export/coda/`, `export/raw/` and `export/eligible/` actions download the xlsx exports of the same selection.
+    The CODA and raw exports require both dates of the visit period (a 400 keyed by the missing date otherwise).
 
     Two pages use this API, with their own permission: "Beneficiary Export" (the eligible beneficiaries export) and
     "Beneficiary Extraction" (the raw data and CODA 2.0 exports and the data of each beneficiary). The list and the
@@ -94,9 +96,11 @@ class BeneficiaryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     def filter_queryset(self, queryset):
         if self.filterset_class is BeneficiaryFilter:
             # check the period first, so that each error is on the date field to correct
-            serializer_class = (
-                EligibleExportParamsSerializer if self.action == "export_eligible" else VisitPeriodSerializer
-            )
+            serializer_class = {
+                "export_eligible": EligibleExportParamsSerializer,
+                "export_coda": ExtractionExportParamsSerializer,
+                "export_raw": ExtractionExportParamsSerializer,
+            }.get(self.action, VisitPeriodSerializer)
             serializer_class(data=self.request.query_params).is_valid(raise_exception=True)
         return super().filter_queryset(queryset)
 

@@ -35,7 +35,9 @@ class Command(BaseCommand):
         device = Device.objects.create(installation_id="ssf123456")
         device.projects.add(project)
 
-        org_unit_type = OrgUnitType.objects.create(name="Test org unit type (ssf)", short_name="Ou")
+        org_unit_type = OrgUnitType.objects.create(
+            name="Test org unit type (ssf)", short_name="Ou", organization=project.account.organization
+        )
         org_unit_type.projects.add(project)
 
         org_unit = OrgUnit.objects.create(name="Test org unit (ssf)", org_unit_type=org_unit_type)

@@ -85,7 +85,9 @@ def get_or_create_org_unit_type(name: str, depth: int, account: Account, preferr
             # We have no similar OUT in the account, so let's create a new one
             splitted_name = name.split(" - ")
             short_name = splitted_name[-1]
-            return OrgUnitType.objects.create(**out_defining_fields, short_name=short_name)
+            return OrgUnitType.objects.create(
+                **out_defining_fields, short_name=short_name, organization=account.organization
+            )
     except OrgUnitType.MultipleObjectsReturned:
         # We have multiple similar OUT for the preferred project, so let's pick the first
         return OrgUnitType.objects.filter(**out_defining_fields, projects=preferred_project).first()  # type: ignore
@@ -142,6 +144,9 @@ class OrgUnitType(models.Model):
     ]
     name = models.CharField(max_length=255)
     short_name = models.CharField(max_length=255)
+    organization = models.ForeignKey(
+        "Organization", null=True, blank=True, on_delete=models.PROTECT, related_name="org_unit_types"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     category = models.CharField(max_length=8, choices=CATEGORIES, null=True, blank=True)
@@ -498,7 +503,7 @@ class OrgUnit(MissionArtefact, TreeModel):
             "latitude": self.location.y if self.location else None,
             "longitude": self.location.x if self.location else None,
             "altitude": self.location.z if self.location else None,
-            "has_geo_json": True if self.simplified_geom else False,
+            "has_geo_json": bool(self.simplified_geom),
             "version": self.version.number if self.version else None,
             "opening_date": self.opening_date.strftime("%d/%m/%Y") if self.opening_date else None,
             "closed_date": self.closed_date.strftime("%d/%m/%Y") if self.closed_date else None,
@@ -537,7 +542,7 @@ class OrgUnit(MissionArtefact, TreeModel):
             "latitude": self.location.y if self.location else None,
             "longitude": self.location.x if self.location else None,
             "altitude": self.location.z if self.location else None,
-            "has_geo_json": True if self.simplified_geom else False,
+            "has_geo_json": bool(self.simplified_geom),
             "creator": get_creator_name(self.creator),
             "opening_date": self.opening_date.strftime("%d/%m/%Y") if self.opening_date else None,
             "closed_date": self.closed_date.strftime("%d/%m/%Y") if self.closed_date else None,
@@ -629,7 +634,7 @@ class OrgUnit(MissionArtefact, TreeModel):
             "latitude": self.location.y if self.location else None,
             "longitude": self.location.x if self.location else None,
             "altitude": self.location.z if self.location else None,
-            "has_geo_json": True if self.simplified_geom else False,
+            "has_geo_json": bool(self.simplified_geom),
             "org_unit_type": self.org_unit_type.name if self.org_unit_type else None,
             "org_unit_type_id": self.org_unit_type.id if self.org_unit_type else None,
             "org_unit_type_depth": self.org_unit_type.depth if self.org_unit_type else None,

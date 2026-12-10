@@ -14,7 +14,7 @@ entity type.
 The identifiers (progress ID, case ID, FCN) and the camp are answers of the reference (registration) form; the INF
 is the org unit of the visit. The pregnant and breastfeeding women are split in one sheet per physiology status.
 Answers are filtered according to the PII configuration of their form, like in the other exports. The answers are
-read with the helpers of the ETL (`plugins.wfp.common`), so that both agree.
+read with the helpers of the ETL (`plugins.wfp.answers` and `plugins.wfp.common`), so that both agree.
 """
 
 import datetime
@@ -32,7 +32,8 @@ from django.utils import timezone
 from iaso.models import EntityType, Instance
 from iaso.utils.pii import filter_submission_json
 
-from ..common import _first_of, _safe_float, _to_date, extract_pbwg_physiology, extract_whz_color
+from ..answers import first_of, safe_float
+from ..common import _to_date, extract_pbwg_physiology, extract_whz_color
 from ..models import NUTRITION_PROGRAMMES, Beneficiary, Journey, Visit
 from ..programmes_by_country import PROGRAMMES_BY_ENTITY_TYPE
 
@@ -88,7 +89,7 @@ class Row:
             "visit": [self.visit_answers],
         }[sources]
         for answers in all_answers:
-            value = _first_of(answers, *candidates)
+            value = first_of(answers, *candidates)
             if value is not None:
                 return value
         return None
@@ -273,7 +274,7 @@ def nutritional_status(visit: Visit, kind: str, answers: typing.Optional[dict] =
     colour = visit.whz_color or extract_whz_color(answers or {})
     if colour:
         return "Green" if colour == "Green" else None
-    muac = _safe_float(visit.muac_size)
+    muac = safe_float(visit.muac_size)
     if muac is None:
         return None
     return "Normal" if muac >= NORMAL_MUAC[kind] else None

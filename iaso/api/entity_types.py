@@ -81,7 +81,7 @@ class EntityTypeViewSet(ModelViewSet):
             entity_type.prevent_add_if_duplicate_found = request.data.get("prevent_add_if_duplicate_found", False)
             entity_type.save()
             return Response(entity_type.as_dict())
-        except:
+        except Exception:
             return Response(status=status.HTTP_404_NOT_FOUND)
 
     def create(self, request, pk=None):

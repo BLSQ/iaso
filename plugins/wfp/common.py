@@ -32,8 +32,22 @@ from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Cast, Coalesce, Concat, Extract, ExtractMonth, ExtractYear, Substr
 from django.utils import timezone
 
-from iaso.models import Entity, EntityType, TaskLog
-from iaso.models.base import Instance
+from iaso.models import Entity, EntityType, Instance, TaskLog
+from plugins.wfp.answers import first_of, safe_float, safe_int
+from plugins.wfp.form_ids import (
+    ADMISSION_FORMS,
+    ALL_ANTHROPOMETRIC_FORMS,
+    ASSISTANCE_FORMS,
+    BANGLADESH_BSFP_FOLLOWUP_FORMS,
+    BANGLADESH_BSFP_FORMS,
+    BANGLADESH_MEDICAL_FORMS,
+    BANGLADESH_NSEP_ADMISSION_FORMS,
+    BANGLADESH_NSEP_ASSISTANCE_FORMS,
+    BANGLADESH_NSEP_FOLLOWUP_FORMS,
+    BANGLADESH_U5_BSFP_FORMS,
+    JOURNEY_STARTING_FORMS,
+)
+from plugins.wfp.management.commands.bangladesh.assistance import extract_bangladesh_steps
 from plugins.wfp.models import (
     NO_WEIGHT_GAIN,
     REFERRAL_TO_PHC,
@@ -46,94 +60,14 @@ from plugins.wfp.models import (
     Step,
     Visit,
 )
+from plugins.wfp.steps import extract_assistance
 
 
 logger = logging.getLogger(__name__)
 
 
-# ---------------------------------------------------------------------------
-# Form classification
-# ---------------------------------------------------------------------------
-
-# Forms that definitively start a new journey (admission-only anthropometric
-# forms). These are NOT used as followup forms.
-JOURNEY_STARTING_FORMS = frozenset(
-    [
-        "Anthropometric visit child",
-        "Anthropometric visit child_2",
-        "Anthropometric visit child_U6",
-        "wfp_coda_pbwg_anthropometric",
-        "anthropometric_admission",
-        "ng_pbwg_anthropometric",
-        "ethiopia_anthro_child",
-    ]
-)
-
-# All admission anthropometric forms (including ones also used as followup).
-ADMISSION_FORMS = frozenset(JOURNEY_STARTING_FORMS | {"Anthropometric_BSFP_child_2", "PBWG_BSFP"})
-
-# Anthropometric followup forms.
-FOLLOWUP_FORMS = frozenset(
-    [
-        "child_antropometric_followUp_tsfp",
-        "child_antropometric_followUp_otp",
-        "child_antropometric_followUp_tsfp_2",
-        "child_antropometric_followUp_otp_2",
-        "antropometric_followUp_otp_u6",
-        "Anthropometric_BSFP_child_2",
-        "PBWG_BSFP",
-        "wfp_coda_pbwg_luctating_followup_anthro",
-        "wfp_coda_pbwg_followup_anthro",
-        "anthropometric_second_visit_otp",
-        "anthropometric_second_visit_tsfp",
-        "ethiopia_child_antropometric_followUp_otp",
-        "_ethiopia_child_antropometric_followUp_tsfp",
-    ]
-)
-
-# All anthropometric forms (both admission and followup).
-ALL_ANTHROPOMETRIC_FORMS = ADMISSION_FORMS | FOLLOWUP_FORMS
-
-# Assistance forms (used for step extraction and defaulter detection).
-ASSISTANCE_FORMS = frozenset(
-    [
-        "child_assistance_2nd_visit_tsfp",
-        "child_assistance_follow_up",
-        "child_assistance_follow_up_2",
-        "assistance_admission_otp",
-        "assistance_admission_2nd_visit_otp",
-        "child_assistance_admission",
-        "child_assistance_admission_2",
-        "child_assistance_admission_2_u6",
-        "assistance_u6",
-        "Anthropometric_BSFP_child_2",
-        "PBWG_BSFP",
-        "wfp_coda_pbwg_assistance",
-        "wfp_coda_pbwg_assistance_followup",
-        "ng_pbwg_assistanceassistance_admission_otp",
-        "ng_pbwg_assistance",
-        "ethiopia_child_assistance_follow_up",
-    ]
-)
-
-# Bangladesh has its own BSFP visit and medical forms.
-BANGLADESH_BSFP_FORMS = frozenset({"bsfp_child_visit", "bsfp_pbwg_visit"})
-BANGLADESH_BSFP_FOLLOWUP_FORMS = frozenset({"bsfp_child_followup_visit", "bsfp_pbwg_followup_visit"})
-# In these forms `is_child_alive` is about the beneficiary; in the PBWG forms it is about her infant.
-BANGLADESH_U5_BSFP_FORMS = frozenset({"bsfp_child_visit", "bsfp_child_followup_visit"})
-BANGLADESH_MEDICAL_FORMS = frozenset(
-    {
-        "Child Medical Admission_2_u6",
-        "medical_follow_up_u6",
-        "wfp_coda_medical_visit_PBWG",
-        "wfp_coda_medical_follow_up_visit_PBWG",
-    }
-)
-BANGLADESH_NSEP_ADMISSION_FORMS = frozenset({"nsep_child_visit"})
-BANGLADESH_NSEP_FOLLOWUP_FORMS = frozenset({"nsep_child_followup_visit"})
-BANGLADESH_NSEP_ASSISTANCE_FORMS = frozenset({"nsep_child_visit_assistance", "nsep_child_followup_visit_assistance"})
-
 BANGLADESH_ENTITY_TYPE_PREFIX = "bangladesh"
+
 # Program to exclude in the data to push to dhis2
 EXCLUDED_PROGRAMMES = [None, "", "Not Eligible", "OTP - Under 6"]
 
@@ -159,29 +93,6 @@ WHZ_COLOR_MAP = {"Y": "Yellow", "R": "Red", "G": "Green", "green": "Green", "yel
 # ---------------------------------------------------------------------------
 # Field extraction helpers
 # ---------------------------------------------------------------------------
-
-
-def _first_of(data, *keys):
-    """Return the first non-None, non-empty value for the given *keys*."""
-    for key in keys:
-        val = data.get(key)
-        if val is not None and val != "":
-            return val
-    return None
-
-
-def _safe_int(val, default=0):
-    try:
-        return int(val)
-    except (ValueError, TypeError):
-        return default
-
-
-def _safe_float(val, default=None):
-    try:
-        return float(val)
-    except (ValueError, TypeError):
-        return default
 
 
 def extract_programme(data):
@@ -223,7 +134,7 @@ def extract_programme(data):
 
 def extract_admission_type(data):
     """Extract admission type from form JSON."""
-    raw = _first_of(
+    raw = first_of(
         data,
         "admission_type",
         "admission_type_red",
@@ -254,7 +165,7 @@ def _convert_admission_type(admission_type):
 
 def extract_admission_criteria(data):
     """Extract admission criteria from form JSON."""
-    return _first_of(
+    return first_of(
         data,
         "Admission_choice",
         "admission_choice",
@@ -322,7 +233,7 @@ def extract_exit_type(data):
     elif (
         data.get("discharge_note") == "yes"
         or data.get("discharge_note__int__") == "1"
-        or (data.get("_number_of_green_visits") is not None and _safe_int(data.get("_number_of_green_visits"), 0) > 1)
+        or (data.get("_number_of_green_visits") is not None and safe_int(data.get("_number_of_green_visits"), 0) > 1)
     ):
         exit_type = "cured"
 
@@ -347,9 +258,9 @@ def extract_bangladesh_exit_type(form_id, data):
     does not end a journey the health worker kept open. The answer to "not continuing" is always read:
     the BSFP child follow-up keeps its programme when the child does not continue.
     """
-    programme = _first_of(data, "_programme", "programme")
+    programme = first_of(data, "_programme", "programme")
     reason = _convert_exit_type(
-        _first_of(data, "reason_not_continue", "reasons_not_continuing", "reason_for_not_continuing")
+        first_of(data, "reason_not_continue", "reasons_not_continuing", "reason_for_not_continuing")
     )
 
     if programme != "NONE" and data.get("discharge_program") != "TSFP":
@@ -432,10 +343,10 @@ def extract_weight(data):
         return None
 
     if weight not in (None, ""):
-        return _safe_float(weight)
+        return safe_float(weight)
     prev_weight = data.get("previous_weight_kgs__decimal__")
     if prev_weight is not None:
-        return _safe_float(prev_weight)
+        return safe_float(prev_weight)
     return None
 
 
@@ -460,7 +371,7 @@ def extract_form_visit_date(submission):
 
 def extract_muac(data):
     """Extract MUAC measurement from form data."""
-    return _first_of(data, "muac", "muac_size", "mother_muac")
+    return first_of(data, "muac", "muac_size", "mother_muac")
 
 
 def extract_visit_entry_point(submission):
@@ -475,7 +386,7 @@ def extract_visit_entry_point(submission):
 
 def extract_whz_color(data):
     """Extract WHZ color from form data and normalize to full word."""
-    raw = _first_of(data, "_Xwhz_color", "_Xfinal_color_result", "_status")
+    raw = first_of(data, "_Xwhz_color", "_Xfinal_color_result", "_status")
     return WHZ_COLOR_MAP.get(raw, raw)
 
 
@@ -562,159 +473,6 @@ def extract_pbwg_physiology(data):
 
 
 # ---------------------------------------------------------------------------
-# Assistance / Step extraction
-# ---------------------------------------------------------------------------
-def extract_assistance(data, is_bangladesh=False):
-    """Extract all assistance items from form data.
-
-    Returns a list of dicts with keys: type, quantity, ration_size.
-    Replicates the logic of ``ETL.map_assistance_step``.
-    """
-    items = []
-
-    # --- Non-food items ---
-    if data.get("net_given") == "yes" or data.get("net_given__bool__") == "1" or data.get("_net") == "1":
-        items.append({"type": "Mosquito Net", "quantity": 1})
-
-    if data.get("soap_given") == "yes" or data.get("soap_given__bool__") == "1" or data.get("_soap") == "1":
-        items.append({"type": "Soap", "quantity": 1})
-
-    if data.get("ors_given") in ("Yes", "yes"):
-        items.append({"type": "ORS", "quantity": 1})
-
-    if is_bangladesh:
-        from plugins.wfp.management.commands.bangladesh.assistance import extract_bangladesh_assistance
-
-        items.extend(extract_bangladesh_assistance(data))
-
-    # --- Medicines ---
-    med = data.get("medicine_given")
-    if med not in (None, ""):
-        items.append({"type": med, "quantity": 1})
-
-    medication = data.get("medication")
-    if medication not in (None, ""):
-        for med_item in medication.split(" "):
-            if med_item:
-                items.append({"type": med_item, "quantity": 1})
-
-    med2 = data.get("medicine_given_2")
-    if med2 not in (None, ""):
-        items.append({"type": med2, "quantity": 1})
-
-    medication2 = data.get("medication_2")
-    if medication2 not in (None, ""):
-        for med_item in medication2.split(" "):
-            if med_item:
-                items.append({"type": med_item, "quantity": 1})
-
-    if data.get("vitamins_given") == "1":
-        items.append({"type": "Vitamin", "quantity": 1})
-
-    if data.get("ab_given") == "1":
-        items.append({"type": "albendazole", "quantity": 1})
-
-    if data.get("measles_vacc") == "1":
-        items.append({"type": "Measles vaccination", "quantity": 1})
-
-    if data.get("art_given") == "1":
-        items.append({"type": "ART", "quantity": 1})
-
-    anti_helminth = data.get("anti_helminth_given")
-    if anti_helminth not in (None, ""):
-        items.append({"type": anti_helminth, "quantity": 1})
-
-    # --- Rations ---
-    items.extend(_extract_rations(data))
-
-    return [item for item in items if item.get("type") and item["type"] != ""]
-
-
-def _extract_rations(data):
-    """Extract ration / food assistance from form data."""
-    items = []
-
-    # Primary ration fields (ration_to_distribute / ration)
-    if data.get("ration_to_distribute") is not None or data.get("ration") is not None:
-        quantity = _safe_float(data.get("quantity"), 0)
-        if data.get("_total_number_of_sachets") not in (None, ""):
-            quantity = _safe_float(data["_total_number_of_sachets"], 0)
-        elif data.get("_csb_packets") is not None:
-            quantity = _safe_float(data["_csb_packets"], 0)
-
-        ration_type = data.get("ration_to_distribute") or data.get("ration") or ""
-        ration_size = data.get("ration_size") or data.get("ration_limit")
-
-        if ration_type:
-            items.append(
-                {
-                    "type": ration_type,
-                    "quantity": quantity or 0,
-                    "ration_size": ration_size,
-                }
-            )
-
-    # TSFP-specific ration
-    if data.get("ration_type_tsfp") is not None:
-        quantity = 0
-        if data.get("_total_number_of_sachets") not in (None, ""):
-            quantity = _safe_float(data["_total_number_of_sachets"], 0)
-        items.append(
-            {
-                "type": data["ration_type_tsfp"],
-                "quantity": quantity,
-                "ration_size": data.get("ration_size") or data.get("ration_limit"),
-            }
-        )
-    # OTP-specific ration
-    elif data.get("ration_type_otp") is not None:
-        quantity = 0
-        if data.get("_total_number_of_sachets") not in (None, ""):
-            quantity = _safe_float(data["_total_number_of_sachets"], 0)
-        items.append(
-            {
-                "type": data["ration_type_otp"],
-                "quantity": quantity,
-            }
-        )
-    # Generic ration type (ration_type field or others not handled above)
-    elif any(data.get(f) not in (None, "") for f in ("ration_type", "ration", "ration_type_tsfp", "ration_type_otp")):
-        ration_type = data.get("ration_type") or data.get("ration") or ""
-        quantity = 0
-        ration_size = ""
-
-        if ration_type in ("csb", "csb1", "csb2"):
-            quantity = _safe_float(data.get("_csb_packets"), data.get("_total_number_of_sachets", 0))
-        elif ration_type == "lndf":
-            quantity = _safe_float(data.get("_lndf_kgs"), 0)
-        elif _get_ration_type_any(data) == "cbt":
-            ration_size = data.get("ration_size") or data.get("ration_limit")
-        elif ration_type in ("rusf", "rutf"):
-            sachets = data.get("_total_number_of_sachets")
-            sachets_rutf = data.get("_total_number_of_sachets_rutf")
-            if sachets in ("", ".") or (sachets_rutf is not None and sachets_rutf in ("", ".")):
-                quantity = 0
-            else:
-                quantity = _safe_float(sachets or sachets_rutf, 0)
-
-        if ration_type:
-            items.append(
-                {
-                    "type": ration_type,
-                    "quantity": quantity,
-                    "ration_size": ration_size or None,
-                }
-            )
-
-    return items
-
-
-def _get_ration_type_any(data):
-    """Get ration type from any of the possible fields."""
-    return data.get("ration_type_tsfp") or data.get("ration") or data.get("ration_type") or data.get("ration_type_otp")
-
-
-# ---------------------------------------------------------------------------
 # Weight computation
 # ---------------------------------------------------------------------------
 def compute_weight_gain(initial_weight, current_weight, duration_days):
@@ -752,14 +510,14 @@ def compute_weight_gain(initial_weight, current_weight, duration_days):
 
 def _extract_next_visit_info(data):
     """Extract next visit date and interval from an assistance form."""
-    next_visit_date = _first_of(
+    next_visit_date = first_of(
         data,
         "next_visit__date__",
         "new_next_visit__date__",
         "next_visit_date__date__",
     )
 
-    next_visit_days = _first_of(data, "next_visit_days", "number_of_days__int__")
+    next_visit_days = first_of(data, "next_visit_days", "number_of_days__int__")
     interval_days_fields = [
         "next_visit_days",
         "number_of_days__int__",
@@ -775,7 +533,7 @@ def _extract_next_visit_info(data):
             next_visit_days = val
 
             break
-    return next_visit_date, _safe_int(next_visit_days, 0)
+    return next_visit_date, safe_int(next_visit_days, 0)
 
 
 def _to_date(dt):
@@ -879,6 +637,11 @@ class ETL:
             except ValueError:
                 return None
         return None
+
+    def _extract_steps(self, form_id, data):
+        if self._is_bangladesh():
+            return extract_bangladesh_steps(form_id, data)
+        return extract_assistance(data)
 
     def _extract_visit_date(self, submission):
         if self._is_bangladesh():
@@ -1423,12 +1186,12 @@ class ETL:
         steps = []
         for sub in submissions:
             data = sub.get("json", {})
-            assistances = extract_assistance(data, is_bangladesh=self._is_bangladesh())
+            assistances = self._extract_steps(sub.get("form__form_id"), data)
             for assistance in assistances:
                 step = Step(
                     visit=visit,
                     assistance_type=assistance["type"],
-                    quantity_given=_safe_float(assistance.get("quantity"), 0) or 0,
+                    quantity_given=safe_float(assistance.get("quantity"), 0) or 0,
                     ration_size=assistance.get("ration_size"),
                     instance_id=sub["id"],
                 )

@@ -98,7 +98,7 @@ class ExportDHIS2TaskTestCase(TestCase, PyramidBaseTest):
         self.angola_region_to_compare_with.save()
 
         # this group should not be exported because it's not assigned to any org unit in the pyramid
-        new_group = m.Group.objects.create(
+        m.Group.objects.create(
             name="New Group",
             source_version=self.source_version_to_compare_with,
             source_ref="new-group-source-ref",

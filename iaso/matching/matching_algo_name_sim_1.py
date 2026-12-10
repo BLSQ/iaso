@@ -19,10 +19,7 @@ class Algorithm:
         return remove_words(name.strip().lower(), self.words_to_strip)
 
     def add_item(self, names, item, alternative_name=None):
-        if alternative_name:
-            name = alternative_name
-        else:
-            name = item.name
+        name = alternative_name if alternative_name else item.name
         normalized_name = self.normalize_name(name)
         if normalized_name:
             array = names.get(normalized_name, [])

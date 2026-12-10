@@ -224,7 +224,9 @@ class Converter:
 
         if not newlines:
             # No newlines, don't care about indentation
-            ret = lambda nodes, wrapped: "".join(nodes)
+            def ret(nodes, wrapped):
+                return "".join(nodes)
+
         else:
             if not indent:
                 indent = ""

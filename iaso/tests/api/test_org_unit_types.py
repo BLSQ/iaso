@@ -216,6 +216,10 @@ class OrgUnitTypesAPITestCase(APITestCase):
         self.assertJSONResponse(response, status.HTTP_201_CREATED)
         self.assertValidOrgUnitTypeData(org_unit_type_data)
         self.assertEqual(1, len(org_unit_type_data["projects"]))
+        self.assertEqual(
+            m.OrgUnitType.objects.get(id=org_unit_type_data["id"]).organization,
+            self.jane.iaso_profile.account.organization,
+        )
 
     def test_org_unit_type_create_with_sub_unit_types_ok(self):
         """POST /orgunittypes/ with auth: 201 OK"""
@@ -277,6 +281,17 @@ class OrgUnitTypesAPITestCase(APITestCase):
         )
         self.assertJSONResponse(response, status.HTTP_200_OK)
         self.assertValidOrgUnitTypeData(response.json())
+
+    def test_org_unit_type_update_projects_keeps_other_accounts_links(self):
+        self.org_unit_type_1.projects.add(self.esd)
+        self.client.force_authenticate(self.jane)
+
+        response = self.client.patch(
+            f"/api/orgunittypes/{self.org_unit_type_1.id}/", data={"project_ids": [self.ead.id]}, format="json"
+        )
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertCountEqual(self.org_unit_type_1.projects.all(), [self.ead, self.esd])
 
     def test_org_unit_type_partial_update_ok(self):
         """PATCH /orgunittypes/<org_unit_type_id>/: 200 OK"""

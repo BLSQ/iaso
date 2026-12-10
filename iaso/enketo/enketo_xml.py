@@ -7,6 +7,16 @@ from lxml.etree import XMLParser
 from iaso.utils.emoji import fix_emoji
 
 
+def submission_xml_parser() -> XMLParser:
+    """lxml parser for submission and form XML.
+
+    Entities declared in a DTD are left as they are and the DTD is not loaded: ODK clients never send one, and the
+    parsed content must only come from the document itself. `huge_tree` stays on for large submissions, `recover`
+    matches what BeautifulSoup does when flattening.
+    """
+    return XMLParser(recover=True, resolve_entities=False, no_network=True, load_dtd=False, huge_tree=True)
+
+
 ENKETO_FORM_ID_SEPARATOR = "-"
 
 # parent1_ou_* up to parent9_ou_*
@@ -103,7 +113,7 @@ def build_substitutions(instance, question_names=ORG_UNIT_INJECTABLE_QUESTION_NA
 
 
 def inject_instance_id_in_form(xml_str, instance_id):
-    root = etree.fromstring(xml_str)
+    root = etree.fromstring(xml_str, parser=submission_xml_parser())
     root.set("iasoInstance", str(instance_id))
 
     head = root[0]
@@ -129,12 +139,11 @@ def inject_instance_id_in_form(xml_str, instance_id):
         question_name = bind.get("nodeset").split("/")[-1]
         # modify only "injectables" to have the same behavior as an hidden, avoid "calculation" to overwrite the injected values
         if question_name in ORG_UNIT_INJECTABLE_QUESTION_NAMES:
-            calculate_expression = bind.get("calculate")
-            if calculate_expression:
-                # if trivial expression like a constant no reference to another variable or function call
-                if "$" not in calculate_expression and "(" not in calculate_expression:
-                    # print("deleting ", question_name, bind.get("calculate"))
-                    del bind.attrib["calculate"]
+            calculate_expression = bind.get("calculate", "") or ""
+            # if trivial expression like a constant no reference to another variable or function call
+            if "$" not in calculate_expression and "(" not in calculate_expression:
+                # print("deleting ", question_name, bind.get("calculate"))
+                del bind.attrib["calculate"]
 
     instance_xml = etree.tostring(root, pretty_print=False, encoding="UTF-8")
     return instance_xml.decode("utf-8")
@@ -191,7 +200,7 @@ def to_xforms_xml(form, download_url, manifest_url, version, md5checksum, new_fo
 
 
 def extract_xml_instance_from_form_xml(form_version_xml, instance_uuid):
-    lxml_parser = XMLParser(huge_tree=True, recover=True)
+    lxml_parser = submission_xml_parser()
     xml_str = form_version_xml.decode("utf-8")
 
     root = etree.fromstring(fix_emoji(xml_str), parser=lxml_parser)
@@ -215,10 +224,11 @@ def extract_xml_instance_from_form_xml(form_version_xml, instance_uuid):
 
     new_data_node.attrib.update(data_node.attrib)
 
-    for child in data_node:
+    # elements only: comments, processing instructions and unresolved entity references have no tag to rename
+    for child in list(data_node.iterchildren(tag=etree.Element)):
         # Remove the namespace from each tag (strip namespace)
         child.tag = etree.QName(child).localname
-        for subchild in child.iterdescendants():
+        for subchild in child.iterdescendants(tag=etree.Element):
             subchild.tag = etree.QName(subchild).localname
         new_data_node.append(child)
 
@@ -235,8 +245,7 @@ def inject_xml_find_uuid(instance_xml, instance_id, version_id, user_id, instanc
     """ "Inject the attribute in different place in the xml
     Return the uuid found in the xml
     """
-    # use custom parser to match the recover flag as in beautifulsoup while flattening
-    lxml_parser = XMLParser(huge_tree=True, recover=True)
+    lxml_parser = submission_xml_parser()
     xml_str = instance_xml.decode("utf-8")
     #  Get the instanceID (uuid) from the //meta/instanceID
     #  We have an uuid on instance. but it seems not always filled?
@@ -272,7 +281,7 @@ def inject_xml_find_uuid(instance_xml, instance_id, version_id, user_id, instanc
 
 
 def parse_to_structured_dict(instance_xml):
-    lxml_parser = XMLParser(huge_tree=True, recover=True)
+    lxml_parser = submission_xml_parser()
     xml_str = instance_xml.decode("utf-8")
     root = etree.fromstring(fix_emoji(xml_str), parser=lxml_parser)
 
@@ -287,7 +296,8 @@ def parse_to_structured_dict(instance_xml):
             node["_" + strip_ns(k)] = v
 
         # handle children
-        children = list(elem)
+        # elements only: comments, processing instructions and unresolved entity references are skipped
+        children = list(elem.iterchildren(tag=etree.Element))
         if children:
             grouped = {}
             for child in children:

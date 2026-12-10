@@ -266,65 +266,66 @@ class EntityTypeAPITestCase(APITestCase):
     def test_get_entities_by_entity_type(self):
         self.client.force_authenticate(self.yoda)
 
-        file = File(open("iaso/tests/fixtures/test_entity_data.xml", "rb"))
-        instance = Instance.objects.get(period=202001, form=self.form_1)
-        instance.file = file
-        instance.uuid = "2b05d9ab-2ak9-4080-ab4d-03661fb29730"
-        instance.json = {
-            "muac": "13",
-            "oedema": "0",
-            "y_prog": "prog_otp",
-            "_version": "2022090601",
-            "ref_to_sc": "The child will be referred to SC!",
-            "instanceID": "uuid:4901dff4-30af-49e2-afd1-42970bb8f03d",
-            "child_color": "muac_green",
-            "confirm_otp": "",
-            "g_admi_type": "mam",
-            "color_answer": "Green ðŸŸ¢",
-            "color_output": "",
-            "counsuelling_type": "therap_foods",
-        }
-        instance.save()
+        with open("iaso/tests/fixtures/test_entity_data.xml", "rb") as f:
+            file = File(f)
+            instance = Instance.objects.get(period=202001, form=self.form_1)
+            instance.file = file
+            instance.uuid = "2b05d9ab-2ak9-4080-ab4d-03661fb29730"
+            instance.json = {
+                "muac": "13",
+                "oedema": "0",
+                "y_prog": "prog_otp",
+                "_version": "2022090601",
+                "ref_to_sc": "The child will be referred to SC!",
+                "instanceID": "uuid:4901dff4-30af-49e2-afd1-42970bb8f03d",
+                "child_color": "muac_green",
+                "confirm_otp": "",
+                "g_admi_type": "mam",
+                "color_answer": "Green ðŸŸ¢",
+                "color_output": "",
+                "counsuelling_type": "therap_foods",
+            }
+            instance.save()
 
-        instance2 = self.instance_with_unvalidated_ou
-        instance2.file = file
-        instance2.uuid = "2b05d9ab-2ak9-4080-ab4d-03661fb29739"
-        instance2.json = {
-            "muac": "13",
-            "oedema": "0",
-            "y_prog": "prog_otp",
-            "_version": "2022090601",
-            "ref_to_sc": "The child will be referred to SC!",
-            "instanceID": "uuid:4901dff4-30af-49e2-afd1-42970bb8f03d",
-            "child_color": "muac_green",
-            "confirm_otp": "",
-            "g_admi_type": "mam",
-            "color_answer": "Green ðŸŸ¢",
-            "color_output": "",
-            "counsuelling_type": "therap_foods",
-        }
-        instance2.save()
+            instance2 = self.instance_with_unvalidated_ou
+            instance2.file = file
+            instance2.uuid = "2b05d9ab-2ak9-4080-ab4d-03661fb29739"
+            instance2.json = {
+                "muac": "13",
+                "oedema": "0",
+                "y_prog": "prog_otp",
+                "_version": "2022090601",
+                "ref_to_sc": "The child will be referred to SC!",
+                "instanceID": "uuid:4901dff4-30af-49e2-afd1-42970bb8f03d",
+                "child_color": "muac_green",
+                "confirm_otp": "",
+                "g_admi_type": "mam",
+                "color_answer": "Green ðŸŸ¢",
+                "color_output": "",
+                "counsuelling_type": "therap_foods",
+            }
+            instance2.save()
 
-        instance3 = Instance.objects.create(
-            period=202001, form=self.form_1, org_unit=self.jedi_council_corruscant, project=self.project
-        )
-        instance3.file = file
-        instance3.uuid = "2b05d9ab-2ak9-4080-ab4d-03661fb29733"
-        instance3.json = {
-            "muac": "13",
-            "oedema": "0",
-            "y_prog": "prog_otp",
-            "_version": "2022090601",
-            "ref_to_sc": "The child will be referred to SC!",
-            "instanceID": "uuid:4901dff4-30af-49e2-afd1-42970bb8f03d",
-            "child_color": "muac_green",
-            "confirm_otp": "",
-            "g_admi_type": "mam",
-            "color_answer": "Green ðŸŸ¢",
-            "color_output": "",
-            "counsuelling_type": "therap_foods",
-        }
-        instance3.save()
+            instance3 = Instance.objects.create(
+                period=202001, form=self.form_1, org_unit=self.jedi_council_corruscant, project=self.project
+            )
+            instance3.file = file
+            instance3.uuid = "2b05d9ab-2ak9-4080-ab4d-03661fb29733"
+            instance3.json = {
+                "muac": "13",
+                "oedema": "0",
+                "y_prog": "prog_otp",
+                "_version": "2022090601",
+                "ref_to_sc": "The child will be referred to SC!",
+                "instanceID": "uuid:4901dff4-30af-49e2-afd1-42970bb8f03d",
+                "child_color": "muac_green",
+                "confirm_otp": "",
+                "g_admi_type": "mam",
+                "color_answer": "Green ðŸŸ¢",
+                "color_output": "",
+                "counsuelling_type": "therap_foods",
+            }
+            instance3.save()
 
         FormVersion.objects.create(version_id="2022090601", form_id=instance.form.id)
 
@@ -403,18 +404,19 @@ class EntityTypeAPITestCase(APITestCase):
             project=project,
             uuid="9335359a-9f80-422d-997a-68ae7e39d9g3",
         )
-        instance_app_id.file = File(open("iaso/tests/fixtures/test_entity_data2.xml", "rb"))
-        instance_app_id.json = {
-            "name": "Prince of Euphor",
-            "father_name": "Professor Procyon",
-            "age_type": 0,
-            "birth_date": "1978-07-03",
-            "gender": "male",
-            "hc": "hc_C",
-            "_version": "2022090602",
-            "instanceID": "uuid:4901dff4-30af-49e2-afd1-42970bb8f03e",
-        }
-        instance_app_id.save()
+        with open("iaso/tests/fixtures/test_entity_data2.xml", "rb") as f:
+            instance_app_id.file = File(f)
+            instance_app_id.json = {
+                "name": "Prince of Euphor",
+                "father_name": "Professor Procyon",
+                "age_type": 0,
+                "birth_date": "1978-07-03",
+                "gender": "male",
+                "hc": "hc_C",
+                "_version": "2022090602",
+                "instanceID": "uuid:4901dff4-30af-49e2-afd1-42970bb8f03e",
+            }
+            instance_app_id.save()
 
         FormVersion.objects.create(version_id="2022090602", form_id=instance_app_id.form.id)
 
@@ -454,20 +456,21 @@ class EntityTypeAPITestCase(APITestCase):
 
         instance = Instance.objects.create(period=202001, form=self.form_1, project=self.project)
         instance.org_unit = self.jedi_council_corruscant
-        instance.file = File(open("iaso/tests/fixtures/test_entity_data.xml", "rb"))
-        instance.uuid = "2b05d9ab-2ak9-4080-ab4d-03661fb29730"
-        instance.json = {
-            "name": "Don Diego de la Vega",
-            "father_name": "Don Alejandro de la Vega",
-            "age_type": 0,
-            "birth_date": "1919-08-09",
-            "age__int__": 6,
-            "gender": "male",
-            "hc": "hc_C",
-            "_version": "2022090601",
-            "instanceID": "uuid:4901dff4-30af-49e2-afd1-42970bb8f03d",
-        }
-        instance.save()
+        with open("iaso/tests/fixtures/test_entity_data.xml", "rb") as f:
+            instance.file = File(f)
+            instance.uuid = "2b05d9ab-2ak9-4080-ab4d-03661fb29730"
+            instance.json = {
+                "name": "Don Diego de la Vega",
+                "father_name": "Don Alejandro de la Vega",
+                "age_type": 0,
+                "birth_date": "1919-08-09",
+                "age__int__": 6,
+                "gender": "male",
+                "hc": "hc_C",
+                "_version": "2022090601",
+                "instanceID": "uuid:4901dff4-30af-49e2-afd1-42970bb8f03d",
+            }
+            instance.save()
         instance.entity = Entity.objects.create(
             name="Zorro",
             account=self.yoda.iaso_profile.account,
@@ -479,20 +482,21 @@ class EntityTypeAPITestCase(APITestCase):
         # this one shouldn't appear as it is linked to a unvalidated org unit.
         instance2 = Instance.objects.create(period=202001, form=self.form_1, project=self.project)
         instance2.org_unit = self.jedi_council_corruscant
-        instance2.file = File(open("iaso/tests/fixtures/test_entity_data2.xml", "rb"))
-        instance2.uuid = "2b05d9ab-2ak9-4080-ab4d-03661fb29731"
-        instance2.json = {
-            "name": "robert of Euphor",
-            "father_name": "Professor Procyon",
-            "age_type": 0,
-            "birth_date": "1978-07-03",
-            "age__int__": 47,
-            "gender": "male",
-            "hc": "hc_C",
-            "_version": "2022090601",
-            "instanceID": "uuid:4901dff4-30af-49e2-afd1-42970bb8f03e",
-        }
-        instance2.save()
+        with open("iaso/tests/fixtures/test_entity_data2.xml", "rb") as f:
+            instance2.file = File(f)
+            instance2.uuid = "2b05d9ab-2ak9-4080-ab4d-03661fb29731"
+            instance2.json = {
+                "name": "robert of Euphor",
+                "father_name": "Professor Procyon",
+                "age_type": 0,
+                "birth_date": "1978-07-03",
+                "age__int__": 47,
+                "gender": "male",
+                "hc": "hc_C",
+                "_version": "2022090601",
+                "instanceID": "uuid:4901dff4-30af-49e2-afd1-42970bb8f03e",
+            }
+            instance2.save()
         instance2.entity = Entity.objects.create(
             name="Actarus",
             account=self.yoda.iaso_profile.account,

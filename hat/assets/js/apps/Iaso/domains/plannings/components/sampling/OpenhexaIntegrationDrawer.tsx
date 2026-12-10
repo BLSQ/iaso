@@ -3,48 +3,51 @@ import React, {
     useCallback,
     useEffect,
     useState,
-    useMemo,
 } from 'react';
-import PlusIcon from '@mui/icons-material/Add';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import CheckIcon from '@mui/icons-material/Check';
 import CloseIcon from '@mui/icons-material/Close';
+import Alert from '@mui/material/Alert/Alert';
 import Box from '@mui/material/Box/Box';
 import Button from '@mui/material/Button/Button';
 import Drawer from '@mui/material/Drawer/Drawer';
-import Grid from '@mui/material/Grid/Grid';
 import IconButton from '@mui/material/IconButton/IconButton';
 import Paper from '@mui/material/Paper/Paper';
-import Tooltip from '@mui/material/Tooltip/Tooltip';
+import Stack from '@mui/material/Stack/Stack';
 import Typography from '@mui/material/Typography/Typography';
 import { LoadingSpinner, useSafeIntl } from 'bluesquare-components';
-import moment from 'moment';
 import { useGetPipelineDetails } from 'Iaso/domains/openHexa/hooks/useGetPipelineDetails';
 import { useLaunchTask } from 'Iaso/domains/openHexa/hooks/useLaunchTask';
 import { ParameterValues } from 'Iaso/domains/openHexa/types/pipeline';
 
-import { OrgUnitTypeHierarchyDropdownValues } from 'Iaso/domains/orgUnits/orgUnitTypes/hooks/useGetOrgUnitTypesHierarchy';
 import { useGetLogs } from 'Iaso/domains/tasks/hooks/api';
 
 import { TaskStatus } from 'Iaso/domains/tasks/types';
 import { SxStyles } from 'Iaso/types/general';
+import { useGetPlanningSamplings } from '../../hooks/requests/useGetPlanningSamplingResults';
 import { useGetPipelineAccountConfig } from '../../hooks/useGetPipelineAccountConfig';
 import MESSAGES from '../../messages';
-import { Planning } from '../../types';
+import { Planning, SamplingResult } from '../../types';
+import { LevelOrgUnitType } from '../orgUnitLevels/types';
 import { PipelineInfos } from './PipelineInfos';
 import { PipelineSelect } from './PipelineSelect';
+import {
+    formatMismatch,
+    getSamplingMismatch,
+    getSamplingStatus,
+} from './utils';
 
 type Props = {
     planning: Planning;
-    disabled?: boolean;
-    disabledMessage?: string;
-    orgunitTypes: OrgUnitTypeHierarchyDropdownValues;
-    isFetchingOrgunitTypes: boolean;
+    isOpen: boolean;
+    onClose: () => void;
+    levelTypes: LevelOrgUnitType[][];
+    types: LevelOrgUnitType[];
+    onUse: (sampling: SamplingResult) => void;
+    canUse: boolean;
 };
 
 const styles: SxStyles = {
-    button: {
-        ml: 2,
-    },
     icon: {
         mr: 1,
     },
@@ -63,6 +66,12 @@ const styles: SxStyles = {
     paper: {
         p: 2,
     },
+    title: {
+        flex: 1,
+    },
+    alert: {
+        mb: 2,
+    },
 };
 
 const parametersToRemove = [
@@ -76,13 +85,14 @@ const parametersToRemove = [
 
 export const OpenhexaIntegrationDrawer: FunctionComponent<Props> = ({
     planning,
-    disabled = false,
-    disabledMessage,
-    orgunitTypes,
-    isFetchingOrgunitTypes,
+    isOpen,
+    onClose,
+    levelTypes,
+    types,
+    onUse,
+    canUse,
 }) => {
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [isOpen, setIsOpen] = useState(false);
     const [parameterValues, setParameterValues] = useState<
         ParameterValues | undefined
     >(undefined);
@@ -97,6 +107,12 @@ export const OpenhexaIntegrationDrawer: FunctionComponent<Props> = ({
     );
 
     const { formatMessage } = useSafeIntl();
+
+    const [singlePipelineId] =
+        planning.pipeline_uuids?.length === 1 ? planning.pipeline_uuids : [];
+    useEffect(() => {
+        if (singlePipelineId) setSelectedPipelineId(singlePipelineId);
+    }, [singlePipelineId]);
 
     const accountConfig = useGetPipelineAccountConfig(selectedPipelineId);
     const pipelineParameters = accountConfig?.parameters;
@@ -132,6 +148,24 @@ export const OpenhexaIntegrationDrawer: FunctionComponent<Props> = ({
             setTaskStatus(taskLogs.status);
         }
     }, [taskLogs, taskStatus]);
+    // The launched run is on the first page: samplings are listed newest first.
+    const { data: samplings } = useGetPlanningSamplings(
+        planning.id,
+        1,
+        taskStatus === 'SUCCESS',
+    );
+    const launchedSampling = samplings?.results?.find(
+        sampling => taskId !== undefined && sampling.task_id === taskId,
+    );
+    const launchedSamplingSucceeded =
+        launchedSampling && getSamplingStatus(launchedSampling) === 'succeeded';
+    const mismatch =
+        launchedSampling && launchedSamplingSucceeded
+            ? getSamplingMismatch(launchedSampling, levelTypes.length, types)
+            : undefined;
+    const canUseLaunchedSampling =
+        canUse && launchedSamplingSucceeded && !mismatch;
+
     const handleSubmit = useCallback(() => {
         setIsSubmitting(true);
         setCurrentStep(2);
@@ -149,174 +183,137 @@ export const OpenhexaIntegrationDrawer: FunctionComponent<Props> = ({
         selectedPipelineId,
         pipelineParameters,
     ]);
-    const handleChangePipeline = (_, value) => {
+    const handleChangePipeline = (_: string, value?: string) => {
         setSelectedPipelineId(value);
         setParameterValues(undefined);
         setAllowConfirm(false);
     };
 
-    const handleReset = () => {
+    const handleReset = useCallback(() => {
         setCurrentStep(1);
         setTaskStatus(undefined);
-    };
-    const isPublished = Boolean(planning.published_at);
-    const hasStarted = Boolean(
-        planning.started_at &&
-        moment().isAfter(moment(planning.started_at), 'day'),
-    );
-    const isCreateSamplingDisabled = isPublished || hasStarted;
+    }, []);
+    const handleUseLaunchedSampling = useCallback(() => {
+        if (!launchedSampling) return;
+        onUse(launchedSampling);
+        handleReset();
+    }, [launchedSampling, onUse, handleReset]);
     useEffect(() => {
         if (isSubmitting && !isLaunchingTask) {
             setIsSubmitting(false);
         }
     }, [isSubmitting, isLaunchingTask]);
-    const title = useMemo(() => {
-        if (disabled) return disabledMessage;
-        if (isCreateSamplingDisabled)
-            return formatMessage(MESSAGES.planningAlreadyPublished);
-        return undefined;
-    }, [disabled, disabledMessage, formatMessage, isCreateSamplingDisabled]);
     return (
-        <>
-            <Tooltip title={title}>
-                <Box>
-                    <Button
-                        variant="outlined"
-                        size="medium"
-                        onClick={() => {
-                            setIsOpen(true);
-                        }}
-                        sx={styles.button}
-                        disabled={disabled || isCreateSamplingDisabled}
-                    >
-                        <PlusIcon sx={styles.icon} />
-                        {formatMessage(MESSAGES.openHexaIntegration)}
-                    </Button>
-                </Box>
-            </Tooltip>
-            <Drawer
-                open={isOpen}
-                onClose={() => setIsOpen(false)}
-                anchor="right"
-                keepMounted
-                ModalProps={{
-                    keepMounted: true,
-                }}
-            >
-                <Box sx={styles.box}>
-                    <Paper elevation={1} sx={styles.paper}>
-                        <Grid
-                            container
-                            display="flex"
-                            justifyContent="flex-end"
-                            spacing={1}
+        <Drawer
+            open={isOpen}
+            onClose={onClose}
+            anchor="right"
+            keepMounted
+            ModalProps={{
+                keepMounted: true,
+            }}
+        >
+            <Box sx={styles.box}>
+                <Paper elevation={1} sx={styles.paper}>
+                    <Stack direction="row" alignItems="center" gap={1}>
+                        <IconButton size="small" onClick={onClose}>
+                            <CloseIcon />
+                        </IconButton>
+                        <Typography
+                            variant="h6"
+                            color="primary"
+                            sx={styles.title}
                         >
-                            <Grid
-                                item
-                                xs={1}
-                                display="flex"
-                                alignItems="center"
+                            {formatMessage(MESSAGES.newSampling)}
+                        </Typography>
+                        {currentStep === 1 && (
+                            <Button
+                                size="small"
+                                variant="contained"
+                                onClick={handleSubmit}
+                                disabled={
+                                    !allowConfirm ||
+                                    isPipelineActive ||
+                                    isFetchingPipeline
+                                }
                             >
-                                <IconButton
-                                    size="small"
-                                    onClick={() => setIsOpen(false)}
-                                >
-                                    <CloseIcon />
-                                </IconButton>
-                            </Grid>
-                            <Grid
-                                xs={9}
-                                item
-                                display="flex"
-                                alignItems="center"
-                            >
-                                <Typography variant="h6" color="primary">
-                                    {formatMessage(
-                                        MESSAGES.openHexaIntegration,
-                                    )}
-                                </Typography>
-                            </Grid>
-                            <Grid
-                                item
-                                xs={2}
-                                display="flex"
-                                alignItems="center"
-                            >
-                                {currentStep === 1 && (
-                                    <Button
-                                        size="small"
-                                        variant="contained"
-                                        onClick={handleSubmit}
-                                        disabled={
-                                            !allowConfirm ||
-                                            isPipelineActive ||
-                                            isFetchingPipeline
-                                        }
-                                        fullWidth
-                                    >
-                                        {formatMessage(MESSAGES.launch)}
-                                    </Button>
-                                )}
-                                {currentStep === 2 && (
-                                    <Button
-                                        size="small"
-                                        variant="contained"
-                                        onClick={handleReset}
-                                        disabled={
-                                            isPipelineActive || isLaunchingTask
-                                        }
-                                        fullWidth
-                                    >
-                                        <ArrowBackIcon sx={styles.icon} />
-                                        {formatMessage(MESSAGES.back)}
-                                    </Button>
-                                )}
-                            </Grid>
-                        </Grid>
-                    </Paper>
-                    <Box position="relative" sx={styles.container}>
-                        {isFetchingPipeline && (
-                            <LoadingSpinner absolute fixed={false} />
+                                {formatMessage(MESSAGES.launch)}
+                            </Button>
                         )}
-                        <Box
-                            sx={
-                                currentStep !== 1
-                                    ? styles.containerHidden
-                                    : undefined
-                            }
-                        >
-                            <PipelineSelect
-                                planning={planning}
-                                selectedPipelineId={selectedPipelineId}
-                                handleChangePipeline={handleChangePipeline}
-                                pipeline={pipeline}
-                                parameterValues={parameterValues}
-                                setParameterValues={setParameterValues}
-                                setAllowConfirm={setAllowConfirm}
-                                orgunitTypes={orgunitTypes}
-                                isFetchingOrgunitTypes={isFetchingOrgunitTypes}
-                                taskStatus={taskStatus ?? 'QUEUED'}
-                                taskId={taskId}
-                            />
-                        </Box>
-                        <Box
-                            sx={
-                                currentStep !== 2
-                                    ? styles.containerHidden
-                                    : undefined
-                            }
-                        >
-                            <PipelineInfos
-                                error={error}
-                                taskLogs={taskLogs}
-                                isFetchingTaskLogs={isFetchingTaskLogs}
-                                isPipelineActive={isPipelineActive}
-                                taskId={taskId}
-                            />
-                        </Box>
+                        {currentStep === 2 && (
+                            <Button
+                                size="small"
+                                variant="outlined"
+                                onClick={handleReset}
+                                disabled={isPipelineActive || isLaunchingTask}
+                                startIcon={<ArrowBackIcon />}
+                            >
+                                {formatMessage(MESSAGES.back)}
+                            </Button>
+                        )}
+                        {currentStep === 2 && launchedSamplingSucceeded && (
+                            <Button
+                                size="small"
+                                variant="contained"
+                                onClick={handleUseLaunchedSampling}
+                                disabled={!canUseLaunchedSampling}
+                                startIcon={<CheckIcon />}
+                            >
+                                {formatMessage(MESSAGES.useThisSampling)}
+                            </Button>
+                        )}
+                    </Stack>
+                </Paper>
+                <Box position="relative" sx={styles.container}>
+                    {isFetchingPipeline && (
+                        <LoadingSpinner absolute fixed={false} />
+                    )}
+                    <Box
+                        sx={
+                            currentStep !== 1
+                                ? styles.containerHidden
+                                : undefined
+                        }
+                    >
+                        <PipelineSelect
+                            planning={planning}
+                            selectedPipelineId={selectedPipelineId}
+                            handleChangePipeline={handleChangePipeline}
+                            pipeline={pipeline}
+                            parameterValues={parameterValues}
+                            setParameterValues={setParameterValues}
+                            setAllowConfirm={setAllowConfirm}
+                            levelTypes={levelTypes}
+                            taskStatus={taskStatus ?? 'QUEUED'}
+                            taskId={taskId}
+                        />
+                    </Box>
+                    <Box
+                        sx={
+                            currentStep !== 2
+                                ? styles.containerHidden
+                                : undefined
+                        }
+                    >
+                        {launchedSampling && mismatch && (
+                            <Alert severity="warning" sx={styles.alert}>
+                                {formatMismatch(
+                                    formatMessage,
+                                    launchedSampling.id,
+                                    mismatch,
+                                )}
+                            </Alert>
+                        )}
+                        <PipelineInfos
+                            error={error}
+                            taskLogs={taskLogs}
+                            isFetchingTaskLogs={isFetchingTaskLogs}
+                            isPipelineActive={isPipelineActive}
+                            taskId={taskId}
+                        />
                     </Box>
                 </Box>
-            </Drawer>
-        </>
+            </Box>
+        </Drawer>
     );
 };

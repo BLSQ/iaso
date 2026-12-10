@@ -14,6 +14,7 @@ import { SxStyles } from 'Iaso/types/general';
 import { usePlanningContext } from '../../contexts/PlanningContext';
 import { useGetPlanningRootOrgUnit } from '../../hooks/requests/useGetPlanningRootOrgUnit';
 import MESSAGES from '../../messages';
+import { SamplingsButton } from '../sampling/SamplingsButton';
 import { PlanningStepCard } from '../shared/PlanningStepCard';
 import { LevelMembersChips } from './LevelMembersChips';
 import { LevelRow } from './LevelRow';
@@ -115,6 +116,9 @@ export const OrgUnitLevelsSection: FC = () => {
                     <br />
                     {formatMessage(MESSAGES.orgUnitLevelsGroupsInfos)}
                 </>
+            }
+            actions={
+                <SamplingsButton levelsCount={levelsCount} types={types} />
             }
             disableContentPadding
         >

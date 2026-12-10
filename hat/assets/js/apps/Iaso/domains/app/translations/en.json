@@ -1513,6 +1513,8 @@
     "iaso.permissions.group.validation_workflow": "Validation workflow",
     "iaso.permissions.iaso_account_management": "Account management",
     "iaso.permissions.iaso_account_management_tooltip": "Allows to manage things related to your account (not to be confused with user management)",
+    "iaso.permissions.iaso_accounts_create": "Create accounts",
+    "iaso.permissions.iaso_accounts_create_tooltip": "Allows to create new accounts in the organization of your account",
     "iaso.permissions.iaso_dhis2_link": "Link with DHIS2",
     "iaso.permissions.iaso_entity_duplicates_read": "Entity duplicates - Read only",
     "iaso.permissions.iaso_entity_duplicates_write": "Entity duplicates - Read and Write",

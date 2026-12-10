@@ -707,7 +707,7 @@ class PlanningOrgUnitsViewAPITestCase(APITestCase):
             validation_status=OrgUnit.VALIDATION_VALID,
             simplified_geom=multipolygon,
         )
-        child = OrgUnit.objects.create(
+        OrgUnit.objects.create(
             version=self.org_unit.version,
             name="child-ou",
             parent=root,

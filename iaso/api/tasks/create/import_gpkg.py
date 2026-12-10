@@ -47,6 +47,10 @@ class ImportGpkgSerializer(serializers.ModelSerializer):
             raise ValidationError("Unauthorized DataSource")
         return data_source
 
+    def create(self, validated_data):
+        validated_data["account"] = self.context["request"].user.iaso_profile.account
+        return super().create(validated_data)
+
 
 # noinspection PyMethodMayBeStatic
 @extend_schema(tags=["GPKG", "Tasks"])

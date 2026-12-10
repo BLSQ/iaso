@@ -43,9 +43,10 @@ def export_sql_results_for_dashboard(request, slug):
     elif view_policy == Dashboard.ViewPolicies.STAFF:
         if (not request.user.is_authenticated) or (request.user != owner and not request.user.is_staff):
             return denied
-    elif view_policy == Dashboard.ViewPolicies.SUPERUSER:
-        if (not request.user.is_authenticated) or (request.user != owner and not request.user.is_superuser):
-            return denied
+    elif view_policy == Dashboard.ViewPolicies.SUPERUSER and (
+        (not request.user.is_authenticated) or (request.user != owner and not request.user.is_superuser)
+    ):
+        return denied
 
     format = request.GET.get("format", "csv")
     sql_index = request.GET.get("index", 1)

@@ -96,10 +96,7 @@ elif USE_AZURE_STORAGE:
 # it. So we parse out the hostname, and then set that as the
 # CDN_URL, so that Django knows where to fetch them from.
 static_url = env.str("STATIC_URL", default=None)
-if static_url:
-    CDN_URL = urlparse(static_url).hostname
-else:
-    CDN_URL = None
+CDN_URL = urlparse(static_url).hostname if static_url else None
 
 # deployment info for /health/
 DEPLOYED_BY = env.str("DEPLOYED_BY", default="unknown")
@@ -111,7 +108,7 @@ try:
     with open(os.path.join(BASE_DIR, "pyproject.toml")) as opened_file:
         pyproject_toml = rtoml.load(opened_file)
     version = pyproject_toml["project"]["version"]
-except Exception as e:
+except Exception:
     version = "error - unknown version"
 IASO_VERSION = version
 
@@ -830,7 +827,14 @@ AUTHENTICATION_BACKENDS = [
 #  Sets the duration of the lockout period
 AUTH_RATE_LIMIT_MAX_FAILURES = env.int("AUTH_RATE_LIMIT_MAX_FAILURES", default=10)
 AUTH_RATE_LIMIT_COOLOFF_SECONDS = env.float("AUTH_RATE_LIMIT_COOLOFF_SECONDS", default=30.0)
-AXES_COOLOFF_TIME = lambda request: timedelta(seconds=AUTH_RATE_LIMIT_COOLOFF_SECONDS)
+
+
+def axes_cooloff_time(request):
+    return timedelta(seconds=AUTH_RATE_LIMIT_COOLOFF_SECONDS)
+
+
+AXES_COOLOFF_TIME = axes_cooloff_time
+
 AXES_FAILURE_LIMIT = AUTH_RATE_LIMIT_MAX_FAILURES
 AXES_LOCKOUT_PARAMETERS = ["username"]
 AXES_COOLOFF_MESSAGE = "Too many login attempts. Please try again later."

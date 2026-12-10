@@ -202,9 +202,9 @@ class LinkViewSet(viewsets.ViewSet):
         validated = request.data.get("validated", None)
         if validated is not None:
             link.validated = validated
-        if validated == True:
+        if validated is True:
             link.validator = request.user
-        if validated == False:
+        if validated is False:
             link.validator = None
 
         log_modification(original_copy, link, source=ORG_UNIT_API, user=request.user)

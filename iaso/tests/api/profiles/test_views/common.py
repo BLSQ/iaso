@@ -160,9 +160,6 @@ class BaseProfileAPITestCase(SwaggerTestCaseMixin, APITestCase):
     def assertValidProfileData(self, data: typing.Mapping):
         self.assertResponseCompliantToSwagger(data, "ProfileRetrieve")
 
-    def assertValidProfileListItemData(self, data: typing.Mapping):
-        self.assertResponseCompliantToSwagger(data, "ProfileList")
-
     def assertValidProfileListItemData(self, project_data: typing.Mapping):
         self.assertHasField(project_data, "id", int)
         self.assertHasField(project_data, "user_id", int)

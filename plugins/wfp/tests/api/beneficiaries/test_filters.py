@@ -25,9 +25,8 @@ class IdFilterTestCase(SimpleTestCase):
         field = IdFilter().field
         self.assertEqual(field.clean("12"), 12)
         for value in INVALID_IDS:
-            with self.subTest(value=value):
-                with self.assertRaises(ValidationError):
-                    field.clean(value)
+            with self.subTest(value=value), self.assertRaises(ValidationError):
+                field.clean(value)
 
 
 class OrderingFromParamTestCase(SimpleTestCase):

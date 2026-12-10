@@ -81,8 +81,8 @@ def format_value(data_element, raw_value, orgunit_resolver):
             return None
         try:
             return int(translated_value)
-        except:
-            raise Exception("Bad value for int '" + str(raw_value) + "'", data_element) from None
+        except Exception as e:
+            raise Exception("Bad value for int '" + str(raw_value) + "'", data_element) from e
 
     if data_element_type == "ORGANISATION_UNIT":
         if translated_value is None:

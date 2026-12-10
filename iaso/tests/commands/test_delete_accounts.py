@@ -23,6 +23,9 @@ from iaso.models.microplanning.planning_configs import PlanningConfig
 from iaso.test import FastFlushTransactionTestCase
 
 
+User = get_user_model()
+
+
 class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
     """
     Builds two fully-populated accounts (one to keep, one to delete) covering the
@@ -39,6 +42,12 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         self.account_to_delete, self.data_source_to_delete, self.version_to_delete, self.project_to_delete = (
             self.create_account_datasource_version_project("source deleted", "account deleted", "project deleted")
         )
+
+        # AccountFeatureFlags are a global catalog shared across accounts: deleting an account
+        # must only remove its M2M link, not the flag itself, which other accounts still rely on.
+        self.shared_account_feature_flag = m.AccountFeatureFlag.objects.create(name="aff_shared", code="aff_shared")
+        self.account_to_keep.feature_flags.add(self.shared_account_feature_flag)
+        self.account_to_delete.feature_flags.add(self.shared_account_feature_flag)
 
     def _populate_account(self, account, source_version, project, suffix):
         data_source = source_version.data_source
@@ -473,7 +482,11 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         post_deletion_only_orphans=None,
     ):
         self.assertFalse(m.Account.objects.filter(pk=account.pk).exists())
-        self.assertFalse(m.AccountFeatureFlag.objects.filter(pk=other_models["account_feature_flag"].pk).exists())
+        # AccountFeatureFlags are a global catalog shared across accounts: only the M2M link
+        # disappears with the account, the flag itself is never deleted.
+        self.assertTrue(m.AccountFeatureFlag.objects.filter(pk=other_models["account_feature_flag"].pk).exists())
+        self.assertTrue(m.AccountFeatureFlag.objects.filter(pk=self.shared_account_feature_flag.pk).exists())
+        self.assertFalse(m.Account.feature_flags.through.objects.filter(account_id=account.pk).exists())
         self.assertFalse(m.AlgorithmRun.objects.filter(pk=other_models["algorithm_run"].pk).exists())
         self.assertFalse(APIImport.objects.filter(pk=other_models["api_import"].pk).exists())
         self.assertFalse(Assignment.objects_include_deleted.filter(pk=other_models["assignment"].pk).exists())
@@ -587,7 +600,7 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         )
         self.assertFalse(m.TemporaryForm.objects.filter(pk=other_models["temporary_form"].pk).exists())
         self.assertFalse(m.TenantUser.objects.filter(pk=other_models["tenant_user"].pk).exists())
-        self.assertFalse(m.User.objects.filter(pk=other_models["user"].pk).exists())
+        self.assertFalse(User.objects.filter(pk=other_models["user"].pk).exists())
         self.assertFalse(m.UserRole.objects.filter(pk=other_models["user_role"].pk).exists())
         self.assertFalse(m.ValidationNode.objects.filter(pk=other_models["validation_node"].pk).exists())
         self.assertFalse(
@@ -667,7 +680,8 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         post_deletion_only_orphans=None,
     ):
         self.assertTrue(m.Account.objects.filter(pk=account.pk).exists())
-        self.assertTrue(m.AccountFeatureFlag.objects.filter(pk=other_models["account_feature_flag"].pk).exists())
+        self.assertTrue(account.feature_flags.filter(pk=other_models["account_feature_flag"].pk).exists())
+        self.assertTrue(account.feature_flags.filter(pk=self.shared_account_feature_flag.pk).exists())
         self.assertTrue(m.AlgorithmRun.objects.filter(pk=other_models["algorithm_run"].pk).exists())
         self.assertTrue(APIImport.objects.filter(pk=other_models["api_import"].pk).exists())
         self.assertTrue(Assignment.objects_include_deleted.filter(pk=other_models["assignment"].pk).exists())
@@ -784,7 +798,7 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         )
         self.assertTrue(m.TemporaryForm.objects.filter(pk=other_models["temporary_form"].pk).exists())
         self.assertTrue(m.TenantUser.objects.filter(pk=other_models["tenant_user"].pk).exists())
-        self.assertTrue(m.User.objects.filter(pk=other_models["user"].pk).exists())
+        self.assertTrue(User.objects.filter(pk=other_models["user"].pk).exists())
         self.assertTrue(m.UserRole.objects.filter(pk=other_models["user_role"].pk).exists())
         self.assertTrue(m.ValidationNode.objects.filter(pk=other_models["validation_node"].pk).exists())
         self.assertTrue(
@@ -1003,6 +1017,7 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         extra_models_to_delete_2 = self._populate_account(
             account_to_delete_2, version_to_delete_2, project_to_delete_2, suffix="deleted2"
         )
+        account_to_delete_2.feature_flags.add(self.shared_account_feature_flag)
 
         # call_command's list-kwarg support for action="append" only works for a single
         # value — passing multiple repeats the flag as separate argv-style args instead.

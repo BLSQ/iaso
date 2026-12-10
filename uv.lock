@@ -584,16 +584,16 @@ wheels = [
 
 [[package]]
 name = "cmr-emulator"
-version = "0.1.0"
+version = "1.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
     { name = "pandas" },
     { name = "pyarrow" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/48/a8/a7e74dd6bc8d951c1dca98cd3ea77d21caacda2df1aeb75c6cabd4ba4217/cmr_emulator-0.1.0.tar.gz", hash = "sha256:330356827095d8ffd73b88cf3d2cf512056ce8c48db436a43a76655d15efa4f4", size = 1145866, upload-time = "2026-11-17T13:48:09.315Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/99/a4/affa62207783c1fdb3baca784bf37e423c813e5123ee50b8251afcdba69f/cmr_emulator-1.2.0.tar.gz", hash = "sha256:ccc20479674d306b4ed9a0c8e3b19fac81b062acbc1b294808d5fc69c4a920c2", size = 1626511, upload-time = "2026-12-01T10:46:09.374Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/47/8e/1b7e791870c089a61859e415c1c0930b261c9b216e304253b5efc11c4836/cmr_emulator-0.1.0-py3-none-any.whl", hash = "sha256:cbb5745facaae9e66e7778e0d6414f40dc658d91d56af10ac7ee839f5de91d1b", size = 1143070, upload-time = "2026-11-17T13:48:06.607Z" },
+    { url = "https://files.pythonhosted.org/packages/58/94/ba0911fd3b3a53178dab26bea7b8b925489297cadb0ab3ed4696833631ad/cmr_emulator-1.2.0-py3-none-any.whl", hash = "sha256:55602dca847b8470fa1a202586a7ed5137839ea72a584f9e3ecbd62ac05d260a", size = 1623364, upload-time = "2026-12-01T10:46:07.856Z" },
 ]
 
 [[package]]
@@ -1894,6 +1894,7 @@ dependencies = [
     { name = "cmr-emulator" },
     { name = "cryptography" },
     { name = "dateparser" },
+    { name = "defusedxml" },
     { name = "dhis2-py" },
     { name = "django" },
     { name = "django-allauth" },
@@ -2036,9 +2037,10 @@ requires-dist = [
     { name = "boto3", specifier = "==1.42.44" },
     { name = "celery", specifier = "==5.3.6" },
     { name = "clamav-client", specifier = "==0.6.3" },
-    { name = "cmr-emulator", specifier = "==0.1.0" },
+    { name = "cmr-emulator", specifier = "==1.2.0" },
     { name = "cryptography", specifier = "==45.0.7" },
     { name = "dateparser", specifier = "==1.2.0" },
+    { name = "defusedxml", specifier = "==0.7.1" },
     { name = "dhis2-py", specifier = "==2.3.0" },
     { name = "django", specifier = "~=4.2" },
     { name = "django-allauth", specifier = "==0.54.0" },

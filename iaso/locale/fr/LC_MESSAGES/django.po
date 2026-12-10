@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 09:03+0000\n"
+"POT-Creation-Date: 2026-12-10 13:42+0000\n"
 "PO-Revision-Date: 2025-02-06 10:24+0100\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -709,6 +709,10 @@ msgstr "La première étape ne peut pas ignorer les étapes précédentes."
 #: iaso/auth/forms.py
 msgid "Too many login attempts. Please try again later."
 msgstr "Trop de tentatives de connexion. Veuillez réessayer plus tard."
+
+#: iaso/auth/tokens.py
+msgid "Token is blacklisted"
+msgstr "Ce token a été banni"
 
 #: iaso/models/base.py
 msgid "Aggregate"

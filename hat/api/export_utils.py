@@ -84,10 +84,8 @@ def generate_xlsx(sheet_name, columns, queryset, get_row, sub_columns=None):
     output = io.BytesIO()
     wb = xlsxwriter.Workbook(output, {"constant_memory": True, "remove_timezone": True})
     if isinstance(sheet_name, list):
-        i = 0
-        for sheet in sheet_name:
+        for i, sheet in enumerate(sheet_name):
             write_sheet(wb, sheet[:31], columns[i], queryset[i], get_row[i])
-            i += 1
     else:
         write_sheet(wb, sheet_name[:31], columns, queryset, get_row, sub_columns)
 
@@ -104,7 +102,7 @@ class Echo:
 
 def iter_items(queryset, pseudo_buffer, columns, get_row, chunk_size=5000):
     writer = csv.writer(pseudo_buffer)
-    if columns and len(columns) > 0 and type(columns[0]) == dict:
+    if columns and len(columns) > 0 and type(columns[0]) is dict:
         yield writer.writerow([c["title"].replace("\n", " ") for c in columns])
     else:
         yield writer.writerow(columns)

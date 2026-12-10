@@ -10,9 +10,10 @@ dependencies = [
     "boto3==1.42.44", # https://github.com/boto/boto3/tags
     "celery==5.3.6", # https://github.com/celery/celery/tags
     "clamav-client==0.6.3", # https://github.com/artefactual-labs/clamav-client/tags
-    "cmr-emulator==0.1.0", # https://pypi.org/project/cmr-emulator/ - SwissTPH impact emulator (SNT plugin)
+    "cmr-emulator==1.2.0", # https://pypi.org/project/cmr-emulator/ - SwissTPH impact emulator (SNT plugin)
     "cryptography==45.0.7", # https://github.com/pyca/cryptography
     "dateparser==1.2.0", # https://github.com/scrapinghub/dateparser/tags
+    "defusedxml==0.7.1", # https://github.com/tiran/defusedxml - XML from users (submissions)
     "dhis2-py==2.3.0", # https://github.com/davidhuser/dhis2.py/tags
     "django~=4.2",
     "django-allauth==0.54.0", # https://github.com/pennersr/django-allauth/tags
@@ -198,22 +199,9 @@ ignore = [
     "DJ001",   # django-nullable-model-string-field
     # Error (E).
     "E501",    # line-too-long
-    "E711",    # none-comparison
-    "E712",    # true-false-comparison
-    "E721",    # type-comparison
-    "E722",    # bare-except
-    "E731",    # lambda-assignment
-    "E741",    # ambiguous-variable-name
     # flake8-errmsg (EM).
     "EM101",   # raw-string-in-exception
     "EM102",   # f-string-in-exception
-    # Pyflakes (F).
-    "F403",    # undefined-local-with-import-star
-    "F405",    # undefined-local-with-import-star-usage
-    "F601",    # multi-value-repeated-key-literal
-    "F811",    # redefined-while-unused
-    "F821",    # undefined-name
-    "F841",    # unused-variable
     # pep8-naming (N).
     "N801",    # invalid-class-name
     "N802",    # invalid-function-name
@@ -227,19 +215,6 @@ ignore = [
     # flake8-return (RET).
     "RET504",  # unnecessary-assign
     "RUF012", # mutable-class-default does not play nicely with django atm
-    # flake8-simplify (SIM).
-    "SIM102",  # collapsible-if
-    "SIM103",  # needless-bool
-    "SIM105",  # suppressible-exception
-    "SIM108",  # if-else-block-instead-of-if-exp
-    "SIM110",  # reimplemented-builtin
-    "SIM113",  # enumerate-for-loop
-    "SIM115",  # open-file-with-context-handler
-    "SIM117",  # multiple-with-statements
-    "SIM118",  # in-dict-keys
-    "SIM201",  # negate-equal-op
-    "SIM210",  # if-expr-with-true-false
-    "SIM211",  # if-expr-with-false-true
 ]
 
 [tool.ruff.format]
@@ -254,6 +229,7 @@ lines-between-types = 1
 
 [tool.ruff.lint.per-file-ignores]
 "iaso/tests/*" = ["B021"]
+"iaso/models/__init__.py" = ["F401", "I001"]
 
 [tool.coverage.run]
 omit = [

@@ -325,13 +325,12 @@ def dhis2_ou_importer(
         source.default_version = version
         source.save()
 
-    # if there is no default source version on account, set it as such
-    # TODO: investigate: what happens if source.projects is None here?
-    account = source.projects.first().account  # type: ignore
-    # TODO: investigate: what happens if account is None here?
-    if not account.default_version:  # type: ignore
-        account.default_version = version  # type: ignore
-        account.save()  # type: ignore
+    # if there is no default source version on the account launching the import, set it as such
+    # (the source can be used by several accounts of an organization)
+    account = the_task.account  # type: ignore
+    if not account.default_version:
+        account.default_version = version
+        account.save()
 
     # name of group to an orgunit type. If an orgunit belong to one of these group it will get that type
     group_type_dict: dict[str, OrgUnitType] = {}
@@ -390,7 +389,9 @@ def import_orgunits_and_groups(
     )
 
     # Fallback type if we don't find a type
-    unknown_unit_type, _created = OrgUnitType.objects.get_or_create(name=f"{source.name}-{'Unknown'}-{source.id:d}")
+    unknown_unit_type, _created = OrgUnitType.objects.get_or_create(
+        name=f"{source.name}-{'Unknown'}-{source.id:d}", defaults={"organization": source.organization}
+    )
     source_projects = source.projects.all()
     unknown_unit_type.projects.set(source_projects)
 
@@ -404,6 +405,7 @@ def import_orgunits_and_groups(
                 name=level["name"],
                 short_name=level["name"],
                 depth=level["level"],
+                organization=source.organization,
             )
             out.projects.set(source_projects)
         level_to_type[out.depth] = out

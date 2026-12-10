@@ -150,7 +150,6 @@ def update_single_profile_from_bulk(
     org_units_to_be_added = []
     org_units_to_be_removed = []
 
-    user_has_project_restrictions = hasattr(user, "iaso_profile") and bool(user.iaso_profile.projects_ids)
     user_has_perm_users_admin = user.has_perm(CORE_USERS_ADMIN_PERMISSION.full_name())
 
     if teams_id_added and not user.has_perm(CORE_TEAMS_PERMISSION.full_name()):

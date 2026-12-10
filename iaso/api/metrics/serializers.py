@@ -214,7 +214,7 @@ class ImportMetricValuesSerializer(serializers.Serializer):
         metric_values = []
         for _index, row in df.iterrows():
             org_unit_id = row["ADM2_ID"]
-            for code in existing_metric_types_map.keys():
+            for code in existing_metric_types_map:
                 value = row.get(code)
                 if pd.isna(value):
                     continue

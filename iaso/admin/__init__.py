@@ -7,6 +7,7 @@ from .devices import DeviceAdmin, DeviceLogAdmin  # noqa
 from .metric_admin import MetricTypeAdmin, MetricValueAdmin  # noqa
 from .missions import MissionWithFormsAdmin  # noqa
 from .openhexa_admin import OpenHEXAInstanceAdmin, OpenHEXAWorkspaceAdmin  # noqa
+from .organization_admin import OrganizationAdmin  # noqa
 from .planning_configs import PlanningConfigAdmin  # noqa
 from .planning_samplings import PlanningSamplingResultAdmin  # noqa: F401
 from .plannings import PlanningAdmin  # noqa

@@ -6,6 +6,7 @@ from datetime import timedelta
 
 from django.test import override_settings
 from django.utils import timezone
+from django.utils.html import escape
 from oauth2_provider.models import AccessToken, Application
 
 from iaso.mcp.client import IasoClient, IasoHTTPError
@@ -16,6 +17,18 @@ from iaso.test import TestCase
 
 
 CURSOR_REDIRECT = "cursor://anysphere.cursor-mcp/oauth/callback"
+CLAUDE_REDIRECT = "https://claude.ai/api/mcp/auth_callback"
+LOOPBACK_REDIRECT = "http://127.0.0.1:8787/oauth/callback"
+# Each one passes a host check on urlparse(uri).hostname, yet would hand the code to another host.
+AMBIGUOUS_REDIRECTS = [
+    "https://evil.example\\@claude.ai/api/mcp/auth_callback",  # browsers read \ as /
+    "https://evil.example@claude.ai/api/mcp/auth_callback",
+    "https://user:pass@claude.ai/api/mcp/auth_callback",
+    f"{CLAUDE_REDIRECT} https://evil.example/cb",  # stored space-separated, so this registers 2 URIs
+    f"{CLAUDE_REDIRECT}\nhttps://evil.example/cb",
+    f"{CLAUDE_REDIRECT}#fragment",
+    "https://claude.ai\\api/mcp/auth_callback",  # any \ is refused, even without the userinfo trick
+]
 
 
 class RedirectUriAllowlistTest(TestCase):
@@ -32,6 +45,14 @@ class RedirectUriAllowlistTest(TestCase):
     def test_rejects_http_on_public_host(self):
         error = redirect_uri_error("http://claude.ai/callback")
         self.assertIn("loopback", error or "")
+
+    def test_rejects_uris_a_browser_would_open_elsewhere(self):
+        for uri in AMBIGUOUS_REDIRECTS:
+            with self.subTest(uri=uri):
+                self.assertEqual(redirect_uri_error(uri), "Redirect URI is malformed")
+
+    def test_rejects_non_string(self):
+        self.assertEqual(redirect_uri_error(["https://claude.ai/cb"]), "Redirect URI is malformed")
 
 
 class WellKnownMetadataTest(TestCase):
@@ -78,6 +99,31 @@ class DynamicClientRegistrationTest(TestCase):
         )
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["error"], "invalid_redirect_uri")
+
+    def test_rejects_ambiguous_redirect_uris(self):
+        for uri in AMBIGUOUS_REDIRECTS:
+            with self.subTest(uri=uri):
+                response = self.client.post(
+                    "/oauth/register/",
+                    data=json.dumps({"client_name": "Claude", "redirect_uris": [CLAUDE_REDIRECT, uri]}),
+                    content_type="application/json",
+                )
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(
+                    response.json(),
+                    {"error": "invalid_redirect_uri", "error_description": "Redirect URI is malformed"},
+                )
+        self.assertFalse(Application.objects.exists(), "no client is registered from a rejected request")
+
+    def test_rejects_redirect_uris_that_are_not_a_list(self):
+        response = self.client.post(
+            "/oauth/register/",
+            data=json.dumps({"redirect_uris": CLAUDE_REDIRECT}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(response.json()["error"], "invalid_client_metadata")
+        self.assertFalse(Application.objects.exists())
 
     @override_settings(
         CACHES={
@@ -130,6 +176,80 @@ class McpEndpointAuthTest(TestCase):
             expires=timezone.now() + timedelta(hours=1),
             scope=MCP_SCOPE,
         )
+
+    def _authorize(self, redirect_uri: str):
+        self.client.force_login(self.user)
+        return self.client.post(
+            "/oauth/authorize/",
+            {
+                "allow": "Authorize",
+                "response_type": "code",
+                "client_id": self.app.client_id,
+                "redirect_uri": redirect_uri,
+                "scope": MCP_SCOPE,
+                "state": "mcp-state",
+                "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+                "code_challenge_method": "S256",
+            },
+        )
+
+    def assertNavigatesToCallback(self, response, redirect_uri: str):
+        """The success page loads the callback in the browser, which is how desktop apps get the code."""
+        self.assertEqual(response.status_code, 200, response.content[:300])
+        callback = response.context["redirect_uri"]
+        self.assertTrue(callback.startswith(f"{redirect_uri}?code="), callback)
+        body = response.content.decode()
+        self.assertTrue("window.location.replace(redirectUri);" in body, "the page does not navigate to the callback")
+        self.assertFalse("fetch(" in body, "the callback must be a navigation, not a background fetch")
+        continue_link = f'<a href="{escape(callback)}">Continue</a>'
+        self.assertTrue(continue_link in body, f"no Continue link to {callback}")
+
+    def test_authorize_navigates_to_a_custom_scheme_callback(self):
+        response = self._authorize(CURSOR_REDIRECT)
+        self.assertNavigatesToCallback(response, CURSOR_REDIRECT)
+
+    def test_authorize_navigates_to_an_https_callback(self):
+        # Claude web and the Claude desktop app share this callback.
+        self.app.redirect_uris = CLAUDE_REDIRECT
+        self.app.save(update_fields=["redirect_uris"])
+        response = self._authorize(CLAUDE_REDIRECT)
+        self.assertNavigatesToCallback(response, CLAUDE_REDIRECT)
+
+    def test_authorize_navigates_to_a_loopback_callback(self):
+        self.app.redirect_uris = LOOPBACK_REDIRECT
+        self.app.save(update_fields=["redirect_uris"])
+        response = self._authorize(LOOPBACK_REDIRECT)
+        self.assertNavigatesToCallback(response, LOOPBACK_REDIRECT)
+
+    def test_authorize_refuses_a_redirect_smuggled_in_before_validation(self):
+        # A client registered before the DCR check: the space makes it two URIs.
+        self.app.redirect_uris = f"{CLAUDE_REDIRECT} https://evil.example/cb"
+        self.app.save(update_fields=["redirect_uris"])
+        response = self._authorize("https://evil.example/cb")
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertNotIn(b"evil.example/cb?code=", response.content)
+
+    def test_consent_buttons_come_before_the_tool_list(self):
+        self.client.force_login(self.user)
+        response = self.client.get(
+            "/oauth/authorize/",
+            {
+                "response_type": "code",
+                "client_id": self.app.client_id,
+                "redirect_uri": CURSOR_REDIRECT,
+                "scope": MCP_SCOPE,
+                "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+                "code_challenge_method": "S256",
+            },
+        )
+        self.assertEqual(response.status_code, 200, response.content[:300])
+        body = response.content.decode()
+        positions = {
+            marker: body.find(marker)
+            for marker in ('class="btn btn-secondary">Cancel<', 'name="allow"', "This application will be able to call")
+        }
+        self.assertNotIn(-1, positions.values(), f"missing on the consent page: {positions}")
+        self.assertEqual(list(positions.values()), sorted(positions.values()), f"wrong order: {positions}")
 
     def test_authorize_requires_login(self):
         response = self.client.get(

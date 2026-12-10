@@ -304,11 +304,11 @@ class PlanningConfigBulkUpdateAPITestCase(SwaggerTestCaseMixin, APITestCase):
         self.planning_config_2.refresh_from_db()
 
         self.assertEqual(self.planning_config_2.level, 1)
-        self.assertEqual(
+        self.assertCountEqual(
             list(self.planning_config_2.org_unit_types.values_list("id", flat=True)),
             [self.org_unit_type.pk, self.org_unit_type_2.pk],
         )
-        self.assertEqual(
+        self.assertCountEqual(
             list(self.planning_config_2.org_unit_groups.values_list("id", flat=True)),
             [self.org_unit_group.pk, self.org_unit_group_2.pk],
         )
@@ -343,11 +343,11 @@ class PlanningConfigBulkUpdateAPITestCase(SwaggerTestCaseMixin, APITestCase):
         self.planning_config_2.refresh_from_db()
 
         self.assertEqual(self.planning_config_2.level, 1)
-        self.assertEqual(
+        self.assertCountEqual(
             list(self.planning_config_2.org_unit_types.values_list("id", flat=True)),
             [self.org_unit_type.pk, self.org_unit_type_2.pk],
         )
-        self.assertEqual(
+        self.assertCountEqual(
             list(self.planning_config_2.org_unit_groups.values_list("id", flat=True)),
             [self.org_unit_group.pk, self.org_unit_group_2.pk],
         )

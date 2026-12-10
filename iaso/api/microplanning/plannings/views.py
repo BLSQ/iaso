@@ -110,9 +110,7 @@ class PlanningViewSet(AuditMixin, ModelViewSet):
 
     @property
     def include_results_key_if_not_paginated(self) -> bool:
-        if self.action in ["missions", "configs"]:
-            return True
-        return False
+        return self.action in ["missions", "configs"]
 
     @property
     def filter_backends(
@@ -324,7 +322,7 @@ class PlanningViewSet(AuditMixin, ModelViewSet):
             return []
 
         min_depth = min(item["depth"] for item in serialized)
-        nodes = {item["id"]: {**item, "children": []} for item in serialized}
+        nodes: dict[int, dict] = {item["id"]: {**item, "children": []} for item in serialized}
 
         roots = []
 

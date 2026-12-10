@@ -1,9 +1,11 @@
+import contextlib
 import os
 
 from logging import getLogger
 from uuid import uuid4
 
 from bs4 import BeautifulSoup as Soup  # type: ignore
+from django.contrib.auth import get_user_model
 from django.http import (
     HttpRequest,
     HttpResponse,
@@ -35,12 +37,14 @@ from iaso.enketo import (
 )
 from iaso.enketo.enketo_url import generate_signed_url
 from iaso.enketo.enketo_xml import collect_values, inject_xml_find_uuid, parse_to_structured_dict
-from iaso.models import Form, Instance, InstanceFile, OrgUnit, Profile, Project, User
+from iaso.models import Form, Instance, InstanceFile, OrgUnit, Profile, Project
 from iaso.permissions.core_permissions import CORE_SUBMISSIONS_UPDATE_PERMISSION
 from iaso.utils.encryption import calculate_md5
 
 
 logger = getLogger(__name__)
+
+User = get_user_model()
 
 
 def public_url_for_enketo(request: HttpRequest, path):
@@ -444,7 +448,7 @@ class EnketoSubmissionAPIView(APIView):
             try:
                 user_id = soup.meta.editUserID.contents[0].strip()
                 user = User.objects.filter(id=user_id).first()
-            except:
+            except Exception:
                 user = None
             original = Instance.objects.get(id=instanceid)
             instance = Instance.objects.get(id=instanceid)
@@ -461,7 +465,7 @@ class EnketoSubmissionAPIView(APIView):
             instance.save()
 
             # copy-pasted from the "create" code
-            try:
+            with contextlib.suppress(Exception):
                 instance.get_and_save_json_of_xml()
                 try:
                     instance.convert_location_from_field(save=False)
@@ -472,8 +476,6 @@ class EnketoSubmissionAPIView(APIView):
                     # Whatever succeeded before a conversion raised should still be persisted,
                     # exactly like when each convert_* method saved itself individually.
                     instance.save()
-            except:
-                pass
 
             used_files = collect_values(parse_to_structured_dict(xml))
             deprecated_files = instance.instancefile_set.exclude(name__in=used_files)

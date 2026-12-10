@@ -8,6 +8,7 @@ from iaso.test import APITestCase
 from plugins.wfp.models import BeneficiaryStatus, Journey, Visit
 from plugins.wfp.tests.api.beneficiaries.common import (
     CODA_EXPORT_URL,
+    EXPORT_PERIOD,
     RAW_EXPORT_URL,
     BeneficiariesTestData,
     ExportTestData,
@@ -20,7 +21,7 @@ from plugins.wfp.tests.api.beneficiaries.common import (
 class ExportsTestMixin:
     def _workbook(self, url, user, params=None):
         self.client.force_authenticate(user)
-        response = self.client.get(url, params or {})
+        response = self.client.get(url, {**EXPORT_PERIOD, **(params or {})})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         return load_workbook(response)
 
@@ -105,7 +106,7 @@ class CodaExportTestCase(ExportsTestMixin, ExportTestData, APITestCase):
         for url in (CODA_EXPORT_URL, RAW_EXPORT_URL):
             for params in ({"home_visit": "no_weight_gain"}, {"programme": "TSFP", "referral": "phc"}):
                 with self.subTest(url=url, **params):
-                    response = self.client.get(url, params)
+                    response = self.client.get(url, {**EXPORT_PERIOD, **params})
                     self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
 
 
@@ -233,7 +234,7 @@ class ExportResponseTestCase(ExportsTestMixin, BeneficiariesTestData, APITestCas
 
     def test_coda_export_is_downloaded_right_away(self):
         self.client.force_authenticate(self.user)
-        response = self.client.get(CODA_EXPORT_URL, {"org_unit_group": self.group.id})
+        response = self.client.get(CODA_EXPORT_URL, {**EXPORT_PERIOD, "org_unit_group": self.group.id})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn('filename="coda-2-export-', response["Content-Disposition"])
         rows = list(load_workbook(response).active.iter_rows(values_only=True))
@@ -247,7 +248,7 @@ class ExportResponseTestCase(ExportsTestMixin, BeneficiariesTestData, APITestCas
 
     def test_raw_export_is_downloaded_right_away(self):
         self.client.force_authenticate(self.user)
-        response = self.client.get(RAW_EXPORT_URL)
+        response = self.client.get(RAW_EXPORT_URL, EXPORT_PERIOD)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn('filename="wfp-raw-data-', response["Content-Disposition"])
         self.assertEqual(len(sheets_as_dicts(load_workbook(response))["visits"]), 3)

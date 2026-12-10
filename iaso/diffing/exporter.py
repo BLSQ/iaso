@@ -1,3 +1,4 @@
+import contextlib
 import json
 import logging
 
@@ -57,10 +58,7 @@ def to_dhis2_feature_type(type):
 
 
 def dhis2_group_contains(dhis2_group, org_unit):
-    for ou in dhis2_group["organisationUnits"]:
-        if ou["id"] == org_unit.source_ref:
-            return True
-    return False
+    return any(ou["id"] == org_unit.source_ref for ou in dhis2_group["organisationUnits"])
 
 
 def format_error(action, exc, errors):
@@ -137,7 +135,7 @@ class Exporter:
                         error_dict = json.loads(exc.description).get("response", {})
                         for error_report in error_dict.get("errorReports", []):
                             errors.append(error_report.get("message", str(error_report)))
-                except:
+                except Exception:
                     pass
                 exc.message = format_error(f"Error when creating Org Unit {to_create.org_unit}", exc, errors)
                 exc.extra = {"payload": json.dumps(payload, indent=4), "response": exc.description}
@@ -209,7 +207,7 @@ class Exporter:
                         error_dict = json.loads(exc.description).get("response", {})
                         for error_report in error_dict.get("errorReports", []):
                             errors.append(error_report.get("message", str(error_report)))
-                except:
+                except Exception:
                     pass
                 exc.message = format_error(f"updating Org Units {','.join(ids)}", exc, errors)
                 exc.extra = {"payload": json.dumps(payload, indent=4), "response": resp.text}
@@ -221,13 +219,11 @@ class Exporter:
             if resp.status_code == 200 and report["status"] == "ERROR":
                 my_exc = dhis2.exceptions.RequestException(code=resp.status_code, url=resp.url, description=resp.text)
                 errors = []
-                try:
+                with contextlib.suppress(Exception):
                     for type_report in report.get("typeReports", []):
                         for object_report in type_report.get("objectReports", []):
                             for error_report in object_report.get("errorReports", []):
                                 errors.append(error_report.get("message", str(error_report)))
-                except:
-                    pass
                 my_exc.message = format_error(f"updating Org Units {','.join(ids)}", my_exc, errors)
                 my_exc.extra = {"payload": json.dumps(payload, indent=4), "response": resp.text}
                 raise my_exc
@@ -327,16 +323,17 @@ class Exporter:
                                 )
                                 modified = True
                                 logger.info(f"\t removed : {diff.org_unit.name} {diff.org_unit.id}")
-                    if comparison.status == Differ.STATUS_NOT_IN_ORIGIN:
-                        if dhis2_group_contains(dhis2_group, diff.org_unit):
-                            dhis2_group["organisationUnits"] = list(
-                                filter(
-                                    lambda ou: ou["id"] != diff.org_unit.source_ref,
-                                    dhis2_group["organisationUnits"],
-                                )
+                    if comparison.status == Differ.STATUS_NOT_IN_ORIGIN and dhis2_group_contains(
+                        dhis2_group, diff.org_unit
+                    ):
+                        dhis2_group["organisationUnits"] = list(
+                            filter(
+                                lambda ou: ou["id"] != diff.org_unit.source_ref,
+                                dhis2_group["organisationUnits"],
                             )
-                            modified = True
-                            logger.info(f"\t removed : {diff.org_unit.name} {diff.org_unit.id}")
+                        )
+                        modified = True
+                        logger.info(f"\t removed : {diff.org_unit.name} {diff.org_unit.id}")
 
                 if modified:
                     logger.info(f"updating {dhis2_group['id']} {dhis2_group['name']}")
@@ -391,15 +388,16 @@ class Exporter:
                                     )
                                 )
                                 modified = True
-                    if comparison.status == Differ.STATUS_NOT_IN_ORIGIN:
-                        if dhis2_group_contains(dhis2_group, diff.org_unit):
-                            dhis2_group["organisationUnits"] = list(
-                                filter(
-                                    lambda ou: ou["id"] != diff.org_unit.source_ref,
-                                    dhis2_group["organisationUnits"],
-                                )
+                    if comparison.status == Differ.STATUS_NOT_IN_ORIGIN and dhis2_group_contains(
+                        dhis2_group, diff.org_unit
+                    ):
+                        dhis2_group["organisationUnits"] = list(
+                            filter(
+                                lambda ou: ou["id"] != diff.org_unit.source_ref,
+                                dhis2_group["organisationUnits"],
                             )
-                            modified = True
+                        )
+                        modified = True
 
                 if modified:
                     logger.info(f"updating {dhis2_group['id']} {dhis2_group['name']}")

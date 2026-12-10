@@ -204,8 +204,8 @@ class DataSourceVersionsSynchronizer:
                     old_pk = group.pk
                     if (
                         group.source_ref
-                        and group.source_ref not in self.groups_matching.keys()
-                        and old_pk not in self.groups_to_bulk_create.keys()
+                        and group.source_ref not in self.groups_matching
+                        and old_pk not in self.groups_to_bulk_create
                     ):
                         # Duplicate the `Group` in the pyramid to update.
                         group.pk = None

@@ -5,7 +5,7 @@ from urllib.parse import parse_qs
 
 import responses
 
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
 from django.core.files import File
 from django.core.files.uploadedfile import SimpleUploadedFile, UploadedFile
 from django.test import override_settings
@@ -30,6 +30,8 @@ from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION, CORE_SUBMIS
 from iaso.test import APITestCase
 from iaso.tests.utils.query_profiler import QueryProfiler
 
+
+User = get_user_model()
 
 enketo_test_settings = {
     "ENKETO_API_TOKEN": "ENKETO_API_TOKEN_TEST",
@@ -60,8 +62,8 @@ class EnketoAPITestCase(APITestCase):
     project: m.Project
     jedi_council_corruscant: m.OrgUnit
     jedi_council: m.OrgUnit
-    yoda: m.User
-    gunther: m.User
+    yoda: User
+    gunther: User
 
     @classmethod
     def setUpTestData(cls):
@@ -98,11 +100,12 @@ class EnketoAPITestCase(APITestCase):
             name="Hydroponics study", form_id="hydro_1", period_type=m.MONTH, single_per_period=True
         )
 
-        cls.form_version_1 = m.FormVersion.objects.create(
-            form=cls.form_1,
-            version_id="1",
-            file=UploadedFile(open("iaso/tests/fixtures/form_rapide_1666691000.xml")),
-        )
+        with open("iaso/tests/fixtures/form_rapide_1666691000.xml") as f:
+            cls.form_version_1 = m.FormVersion.objects.create(
+                form=cls.form_1,
+                version_id="1",
+                file=UploadedFile(f),
+            )
 
         cls.create_form_instance(
             form=cls.form_1, period="202001", org_unit=cls.jedi_council_corruscant, project=cls.project, uuid="uuid-1"
@@ -205,7 +208,7 @@ class EnketoAPITestCase(APITestCase):
             content_type="application/json",
         )
 
-        year_month = timezone.now().strftime("%Y_%m")
+        timezone.now().strftime("%Y_%m")
 
         response = self.client.get(f"/api/enketo/edit/{instance.uuid}/")
         resp = response.json()
@@ -248,8 +251,9 @@ class EnketoAPITestCase(APITestCase):
             project=self.project,
             uuid="uuid-2",
         )
-        instance.file = UploadedFile(open("iaso/tests/fixtures/xml_submission_file_Ck2rvmg.xml"))
-        instance.save()
+        with open("iaso/tests/fixtures/xml_submission_file_Ck2rvmg.xml") as f:
+            instance.file = UploadedFile(f)
+            instance.save()
 
         self.client.force_authenticate(self.yoda)
         enketo_received = []
@@ -385,7 +389,7 @@ class EnketoAPITestCase(APITestCase):
         self.assertEqual("100000000", response.get("x-openrosa-accept-content-length"))
 
     def test_when_anonymous_get_formList_should_validate_formId_is_present(self):
-        instance = self.form_1.instances.first()
+        self.form_1.instances.first()
         response = self.client.get("/api/enketo/formList")
 
         self.assertEqual(response.content.decode(), "formID is required")
@@ -488,11 +492,13 @@ class EnketoAPITestCase(APITestCase):
 
     def test_submission_derives_form_version(self):
         """`Instance.save()` should auto-derive form_version from json['_version'] on submission."""
-        form_version = m.FormVersion.objects.create(
-            form=self.form_1,
-            version_id="201911280919",
-            file=UploadedFile(open("iaso/tests/fixtures/form_rapide_1666691000_with_injectables.xml")),
-        )
+
+        with open("iaso/tests/fixtures/form_rapide_1666691000_with_injectables.xml") as f:
+            form_version = m.FormVersion.objects.create(
+                form=self.form_1,
+                version_id="201911280919",
+                file=UploadedFile(f),
+            )
         with open("iaso/tests/fixtures/hydroponics_test_upload_modified.xml") as modified_xml:
             instance = self.form_1.instances.first()
             f = SimpleUploadedFile(
@@ -762,11 +768,12 @@ class EnketoAPITestCase(APITestCase):
             single_per_period=True,
         )
 
-        form_version_1 = m.FormVersion.objects.create(
-            form=form_with_injectables,
-            version_id="1",
-            file=UploadedFile(open("iaso/tests/fixtures/form_rapide_1666691000_with_injectables.xml")),
-        )
+        with open("iaso/tests/fixtures/form_rapide_1666691000_with_injectables.xml") as f:
+            m.FormVersion.objects.create(
+                form=form_with_injectables,
+                version_id="1",
+                file=UploadedFile(f),
+            )
 
         self.project.unit_types.add(self.jedi_council)
         self.project.forms.add(form_with_injectables)
@@ -869,8 +876,9 @@ class EnketoAPITestCase(APITestCase):
         instance = self.create_form_instance(
             form=self.form_1, period="20220201", org_unit=self.jedi_council_corruscant, project=None
         )
-        instance.file = UploadedFile(open("iaso/tests/fixtures/hydroponics_test_upload.xml"))
-        instance.save()
+        with open("iaso/tests/fixtures/hydroponics_test_upload.xml") as f:
+            instance.file = UploadedFile(f)
+            instance.save()
 
         old_count = Instance.objects.count()
         data = {
@@ -904,8 +912,9 @@ class EnketoAPITestCase(APITestCase):
         instance = self.create_form_instance(
             form=self.form_1, period="20220201", org_unit=self.jedi_council_corruscant, project=None
         )
-        instance.file = UploadedFile(open("iaso/tests/fixtures/hydroponics_test_upload.xml"))
-        instance.save()
+        with open("iaso/tests/fixtures/hydroponics_test_upload.xml") as f:
+            instance.file = UploadedFile(f)
+            instance.save()
         old_count = Instance.objects.count()
 
         data = {
@@ -937,13 +946,15 @@ class EnketoAPITestCase(APITestCase):
         instance = self.create_form_instance(
             form=self.form_1, period="20220201", org_unit=self.jedi_council_corruscant, project=None
         )
-        instance.file = UploadedFile(open("iaso/tests/fixtures/hydroponics_test_upload.xml"))
-        instance.save()
+        with open("iaso/tests/fixtures/hydroponics_test_upload.xml") as f:
+            instance.file = UploadedFile(f)
+            instance.save()
         instance = self.create_form_instance(
             form=self.form_1, period="20220201", org_unit=self.jedi_council_corruscant, project=None
         )
-        instance.file = UploadedFile(open("iaso/tests/fixtures/hydroponics_test_upload.xml"))
-        instance.save()
+        with open("iaso/tests/fixtures/hydroponics_test_upload.xml") as f:
+            instance.file = UploadedFile(f)
+            instance.save()
         old_count = Instance.objects.count()
 
         data = {
@@ -1300,11 +1311,12 @@ class EnketoAPITestCase(APITestCase):
             single_per_period=True,
         )
 
-        form_version_1 = m.FormVersion.objects.create(
-            form=form_with_injectables,
-            version_id="1",
-            file=UploadedFile(open("iaso/tests/fixtures/form_rapide_1666691000_with_injectables.xml")),
-        )
+        with open("iaso/tests/fixtures/form_rapide_1666691000_with_injectables.xml") as f:
+            m.FormVersion.objects.create(
+                form=form_with_injectables,
+                version_id="1",
+                file=UploadedFile(f),
+            )
 
         response = self.client.get(f"/api/fill/{form_with_injectables.uuid}/{self.jedi_council_corruscant.id}/202301")
         self.assertEqual(response.status_code, status.HTTP_302_FOUND)

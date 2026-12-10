@@ -18,17 +18,65 @@ const weight = {
     programStage: 'stageBelgium',
 };
 
+// the program as DHIS2 returns it to both program searches
+const programBelgium = {
+    id: 'programBelgium',
+    programStages: [
+        {
+            id: 'stageBelgium',
+            name: 'Visit',
+            programStageDataElements: [
+                {
+                    dataElement: {
+                        id: 'deTemperature',
+                        name: 'Body temperature',
+                        valueType: 'NUMBER',
+                        categoryCombo: {
+                            categoryOptionCombos: [{ id: 'coc' }],
+                        },
+                    },
+                },
+            ],
+        },
+    ],
+    programTrackedEntityAttributes: [
+        {
+            trackedEntityAttribute: {
+                id: 'teaNationalId',
+                name: 'National id',
+                valueType: 'TEXT',
+            },
+        },
+    ],
+};
+
 // no DHIS2 call: shows which search is offered and proposes fixed targets
 vi.mock('./Dhis2SearchComponent', () => ({
     default: ({
         label,
         onChange,
+        mapOptions,
     }: {
         label: string;
         onChange: (name: string, value: Record<string, any> | null) => void;
+        mapOptions: (options: any[], input?: string) => any[];
     }) => (
         <div>
             {label}
+            {['deTemperature', 'teaNationalId'].map(uid => (
+                <button
+                    key={uid}
+                    type="button"
+                    onClick={() =>
+                        onChange(
+                            'de',
+                            mapOptions([programBelgium], uid)[0] ?? null,
+                        )
+                    }
+                >
+                    {`search ${uid}`}
+                </button>
+            ))}
             <button type="button" onClick={() => onChange('de', facility)}>
                 propose facility
             </button>
@@ -156,6 +204,40 @@ describe('QuestionMappingForm for a tracker', () => {
 
         expect(proposedMapping()).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull();
+    });
+
+    it('finds a program data element by its DHIS2 id', () => {
+        const onConfirmed = renderForm();
+        fireEvent.click(screen.getByText('search deTemperature'));
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+        expect(onConfirmed).toHaveBeenCalledWith(
+            [
+                expect.objectContaining({
+                    dataElement: expect.objectContaining({
+                        id: 'deTemperature',
+                    }),
+                    programStage: 'stageBelgium',
+                }),
+            ],
+            savedCallback,
+        );
+    });
+
+    it('finds a tracked entity attribute by its DHIS2 id', () => {
+        const onConfirmed = renderForm();
+        chooseOption(screen.getByRole('combobox'), 'Tracked Entity Attribute');
+        fireEvent.click(screen.getByText('search teaNationalId'));
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+        expect(onConfirmed).toHaveBeenCalledWith(
+            [
+                expect.objectContaining({
+                    trackedEntityAttribute: expect.objectContaining({
+                        id: 'teaNationalId',
+                    }),
+                }),
+            ],
+            savedCallback,
+        );
     });
 
     it('drops the proposed mapping of a repeat group question when the search is cleared', () => {

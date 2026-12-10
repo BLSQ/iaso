@@ -69,7 +69,9 @@ def get_or_create(
 def get_or_create_org_unit_type(name, project):
     out = OrgUnitType.objects.filter(projects=project, name=name).first()
     if not out:
-        out, created = OrgUnitType.objects.get_or_create(name=name, short_name=name[:4])
+        out, created = OrgUnitType.objects.get_or_create(
+            name=name, short_name=name[:4], defaults={"organization": project.account.organization}
+        )
         out.projects.add(project)
     return out
 
@@ -98,16 +100,19 @@ class Command(BaseCommand):
             project_id = options.get("project_id")
             main_org_unit_name = options.get("main_org_unit_name")
 
-            source, created = DataSource.objects.get_or_create(name=source_name)
-            source.projects.add(project_id)
+            project = Project.objects.get(id=project_id)
+            source, created = DataSource.objects.get_or_create(
+                name=source_name, defaults={"organization": project.account.organization}
+            )
+            source.projects.add(project)
             version, created = SourceVersion.objects.get_or_create(number=version, data_source=source)
 
             org_unit_dicts = {}
             previous_outs = []
-            project = Project.objects.get(id=project_id)
             main_out = get_or_create_org_unit_type(name=main_org_unit_name, project=project)
             print("Creating Org Unit Types")
-            data_dict = json.loads(open(data_dict_name).read())
+            with open(data_dict_name) as file:
+                data_dict = json.load(file)
             for parent in data_dict["parents"]:
                 out = get_or_create_org_unit_type(name=parent, project=project)
 

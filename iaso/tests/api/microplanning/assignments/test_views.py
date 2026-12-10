@@ -516,7 +516,7 @@ class AssignmentAPITestCase(APITestCase):
 
         # Test with planning from different account
         other_account = Account.objects.create(name="other_account")
-        other_user = self.create_user_with_profile(username="other_user", account=other_account)
+        self.create_user_with_profile(username="other_user", account=other_account)
         other_project = other_account.project_set.create(name="other_project")
         other_planning = Planning.objects.create(
             project=other_project,

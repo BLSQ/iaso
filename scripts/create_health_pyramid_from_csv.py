@@ -132,7 +132,7 @@ for state, pyramid in pyramid_dict.items():
     print(state, end=" ")
     state_id = find_or_create_org_unit(name=state, org_unit_type_id=ou_types["State"], parent_id=COUNTRY_ID)
 
-    for lga in pyramid.keys():
+    for lga in pyramid:
         print("\t" + lga, end=" ")
         county_id = find_or_create_org_unit(
             name=lga,
@@ -140,7 +140,7 @@ for state, pyramid in pyramid_dict.items():
             parent_id=state_id,
         )
 
-        for ward in pyramid[lga].keys():
+        for ward in pyramid[lga]:
             print("\t\t" + ward, end=" ")
             payam_id = find_or_create_org_unit(
                 name=ward,
@@ -148,7 +148,7 @@ for state, pyramid in pyramid_dict.items():
                 parent_id=county_id,
             )
 
-            for phc_site in pyramid[lga][ward].keys():
+            for phc_site in pyramid[lga][ward]:
                 print("\t\t\t" + phc_site, end=": ")
                 group_name = pyramid[lga][ward][phc_site]
                 print(group_name)

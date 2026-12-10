@@ -1,3 +1,4 @@
+from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, serializers
 from rest_framework.decorators import action
@@ -156,7 +157,10 @@ class SourceVersionViewSet(ModelViewSet):
         description = version_data["description"]
         data_source_id = version_data["data_source_id"]
 
-        data_source = DataSource.objects.get(id=data_source_id)
+        account = request.user.iaso_profile.account
+        data_source = get_object_or_404(
+            DataSource.objects.filter(projects__account=account).distinct(), id=data_source_id
+        )
         try:
             latest_version_number = SourceVersion.objects.filter(data_source_id=data_source).latest("number").number
         except SourceVersion.DoesNotExist:

@@ -410,7 +410,7 @@ class InstanceBulkPushGpsAPITestCase(TaskAPITestCase):
             validation_status="VALID",
             version=self.source_version,
         )
-        instance_filtered_out_by_org_unit_type = self.create_form_instance(
+        self.create_form_instance(
             form=self.form,
             period="202003",
             org_unit=org_unit_new_type_1,
@@ -419,7 +419,7 @@ class InstanceBulkPushGpsAPITestCase(TaskAPITestCase):
             export_id="new OU 1",
             location=self.default_location,
         )
-        instance_filtered_out_by_user = self.create_form_instance(
+        self.create_form_instance(
             form=self.form,
             period="202004",
             org_unit=org_unit_type_setup,

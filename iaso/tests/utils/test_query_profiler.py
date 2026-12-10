@@ -150,9 +150,11 @@ class QueryProfilerTest(TestCase):
             traceback.FrameSummary("/usr/local/lib/python3.9/site-packages/django/db/models/query.py", 100, "exists"),
             traceback.FrameSummary("<wrapper's own frame, dropped by the [:-1] slice>", 1, "_wrapper"),
         ]
-        with QueryProfiler(trace_tables=["iaso_account"]) as profiler:
-            with mock.patch("traceback.extract_stack", return_value=fake_stack):
-                m.Account.objects.filter(pk=MISSING_PK).exists()
+        with (
+            QueryProfiler(trace_tables=["iaso_account"]) as profiler,
+            mock.patch("traceback.extract_stack", return_value=fake_stack),
+        ):
+            m.Account.objects.filter(pk=MISSING_PK).exists()
 
         sites = profiler.call_sites_for_table("iaso_account")
         self.assertEqual(dict(sites), {(f"{settings.BASE_DIR}/iaso/some_module.py", 55, "call_the_query"): 1})
@@ -166,9 +168,11 @@ class QueryProfilerTest(TestCase):
             traceback.FrameSummary("/usr/local/lib/python3.9/site-packages/django/db/models/query.py", 100, "exists"),
             traceback.FrameSummary("<wrapper's own frame, dropped by the [:-1] slice>", 1, "_wrapper"),
         ]
-        with QueryProfiler(trace_tables=["iaso_account"]) as profiler:
-            with mock.patch("traceback.extract_stack", return_value=fake_stack):
-                m.Account.objects.filter(pk=MISSING_PK).exists()
+        with (
+            QueryProfiler(trace_tables=["iaso_account"]) as profiler,
+            mock.patch("traceback.extract_stack", return_value=fake_stack),
+        ):
+            m.Account.objects.filter(pk=MISSING_PK).exists()
 
         self.assertEqual(len(profiler.call_sites_for_table("iaso_account")), 0)
         # The query still gets counted globally even though it can't be attributed to a call site.
@@ -354,9 +358,11 @@ class QueryProfilerTest(TestCase):
             traceback.FrameSummary(f"{settings.BASE_DIR}/iaso/some_module.py", 55, "call_the_query"),
             traceback.FrameSummary("<wrapper's own frame, dropped by the [:-1] slice>", 1, "_wrapper"),
         ]
-        with QueryProfiler(trace_tables=["iaso_account"]) as profiler:
-            with mock.patch("traceback.extract_stack", return_value=fake_stack):
-                m.Account.objects.filter(pk=MISSING_PK).exists()
+        with (
+            QueryProfiler(trace_tables=["iaso_account"]) as profiler,
+            mock.patch("traceback.extract_stack", return_value=fake_stack),
+        ):
+            m.Account.objects.filter(pk=MISSING_PK).exists()
 
         markdown = profiler.to_markdown()
 
@@ -378,33 +384,31 @@ class QueryProfilerTest(TestCase):
     # -- write_markdown_report ----------------------------------------------------------------
 
     def test_write_markdown_report_writes_file_matching_to_markdown(self):
-        with tempfile.TemporaryDirectory() as tmp_media_root:
-            with override_settings(MEDIA_ROOT=tmp_media_root):
-                with QueryProfiler() as profiler:
-                    m.Account.objects.filter(pk=MISSING_PK).exists()
+        with tempfile.TemporaryDirectory() as tmp_media_root, override_settings(MEDIA_ROOT=tmp_media_root):
+            with QueryProfiler() as profiler:
+                m.Account.objects.filter(pk=MISSING_PK).exists()
 
-                path = profiler.write_markdown_report("report.md", title="Written report")
+            path = profiler.write_markdown_report("report.md", title="Written report")
 
-                self.assertEqual(path, os.path.join(tmp_media_root, "query_reports", "report.md"))
-                with open(path) as f:
-                    content = f.read()
-                self.assertEqual(content, profiler.to_markdown(title="Written report"))
+            self.assertEqual(path, os.path.join(tmp_media_root, "query_reports", "report.md"))
+            with open(path) as f:
+                content = f.read()
+            self.assertEqual(content, profiler.to_markdown(title="Written report"))
 
     def test_write_markdown_report_overwrites_existing_file(self):
-        with tempfile.TemporaryDirectory() as tmp_media_root:
-            with override_settings(MEDIA_ROOT=tmp_media_root):
-                report_dir = os.path.join(tmp_media_root, "query_reports")
-                os.makedirs(report_dir)
-                existing_path = os.path.join(report_dir, "report.md")
-                with open(existing_path, "w") as f:
-                    f.write("stale content")
+        with tempfile.TemporaryDirectory() as tmp_media_root, override_settings(MEDIA_ROOT=tmp_media_root):
+            report_dir = os.path.join(tmp_media_root, "query_reports")
+            os.makedirs(report_dir)
+            existing_path = os.path.join(report_dir, "report.md")
+            with open(existing_path, "w") as f:
+                f.write("stale content")
 
-                with QueryProfiler() as profiler:
-                    pass
-                path = profiler.write_markdown_report("report.md", title="Fresh report")
+            with QueryProfiler() as profiler:
+                pass
+            path = profiler.write_markdown_report("report.md", title="Fresh report")
 
-                with open(path) as f:
-                    self.assertEqual(f.read(), profiler.to_markdown(title="Fresh report"))
+            with open(path) as f:
+                self.assertEqual(f.read(), profiler.to_markdown(title="Fresh report"))
 
     def test_total_queries_exclude_subtracts_excluded_tables(self):
         with QueryProfiler() as profiler:
@@ -415,17 +419,20 @@ class QueryProfilerTest(TestCase):
         self.assertEqual(profiler.total_queries(exclude=["iaso_featureflag"]), 2)
 
     def test_report_on_failure_is_silent_when_assertions_pass(self):
-        with tempfile.TemporaryDirectory() as tmp_media_root:
-            with override_settings(MEDIA_ROOT=tmp_media_root), mock.patch.dict(os.environ, clear=True):
-                with QueryProfiler() as profiler:
-                    m.Account.objects.filter(pk=MISSING_PK).exists()
+        with (
+            tempfile.TemporaryDirectory() as tmp_media_root,
+            override_settings(MEDIA_ROOT=tmp_media_root),
+            mock.patch.dict(os.environ, clear=True),
+        ):
+            with QueryProfiler() as profiler:
+                m.Account.objects.filter(pk=MISSING_PK).exists()
 
-                out = io.StringIO()
-                with redirect_stdout(out), profiler.report_on_failure("report.md"):
-                    profiler.assertLessEqualQueryCount({"iaso_account": 1})
+            out = io.StringIO()
+            with redirect_stdout(out), profiler.report_on_failure("report.md"):
+                profiler.assertLessEqualQueryCount({"iaso_account": 1})
 
-                self.assertEqual(out.getvalue(), "")
-                self.assertFalse(os.path.exists(os.path.join(tmp_media_root, "query_reports")))
+            self.assertEqual(out.getvalue(), "")
+            self.assertFalse(os.path.exists(os.path.join(tmp_media_root, "query_reports")))
 
     def test_report_on_failure_prints_report_and_reraises_on_failure(self):
         with mock.patch.dict(os.environ, clear=True):
@@ -439,21 +446,21 @@ class QueryProfilerTest(TestCase):
         self.assertEqual(out.getvalue().count("Total queries: 1"), 1)
 
     def test_report_on_failure_always_reports_when_env_var_is_set(self):
-        with tempfile.TemporaryDirectory() as tmp_media_root:
-            with (
-                override_settings(MEDIA_ROOT=tmp_media_root),
-                mock.patch.dict(os.environ, {"QUERY_PROFILER_REPORTS": "1"}),
-            ):
-                with QueryProfiler() as profiler:
-                    m.Account.objects.filter(pk=MISSING_PK).exists()
+        with (
+            tempfile.TemporaryDirectory() as tmp_media_root,
+            override_settings(MEDIA_ROOT=tmp_media_root),
+            mock.patch.dict(os.environ, {"QUERY_PROFILER_REPORTS": "1"}),
+        ):
+            with QueryProfiler() as profiler:
+                m.Account.objects.filter(pk=MISSING_PK).exists()
 
-                out = io.StringIO()
-                with redirect_stdout(out), profiler.report_on_failure("report.md", title="Forced report"):
-                    profiler.assertLessEqualQueryCount({"iaso_account": 1})
+            out = io.StringIO()
+            with redirect_stdout(out), profiler.report_on_failure("report.md", title="Forced report"):
+                profiler.assertLessEqualQueryCount({"iaso_account": 1})
 
-                self.assertEqual(out.getvalue().count("Total queries: 1"), 1)
-                with open(os.path.join(tmp_media_root, "query_reports", "report.md")) as f:
-                    self.assertEqual(f.read(), profiler.to_markdown(title="Forced report"))
+            self.assertEqual(out.getvalue().count("Total queries: 1"), 1)
+            with open(os.path.join(tmp_media_root, "query_reports", "report.md")) as f:
+                self.assertEqual(f.read(), profiler.to_markdown(title="Forced report"))
 
     def test_storage_counts_and_call_sites_of_the_default_storage(self):
         with QueryProfiler() as profiler:

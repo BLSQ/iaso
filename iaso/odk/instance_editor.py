@@ -139,10 +139,12 @@ def _run(
 
         try:
             result = subprocess.run(arguments, capture_output=True, timeout=TIMEOUT_SECONDS, check=False)
-        except FileNotFoundError:
-            raise InstanceEditorUnavailable(f"odk_cli isn't installed at {settings.ODK_CLI_PATH} (ODK_CLI_PATH)")
-        except subprocess.TimeoutExpired:
-            raise InstanceEditorBusy(f"odk_cli didn't answer within {TIMEOUT_SECONDS}s")
+        except FileNotFoundError as error:
+            raise InstanceEditorUnavailable(
+                f"odk_cli isn't installed at {settings.ODK_CLI_PATH} (ODK_CLI_PATH)"
+            ) from error
+        except subprocess.TimeoutExpired as error:
+            raise InstanceEditorBusy(f"odk_cli didn't answer within {TIMEOUT_SECONDS}s") from error
 
     if result.returncode == 0:
         if warnings is not None and result.stderr.strip():

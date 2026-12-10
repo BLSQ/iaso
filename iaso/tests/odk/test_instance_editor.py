@@ -128,9 +128,9 @@ sys.exit({exit_code})
                 {"code": "CONSTRAINT", "path": "group/other", "message": "Too big"},
             ],
         }
-        with self.fake_odk_cli(stderr=json.dumps(refusal), exit_code=1):
-            with self.assertRaises(InstanceEditError) as raised:
-                self.edit()
+        refusing = self.fake_odk_cli(stderr=json.dumps(refusal), exit_code=1)
+        with refusing, self.assertRaises(InstanceEditError) as raised:
+            self.edit()
         error = raised.exception
         self.assertEqual(
             error.problems,
@@ -148,23 +148,26 @@ sys.exit({exit_code})
                 {"code": "INVALID_SUBMISSION", "message": "The submission (<other>) isn't one of this form (<data>)"}
             ],
         }
-        with self.fake_odk_cli(stderr=json.dumps(refusal), exit_code=1):
-            with self.assertRaisesMessage(InstanceEditError, "isn't one of this form"):
-                self.edit()
+        refusing = self.fake_odk_cli(stderr=json.dumps(refusal), exit_code=1)
+        with refusing, self.assertRaisesMessage(InstanceEditError, "isn't one of this form"):
+            self.edit()
 
     def test_values_xml_cant_hold_are_refused_without_running_it(self):
-        with self.fake_odk_cli(stdout="<data/>"):
-            with self.assertRaises(InstanceEditError) as raised:
-                self.edit({"group/question": "a\x00b", "group/fine": "c", "group/other": "\x01"})
+        with self.fake_odk_cli(stdout="<data/>"), self.assertRaises(InstanceEditError) as raised:
+            self.edit({"group/question": "a\x00b", "group/fine": "c", "group/other": "\x01"})
         self.assertEqual([problem.path for problem in raised.exception.problems], ["group/question", "group/other"])
         self.assertEqual({problem.code for problem in raised.exception.problems}, {"INVALID"})
         self.assertFalse(os.path.exists(self.calls))
 
     def test_failures_that_arent_the_edits_fault(self):
         for stderr in ['{"error": ">> XForm is invalid."}', "Segmentation fault", "[]"]:
-            with self.subTest(stderr=stderr), self.fake_odk_cli(stderr=stderr, exit_code=1):
-                with self.assertRaisesMessage(InstanceEditorUnavailable, "odk_cli failed"):
-                    self.edit()
+            failing = self.fake_odk_cli(stderr=stderr, exit_code=1)
+            with (
+                self.subTest(stderr=stderr),
+                failing,
+                self.assertRaisesMessage(InstanceEditorUnavailable, "odk_cli failed"),
+            ):
+                self.edit()
 
     @override_settings(ODK_CLI_PATH="/nonexistent/odk_cli")
     def test_not_installed(self):
@@ -172,9 +175,10 @@ sys.exit({exit_code})
             self.edit()
 
     def test_timeout(self):
-        with self.fake_odk_cli(stdout="<data/>", sleep=5), mock.patch.object(instance_editor, "TIMEOUT_SECONDS", 0.5):
-            with self.assertRaisesMessage(InstanceEditorUnavailable, "didn't answer within 0.5s"):
-                self.edit()
+        slow = self.fake_odk_cli(stdout="<data/>", sleep=5)
+        short_timeout = mock.patch.object(instance_editor, "TIMEOUT_SECONDS", 0.5)
+        with slow, short_timeout, self.assertRaisesMessage(InstanceEditorUnavailable, "didn't answer within 0.5s"):
+            self.edit()
 
     def test_new_sends_the_prefilled_and_the_answers(self):
         with self.fake_odk_cli(stdout="<data>new</data>"):
@@ -197,8 +201,7 @@ sys.exit({exit_code})
         self.assertEqual(files["names.csv"], "name\nAmina")
 
     def test_new_refuses_prefilled_values_xml_cant_hold(self):
-        with self.fake_odk_cli(stdout="<data/>"):
-            with self.assertRaises(InstanceEditError) as raised:
-                new_instance(self.xform, {"current_ou_name": "a\x00b"}, {"name": "c"})
+        with self.fake_odk_cli(stdout="<data/>"), self.assertRaises(InstanceEditError) as raised:
+            new_instance(self.xform, {"current_ou_name": "a\x00b"}, {"name": "c"})
         self.assertEqual([problem.path for problem in raised.exception.problems], ["current_ou_name"])
         self.assertFalse(os.path.exists(self.calls))

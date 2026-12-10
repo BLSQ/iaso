@@ -62,6 +62,7 @@ class OrgUnitData(TypedDict):
 
 BATCH_SIZE = 500
 AUDIT_BATCH_MAX_COORDINATES = 10_000
+STREAM_CHUNK_SIZE = 2_000
 
 OLD_INTERNAL_REF = "iaso#"
 NEW_INTERNAL_REF = "iaso:"
@@ -225,11 +226,11 @@ def update_paths(version: SourceVersion, orgunits: list[OrgUnit]):
 
     The given in-memory org units get their path too, so the audit log has it.
     """
-    parent_ids: dict[int, Optional[int]] = {}
-    current_paths: dict[int, Optional[str]] = {}
-    for orgunit_id, parent_id, path in OrgUnit.objects.filter(version=version).values_list("id", "parent_id", "path"):
-        parent_ids[orgunit_id] = parent_id
-        current_paths[orgunit_id] = str(path) if path is not None else None
+    version_orgunits = OrgUnit.objects.filter(version=version)
+    # streamed: the rows of a large version don't all stay in memory
+    parent_ids: dict[int, Optional[int]] = dict(
+        version_orgunits.values_list("id", "parent_id").iterator(chunk_size=STREAM_CHUNK_SIZE)
+    )
     # parents in another version keep their path
     outside_parent_ids = {parent_id for parent_id in parent_ids.values() if parent_id and parent_id not in parent_ids}
     paths: dict[Optional[int], str] = {
@@ -251,10 +252,14 @@ def update_paths(version: SourceVersion, orgunits: list[OrgUnit]):
             paths[ancestor_id] = path
         return path
 
+    for orgunit_id in parent_ids:
+        path_of(orgunit_id)
     changed_paths = (
-        OrgUnit(id=orgunit_id, path=path)
-        for orgunit_id in parent_ids
-        if (path := path_of(orgunit_id)) != current_paths[orgunit_id]
+        OrgUnit(id=orgunit_id, path=paths[orgunit_id])
+        for orgunit_id, current_path in version_orgunits.values_list("id", "path").iterator(
+            chunk_size=STREAM_CHUNK_SIZE
+        )
+        if current_path is None or paths[orgunit_id] != str(current_path)
     )
     bulk_update_in_batches(changed_paths, ["path"])
 

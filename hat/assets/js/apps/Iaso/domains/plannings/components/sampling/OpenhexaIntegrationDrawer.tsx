@@ -47,10 +47,7 @@ type Props = {
     canUse: boolean;
 };
 
-const styles: SxStyles = {
-    icon: {
-        mr: 1,
-    },
+const styles = {
     box: {
         width: '600px',
     },
@@ -72,7 +69,7 @@ const styles: SxStyles = {
     alert: {
         mb: 2,
     },
-};
+} satisfies SxStyles;
 
 const parametersToRemove = [
     'task_id',
@@ -92,27 +89,20 @@ export const OpenhexaIntegrationDrawer: FunctionComponent<Props> = ({
     onUse,
     canUse,
 }) => {
-    const [isSubmitting, setIsSubmitting] = useState(false);
     const [parameterValues, setParameterValues] = useState<
         ParameterValues | undefined
     >(undefined);
     const [currentStep, setCurrentStep] = useState(1);
     const [allowConfirm, setAllowConfirm] = useState(false);
-    const [selectedPipelineId, setSelectedPipelineId] = useState<
+    const [pickedPipelineId, setPickedPipelineId] = useState<
         string | undefined
-    >(
-        planning.pipeline_uuids?.length === 1
-            ? planning.pipeline_uuids?.[0]
-            : undefined,
-    );
+    >();
 
     const { formatMessage } = useSafeIntl();
 
     const [singlePipelineId] =
         planning.pipeline_uuids?.length === 1 ? planning.pipeline_uuids : [];
-    useEffect(() => {
-        if (singlePipelineId) setSelectedPipelineId(singlePipelineId);
-    }, [singlePipelineId]);
+    const selectedPipelineId = singlePipelineId ?? pickedPipelineId;
 
     const accountConfig = useGetPipelineAccountConfig(selectedPipelineId);
     const pipelineParameters = accountConfig?.parameters;
@@ -152,22 +142,20 @@ export const OpenhexaIntegrationDrawer: FunctionComponent<Props> = ({
     const { data: samplings } = useGetPlanningSamplings(
         planning.id,
         1,
-        taskStatus === 'SUCCESS',
+        isOpen && taskStatus === 'SUCCESS',
     );
     const launchedSampling = samplings?.results?.find(
         sampling => taskId !== undefined && sampling.task_id === taskId,
     );
     const launchedSamplingSucceeded =
         launchedSampling && getSamplingStatus(launchedSampling) === 'succeeded';
-    const mismatch =
-        launchedSampling && launchedSamplingSucceeded
-            ? getSamplingMismatch(launchedSampling, levelTypes.length, types)
-            : undefined;
+    const mismatch = launchedSamplingSucceeded
+        ? getSamplingMismatch(launchedSampling, levelTypes.length, types)
+        : undefined;
     const canUseLaunchedSampling =
         canUse && launchedSamplingSucceeded && !mismatch;
 
     const handleSubmit = useCallback(() => {
-        setIsSubmitting(true);
         setCurrentStep(2);
         const parameters: Record<string, any> = {
             ...parameterValues,
@@ -183,11 +171,11 @@ export const OpenhexaIntegrationDrawer: FunctionComponent<Props> = ({
         selectedPipelineId,
         pipelineParameters,
     ]);
-    const handleChangePipeline = (_: string, value?: string) => {
-        setSelectedPipelineId(value);
+    const handleChangePipeline = useCallback((_: string, value?: string) => {
+        setPickedPipelineId(value);
         setParameterValues(undefined);
         setAllowConfirm(false);
-    };
+    }, []);
 
     const handleReset = useCallback(() => {
         setCurrentStep(1);
@@ -198,11 +186,6 @@ export const OpenhexaIntegrationDrawer: FunctionComponent<Props> = ({
         onUse(launchedSampling);
         handleReset();
     }, [launchedSampling, onUse, handleReset]);
-    useEffect(() => {
-        if (isSubmitting && !isLaunchingTask) {
-            setIsSubmitting(false);
-        }
-    }, [isSubmitting, isLaunchingTask]);
     return (
         <Drawer
             open={isOpen}
@@ -284,8 +267,6 @@ export const OpenhexaIntegrationDrawer: FunctionComponent<Props> = ({
                             setParameterValues={setParameterValues}
                             setAllowConfirm={setAllowConfirm}
                             levelTypes={levelTypes}
-                            taskStatus={taskStatus ?? 'QUEUED'}
-                            taskId={taskId}
                         />
                     </Box>
                     <Box
@@ -295,7 +276,7 @@ export const OpenhexaIntegrationDrawer: FunctionComponent<Props> = ({
                                 : undefined
                         }
                     >
-                        {launchedSampling && mismatch && (
+                        {launchedSamplingSucceeded && mismatch && (
                             <Alert severity="warning" sx={styles.alert}>
                                 {formatMismatch(
                                     formatMessage,

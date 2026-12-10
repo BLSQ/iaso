@@ -23,8 +23,7 @@ export const useUsedSampling = (levelsCount: number): UsedSampling => {
         formik.values;
     const { setFieldValue } = formik;
     const queryClient = useQueryClient();
-    const { data } = useGetPlanningSampling(usedSamplingId);
-    const usedSampling = data?.id === usedSamplingId ? data : undefined;
+    const { data: usedSampling } = useGetPlanningSampling(usedSamplingId);
     const usedSamplingGroupId = usedSampling?.group_id;
 
     const applySampling = useCallback(

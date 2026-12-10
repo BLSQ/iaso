@@ -12,6 +12,7 @@ import { useGetPipelineConfig } from 'Iaso/domains/openHexa/hooks/useGetPipeline
 import { useGetPipelinesDropdown } from 'Iaso/domains/openHexa/hooks/useGetPipelines';
 import { useGetProjectsDropDown } from 'Iaso/domains/projects/hooks/requests/useGetProjectsDropDown';
 import { SxStyles } from 'Iaso/types/general';
+import { commaSeparatedIdsToStringArray } from 'Iaso/utils/forms';
 import { useGetPublishingStatusOptions } from '../../constants';
 import { usePlanningContext } from '../../contexts/PlanningContext';
 import { usePlanningFieldHandlers } from '../../hooks/usePlanningFieldHandlers';
@@ -40,7 +41,7 @@ export const PlanningForm: FC = () => {
     const { onChange, getErrors } = usePlanningFieldHandlers(formik);
     const onChangePipelines = useCallback(
         (keyValue: string, value?: string) =>
-            onChange(keyValue, value ? value.split(',') : []),
+            onChange(keyValue, commaSeparatedIdsToStringArray(value)),
         [onChange],
     );
 

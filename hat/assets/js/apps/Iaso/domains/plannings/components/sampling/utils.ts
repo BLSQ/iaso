@@ -1,5 +1,6 @@
 import moment from 'moment';
 import { numericValues } from 'Iaso/domains/instances/utils/intl';
+import { ACTIVE_STATUSES } from 'Iaso/domains/tasks/utils';
 import { FormatMessage } from 'Iaso/types/general';
 import MESSAGES from '../../messages';
 import { Planning, SamplingResult } from '../../types';
@@ -13,21 +14,18 @@ import { Criteria, TaskStatus } from './types';
 
 export type SamplingStatus = 'succeeded' | 'running' | 'failed';
 
-const RUNNING_STATUSES: TaskStatus[] = ['QUEUED', 'RUNNING'];
 const SUCCEEDED_STATUSES: TaskStatus[] = ['SUCCESS', 'EXPORTED'];
 
 export const getSamplingStatus = (sampling: SamplingResult): SamplingStatus => {
     const status = sampling.task_details?.status;
-    if (status && RUNNING_STATUSES.includes(status)) return 'running';
+    if (status && ACTIVE_STATUSES.includes(status)) return 'running';
     if (status && SUCCEEDED_STATUSES.includes(status) && sampling.group_id) {
         return 'succeeded';
     }
     return 'failed';
 };
 
-export const getSampledTypeIds = (
-    sampling: SamplingResult,
-): number[] | undefined => {
+const getSampledTypeIds = (sampling: SamplingResult): number[] | undefined => {
     const typeIds = sampling.parameters?.org_unit_type_sequence_identifiers;
     return Array.isArray(typeIds) ? typeIds.map(Number) : undefined;
 };
@@ -89,8 +87,6 @@ export const formatMismatch = (
                 typeName: mismatch.typeName,
                 ...numericValues({ levelNumber: mismatch.levelNumber }),
             });
-        default:
-            return '';
     }
 };
 

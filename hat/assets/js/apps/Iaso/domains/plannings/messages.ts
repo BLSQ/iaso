@@ -1063,6 +1063,15 @@ const MESSAGES = defineMessages({
         defaultMessage:
             'In sampling {id}, {typeName} is not at the depth of level {levelNumber}. Launch a new sampling or adjust the team hierarchy.',
     },
+    samplingInUse: {
+        id: 'iaso.plannings.label.samplingInUse',
+        defaultMessage:
+            'Org unit groups filled from sampling {id} ({pipeline}). You can still edit them.',
+    },
+    stopUsingSampling: {
+        id: 'iaso.plannings.label.stopUsingSampling',
+        defaultMessage: 'Stop using this sampling',
+    },
 });
 
 export default MESSAGES;

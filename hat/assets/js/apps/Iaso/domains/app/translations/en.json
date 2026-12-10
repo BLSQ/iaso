@@ -2518,5 +2518,7 @@
     "iaso.plannings.label.newSampling": "New sampling",
     "iaso.plannings.label.samplingLevelsFollowPlanning": "Levels follow the levels of the planning. Set a quantity for each level.",
     "iaso.plannings.label.samplingLevelWithoutType": "This level has no org unit type yet. Set it in \"Org units to assign\" first.",
-    "iaso.plannings.label.sampledOrgUnitType": "Sampled org unit type"
+    "iaso.plannings.label.sampledOrgUnitType": "Sampled org unit type",
+    "iaso.plannings.label.samplingInUse": "Org unit groups filled from sampling {id} ({pipeline}). You can still edit them.",
+    "iaso.plannings.label.stopUsingSampling": "Stop using this sampling"
 }

@@ -2516,5 +2516,7 @@
     "iaso.plannings.label.newSampling": "Nouvel échantillonnage",
     "iaso.plannings.label.samplingLevelsFollowPlanning": "Les niveaux suivent ceux du planning. Indiquez une quantité pour chaque niveau.",
     "iaso.plannings.label.samplingLevelWithoutType": "Ce niveau n'a pas encore de type d'unité d'organisation. Définissez-le d'abord dans « Unités d'organisation à assigner ».",
-    "iaso.plannings.label.sampledOrgUnitType": "Type d'unité d'organisation échantillonné"
+    "iaso.plannings.label.sampledOrgUnitType": "Type d'unité d'organisation échantillonné",
+    "iaso.plannings.label.samplingInUse": "Groupes d'unités d'org. remplis par l'échantillonnage {id} ({pipeline}). Vous pouvez encore les modifier.",
+    "iaso.plannings.label.stopUsingSampling": "Ne plus utiliser cet échantillonnage"
 }

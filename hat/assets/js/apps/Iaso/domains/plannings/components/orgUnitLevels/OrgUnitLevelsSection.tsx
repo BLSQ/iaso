@@ -14,6 +14,7 @@ import { SxStyles } from 'Iaso/types/general';
 import { usePlanningContext } from '../../contexts/PlanningContext';
 import { useGetPlanningRootOrgUnit } from '../../hooks/requests/useGetPlanningRootOrgUnit';
 import MESSAGES from '../../messages';
+import { SamplingBanner } from '../sampling/SamplingBanner';
 import { SamplingsButton } from '../sampling/SamplingsButton';
 import { PlanningStepCard } from '../shared/PlanningStepCard';
 import { LevelMembersChips } from './LevelMembersChips';
@@ -122,6 +123,7 @@ export const OrgUnitLevelsSection: FC = () => {
             }
             disableContentPadding
         >
+            <SamplingBanner levelsCount={levelsCount} types={types} />
             <Table sx={styles.table}>
                 <TableHead>
                     <TableRow>

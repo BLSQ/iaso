@@ -102,7 +102,7 @@ def form_upload(request: HttpRequest) -> HttpResponse:
     try:
         user = request.user if not request.user.is_anonymous else detect_user_request(request)
     except BlacklistedAccessTokenError:
-        return JsonResponse({"detail": "invalid token"}, status=status.HTTP_401_UNAUTHORIZED)
+        return JsonResponse({"detail": "your token was blacklisted"}, status=status.HTTP_401_UNAUTHORIZED)
 
     main_file = request.FILES["xml_submission_file"]
     instances = Instance.objects.filter(file_name=main_file.name)

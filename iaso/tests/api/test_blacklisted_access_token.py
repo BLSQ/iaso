@@ -369,6 +369,13 @@ class FormUploadAPITestCase(APITestCase):
         response = self.upload("Bearer not-a-jwt")
         self.assert_uploaded_by(response, None)
 
+    def test_valid_refresh_token_is_anonymous(self):
+        """Only access tokens identify the user (before, the token type wasn't checked and refresh tokens worked)."""
+        refresh = RefreshToken.for_user(self.user)
+        raw_token = str(refresh)
+        response = self.upload(f"Bearer {raw_token}")
+        self.assert_uploaded_by(response, None)
+
     def test_token_of_deleted_user_is_anonymous(self):
         other_user = self.create_user_with_profile(username="other", account=self.account)
         other_token = AccessToken.for_user(other_user)

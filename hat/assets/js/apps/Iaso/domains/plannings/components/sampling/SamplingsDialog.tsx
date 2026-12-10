@@ -159,7 +159,6 @@ export const SamplingsDialog: FC<Props> = ({
                                 startIcon={<AddIcon />}
                                 onClick={onNewSampling}
                                 disabled={disabled || !canLaunch}
-                                sx={styles.newSamplingButton}
                             >
                                 {formatMessage(MESSAGES.newSampling)}
                             </Button>
@@ -297,7 +296,7 @@ export const SamplingsDialog: FC<Props> = ({
                 <Typography variant="caption" color="text.secondary">
                     {formatMessage(MESSAGES.onlySucceededSamplingsCanBeUsed)}
                 </Typography>
-                {selectedSampling && mismatch && (
+                {mismatch && selectedSampling && (
                     <Alert severity="error" sx={styles.alert}>
                         {formatMismatch(
                             formatMessage,

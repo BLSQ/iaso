@@ -2,11 +2,11 @@ import { UseQueryResult } from 'react-query';
 import { getRequest } from 'Iaso/libs/Api';
 import { useSnackQuery } from 'Iaso/libs/apiHooks';
 import { PaginatedResponse } from '../../../app/types';
+import { getSamplingStatus } from '../../components/sampling/utils';
 import { SAMPLINGS_API_URL } from '../../constants';
 import { SamplingResult } from '../../types';
 
 export const tableDefaults = {
-    page: 1,
     limit: 5,
     order: '-created_at',
 };
@@ -16,8 +16,8 @@ const hasRunningSampling = (
     data?: PaginatedResponse<SamplingResult>,
 ): boolean =>
     Boolean(
-        data?.results?.some(sampling =>
-            ['QUEUED', 'RUNNING'].includes(sampling.task_details?.status),
+        data?.results?.some(
+            sampling => getSamplingStatus(sampling) === 'running',
         ),
     );
 

@@ -19,7 +19,7 @@ import { SamplingsButton } from '../sampling/SamplingsButton';
 import { PlanningStepCard } from '../shared/PlanningStepCard';
 import { LevelMembersChips } from './LevelMembersChips';
 import { LevelRow } from './LevelRow';
-import { PlanningLevel } from './types';
+import { LevelOrgUnitType, PlanningLevel } from './types';
 import { useGetDescendantOrgUnitTypes } from './useGetDescendantOrgUnitTypes';
 import {
     EMPTY_LEVEL,
@@ -27,6 +27,8 @@ import {
     getLevelTypeOptions,
     validateLevelTypes,
 } from './utils';
+
+const NO_TYPES: LevelOrgUnitType[] = [];
 
 const styles = {
     table: {
@@ -55,7 +57,8 @@ export const OrgUnitLevelsSection: FC = () => {
     const { setFieldValue } = formik;
 
     const { data: rootOrgUnit } = useGetPlanningRootOrgUnit(selectedOrgUnit);
-    const { data: types = [] } = useGetDescendantOrgUnitTypes(selectedOrgUnit);
+    const { data: types = NO_TYPES } =
+        useGetDescendantOrgUnitTypes(selectedOrgUnit);
     const { data: teamTree } = useGetTeamTree(selectedTeam);
 
     const levelMembers = useMemo(

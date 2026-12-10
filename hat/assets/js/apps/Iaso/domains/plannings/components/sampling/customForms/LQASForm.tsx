@@ -47,14 +47,17 @@ export type ParameterValues = {
 
 type Props = {
     levelTypes: LevelOrgUnitType[][];
-    parameterValues?: ParameterValues;
+    parameterValues?: Partial<ParameterValues>;
     handleParameterChange: (parameterName: string, value: any) => void;
     setAllowConfirm: (allowConfirm: boolean) => void;
 };
 
+const getLevelTypesKey = (levelTypes: LevelOrgUnitType[][]): string =>
+    levelTypes.map(types => types.map(type => type.id).join(',')).join('|');
+
 const isFilled = (
     levelTypes: LevelOrgUnitType[][],
-    parameterValues?: ParameterValues,
+    parameterValues?: Partial<ParameterValues>,
 ): boolean =>
     levelTypes.length > 0 &&
     levelTypes.every(
@@ -77,54 +80,43 @@ export const LQASForm: FC<Props> = ({
     const isInitialized = Boolean(
         parameterValues?.org_unit_type_sequence_identifiers,
     );
-    const initializedLevelTypes = useRef<LevelOrgUnitType[][]>();
+    const levelTypesKey = getLevelTypesKey(levelTypes);
+    const initializedLevelTypesKey = useRef<string>();
     useEffect(() => {
-        if (isInitialized && initializedLevelTypes.current === levelTypes) {
+        if (
+            isInitialized &&
+            initializedLevelTypesKey.current === levelTypesKey
+        ) {
             return;
         }
-        initializedLevelTypes.current = levelTypes;
+        initializedLevelTypesKey.current = levelTypesKey;
         Object.entries(getDefaultLqasParameters(levelTypes)).forEach(
             ([parameterName, value]) =>
                 handleParameterChange(parameterName, value),
         );
-    }, [isInitialized, levelTypes, handleParameterChange]);
+    }, [isInitialized, levelTypesKey, levelTypes, handleParameterChange]);
 
     useEffect(() => {
         setAllowConfirm(isFilled(levelTypes, parameterValues));
     }, [levelTypes, parameterValues, setAllowConfirm]);
 
-    const updateAtIndex = useCallback(
+    const handleNumberChange = useCallback(
         (
-            parameterName: keyof ParameterValues,
+            parameterName:
+                | 'org_unit_type_sequence_identifiers'
+                | 'org_unit_type_quantities',
             index: number,
-            value: unknown,
-        ) => {
-            const current = (parameterValues?.[parameterName] ??
-                []) as unknown[];
+            value?: string,
+        ) =>
             handleParameterChange(
                 parameterName,
-                updateArrayAtIndex(index, value, current),
-            );
-        },
+                updateArrayAtIndex(
+                    index,
+                    value ? Number(value) : undefined,
+                    parameterValues?.[parameterName] ?? [],
+                ),
+            ),
         [parameterValues, handleParameterChange],
-    );
-    const handleTypeChange = useCallback(
-        (index: number, value?: string) =>
-            updateAtIndex(
-                'org_unit_type_sequence_identifiers',
-                index,
-                value ? Number(value) : undefined,
-            ),
-        [updateAtIndex],
-    );
-    const handleQuantityChange = useCallback(
-        (index: number, value?: string) =>
-            updateAtIndex(
-                'org_unit_type_quantities',
-                index,
-                value ? Number(value) : undefined,
-            ),
-        [updateAtIndex],
     );
 
     return (
@@ -166,7 +158,11 @@ export const LQASForm: FC<Props> = ({
                                     ]
                                 }
                                 onChange={(_, value) =>
-                                    handleTypeChange(index, value)
+                                    handleNumberChange(
+                                        'org_unit_type_sequence_identifiers',
+                                        index,
+                                        value,
+                                    )
                                 }
                                 options={types.map(type => ({
                                     value: type.id,
@@ -186,8 +182,7 @@ export const LQASForm: FC<Props> = ({
                                     keyValue={`org_unit_type_criteria_${index}`}
                                     value={
                                         parameterValues
-                                            ?.org_unit_type_criteria?.[index] ??
-                                        criteriaOptions[0].value
+                                            ?.org_unit_type_criteria?.[index]
                                     }
                                     onChange={() => null}
                                     options={criteriaOptions}
@@ -207,7 +202,11 @@ export const LQASForm: FC<Props> = ({
                                             ?.org_unit_type_quantities?.[index]
                                     }
                                     onChange={(_, value) =>
-                                        handleQuantityChange(index, value)
+                                        handleNumberChange(
+                                            'org_unit_type_quantities',
+                                            index,
+                                            value,
+                                        )
                                     }
                                     labelString={formatMessage(
                                         MESSAGES.quantity,

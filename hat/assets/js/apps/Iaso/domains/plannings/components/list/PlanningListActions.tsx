@@ -16,7 +16,7 @@ import { PLANNING_WRITE } from 'Iaso/utils/permissions';
 import { useCurrentUser } from 'Iaso/utils/usersUtils';
 import MESSAGES from '../../messages';
 import { Planning } from '../../types';
-import { canAssignPlanning, getAssignmentsUrl } from '../../utils';
+import { getAssignmentsUrl } from '../../utils';
 
 interface PlanningListActionsProps extends Setting<Planning> {
     deletePlanning: (id: number) => void;
@@ -25,7 +25,6 @@ interface PlanningListActionsProps extends Setting<Planning> {
 export const PlanningListActions: FunctionComponent<
     PlanningListActionsProps
 > = ({ row: { original: planning }, deletePlanning }) => {
-    const canAssign = canAssignPlanning(planning);
     const user = useCurrentUser();
 
     const canEditPlanning = userHasPermission(PLANNING_WRITE, user);
@@ -50,7 +49,6 @@ export const PlanningListActions: FunctionComponent<
             label: MESSAGES.assignments,
             icon: <Assignment />,
             href: getAssignmentsUrl(planning.id),
-            disabled: !canAssign,
         },
         {
             key: 'copy',

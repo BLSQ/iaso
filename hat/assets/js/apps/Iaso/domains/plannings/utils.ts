@@ -4,17 +4,7 @@ import { MissionPolymorphicList } from 'Iaso/api/missions/models/missionPolymorp
 import { MissionPolymorphicRetrieve } from 'Iaso/api/missions/models/missionPolymorphicRetrieve.zod';
 import { baseUrls } from 'Iaso/constants/urls';
 import { PlanningFormik } from './hooks/usePlanningForm';
-import { PageMode, Planning } from './types';
-
-export const canAssignPlanning = (planning?: Planning): boolean => {
-    if (!planning) return false;
-    const hasPipelines =
-        Array.isArray(planning.pipeline_uuids) &&
-        planning.pipeline_uuids.length > 0;
-    const hasSampling = Boolean(planning.selected_sampling_result);
-    if (!hasPipelines) return true;
-    return hasSampling;
-};
+import { PageMode } from './types';
 
 const SAVE_WARNING_FIELDS = [
     'startDate',

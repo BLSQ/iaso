@@ -207,10 +207,6 @@ const MESSAGES = defineMessages({
         id: 'iaso.label.status',
         defaultMessage: 'Status',
     },
-    samplingResults: {
-        id: 'iaso.plannings.label.samplingResults',
-        defaultMessage: 'Sampling results',
-    },
     orgUnitsCount: {
         id: 'iaso.plannings.label.orgUnitsCount',
         defaultMessage: 'Org units count',
@@ -218,10 +214,6 @@ const MESSAGES = defineMessages({
     created_at: {
         id: 'iaso.label.created_at',
         defaultMessage: 'Created',
-    },
-    seeSamplingResults: {
-        id: 'iaso.plannings.label.seeSamplingResults',
-        defaultMessage: 'See sampling results',
     },
     viewSamplingResultDetails: {
         id: 'iaso.plannings.label.viewSamplingResultDetails',
@@ -238,14 +230,6 @@ const MESSAGES = defineMessages({
     samplingResultParameters: {
         id: 'iaso.plannings.label.samplingResultParameters',
         defaultMessage: 'Parameters',
-    },
-    selectSamplingResult: {
-        id: 'iaso.plannings.label.selectSamplingResult',
-        defaultMessage: 'Select sampling result',
-    },
-    openHexaIntegration: {
-        defaultMessage: 'Sampling',
-        id: 'iaso.assignment.openHexaIntegration',
     },
     pipeline: {
         defaultMessage: 'Pipeline',
@@ -282,14 +266,6 @@ const MESSAGES = defineMessages({
     KILLED: {
         id: 'iaso.tasks.killed',
         defaultMessage: 'KILLED',
-    },
-    addLevel: {
-        defaultMessage: 'Add level',
-        id: 'iaso.openHexalabel.addLevel',
-    },
-    removeLevel: {
-        defaultMessage: 'Remove level',
-        id: 'iaso.openHexalabel.removeLevel',
     },
     collapse: {
         defaultMessage: 'Collapse',

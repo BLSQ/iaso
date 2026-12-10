@@ -957,7 +957,7 @@ class Command(BaseCommand):
         # Sources and types can be shared inside an organization: only the ones no other
         # account uses are deleted, the shared pyramid stays for the other accounts.
         data_source_ids = list(self._not_shared_with_other_accounts(DataSource, account).values_list("pk", flat=True))
-        org_unit_type_ids = self._org_unit_type_ids_to_delete(account, data_source_ids)
+        org_unit_type_ids = self._prepare_org_unit_type_deletion(account, data_source_ids)
         matching_algorithm_ids = list(
             MatchingAlgorithm.objects.filter(projects__account=account).values_list("pk", flat=True)
         )
@@ -1175,10 +1175,11 @@ class Command(BaseCommand):
         )
         return model.objects.filter(used_by_account).exclude(pk__in=shared.values("pk")).distinct()
 
-    def _org_unit_type_ids_to_delete(self, account, data_source_ids):
+    def _prepare_org_unit_type_deletion(self, account, data_source_ids):
         """
-        Org unit types no other account uses, minus the ones still used by org units of a source
-        that is kept: OrgUnit.org_unit_type is CASCADE, deleting the type would delete them.
+        Returns the ids of the org unit types to delete: the ones no other account uses, minus the
+        ones still used by org units of a source that is kept (OrgUnit.org_unit_type is CASCADE,
+        deleting the type would delete them). Those kept types are given an organization.
         """
         candidate_ids = list(self._not_shared_with_other_accounts(OrgUnitType, account).values_list("pk", flat=True))
         kept_usages = (

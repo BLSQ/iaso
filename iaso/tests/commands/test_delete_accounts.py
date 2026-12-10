@@ -891,16 +891,23 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
 
         management.call_command("delete_accounts", accounts_to_delete=[self.account_to_delete.pk], verbosity=0)
 
-        self.assertFalse(m.Account.objects.filter(pk=self.account_to_delete.pk).exists())
-        self.assertFalse(m.Instance.objects.filter(pk=instance_to_delete.pk).exists())
-        self.assertTrue(m.DataSource.objects.filter(pk=self.data_source_to_keep.pk).exists())
-        self.assertTrue(m.SourceVersion.objects.filter(pk=self.version_to_keep.pk).exists())
-        self.assertTrue(m.OrgUnit.objects.filter(pk=shared_org_unit.pk).exists())
-        self.assertTrue(m.OrgUnitType.objects.filter(pk=shared_type.pk).exists())
+        self.assertDeleted(self.account_to_delete, instance_to_delete)
+        self.assertExists(self.data_source_to_keep, self.version_to_keep, shared_org_unit, shared_type)
         self.assertEqual(list(shared_type.projects.all()), [self.project_to_keep])
-        self.assertTrue(m.DataSource.objects.filter(pk=self.data_source_to_delete.pk).exists())
-        self.assertTrue(m.SourceVersion.objects.filter(pk=self.version_to_delete.pk).exists())
-        self.assertTrue(m.OrgUnitType.objects.filter(pk=organization_type.pk).exists())
+        self.assertExists(self.data_source_to_delete, self.version_to_delete, organization_type)
+
+    def test_delete_account_keeps_sources_and_types_linked_to_another_account_project(self):
+        # No organization: only the project of the other account, in another organization, keeps them.
+        self.data_source_to_keep.projects.add(self.project_to_delete)
+        shared_type = self.create_org_unit_type("shared", [self.project_to_keep, self.project_to_delete])
+        self.assertIsNone(self.data_source_to_keep.organization_id)
+        self.assertNotEqual(self.account_to_keep.organization_id, self.account_to_delete.organization_id)
+
+        management.call_command("delete_accounts", accounts_to_delete=[self.account_to_delete.pk], verbosity=0)
+
+        self.assertDeleted(self.account_to_delete, self.data_source_to_delete)
+        self.assertExists(self.data_source_to_keep, self.version_to_keep, shared_type)
+        self.assertEqual(list(shared_type.projects.all()), [self.project_to_keep])
 
     def test_delete_last_account_of_its_organization_deletes_the_organization_sources_and_types(self):
         organization = self.account_to_delete.organization
@@ -912,10 +919,8 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
 
         management.call_command("delete_accounts", accounts_to_delete=[self.account_to_delete.pk], verbosity=0)
 
-        self.assertFalse(m.DataSource.objects.filter(pk=self.data_source_to_delete.pk).exists())
-        self.assertFalse(m.DataSource.objects.filter(pk=unlinked_source.pk).exists())
-        self.assertFalse(m.OrgUnitType.objects.filter(pk=unlinked_type.pk).exists())
-        self.assertTrue(m.DataSource.objects.filter(pk=self.data_source_to_keep.pk).exists())
+        self.assertDeleted(self.data_source_to_delete, unlinked_source, unlinked_type)
+        self.assertExists(self.data_source_to_keep)
 
     def test_delete_account_keeps_its_types_used_by_org_units_of_a_kept_source(self):
         self.data_source_to_keep.organization = self.account_to_keep.organization
@@ -927,9 +932,8 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
 
         management.call_command("delete_accounts", accounts_to_delete=[self.account_to_delete.pk], verbosity=0)
 
-        self.assertFalse(m.OrgUnitType.objects.filter(pk=type_to_delete.pk).exists())
-        self.assertTrue(m.OrgUnitType.objects.filter(pk=type_used_elsewhere.pk).exists())
-        self.assertTrue(m.OrgUnit.objects.filter(pk=org_unit_to_keep.pk).exists())
+        self.assertDeleted(type_to_delete)
+        self.assertExists(type_used_elsewhere, org_unit_to_keep)
         # It lost its only project link: it takes the organization of the source using it, so that
         # deleting the last account of that organization deletes it too.
         type_used_elsewhere.refresh_from_db()
@@ -937,7 +941,7 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
 
         management.call_command("delete_accounts", accounts_to_delete=[self.account_to_keep.pk], verbosity=0)
 
-        self.assertFalse(m.OrgUnitType.objects.filter(pk=type_used_elsewhere.pk).exists())
+        self.assertDeleted(type_used_elsewhere)
 
     def test_list_accounts_mode(self):
         management.call_command("delete_accounts", list_accounts=True, verbosity=0)

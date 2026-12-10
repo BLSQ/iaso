@@ -115,6 +115,7 @@ class BeneficiaryViewSetTestCase(BeneficiariesTestData, APITestCase):
             [
                 {"value": "new_admissions", "label": "New admitted"},
                 {"value": "existing_followups", "label": "Existing followups"},
+                {"value": "exited", "label": "Exited"},
             ],
         )
         self.assertEqual(

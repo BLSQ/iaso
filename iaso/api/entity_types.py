@@ -84,17 +84,16 @@ class EntityTypeViewSet(ModelViewSet):
         name = request.data.get("name", None)
         if name is None:
             raise serializers.ValidationError({"name": "This field is required"})
-        try:
-            entity_type = self.get_queryset().get(pk=pk)
-            entity_type.name = name
-            entity_type.fields_duplicate_search = request.data.get("fields_duplicate_search", None)
-            entity_type.fields_list_view = request.data.get("fields_list_view", None)
-            entity_type.fields_detail_info_view = request.data.get("fields_detail_info_view", None)
-            entity_type.prevent_add_if_duplicate_found = request.data.get("prevent_add_if_duplicate_found", False)
-            entity_type.save()
-            return Response(entity_type.as_dict())
-        except Exception:
-            return Response(status=status.HTTP_404_NOT_FOUND)
+        entity_type = self.get_object()
+        if EntityType.objects.filter(account=entity_type.account, name=name).exclude(pk=entity_type.pk).exists():
+            raise serializers.ValidationError({"name": "An entity type with this name already exists in this account"})
+        entity_type.name = name
+        entity_type.fields_duplicate_search = request.data.get("fields_duplicate_search", None)
+        entity_type.fields_list_view = request.data.get("fields_list_view", None)
+        entity_type.fields_detail_info_view = request.data.get("fields_detail_info_view", None)
+        entity_type.prevent_add_if_duplicate_found = request.data.get("prevent_add_if_duplicate_found", False)
+        entity_type.save()
+        return Response(entity_type.as_dict())
 
     def create(self, request, pk=None):
         """

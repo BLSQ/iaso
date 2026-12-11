@@ -195,6 +195,34 @@ class EntityTypeAccountAPITestCase(APITestCase):
         self.assertEqual(self.belgium_type.fields_list_view, ["name"])
         self.assertEqual(self.belgium_type.account, self.belgium)
 
+    def test_partial_update_with_a_name_already_used_in_the_account_is_rejected(self):
+        patient = m.EntityType.objects.create(name="Patient", code="patient_be", account=self.belgium)
+        before = self.entity_type_state(patient)
+
+        response = self.client.patch(f"{BASE_URL}{patient.pk}/", data={"name": "Household"}, format="json")
+
+        self.assertHasError(self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST), "name")
+        self.assertEqual(self.entity_type_state(patient), before)
+
+    def test_partial_update_with_a_name_used_in_another_account_is_allowed(self):
+        patient = m.EntityType.objects.create(name="Patient", code="patient_be", account=self.belgium)
+        m.EntityType.objects.create(name="Pregnant woman", code="pregnant_woman_fr", account=self.france)
+
+        response = self.client.patch(f"{BASE_URL}{patient.pk}/", data={"name": "Pregnant woman"}, format="json")
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual(self.entity_type_state(patient)["name"], "Pregnant woman")
+
+    def test_partial_update_keeping_its_own_name_is_allowed(self):
+        response = self.client.patch(
+            f"{BASE_URL}{self.belgium_type.pk}/",
+            data={"name": "Household", "fields_list_view": ["name"]},
+            format="json",
+        )
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual(self.entity_type_state(self.belgium_type)["fields_list_view"], ["name"])
+
     def test_update_is_not_allowed(self):
         before = self.entity_type_state(self.belgium_type)
         payload = {"name": "Renamed", "reference_form": self.france_form.pk, "account": self.france.pk}

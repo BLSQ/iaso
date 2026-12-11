@@ -54,6 +54,16 @@ export const djangoDevStats = (): Plugin => ({
                         },
                     ],
                 },
+                {
+                    chunk: 'webforms_org_unit_picker',
+                    files: [
+                        {
+                            name: 'webforms_org_unit_picker.js',
+                            publicPath: `${origin}/${rollupInputs.webforms_org_unit_picker}`,
+                            path: entryPoints.webforms_org_unit_picker,
+                        },
+                    ],
+                },
             ];
             const chunks: Record<string, string[]> = {};
             const assets: Record<string, StatsAsset> = {};

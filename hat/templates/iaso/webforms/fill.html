@@ -1,0 +1,25 @@
+{% load static %}{% load render_bundle from frontend_bundles %}<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>IASO</title>
+    <link rel="stylesheet" href="{% static 'odk-webforms/fill.css' %}">
+</head>
+<body>
+    {% if error %}
+        <p class="iaso-webforms-error">{{ error }}</p>
+    {% else %}
+        <div id="iaso-webforms" data-api-url="{{ api_url }}"></div>
+        <script type="module" crossorigin src="{% static 'odk-webforms/fill.js' %}"></script>
+        {# the dashboard's org unit picker (React), only loaded by the page when the form has an org unit picker #}
+        <template id="iaso-org-unit-picker-bundle">
+            {% render_bundle 'common' 'css' %}
+            {% render_bundle 'webforms_org_unit_picker' 'css' %}
+            {% render_bundle 'common' 'js' attrs='type="module"' %}
+            {% render_bundle 'webforms_org_unit_picker' 'js' attrs='type="module"' %}
+        </template>
+    {% endif %}
+</body>
+</html>

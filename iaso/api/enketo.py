@@ -1,7 +1,10 @@
+from __future__ import annotations
+
 import contextlib
 import os
 
 from logging import getLogger
+from urllib.parse import urlparse
 from uuid import uuid4
 
 from bs4 import BeautifulSoup as Soup  # type: ignore
@@ -40,11 +43,26 @@ from iaso.enketo.enketo_xml import collect_values, inject_xml_find_uuid, parse_t
 from iaso.models import Form, Instance, InstanceFile, OrgUnit, Profile, Project
 from iaso.permissions.core_permissions import CORE_SUBMISSIONS_UPDATE_PERMISSION
 from iaso.utils.encryption import calculate_md5
+from iaso.webforms.session import WebFormSession, uses_webforms
 
 
 logger = getLogger(__name__)
 
 User = get_user_model()
+
+
+def is_allowed_return_url(return_url: str) -> bool:
+    """The form page (Enketo or web-forms) sends the browser to return_url after submit: an http(s) url only, never
+    javascript: or data:, which would run on the form page's domain. http stays allowed for callers (DHIS2, a
+    self-hosted dashboard) served without TLS."""
+    url = urlparse(return_url)
+    return url.scheme in ("https", "http") and bool(url.netloc)
+
+
+def invalid_return_url_response(return_url: str | None) -> JsonResponse | None:
+    if return_url and not is_allowed_return_url(return_url):
+        return JsonResponse({"error": "return_url must be an http(s) url"}, status=400)
+    return None
 
 
 def public_url_for_enketo(request: HttpRequest, path):
@@ -102,6 +120,27 @@ def enketo_create_url(request):
     period = request.data.get("period", None)
     org_unit_id = request.data.get("org_unit_id")
     return_url = request.data.get("return_url", None)
+    if error_response := invalid_return_url_response(return_url):
+        return error_response
+    if org_unit_id is not None and not (
+        str(org_unit_id).isdigit() and OrgUnit.objects.filter_for_user(request.user).filter(id=org_unit_id).exists()
+    ):
+        # another account's or outside the user's part of the tree
+        return JsonResponse({"error": "No such org unit or not allowed"}, status=404)
+
+    account = request.user.iaso_profile.account
+    if uses_webforms(account, request.user):
+        form = get_object_or_404(Form.objects.filter(projects__account=account).distinct(), id=form_id)
+        project = form.projects.filter(account=account).order_by("id").first()
+        session = WebFormSession(
+            form_id=form.id,
+            org_unit_id=org_unit_id,
+            period=period,
+            project_id=project.id if project else None,
+            user_id=request.user.id,
+            return_url=return_url,
+        )
+        return JsonResponse({"edit_url": session.page_url(request)}, status=201)
 
     uuid = str(uuid4())
     now = timezone.now()
@@ -151,6 +190,8 @@ def enketo_public_create_url(request):
     source_ref = request.GET.get("external_org_unit_id")
     to_export = request.GET.get("to_export", False)
     return_url = request.GET.get("return_url", None)
+    if error_response := invalid_return_url_response(return_url):
+        return error_response
 
     external_user_id = request.GET.get("external_user_id")
     try:
@@ -203,6 +244,21 @@ def enketo_public_create_url(request):
             status=400,
         )
 
+    # no Iaso user on public links (at most a DHIS2 one): the account decides
+    if uses_webforms(project.account):
+        existing = instances.order_by("id").first() if form.single_per_period else None
+        session = WebFormSession(
+            form_id=form.id,
+            instance_id=existing.id if existing else None,
+            org_unit_id=org_unit.id,
+            period=period,
+            project_id=project.id,
+            user_id=profile.user.id if profile else None,
+            return_url=return_url,
+            to_export=to_export == "true",
+        )
+        return JsonResponse({"url": session.page_url(request)}, status=201)
+
     if instances.count() == 1 and form.single_per_period:  # edition
         instance = instances.first()
 
@@ -242,11 +298,22 @@ def enketo_public_create_url(request):
         return JsonResponse({"error": str(error)}, status=409)
 
 
+def form_account_org_units(form: Form):
+    """The org units of the pyramids (data sources) of the form's account"""
+    account_ids = form.projects.values("account_id")
+    return OrgUnit.objects.filter(version__data_source__projects__account_id__in=account_ids).distinct()
+
+
 # TODO : Check if this is used
 def enketo_public_launch(request, form_uuid, org_unit_id, period=None):
     form = get_object_or_404(Form, uuid=form_uuid)
 
-    org_unit = get_object_or_404(OrgUnit, id=org_unit_id)
+    # anonymous: no user to restrict to a part of the tree, but never an org unit of another account
+    org_unit = get_object_or_404(form_account_org_units(form), id=org_unit_id)
+    project = form.projects.order_by("id").first()
+    if project and uses_webforms(project.account):
+        session = WebFormSession(form_id=form.id, org_unit_id=org_unit.id, period=period, project_id=project.id)
+        return HttpResponseRedirect(session.page_url(request))
     uuid = str(uuid4())
     now = timezone.now()
     i = Instance(
@@ -314,6 +381,27 @@ def enketo_edit_url(request, instance_uuid):
 
     if instance is None:
         return JsonResponse({"error": "No such instance or not allowed"}, status=404)
+    if error_response := invalid_return_url_response(request.GET.get("return_url")):
+        return error_response
+    if uses_webforms(request.user.iaso_profile.account, request.user):
+        # latest version by default; another version of the same form on request (e.g. the submission's own,
+        # editing with the latest drops answers to questions removed, renamed or moved since)
+        form_version_id = request.GET.get("form_version_id")
+        if form_version_id and (
+            not form_version_id.isdigit() or not instance.form.form_versions.filter(id=form_version_id).exists()
+        ):
+            return JsonResponse({"error": "form_version_id is not a version of this form"}, status=400)
+        session = WebFormSession(
+            form_id=instance.form_id,
+            instance_id=instance.id,
+            form_version_id=int(form_version_id) if form_version_id else None,
+            org_unit_id=instance.org_unit_id,
+            period=instance.period,
+            project_id=instance.project_id,
+            user_id=request.user.id,
+            return_url=request.GET.get("return_url"),
+        )
+        return JsonResponse({"edit_url": session.page_url(request)}, status=201)
     try:
         instance.to_export = False  # could be controlled but, by default, for a normal edit, no auto export
         edit_url = _build_url_for_edition(request, instance, request.user.id)

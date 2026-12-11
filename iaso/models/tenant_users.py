@@ -150,7 +150,7 @@ class TenantUser(models.Model):
         account_ids = self.main_user.tenant_users.exclude(pk=self.pk).values_list(
             "account_user__iaso_profile__account_id", flat=True
         )
-        return Account.objects.filter(id__in=account_ids)
+        return Account.objects.filter(id__in=account_ids).select_related("organization")
 
     def get_all_account_users(self) -> list[User]:
         return [tu.account_user for tu in self.main_user.tenant_users.all()]

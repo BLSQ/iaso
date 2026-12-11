@@ -382,6 +382,25 @@ class EnketoAPITestCase(APITestCase):
         self.assertEqual(instance.last_modified_by, self.yoda)
         self.assertEqual(instance.name, self.form_1.name)
 
+    @override_settings(ENKETO=enketo_test_settings)
+    @responses.activate
+    def test_enketo_create_url_form_without_version_returns_400_and_creates_no_instance(self):
+        self.client.force_authenticate(self.yoda)
+        form_without_version = m.Form.objects.create(name="No XLSForm yet", form_id="no_version")
+        self.project.forms.add(form_without_version)
+        old_count = Instance.objects.count()
+
+        response = self.client.post(
+            "/api/enketo/create/",
+            data={"form_id": form_without_version.id, "org_unit_id": self.jedi_council_corruscant.id},
+            format="json",
+        )
+
+        r = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(r, {"error": "This form has no version yet: upload an XLSForm first"})
+        self.assertEqual(Instance.objects.count(), old_count)
+        self.assertEqual(len(responses.calls), 0)
+
     def test_when_anonymous_head_submission_should_work(self):
         response = self.client.head("/api/enketo/submission")
 
@@ -753,6 +772,30 @@ class EnketoAPITestCase(APITestCase):
 
         self.assertEqual(len(responses.calls), 1)
         self.assertEqual(old_count + 1, Instance.objects.count())
+
+    @override_settings(ENKETO=enketo_test_settings)
+    @responses.activate
+    def test_public_create_url_form_without_version_returns_400_and_creates_no_instance(self):
+        form_without_version = m.Form.objects.create(name="No XLSForm yet", form_id="no_version")
+        self.project.forms.add(form_without_version)
+        old_count = Instance.objects.count()
+
+        response = self.client.get(
+            "/api/enketo/public_create_url/",
+            data={
+                "period": "202301",
+                "form_id": form_without_version.form_id,
+                "external_org_unit_id": self.jedi_council_corruscant.source_ref,
+                "token": self.project.external_token,
+            },
+        )
+
+        r = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            r, {"error": "No form version", "message": "This form has no version yet: upload an XLSForm first"}
+        )
+        self.assertEqual(Instance.objects.count(), old_count)
+        self.assertEqual(len(responses.calls), 0)
 
     @override_settings(ENKETO=enketo_test_settings)
     @responses.activate

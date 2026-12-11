@@ -21,7 +21,7 @@ type Props = {
 const LABELS: Record<ExportKind, { id: string; defaultMessage: string }> = {
     eligible: MESSAGES.eligibleBeneficiaries,
     raw: MESSAGES.rawData,
-    coda: MESSAGES.coda,
+    coda: MESSAGES.register,
 };
 
 export const Exports: FunctionComponent<Props> = ({

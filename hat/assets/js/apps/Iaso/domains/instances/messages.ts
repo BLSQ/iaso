@@ -909,6 +909,10 @@ const MESSAGES = defineMessages({
         defaultMessage: 'Show question IDs',
         id: 'iaso.instance.showQuestionIds',
     },
+    showCalculatedFields: {
+        defaultMessage: 'Show calculated fields',
+        id: 'iaso.instance.showCalculatedFields',
+    },
     showAllQuestions: {
         defaultMessage: 'Show all questions and their identifiers',
         id: 'iaso.instance.showAllQuestions',

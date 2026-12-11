@@ -252,6 +252,57 @@ class CategoryFilterTestCase(BeneficiariesTestData, APITestCase):
         params = {"visit_date_after": "2026-05-16", "visit_date_before": "2026-05-20", "category": both}
         self.assertEqual(self._entity_ids(self.user, params), [])
 
+    def _exit(self, entity, end_date, exit_type="cured"):
+        Journey.objects.filter(beneficiary__entity=entity).update(exit_type=exit_type, end_date=end_date)
+
+    def test_exited_in_the_period(self):
+        self._exit(self.entity, date(2026, 5, 15))
+        params = {**self.MAY_10_TO_20, "category": "exited"}
+        self.assertEqual(self._entity_ids(self.user, params), [self.entity.id])
+        # exited after the period
+        params = {"visit_date_after": "2026-05-01", "visit_date_before": "2026-05-10", "category": "exited"}
+        self.assertEqual(self._entity_ids(self.user, params), [])
+        # without a period, whenever they exited
+        self.assertEqual(self._entity_ids(self.user, {"category": "exited"}), [self.entity.id])
+
+    def test_exited_whatever_the_exit_type(self):
+        for exit_type in ("cured", "defaulter", "dismissed_due_to_cheating", "transfer_to_tsfp"):
+            with self.subTest(exit_type):
+                self._exit(self.entity, date(2026, 5, 15), exit_type)
+                params = {**self.MAY_10_TO_20, "category": "exited"}
+                self.assertEqual(self._entity_ids(self.user, params), [self.entity.id])
+
+    def test_exited_with_a_journey_still_ongoing_is_left_out(self):
+        # the entity exited its first journey, then was admitted again
+        self._exit(self.entity, date(2026, 5, 15))
+        journey = Journey.objects.create(
+            beneficiary=Beneficiary.objects.get(entity=self.entity), nutrition_programme="BSFP"
+        )
+        Visit.objects.create(
+            journey=journey, date=datetime(2026, 5, 18, tzinfo=timezone.utc), number=1, org_unit=self.facility
+        )
+        self.assertEqual(self._entity_ids(self.user, {**self.MAY_10_TO_20, "category": "exited"}), [])
+        # still a new admission
+        params = {**self.MAY_10_TO_20, "category": "new_admissions"}
+        self.assertEqual(self._entity_ids(self.user, params), [self.entity.id, self.rubkona_entity.id])
+
+    def test_exited_in_the_scope_only(self):
+        # the Rubkona beneficiary was only visited in Rubkona, outside the group of the partner
+        self._exit(self.rubkona_entity, date(2026, 5, 15))
+        params = {**self.MAY_10_TO_20, "category": "exited"}
+        self.assertEqual(self._entity_ids(self.user, {**params, "org_unit_group": self.group.id}), [])
+        self.assertEqual(
+            self._entity_ids(self.user, {**params, "org_unit_group": self.rubkona_group.id}), [self.rubkona_entity.id]
+        )
+
+    def test_exited_with_the_other_categories(self):
+        self._exit(self.rubkona_entity, date(2026, 5, 15))
+        params = {**self.MAY_10_TO_20, "category": "existing_followups,exited"}
+        self.assertEqual(self._entity_ids(self.user, params), [self.entity.id, self.rubkona_entity.id])
+        # the exited journey is not a new admission anymore
+        params = {**self.MAY_10_TO_20, "category": "new_admissions"}
+        self.assertEqual(self._entity_ids(self.user, params), [])
+
     def test_invalid_category(self):
         self.client.force_authenticate(self.user)
         for url in (BENEFICIARIES_URL, CODA_EXPORT_URL):

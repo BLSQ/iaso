@@ -1,4 +1,5 @@
 const ACCOUNT_MANAGEMENT = 'iaso_account_management';
+const ACCOUNTS_CREATE = 'iaso_accounts_create';
 const COMPLETENESS = 'iaso_completeness';
 const COMPLETENESS_STATS = 'iaso_completeness_stats';
 const DATA_DEVICES = 'iaso_data_devices';
@@ -53,6 +54,7 @@ const PIPELINE_MANAGEMENT = 'iaso_pipeline_management';
 
 export {
     ACCOUNT_MANAGEMENT,
+    ACCOUNTS_CREATE,
     COMPLETENESS,
     COMPLETENESS_STATS,
     DATA_DEVICES,

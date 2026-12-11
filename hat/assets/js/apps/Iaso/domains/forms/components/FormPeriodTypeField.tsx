@@ -1,6 +1,5 @@
 import React, { FunctionComponent, useMemo } from 'react';
 import CalendarTodayOutlined from '@mui/icons-material/CalendarTodayOutlined';
-import LockOutlined from '@mui/icons-material/LockOutlined';
 import NorthEast from '@mui/icons-material/NorthEast';
 import Box from '@mui/material/Box/Box';
 import Link from '@mui/material/Link/Link';

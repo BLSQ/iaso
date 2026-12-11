@@ -18,7 +18,7 @@ from iaso.api.common import (
     Paginator,
     TimestampField,
 )
-from iaso.api.query_params import CURSOR, LIMIT, PAGE, encode_cursor, get_cursor_id
+from iaso.api.query_params import CURSOR, LIMIT, PAGE, WITH_COUNT, encode_cursor, get_cursor_id
 from iaso.api.serializers import AppIdSerializer
 from iaso.models import Entity, FormVersion, Instance
 from iaso.models.entity import InvalidJsonContentError, InvalidLimitDateError, ProjectNotFoundError, UserNotAuthError
@@ -81,6 +81,15 @@ def filter_on_user_and_app_id(queryset, user, app_id):
         raise NotFound(e.message) from e
     except UserNotAuthError as e:
         raise AuthenticationFailed(e.message) from e
+
+
+def get_possible_form_versions(account):
+    """`"<version_id>|<form_id>"` -> form version id, for the forms of the account's projects: an instance whose
+    `_version` isn't in it is left out of an entity's `instances` (see MobileEntitySerializer.get_instances)."""
+    form_versions = FormVersion.objects.filter(form__projects__account=account).values_list(
+        "version_id", "form_id", "id"
+    )
+    return {f"{version_id}|{form_id}": version_pk for version_id, form_id, version_pk in form_versions}
 
 
 class LargeResultsSetPagination(PageNumberPagination):
@@ -181,6 +190,9 @@ class MobileEntitiesSetPagination(CursorPaginatorSchemaMixin, Paginator):
     encode_cursor), a client passing it back as `cursor` gets the rows after the page's last id instead
     (keyset pagination, never counted: the client keeps the count of page 1). Clients keep sending `page`
     too, so a server without `cursor` support still pages correctly.
+
+    `with_count=false` skips the count on a page served by `page` too (`count` and `pages` are then null): a page
+    past the end is then empty instead of a 404. Apps before 3.0.9 parse `count` as non-null, so it stays the default.
     """
 
     page_size_query_param = LIMIT
@@ -189,11 +201,34 @@ class MobileEntitiesSetPagination(CursorPaginatorSchemaMixin, Paginator):
     max_page_size = 1000
     cursor_model = "entities"
 
+    def get_schema_operation_parameters(self, view):
+        return [
+            *super().get_schema_operation_parameters(view),
+            {
+                "name": WITH_COUNT,
+                "required": False,
+                "in": "query",
+                "description": "`false` skips the count: `count` and `pages` are then null.",
+                "schema": {"type": "boolean", "default": True},
+            },
+        ]
+
     def get_iaso_page_number(self, request):
         try:
             return int(request.query_params.get(self.page_query_param, 1))
         except (TypeError, ValueError) as e:
             raise ParseError(f"Invalid {self.page_query_param}") from e
+
+    def get_with_count(self, request):
+        value = request.query_params.get(WITH_COUNT)
+        if value is None:
+            return True
+        try:
+            return serializers.BooleanField().to_internal_value(value)
+        except serializers.ValidationError as e:
+            raise serializers.ValidationError(
+                {WITH_COUNT: f"Invalid {WITH_COUNT} '{value}', expected true or false."}
+            ) from e
 
     def paginate_queryset(self, queryset, request, view=None):
         page_size = self.get_page_size(request)
@@ -212,11 +247,9 @@ class MobileEntitiesSetPagination(CursorPaginatorSchemaMixin, Paginator):
 
         cursor_id = get_cursor_id(request, self.cursor_model)
         if cursor_id is not None:
-            results = list(queryset.filter(pk__gt=cursor_id)[: page_size + 1])
-            self.next_exists = len(results) > page_size
-            self.count = None
-            self.num_pages = None
-            return self._with_next_cursor(results[:page_size])
+            return self._uncounted_page(queryset.filter(pk__gt=cursor_id), page_size)
+        if not self.get_with_count(request):
+            return self._uncounted_page(queryset[offset:], page_size)
 
         windowed_qs = queryset.annotate(_iaso_total_count=Window(expression=Count("id")))[offset : offset + page_size]
         results = list(windowed_qs)
@@ -242,6 +275,13 @@ class MobileEntitiesSetPagination(CursorPaginatorSchemaMixin, Paginator):
         self.next_exists = offset + page_size < total_count
 
         return self._with_next_cursor(results)
+
+    def _uncounted_page(self, queryset, page_size):
+        results = list(queryset[: page_size + 1])
+        self.next_exists = len(results) > page_size
+        self.count = None
+        self.num_pages = None
+        return self._with_next_cursor(results[:page_size])
 
     def _with_next_cursor(self, results):
         # The cursor holds an id: only meaningful for the default id ordering (see get_cursor_id).
@@ -298,16 +338,7 @@ class MobileEntityViewSet(ModelViewSet):
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
-        user = self.request.user
-
-        qs = FormVersion.objects.filter(form__projects__account=user.iaso_profile.account).values_list(
-            "version_id", "form_id", "id"
-        )
-
-        context["possible_form_versions"] = {
-            f"{version_id}|{form_id}": version_pk for version_id, form_id, version_pk in qs
-        }
-
+        context["possible_form_versions"] = get_possible_form_versions(self.request.user.iaso_profile.account)
         return context
 
     def get_queryset(self):

@@ -1045,3 +1045,153 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
 
         response = self.client.get(self.BASE_URL, {"app_id": self.project.app_id, "limit": 3, "page": 3})
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def create_entity_named(self, name):
+        registration = self.create_form_instance(
+            project=self.project,
+            org_unit=self.ou_country,
+            form=self.form_1,
+            uuid=uuid.uuid4(),
+            json={"_version": "1", "name": name},
+        )
+        entity = m.Entity.objects.create(
+            name=name, entity_type=self.entity_type, attributes=registration, account=self.account
+        )
+        registration.entity = entity
+        registration.save()
+        return entity
+
+    def test_search_entities_by_type_queries(self):
+        """The online search of the app: /entitytypes/<id>/entities/ with json_content."""
+        m.FormVersion.objects.create(form=self.form_1, version_id="1")
+        belgium = self.create_entity_named("Belgium")
+        belarus = self.create_entity_named("Belarus")
+        self.create_entity_named("France")
+        self.client.force_authenticate(self.yoda)
+        url = f"/api/mobile/entitytypes/{self.entity_type.pk}/entities/"
+        json_content = json.dumps({"in": ["Bel", {"var": "name"}]})
+
+        # project of the app_id, entity type ids of the project, count, page, instances prefetch, form versions
+        with self.assertNumQueries(6), CaptureQueriesContext(connection) as ctx:
+            response = self.client.get(url, {"app_id": self.project.app_id, "json_content": json_content})
+
+        response_json = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertCountEqual(
+            [result["id"] for result in response_json["results"]], [str(belgium.uuid), str(belarus.uuid)]
+        )
+        form_version_queries = [query["sql"] for query in ctx.captured_queries if "iaso_formversion" in query["sql"]]
+        self.assertEqual(len(form_version_queries), 1, form_version_queries)
+        self.assertNotIn("form_descriptor", form_version_queries[0], "only version_id, form_id and id are needed")
+
+    def create_entities_named(self, *names):
+        return sorted((self.create_entity_named(name) for name in names), key=lambda entity: entity.id)
+
+    def get_entities_by_type(self, **params):
+        response = self.client.get(
+            f"/api/mobile/entitytypes/{self.entity_type.pk}/entities/", {"app_id": self.project.app_id, **params}
+        )
+        return self.assertJSONResponse(response, status.HTTP_200_OK)
+
+    def test_entities_by_type_default_response_unchanged(self):
+        """Without with_count, the response every app version parses (apps before 3.0.9 need a non-null count)."""
+        m.FormVersion.objects.create(form=self.form_1, version_id="1")
+        entities = self.create_entities_named("Belgium", "France", "Luxembourg")
+        self.client.force_authenticate(self.yoda)
+        url = f"/api/mobile/entitytypes/{self.entity_type.pk}/entities/"
+
+        page_1 = self.get_entities_by_type(limit=2)
+
+        self.assertEqual(
+            {key: value for key, value in page_1.items() if key != "results"},
+            {
+                "count": 3,
+                "next": f"http://testserver{url}?app_id={self.project.app_id}&limit=2&page=2",
+                "previous": None,
+            },
+        )
+        page_2 = self.get_entities_by_type(limit=2, page=2, cursor=encode_cursor("entities", entities[0].id))
+
+        self.assertEqual(page_2["count"], 3, "without with_count, cursor is ignored: the page is counted")
+        self.assertCountEqual(
+            [result["id"] for result in page_1["results"] + page_2["results"]],
+            [str(entity.uuid) for entity in entities],
+        )
+
+    def test_entities_by_type_pages_like_the_entities_list(self):
+        m.FormVersion.objects.create(form=self.form_1, version_id="1")
+        belgium, france, luxembourg = self.create_entities_named("Belgium", "France", "Luxembourg")
+        self.client.force_authenticate(self.yoda)
+
+        response_json = self.get_entities_by_type(limit=2, with_count="true")
+
+        self.assertResponseCompliantToSwagger(response_json, "PaginatedMobileEntityList")
+        self.assertEqual(
+            {key: value for key, value in response_json.items() if key != "results"},
+            {
+                "count": 3,
+                "has_next": True,
+                "has_previous": False,
+                "page": 1,
+                "pages": 2,
+                "limit": 2,
+                "next_cursor": encode_cursor("entities", france.id),
+            },
+        )
+        self.assertEqual([result["id"] for result in response_json["results"]], [str(belgium.uuid), str(france.uuid)])
+
+        response_json = self.get_entities_by_type(
+            limit=2, page=2, cursor=response_json["next_cursor"], with_count="true"
+        )
+
+        self.assertEqual([result["id"] for result in response_json["results"]], [str(luxembourg.uuid)])
+        self.assertIsNone(response_json["count"], "a page served by the cursor isn't counted")
+        self.assertFalse(response_json["has_next"])
+
+    def test_entities_by_type_without_count(self):
+        """Online search: the app never reads the count."""
+        m.FormVersion.objects.create(form=self.form_1, version_id="1")
+        belgium, belarus, _ = self.create_entities_named("Belgium", "Belarus", "Bulgaria")
+        self.client.force_authenticate(self.yoda)
+        json_content = json.dumps({"in": ["Bel", {"var": "name"}]})
+
+        with CaptureQueriesContext(connection) as ctx:
+            response_json = self.get_entities_by_type(json_content=json_content, with_count="false", limit=1)
+
+        self.assertResponseCompliantToSwagger(response_json, "PaginatedMobileEntityList")
+        self.assertEqual([result["id"] for result in response_json["results"]], [str(belgium.uuid)])
+        self.assertIsNone(response_json["count"])
+        self.assertIsNone(response_json["pages"])
+        self.assertTrue(response_json["has_next"], "Belarus matches too")
+        self.assertEqual(response_json["next_cursor"], encode_cursor("entities", belgium.id))
+        entity_queries = [query["sql"] for query in ctx.captured_queries if 'FROM "iaso_entity"' in query["sql"]]
+        self.assertEqual(len(entity_queries), 1, entity_queries)
+        self.assertNotIn("COUNT(", entity_queries[0])
+        self.assertIn('ORDER BY "iaso_entity"."id" ASC', entity_queries[0], "pages must be stable across requests")
+
+        response_json = self.get_entities_by_type(json_content=json_content, with_count="false", limit=1, page=2)
+
+        self.assertEqual([result["id"] for result in response_json["results"]], [str(belarus.uuid)])
+        self.assertFalse(response_json["has_next"])
+
+    def test_entities_by_type_with_count_true_counts(self):
+        self.create_entities_named("Belgium")
+        self.client.force_authenticate(self.yoda)
+
+        response_json = self.get_entities_by_type(with_count="true")
+
+        self.assertEqual(response_json["count"], 1)
+        self.assertEqual(response_json["pages"], 1)
+
+    def test_entities_by_type_invalid_with_count(self):
+        self.client.force_authenticate(self.yoda)
+
+        response = self.client.get(
+            f"/api/mobile/entitytypes/{self.entity_type.pk}/entities/",
+            {"app_id": self.project.app_id, "with_count": "maybe"},
+        )
+
+        self.assertHasError(
+            self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST),
+            "with_count",
+            "Invalid with_count 'maybe', expected true or false.",
+        )

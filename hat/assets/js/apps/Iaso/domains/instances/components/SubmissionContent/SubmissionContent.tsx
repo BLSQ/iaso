@@ -167,18 +167,11 @@ export const SubmissionContent: FunctionComponent<Props> = ({
     const hasSummary = Boolean(summaryFields?.length);
     // the toggle reveals the questions hidden from the summary, and searching
     // looks into all questions
-    const formHasCalculatedFields = useMemo(
-        () => hasCalculatedFields(tree),
-        [tree],
-    );
-    const visibleTree = useMemo(() => {
+    const scopedTree = useMemo(() => {
         const withoutHidden = removeHiddenFields(tree, hiddenFields ?? []);
-        const allowedTree = showCalculated
-            ? withoutHidden
-            : removeCalculatedFields(withoutHidden);
         return hasSummary && !showQuestionIds && !isSearching
-            ? keepSummaryFields(allowedTree, summaryFields ?? [])
-            : allowedTree;
+            ? keepSummaryFields(withoutHidden, summaryFields ?? [])
+            : withoutHidden;
     }, [
         hasSummary,
         showQuestionIds,
@@ -186,8 +179,17 @@ export const SubmissionContent: FunctionComponent<Props> = ({
         tree,
         summaryFields,
         hiddenFields,
-        showCalculated,
     ]);
+
+    const showsCalculatedFields = useMemo(
+        () => hasCalculatedFields(scopedTree),
+        [scopedTree],
+    );
+    const visibleTree = useMemo(
+        () =>
+            showCalculated ? scopedTree : removeCalculatedFields(scopedTree),
+        [scopedTree, showCalculated],
+    );
     const { tree: shownTree, matchCount } = useFilteredSubmissionTree(
         visibleTree,
         query,
@@ -317,7 +319,7 @@ export const SubmissionContent: FunctionComponent<Props> = ({
                             </Typography>
                         }
                     />
-                    {formHasCalculatedFields && (
+                    {showsCalculatedFields && (
                         <FormControlLabel
                             control={
                                 <Switch

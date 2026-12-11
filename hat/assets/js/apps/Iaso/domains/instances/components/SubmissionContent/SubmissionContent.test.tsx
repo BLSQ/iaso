@@ -238,39 +238,101 @@ describe('SubmissionContent', () => {
         expect(screen.queryByText('Name')).not.toBeInTheDocument();
     });
 
-    it('hides the calculated fields on request', async () => {
-        const user = userEvent.setup();
-        renderWithThemeAndIntlProvider(
-            <SubmissionContent
-                formDescriptor={{
-                    ...formDescriptor,
-                    children: [
-                        ...(formDescriptor.children ?? []),
-                        {
-                            name: 'bmi',
-                            type: 'calculate',
-                            label: 'Body mass index',
-                        },
-                    ],
-                }}
-                instanceData={{ ...instanceData, bmi: '21.4' }}
-            />,
-        );
-        expect(screen.getByText('Body mass index')).toBeInTheDocument();
-        await user.click(screen.getByLabelText('Show calculated fields'));
-        expect(screen.queryByText('Body mass index')).not.toBeInTheDocument();
-        expect(screen.getByText('Name')).toBeInTheDocument();
-    });
+    describe('calculated fields switch', () => {
+        const withCalculated = {
+            ...formDescriptor,
+            children: [
+                ...(formDescriptor.children ?? []),
+                {
+                    name: 'bmi',
+                    type: 'calculate',
+                    label: 'Body mass index',
+                },
+            ],
+        };
+        const withCalculatedData = { ...instanceData, bmi: '21.4' };
 
-    it('offers no calculated fields toggle when the form has none', () => {
-        renderWithThemeAndIntlProvider(
-            <SubmissionContent
-                formDescriptor={formDescriptor}
-                instanceData={instanceData}
-            />,
-        );
-        expect(
-            screen.queryByLabelText('Show calculated fields'),
-        ).not.toBeInTheDocument();
+        it('hides the calculated fields on request', async () => {
+            const user = userEvent.setup();
+            renderWithThemeAndIntlProvider(
+                <SubmissionContent
+                    formDescriptor={withCalculated}
+                    instanceData={withCalculatedData}
+                />,
+            );
+            expect(screen.getByText('Body mass index')).toBeInTheDocument();
+            await user.click(screen.getByLabelText('Show calculated fields'));
+            expect(
+                screen.queryByText('Body mass index'),
+            ).not.toBeInTheDocument();
+            expect(screen.getByText('Name')).toBeInTheDocument();
+        });
+
+        it('offers no switch when the form has no calculated fields', () => {
+            renderWithThemeAndIntlProvider(
+                <SubmissionContent
+                    formDescriptor={formDescriptor}
+                    instanceData={instanceData}
+                />,
+            );
+            expect(
+                screen.queryByLabelText('Show calculated fields'),
+            ).not.toBeInTheDocument();
+        });
+
+        it('offers no switch on the summary when its calculated fields are not in the summary', async () => {
+            const user = userEvent.setup();
+            renderWithThemeAndIntlProvider(
+                <SubmissionContent
+                    formDescriptor={withCalculated}
+                    instanceData={withCalculatedData}
+                    summaryFields={['name']}
+                />,
+            );
+            expect(
+                screen.queryByLabelText('Show calculated fields'),
+            ).not.toBeInTheDocument();
+
+            await user.click(
+                screen.getByLabelText(
+                    'Show all questions and their identifiers',
+                ),
+            );
+            expect(screen.getByText('Body mass index')).toBeInTheDocument();
+            await user.click(screen.getByLabelText('Show calculated fields'));
+            expect(
+                screen.queryByText('Body mass index'),
+            ).not.toBeInTheDocument();
+        });
+
+        it('hides the calculated fields that are in the summary', async () => {
+            const user = userEvent.setup();
+            renderWithThemeAndIntlProvider(
+                <SubmissionContent
+                    formDescriptor={withCalculated}
+                    instanceData={withCalculatedData}
+                    summaryFields={['name', 'bmi']}
+                />,
+            );
+            expect(screen.getByText('Body mass index')).toBeInTheDocument();
+            await user.click(screen.getByLabelText('Show calculated fields'));
+            expect(
+                screen.queryByText('Body mass index'),
+            ).not.toBeInTheDocument();
+            expect(screen.getByText('Name')).toBeInTheDocument();
+        });
+
+        it('offers no switch when the calculated fields are hidden as personal data', () => {
+            renderWithThemeAndIntlProvider(
+                <SubmissionContent
+                    formDescriptor={withCalculated}
+                    instanceData={withCalculatedData}
+                    hiddenFields={['bmi']}
+                />,
+            );
+            expect(
+                screen.queryByLabelText('Show calculated fields'),
+            ).not.toBeInTheDocument();
+        });
     });
 });

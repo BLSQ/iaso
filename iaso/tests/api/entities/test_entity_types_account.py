@@ -1,11 +1,26 @@
+from django.contrib.auth.models import User
+from django.test import SimpleTestCase
 from rest_framework import status
 
 from iaso import models as m
+from iaso.api.entity_types import codify
 from iaso.permissions.core_permissions import CORE_ENTITY_TYPE_WRITE_PERMISSION
 from iaso.test import APITestCase
 
 
 BASE_URL = "/api/entitytypes/"
+
+
+class CodifyTestCase(SimpleTestCase):
+    def test_codify(self):
+        cases = {
+            ("Pregnant woman", 7): "pregnant_woman_7",
+            ("Enfant âgé de moins de 5 ans", 12): "enfant_age_de_moins_de_5_ans_12",
+            ("HOUSEHOLD", 1): "household_1",
+        }
+        for (name, account_id), expected in cases.items():
+            with self.subTest(name):
+                self.assertEqual(codify(name, account_id), expected)
 
 
 class EntityTypeAccountAPITestCase(APITestCase):
@@ -37,6 +52,8 @@ class EntityTypeAccountAPITestCase(APITestCase):
         cls.user = cls.create_user_with_profile(
             username="brussels", account=cls.belgium, permissions=[CORE_ENTITY_TYPE_WRITE_PERMISSION]
         )
+        cls.reader = cls.create_user_with_profile(username="ghent", account=cls.belgium)
+        cls.superuser_without_profile = User.objects.create(username="root", is_superuser=True, is_staff=True)
 
     def setUp(self):
         super().setUp()
@@ -73,6 +90,73 @@ class EntityTypeAccountAPITestCase(APITestCase):
         created = m.EntityType.objects.get(name="Pregnant woman")
         self.assertEqual(created.account, self.belgium)
         self.assertEqual(created.code, f"pregnant_woman_{self.belgium.pk}")
+
+    def test_create_from_a_form_encoded_body(self):
+        payload = {"name": "Pregnant woman", "reference_form": self.belgium_form.pk}
+
+        response = self.client.post(
+            BASE_URL, data=payload, format="multipart"
+        )  # request.data is an immutable QueryDict
+
+        self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        created = m.EntityType.objects.get(name="Pregnant woman")
+        self.assertEqual(created.account, self.belgium)
+        self.assertEqual(created.code, f"pregnant_woman_{self.belgium.pk}")
+
+    def test_create_ignores_the_code_sent(self):
+        payload = {"name": "Pregnant woman", "reference_form": self.belgium_form.pk, "code": "household_fr"}
+
+        response = self.client.post(BASE_URL, data=payload, format="json")
+
+        self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        self.assertEqual(m.EntityType.objects.get(name="Pregnant woman").code, f"pregnant_woman_{self.belgium.pk}")
+
+    def test_create_without_a_name_is_rejected(self):
+        response = self.client.post(BASE_URL, data={"reference_form": self.belgium_form.pk}, format="json")
+
+        self.assertHasError(self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST), "name")
+        self.assertEqual(m.EntityType.objects.filter(account=self.belgium).count(), 1)
+
+    def test_user_without_profile_is_forbidden(self):
+        """A superuser passes every has_perm check, but has no account to scope entity types to."""
+        self.client.force_authenticate(self.superuser_without_profile)
+        before = self.entity_type_state(self.belgium_type)
+        detail_url = f"{BASE_URL}{self.belgium_type.pk}/"
+        requests = {
+            "list": lambda: self.client.get(BASE_URL),
+            "retrieve": lambda: self.client.get(detail_url),
+            "create": lambda: self.client.post(BASE_URL, data={"name": "Pregnant woman"}, format="json"),
+            "partial_update": lambda: self.client.patch(detail_url, data={"name": "Renamed"}, format="json"),
+            "destroy": lambda: self.client.delete(detail_url),
+        }
+        for action, send in requests.items():
+            with self.subTest(action):
+                self.assertJSONResponse(send(), status.HTTP_403_FORBIDDEN)
+
+        self.assertEqual(self.entity_type_state(self.belgium_type), before)
+        self.assertFalse(m.EntityType.objects.filter(name="Pregnant woman").exists())
+
+    def test_user_without_write_permission_can_read_but_not_write(self):
+        self.client.force_authenticate(self.reader)
+        before = self.entity_type_state(self.belgium_type)
+        detail_url = f"{BASE_URL}{self.belgium_type.pk}/"
+
+        listed = self.assertJSONResponse(self.client.get(BASE_URL), status.HTTP_200_OK)
+        self.assertEqual([t["id"] for t in listed], [self.belgium_type.pk])
+        retrieved = self.assertJSONResponse(self.client.get(detail_url), status.HTTP_200_OK)
+        self.assertEqual(retrieved["id"], self.belgium_type.pk)
+
+        writes = {
+            "create": lambda: self.client.post(BASE_URL, data={"name": "Pregnant woman"}, format="json"),
+            "partial_update": lambda: self.client.patch(detail_url, data={"name": "Renamed"}, format="json"),
+            "destroy": lambda: self.client.delete(detail_url),
+        }
+        for action, send in writes.items():
+            with self.subTest(action):
+                self.assertJSONResponse(send(), status.HTTP_403_FORBIDDEN)
+
+        self.assertEqual(self.entity_type_state(self.belgium_type), before)
+        self.assertFalse(m.EntityType.objects.filter(name="Pregnant woman").exists())
 
     def test_create_with_a_name_already_used_in_the_account_is_rejected(self):
         payload = {"name": "Household", "reference_form": self.belgium_form.pk}

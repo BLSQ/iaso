@@ -4,10 +4,15 @@ from rest_framework import filters, serializers, status
 from rest_framework.response import Response
 from unidecode import unidecode
 
-from iaso.api.common import ModelViewSet, TimestampField
+from iaso.api.common import HasAccountAndProfile, ModelViewSet, ReadOnlyOrHasPermission, TimestampField
 from iaso.api.common.serializer_fields import CurrentAccountDefault
 from iaso.models import Entity, EntityType, Form
 from iaso.permissions.core_permissions import CORE_ENTITY_TYPE_WRITE_PERMISSION
+
+
+def codify(name: str, account_id: int) -> str:
+    """Stable code of an entity type: its name in ASCII snake case, suffixed with the account id."""
+    return f"{unidecode(name).lower().replace(' ', '_')}_{account_id}"
 
 
 class EntityTypeSerializer(serializers.ModelSerializer):
@@ -54,6 +59,7 @@ class EntityTypeViewSet(ModelViewSet):
     """
 
     results_key = "types"
+    permission_classes = [HasAccountAndProfile, ReadOnlyOrHasPermission(CORE_ENTITY_TYPE_WRITE_PERMISSION)]
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     include_results_key_if_not_paginated = False
     filter_backends = [filters.OrderingFilter, DjangoFilterBackend]
@@ -74,9 +80,6 @@ class EntityTypeViewSet(ModelViewSet):
         Provides an API to edit an Entity Type
         Needs iaso_entity_type_write permission
         """
-
-        if not request.user.has_perm(CORE_ENTITY_TYPE_WRITE_PERMISSION.full_name()):
-            return Response(status=status.HTTP_403_FORBIDDEN)
 
         name = request.data.get("name", None)
         if name is None:
@@ -100,16 +103,11 @@ class EntityTypeViewSet(ModelViewSet):
         Needs iaso_entity_type_write permission
         """
 
-        if not request.user.has_perm(CORE_ENTITY_TYPE_WRITE_PERMISSION.full_name()):
-            return Response(status=status.HTTP_403_FORBIDDEN)
         account = request.user.iaso_profile.account
-        name = request.data.get("name", None)
-        if name is not None:
-            name_to_code = unidecode(name).lower().replace(" ", "_")
-            request.data["code"] = f"{name_to_code}_{account.id}"
         entity_type_serializer = EntityTypeSerializer(data=request.data, context={"request": request})
         entity_type_serializer.is_valid(raise_exception=True)
-        entity_type = entity_type_serializer.save(account=account)
+        code = codify(entity_type_serializer.validated_data["name"], account.id)
+        entity_type = entity_type_serializer.save(account=account, code=code)
         return Response(entity_type.as_dict(), status=status.HTTP_201_CREATED)
 
     def destroy(self, request, pk=None, *args, **kwargs):
@@ -118,9 +116,6 @@ class EntityTypeViewSet(ModelViewSet):
         Provides an API to delete the an entity type
         Needs iaso_entity_type_write permission
         """
-        if not request.user.has_perm(CORE_ENTITY_TYPE_WRITE_PERMISSION.full_name()):
-            return Response(status=status.HTTP_403_FORBIDDEN)
-
         self.perform_destroy(self.get_object())
 
         return Response(status=status.HTTP_204_NO_CONTENT)

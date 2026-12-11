@@ -207,10 +207,6 @@ const MESSAGES = defineMessages({
         id: 'iaso.label.status',
         defaultMessage: 'Status',
     },
-    samplingResults: {
-        id: 'iaso.plannings.label.samplingResults',
-        defaultMessage: 'Sampling results',
-    },
     orgUnitsCount: {
         id: 'iaso.plannings.label.orgUnitsCount',
         defaultMessage: 'Org units count',
@@ -218,10 +214,6 @@ const MESSAGES = defineMessages({
     created_at: {
         id: 'iaso.label.created_at',
         defaultMessage: 'Created',
-    },
-    seeSamplingResults: {
-        id: 'iaso.plannings.label.seeSamplingResults',
-        defaultMessage: 'See sampling results',
     },
     viewSamplingResultDetails: {
         id: 'iaso.plannings.label.viewSamplingResultDetails',
@@ -238,14 +230,6 @@ const MESSAGES = defineMessages({
     samplingResultParameters: {
         id: 'iaso.plannings.label.samplingResultParameters',
         defaultMessage: 'Parameters',
-    },
-    selectSamplingResult: {
-        id: 'iaso.plannings.label.selectSamplingResult',
-        defaultMessage: 'Select sampling result',
-    },
-    openHexaIntegration: {
-        defaultMessage: 'Sampling',
-        id: 'iaso.assignment.openHexaIntegration',
     },
     pipeline: {
         defaultMessage: 'Pipeline',
@@ -282,14 +266,6 @@ const MESSAGES = defineMessages({
     KILLED: {
         id: 'iaso.tasks.killed',
         defaultMessage: 'KILLED',
-    },
-    addLevel: {
-        defaultMessage: 'Add level',
-        id: 'iaso.openHexalabel.addLevel',
-    },
-    removeLevel: {
-        defaultMessage: 'Remove level',
-        id: 'iaso.openHexalabel.removeLevel',
     },
     collapse: {
         defaultMessage: 'Collapse',
@@ -986,6 +962,91 @@ const MESSAGES = defineMessages({
     assignableAtLevel: {
         defaultMessage: 'Assignable at level {number}',
         id: 'iaso.plannings.label.assignableAtLevel',
+    },
+    samplingPipelines: {
+        id: 'iaso.plannings.label.samplingPipelines',
+        defaultMessage: 'Sampling pipelines',
+    },
+    samplingLevelsFollowPlanning: {
+        id: 'iaso.plannings.label.samplingLevelsFollowPlanning',
+        defaultMessage:
+            'Levels follow the levels of the planning. Set a quantity for each level.',
+    },
+    samplingLevelWithoutType: {
+        id: 'iaso.plannings.label.samplingLevelWithoutType',
+        defaultMessage:
+            'This level has no org unit type yet. Set it in "Org units to assign" first.',
+    },
+    sampledOrgUnitType: {
+        id: 'iaso.plannings.label.sampledOrgUnitType',
+        defaultMessage: 'Sampled org unit type',
+    },
+    newSampling: {
+        id: 'iaso.plannings.label.newSampling',
+        defaultMessage: 'New sampling',
+    },
+    samplings: {
+        id: 'iaso.plannings.label.samplings',
+        defaultMessage: 'Samplings',
+    },
+    samplingsDialogInfos: {
+        id: 'iaso.plannings.label.samplingsDialogInfos',
+        defaultMessage:
+            'Sampling pipelines run in OpenHEXA and create an org unit group. Using a sampling adds its group to the org unit groups of every level.',
+    },
+    samplingLevels: {
+        id: 'iaso.plannings.label.samplingLevels',
+        defaultMessage: 'Levels',
+    },
+    samplingSucceeded: {
+        id: 'iaso.plannings.label.samplingSucceeded',
+        defaultMessage: 'Succeeded',
+    },
+    samplingRunning: {
+        id: 'iaso.plannings.label.samplingRunning',
+        defaultMessage: 'Running',
+    },
+    samplingFailed: {
+        id: 'iaso.plannings.label.samplingFailed',
+        defaultMessage: 'Failed',
+    },
+    noSamplings: {
+        id: 'iaso.plannings.label.noSamplings',
+        defaultMessage: 'No sampling yet for this planning.',
+    },
+    onlySucceededSamplingsCanBeUsed: {
+        id: 'iaso.plannings.label.onlySucceededSamplingsCanBeUsed',
+        defaultMessage: 'Running and failed samplings cannot be used.',
+    },
+    useThisSampling: {
+        id: 'iaso.plannings.label.useThisSampling',
+        defaultMessage: 'Use this sampling',
+    },
+    samplingUnknownLevels: {
+        id: 'iaso.plannings.label.samplingUnknownLevels',
+        defaultMessage:
+            'The sampled levels of sampling {id} are unknown, so they cannot be matched with the planning levels.',
+    },
+    samplingLevelsCountMismatch: {
+        id: 'iaso.plannings.label.samplingLevelsCountMismatch',
+        defaultMessage:
+            'Sampling {id} has {sampledCount, plural, one {# sampled level} other {# sampled levels}} ' +
+            'but the planning has {planningCount, plural, one {# level} other {# levels}} below the root. ' +
+            'Launch a new sampling or adjust the team hierarchy.',
+    },
+    samplingLevelDepthMismatch: {
+        id: 'iaso.plannings.label.samplingLevelDepthMismatch',
+        defaultMessage:
+            'In sampling {id}, {typeName} is not at the depth of level {levelNumber}. Launch a new sampling or adjust the team hierarchy.',
+    },
+    samplingInUse: {
+        id: 'iaso.plannings.label.samplingInUse',
+        defaultMessage:
+            'Org unit groups filled from sampling {id} ({pipeline}). You can still edit them.',
+    },
+    stopUsingSampling: {
+        id: 'iaso.plannings.label.stopUsingSampling',
+        defaultMessage: 'Stop using this sampling',
     },
 });
 

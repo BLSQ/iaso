@@ -32,6 +32,7 @@ class EntityTypeSerializer(serializers.ModelSerializer):
             "fields_duplicate_search",
             "prevent_add_if_duplicate_found",
         ]
+        read_only_fields = ["code"]  # generated on creation, never changes: ETL scripts rely on it
 
     created_at = TimestampField(read_only=True)
     updated_at = TimestampField(read_only=True)
@@ -44,6 +45,17 @@ class EntityTypeSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         if request:
             self.fields["reference_form"].queryset = Form.objects.filter_for_user_and_app_id(request.user)
+        if self.instance is not None:
+            self.fields["reference_form"].read_only = True  # only chosen on creation
+
+    def validate_name(self, name):
+        account = self.instance.account if self.instance else self.context["request"].user.iaso_profile.account
+        duplicates = EntityType.objects.filter(account=account, name=name)
+        if self.instance:
+            duplicates = duplicates.exclude(pk=self.instance.pk)
+        if duplicates.exists():
+            raise serializers.ValidationError("An entity type with this name already exists in this account")
+        return name
 
     @staticmethod
     def get_entities_count(obj: EntityType):
@@ -74,25 +86,16 @@ class EntityTypeViewSet(ModelViewSet):
             queryset = queryset.filter(name__icontains=search)
         return queryset
 
-    def partial_update(self, request, pk=None):
+    def partial_update(self, request, *args, **kwargs):
         """
         PATCH /api/entitytypes/{id}/
-        Provides an API to edit an Entity Type
+        Provides an API to edit an Entity Type: only the fields sent are changed
         Needs iaso_entity_type_write permission
         """
-
-        name = request.data.get("name", None)
-        if name is None:
-            raise serializers.ValidationError({"name": "This field is required"})
         entity_type = self.get_object()
-        if EntityType.objects.filter(account=entity_type.account, name=name).exclude(pk=entity_type.pk).exists():
-            raise serializers.ValidationError({"name": "An entity type with this name already exists in this account"})
-        entity_type.name = name
-        entity_type.fields_duplicate_search = request.data.get("fields_duplicate_search", None)
-        entity_type.fields_list_view = request.data.get("fields_list_view", None)
-        entity_type.fields_detail_info_view = request.data.get("fields_detail_info_view", None)
-        entity_type.prevent_add_if_duplicate_found = request.data.get("prevent_add_if_duplicate_found", False)
-        entity_type.save()
+        serializer = self.get_serializer(entity_type, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
         return Response(entity_type.as_dict())
 
     def create(self, request, pk=None):

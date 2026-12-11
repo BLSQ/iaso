@@ -55,6 +55,14 @@ class EntityTypeAccountAPITestCase(APITestCase):
         cls.reader = cls.create_user_with_profile(username="ghent", account=cls.belgium)
         cls.superuser_without_profile = User.objects.create(username="root", is_superuser=True, is_staff=True)
 
+    def configure_belgium_type(self):
+        m.EntityType.objects.filter(pk=self.belgium_type.pk).update(
+            fields_list_view=["name", "age"],
+            fields_detail_info_view=["name", "age", "phone"],
+            fields_duplicate_search=["name"],
+            prevent_add_if_duplicate_found=True,
+        )
+
     def setUp(self):
         super().setUp()
         self.client.force_authenticate(self.user)
@@ -68,6 +76,9 @@ class EntityTypeAccountAPITestCase(APITestCase):
             "reference_form_id": entity_type.reference_form_id,
             "account_id": entity_type.account_id,
             "fields_list_view": entity_type.fields_list_view,
+            "fields_detail_info_view": entity_type.fields_detail_info_view,
+            "fields_duplicate_search": entity_type.fields_duplicate_search,
+            "prevent_add_if_duplicate_found": entity_type.prevent_add_if_duplicate_found,
         }
 
     def test_create_uses_the_user_account_not_the_one_sent(self):
@@ -222,6 +233,61 @@ class EntityTypeAccountAPITestCase(APITestCase):
 
         self.assertJSONResponse(response, status.HTTP_200_OK)
         self.assertEqual(self.entity_type_state(self.belgium_type)["fields_list_view"], ["name"])
+
+    def test_partial_update_only_changes_the_fields_sent(self):
+        self.configure_belgium_type()
+        before = self.entity_type_state(self.belgium_type)
+
+        response = self.client.patch(f"{BASE_URL}{self.belgium_type.pk}/", data={"name": "Renamed"}, format="json")
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual(self.entity_type_state(self.belgium_type), {**before, "name": "Renamed"})
+
+    def test_partial_update_without_a_name(self):
+        self.configure_belgium_type()
+        before = self.entity_type_state(self.belgium_type)
+
+        response = self.client.patch(
+            f"{BASE_URL}{self.belgium_type.pk}/", data={"prevent_add_if_duplicate_found": False}, format="json"
+        )
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual(self.entity_type_state(self.belgium_type), {**before, "prevent_add_if_duplicate_found": False})
+
+    def test_partial_update_with_null_clears_a_field(self):
+        self.configure_belgium_type()
+        before = self.entity_type_state(self.belgium_type)
+
+        response = self.client.patch(
+            f"{BASE_URL}{self.belgium_type.pk}/", data={"fields_duplicate_search": None}, format="json"
+        )
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual(self.entity_type_state(self.belgium_type), {**before, "fields_duplicate_search": None})
+
+    def test_partial_update_with_the_full_object_read_from_the_api(self):
+        """What the web dialog and iaso-campaign-kit do: GET the type, change some values, PATCH it all back."""
+        self.configure_belgium_type()
+        before = self.entity_type_state(self.belgium_type)
+        detail_url = f"{BASE_URL}{self.belgium_type.pk}/"
+        body = self.assertJSONResponse(self.client.get(detail_url), status.HTTP_200_OK)
+
+        body["fields_list_view"] = ["name"]
+        response = self.client.patch(detail_url, data=body, format="json")
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual(self.entity_type_state(self.belgium_type), {**before, "fields_list_view": ["name"]})
+
+    def test_partial_update_does_not_change_code_reference_form_or_account(self):
+        other_form = m.Form.objects.create(name="Belgium household follow-up")
+        other_form.projects.add(self.belgium_project)
+        before = self.entity_type_state(self.belgium_type)
+        payload = {"code": "renamed_code", "reference_form": other_form.pk, "account": self.france.pk}
+
+        response = self.client.patch(f"{BASE_URL}{self.belgium_type.pk}/", data=payload, format="json")
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual(self.entity_type_state(self.belgium_type), before)
 
     def test_update_is_not_allowed(self):
         before = self.entity_type_state(self.belgium_type)

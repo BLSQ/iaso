@@ -73,6 +73,7 @@ from .api.group_sets.views import GroupSetsViewSet
 from .api.groups.views import GroupsViewSet
 from .api.hesabu_descriptors import HesabuDescriptorsViewSet
 from .api.instance_diff.views import InstanceDiffViewSet
+from .api.instances.v2.views import InstancesV2ViewSet
 from .api.instances.views import InstancesViewSet
 from .api.instances.views_mobile import InstancesMobileViewSet
 from .api.links import LinkViewSet
@@ -176,6 +177,7 @@ router.register(r"payments/lots", PaymentLotsViewSet, basename="paymentslots")
 router.register(r"payments/options", PaymentOptionsViewSet, basename="paymentsoptions")
 router.register(r"payments", PaymentsViewSet, basename="payments")
 router.register(r"instances", InstancesViewSet, basename="instances")
+router.register(r"v2/instances", InstancesV2ViewSet, basename="instances_v2")
 router.register(r"mobile/instances", InstancesMobileViewSet, basename="mobile_instances")
 router.register(r"diff/instances/(?P<instance_id>\d+)", InstanceDiffViewSet, basename="instances_diff")
 router.register(r"forms", FormsViewSet, basename="forms")

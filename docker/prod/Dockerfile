@@ -95,6 +95,20 @@ RUN apt-get update && apt-get install --yes --no-install-recommends \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
+# odk_cli (https://github.com/BLSQ/odk-cli): builds and edits an instance's XML from its answers as ODK
+# Collect would (`iaso.odk.instance_editor`, used by /api/v2/instances/). Its release binary (GitHub releases), checked
+# against the checksum pinned here - same URL and checksum in docker/django/Dockerfile and docker/prod/Dockerfile.
+# linux/amd64 only: elsewhere, /api/v2/instances/ refuses every instance (400 NOT_CHECKED).
+ARG ODK_CLI_URL=https://github.com/BLSQ/odk-cli/releases/download/v1.0.7/odk_cli-linux-amd64
+ARG ODK_CLI_SHA256=f463d3b04a1669dfff9a5fb5d1975c579d0224e26d2b27bc72766b426fc61ae2
+RUN if [ "$(dpkg --print-architecture)" = "amd64" ]; then \
+        curl -fsSL -o /usr/local/bin/odk_cli "${ODK_CLI_URL}" \
+        && echo "${ODK_CLI_SHA256}  /usr/local/bin/odk_cli" | sha256sum -c - \
+        && chmod +x /usr/local/bin/odk_cli; \
+    else \
+        echo "odk_cli: no $(dpkg --print-architecture) binary, /api/v2/instances/ will refuse instances (NOT_CHECKED)"; \
+    fi
+
 WORKDIR /opt/app
 
 # remove pip

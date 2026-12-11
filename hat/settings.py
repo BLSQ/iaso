@@ -179,6 +179,12 @@ ENKETO = {
     "ENKETO_API_INSTANCE_PATH": "/api_v2/instance",
 }
 
+# odk_cli (https://github.com/BLSQ/odk-cli) native binary: fills and edits instances server-side as ODK Collect would
+# (`iaso.odk.instance_editor`)
+ODK_CLI_PATH = env.str("ODK_CLI_PATH", default="/usr/local/bin/odk_cli")
+# local copies of the forms' files odk_cli reads (XForms, CSV attachments), kept between requests (`iaso.odk.form_files`)
+ODK_CLI_CACHE_DIR = env.str("ODK_CLI_CACHE_DIR", default=os.path.join(tempfile.gettempdir(), "odk_cli_cache"))
+
 TEST_RUNNER = "redgreenunittest.django.runner.RedGreenDiscoverRunner"
 
 LOGGING: dict[str, Any] = {
@@ -553,6 +559,7 @@ SPECTACULAR_SETTINGS = {
     },
     "DISABLE_ERRORS_AND_WARNINGS": env.bool("DRF_SPECTACULAR_DISABLE_ERRORS_AND_WARNINGS", default=True),
     "COMPONENT_SPLIT_REQUEST": True,
+    "ENUM_NAME_OVERRIDES": {"InstanceV2ErrorCodeEnum": "iaso.api.instances.v2.schema.ERROR_CODE_CHOICES"},
 }
 
 REST_FRAMEWORK_SERIALIZER_FIELDS_MAPPINGS = {

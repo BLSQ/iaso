@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 from django.contrib.gis.db.models import MultiPolygonField, PointField
 from django.contrib.gis.geos import GEOSGeometry
-from django.db.models import Case, Count, IntegerField, Q, QuerySet, Sum, When
+from django.db.models import Case, Count, Exists, IntegerField, OuterRef, Q, QuerySet, Sum, When
 from django.db.models.functions import Cast
 
 from iaso.models import DataSource, Instance, OrgUnit
@@ -119,14 +119,14 @@ def build_org_units_queryset(queryset, params, profile):
     if default_version == "true" and profile is not None:
         queryset = queryset.filter(version=profile.account.default_version)
 
-    if date_from is not None and date_to is None:
-        queryset = queryset.filter(instance__created_at__gte=date_from)
-
-    if date_from is None and date_to is not None:
-        queryset = queryset.filter(instance__created_at__lte=date_to)
-
-    if date_from is not None and date_to is not None:
-        queryset = queryset.filter(instance__created_at__range=[date_from, date_to]).distinct()
+    if date_from is not None or date_to is not None:
+        # EXISTS rather than a join on the submissions: one row per org unit, whatever its number of submissions
+        submissions_in_range = Instance.objects.filter(org_unit=OuterRef("pk"))
+        if date_from is not None:
+            submissions_in_range = submissions_in_range.filter(created_at__gte=date_from)
+        if date_to is not None:
+            submissions_in_range = submissions_in_range.filter(created_at__lte=date_to)
+        queryset = queryset.filter(Exists(submissions_in_range))
 
     if has_instances is not None:
         instances = Instance.objects.filter(org_unit__isnull=False)

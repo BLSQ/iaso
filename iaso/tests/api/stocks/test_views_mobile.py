@@ -379,29 +379,6 @@ class StockLedgerItemMobileAPITestCase(APITestCase):
             self.assertJSONResponse(response, rest_framework.status.HTTP_200_OK)
         self.assertEqual(2, response.data["count"])
 
-    def test_list_only_the_items_of_the_user_org_units(self):
-        child_of_org_unit_1 = m.OrgUnit.objects.create(name="Child of OrgUnit 1", parent=self.org_unit_1)
-        ledger_item_of_child = m.StockLedgerItem.objects.create(
-            sku=self.sku_1,
-            org_unit=child_of_org_unit_1,
-            submission=self.instance,
-            question="question_name_5",
-            value=5,
-            impact=m.StockImpacts.ADD,
-            created_by=self.user_without_rights,
-            created_at=timezone.now(),
-        )
-        self.user_without_rights.iaso_profile.org_units.set([self.org_unit_1])
-        self.client.force_authenticate(self.user_without_rights)
-
-        response = self.client.get(LEDGER_ITEM_URL, data={"app_id": self.project_1.app_id})
-
-        self.assertJSONResponse(response, rest_framework.status.HTTP_200_OK)
-        self.assertEqual(
-            {str(self.ledger_item_1.id), str(ledger_item_of_child.id)},
-            {item["id"] for item in response.data["results"]},
-        )
-
     def test_create_doesnt_duplicate_an_item_of_another_org_unit(self):
         self.user_without_rights.iaso_profile.org_units.set([self.org_unit_1])
         self.client.force_authenticate(self.user_without_rights)
@@ -684,6 +661,29 @@ class StockLedgerItemMobileListAPITestCase(SwaggerTestCaseMixin, APITestCase):
         data = self.get_list(num_queries=5)
 
         self.assertNotIn(str(self.item_other_account.id), [result["id"] for result in data["results"]])
+
+    def test_list_only_the_items_of_the_user_org_units(self):
+        ixelles = m.OrgUnit.objects.create(name="Ixelles", parent=self.brussels)
+        item_ixelles = self.create_ledger_item(7, self.sku, ixelles, None, 8)
+        self.user.iaso_profile.org_units.set([self.brussels])
+
+        data = self.get_list(num_queries=5)
+
+        self.assertEqual(3, data["count"])
+        self.assertResultIds(data, [self.item_stock_count, self.item_without_form, item_ixelles])
+
+    def test_list_only_the_items_of_the_user_multiple_org_units(self):
+        namur = m.OrgUnit.objects.create(name="Namur")
+        self.create_ledger_item(7, self.sku, namur, None, 8)
+        self.user.iaso_profile.org_units.set([self.brussels, self.liege])
+
+        data = self.get_list(num_queries=5)
+
+        self.assertEqual(4, data["count"])
+        self.assertResultIds(
+            data,
+            [self.item_stock_count, self.item_delivery, self.item_without_form, self.item_without_submission],
+        )
 
     def test_list_last_sync(self):
         m.StockLedgerItem.objects.filter(id__in=[self.item_stock_count.id, self.item_without_form.id]).update(

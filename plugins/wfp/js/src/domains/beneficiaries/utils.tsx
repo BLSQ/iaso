@@ -1,5 +1,7 @@
 import { Theme } from '@mui/material/styles';
 import moment from 'moment';
+import { dateFormat } from 'Iaso/utils/dates';
+import { BeneficiaryCategory, Filters } from './types';
 
 // Colors of the nutrition programmes
 export const programmeColor = (
@@ -63,3 +65,20 @@ export const exitColor = (theme: Theme, exitType: string): string => {
     if (exitType.includes('transfer')) return theme.palette.primary.main;
     return theme.palette.warning.main;
 };
+
+// Default filters of the Beneficiary Export page: the new admitted and existing followups of the reporting period,
+// from the 26th of last month until the 25th of the current month (or today, as no future date can be picked)
+export const getDefaultFilters = (today = moment()): Filters => ({
+    category: (
+        ['new_admissions', 'existing_followups'] as BeneficiaryCategory[]
+    ).join(','),
+    visit_date_after: today
+        .clone()
+        .startOf('month')
+        .subtract(1, 'month')
+        .date(26)
+        .format(dateFormat),
+    visit_date_before: moment
+        .min(today.clone(), today.clone().startOf('month').date(25))
+        .format(dateFormat),
+});

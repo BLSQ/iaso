@@ -17,7 +17,7 @@ from iaso.api.accounts.serializers.list import AccountListSerializer
 from iaso.api.accounts.serializers.retrieve import AccountRetrieveSerializer
 from iaso.api.accounts.serializers.retrieve_current import AccountRetrieveCurrentSerializer
 from iaso.api.accounts.serializers.set_default_version import AccountSetDefaultVersionSerializer
-from iaso.api.accounts.serializers.switch import AccountSwitchSerializer
+from iaso.api.accounts.serializers.switch import DEFAULT_NEXT, AccountSwitchResponseSerializer, AccountSwitchSerializer
 from iaso.api.accounts.serializers.update import AccountUpdateSerializer
 from iaso.api.common import HasPermission
 from iaso.api.common.mixin import CustomPaginationListModelMixin
@@ -78,7 +78,9 @@ class AccountViewSet(CustomPaginationListModelMixin, RetrieveModelMixin, UpdateM
 
         qs = Account.objects.filter_for_user(self.request.user).distinct()
         if self.action == "list":
-            qs = qs.only("id", "name", "created_at", "updated_at")
+            qs = qs.select_related("organization").only(
+                "id", "name", "created_at", "updated_at", "organization__id", "organization__name"
+            )
         if self.action == "custom_translations":
             qs = qs.only("custom_translations")
         if self.action == "switch":
@@ -93,7 +95,10 @@ class AccountViewSet(CustomPaginationListModelMixin, RetrieveModelMixin, UpdateM
             qs = qs.only("id")
         if self.action == "me":
             qs = qs.select_related(
-                "default_version", "default_version__data_source", "default_version__data_source__credentials"
+                "organization",
+                "default_version",
+                "default_version__data_source",
+                "default_version__data_source__credentials",
             ).prefetch_related("feature_flags")
         return qs
 
@@ -108,7 +113,7 @@ class AccountViewSet(CustomPaginationListModelMixin, RetrieveModelMixin, UpdateM
         serializer = self.get_serializer(instance)
         return Response(serializer.data)
 
-    @extend_schema(responses={204: None})
+    @extend_schema(responses={200: AccountSwitchResponseSerializer})
     @action(detail=False, methods=["POST"], url_path="switch")
     def switch(self, request):
         serializer = self.get_serializer(data=request.data, account_id_qs=self.get_queryset())
@@ -136,7 +141,8 @@ class AccountViewSet(CustomPaginationListModelMixin, RetrieveModelMixin, UpdateM
         user_to_login.backend = "iaso.auth.backends.MultiTenantAuthBackend"
         login(request, user_to_login)
 
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        next_path = serializer.validated_data.get("next") or DEFAULT_NEXT
+        return Response(AccountSwitchResponseSerializer({"next": next_path}).data)
 
     @extend_schema(responses={204: None})
     @action(detail=True, methods=["PUT", "PATCH"], url_path="set-default-version")

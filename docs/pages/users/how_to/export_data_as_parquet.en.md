@@ -149,7 +149,21 @@ WHERE group_7_urban = 1;
 ```
 
 With `groups_exploded_code` instead, the columns don't contain the id (`group_urban`), but the export is refused when
-two group names give the same column. All the options are in the [reference](#reference).
+two group names give the same column.
+
+With `groups_json`, a single column `org_unit_groups` lists the groups of the org unit as JSON text
+(`[{"id": 7, "name": "Urban"}, {"id": 9, "name": "Capital city"}]`, `[]` without group): the columns don't change when
+groups are added. One row per org unit and group:
+
+```sql
+SELECT org_unit_name, item.id AS group_id, item.name AS group_name
+FROM 'pyramid.parquet',
+     unnest(from_json(org_unit_groups, '[{"id": "INTEGER", "name": "VARCHAR"}]')) AS groups(item);
+```
+
+To export only the org units of some groups, filter the search with `group` (comma separated ids):
+`searches=[{"defaultVersion": "true", "validation_status": "all", "group": "7,9"}]`. All the options are in the
+[reference](#reference).
 
 ## One file per form: pyramid, answers and labels
 
@@ -294,6 +308,10 @@ questions marked as not personal, even when asked in `only_question_names`.
 The filters go in `searches`, a JSON list with **one** search using the keys of the **Org units** page: `version`,
 `defaultVersion`, `validation_status` (`VALID` by default, `NEW`, `REJECTED`, `all`), `orgUnitTypeId`,
 `orgUnitParentId`, `group`... Only `parquet`, `searches`, `order` and `extra_fields` are accepted.
+
+The **Form submissions** filter of the page: `hasInstances` (`true`: org units with submissions, `false`: without,
+`duplicates`: with duplicate submissions), `dateFrom` and `dateTo` (org units with at least one submission created in
+this period, `2026-01-01` or `2026-01-01 00:00`). Each org unit appears once, whatever its number of submissions.
 
 Columns:
 

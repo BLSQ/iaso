@@ -41,7 +41,7 @@ class MetricTypeViewSet(viewsets.ModelViewSet):
     permission_classes = [MetricsPermissions]
 
     def get_queryset(self):
-        queryset = MetricType.objects.filter(account=self.request.user.iaso_profile.account)
+        queryset = MetricType.objects.visible_to(self.request.user.iaso_profile.account)
         include_utility = self.request.query_params.get("include_utility", "false").lower() == "true"
         if not include_utility:
             queryset = queryset.filter(is_utility=False)
@@ -126,7 +126,7 @@ class MetricValueViewSet(viewsets.ModelViewSet):
     permission_classes = [MetricsPermissions]
 
     def get_queryset(self):
-        qs = MetricValue.objects.filter(metric_type__account=self.request.user.iaso_profile.account)
+        qs = MetricValue.objects.visible_to(self.request.user.iaso_profile.account)
         reference_year = self.request.query_params.get("reference_year")
         if reference_year is not None:
             with contextlib.suppress(ValueError):
@@ -232,4 +232,4 @@ class MetricOrgUnitsViewSet(viewsets.ModelViewSet):
     permission_classes = [MetricsPermissions]
 
     def get_queryset(self):
-        return MetricValue.objects.filter(metric_type__account=self.request.user.iaso_profile.account)
+        return MetricValue.objects.visible_to(self.request.user.iaso_profile.account)

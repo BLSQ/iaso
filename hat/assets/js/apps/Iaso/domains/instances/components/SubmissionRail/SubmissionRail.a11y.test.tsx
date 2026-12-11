@@ -54,6 +54,15 @@ vi.mock('../ValidationWorkflow/InstanceValidationWidgetPaper', () => ({
     InstanceValidationContent: () => <div>validation</div>,
 }));
 
+vi.mock('./ReferenceSubmission', () => ({
+    useHasReferenceSubmission: (instance: {
+        is_instance_of_reference_form: boolean;
+    }) => instance.is_instance_of_reference_form,
+    ReferenceSubmissionContent: () => (
+        <div data-testid="reference-submission-content">reference</div>
+    ),
+}));
+
 vi.mock('../InstanceDetailsLocation', () => ({
     default: () => <div>location</div>,
 }));
@@ -83,7 +92,6 @@ describe('SubmissionRail a11y', () => {
                     change_requests: [{ id: 1 }] as never,
                     export_statuses: ['READY'],
                 })}
-                showHistoryLink
                 onLightBoxToggled={vi.fn()}
             />,
         );

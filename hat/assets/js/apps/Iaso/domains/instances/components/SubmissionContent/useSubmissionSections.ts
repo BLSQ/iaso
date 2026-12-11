@@ -350,3 +350,21 @@ export const removeHiddenFields = (
         field => !names.has(field.descriptor.name.toLowerCase()),
     );
 };
+
+/** Remove the calculated questions (`calculate` type), dropping empty groups */
+export const removeCalculatedFields = (
+    tree: SubmissionSection | undefined,
+): SubmissionSection | undefined =>
+    filterTree(tree, field => field.kind !== 'calculated');
+
+/** Whether the tree holds at least one calculated question */
+export const hasCalculatedFields = (
+    section: SubmissionSection | undefined,
+): boolean =>
+    Boolean(
+        section?.items.some(item =>
+            item.type === 'field'
+                ? item.field.kind === 'calculated'
+                : hasCalculatedFields(item.section),
+        ),
+    );

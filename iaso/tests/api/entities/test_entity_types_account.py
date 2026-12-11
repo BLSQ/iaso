@@ -1,0 +1,142 @@
+from rest_framework import status
+
+from iaso import models as m
+from iaso.permissions.core_permissions import CORE_ENTITY_TYPE_WRITE_PERMISSION
+from iaso.test import APITestCase
+
+
+BASE_URL = "/api/entitytypes/"
+
+
+class EntityTypeAccountAPITestCase(APITestCase):
+    """The account of an entity type is the account of the user who writes it, never one sent by the client."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.belgium = m.Account.objects.create(name="Belgium")
+        cls.france = m.Account.objects.create(name="France")
+
+        cls.belgium_project = m.Project.objects.create(
+            name="Belgium households", app_id="be.households", account=cls.belgium
+        )
+        cls.france_project = m.Project.objects.create(
+            name="France households", app_id="fr.households", account=cls.france
+        )
+        cls.belgium_form = m.Form.objects.create(name="Belgium household registration")
+        cls.belgium_form.projects.add(cls.belgium_project)
+        cls.france_form = m.Form.objects.create(name="France household registration")
+        cls.france_form.projects.add(cls.france_project)
+
+        cls.belgium_type = m.EntityType.objects.create(
+            name="Household", code="household_be", reference_form=cls.belgium_form, account=cls.belgium
+        )
+        cls.france_type = m.EntityType.objects.create(
+            name="Household", code="household_fr", reference_form=cls.france_form, account=cls.france
+        )
+
+        cls.user = cls.create_user_with_profile(
+            username="brussels", account=cls.belgium, permissions=[CORE_ENTITY_TYPE_WRITE_PERMISSION]
+        )
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(self.user)
+
+    @staticmethod
+    def entity_type_state(entity_type):
+        entity_type = m.EntityType.objects.get(pk=entity_type.pk)
+        return {
+            "name": entity_type.name,
+            "code": entity_type.code,
+            "reference_form_id": entity_type.reference_form_id,
+            "account_id": entity_type.account_id,
+            "fields_list_view": entity_type.fields_list_view,
+        }
+
+    def test_create_uses_the_user_account_not_the_one_sent(self):
+        payload = {"name": "Pregnant woman", "reference_form": self.belgium_form.pk, "account": self.france.pk}
+
+        response = self.client.post(BASE_URL, data=payload, format="json")
+
+        self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        created = m.EntityType.objects.get(name="Pregnant woman")
+        self.assertEqual(created.account, self.belgium)
+        self.assertEqual(created.code, f"pregnant_woman_{self.belgium.pk}")
+        self.assertFalse(m.EntityType.objects.filter(account=self.france, name="Pregnant woman").exists())
+
+    def test_create_without_account_uses_the_user_account(self):
+        payload = {"name": "Pregnant woman", "reference_form": self.belgium_form.pk}
+
+        response = self.client.post(BASE_URL, data=payload, format="json")
+
+        self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        created = m.EntityType.objects.get(name="Pregnant woman")
+        self.assertEqual(created.account, self.belgium)
+        self.assertEqual(created.code, f"pregnant_woman_{self.belgium.pk}")
+
+    def test_create_with_a_name_already_used_in_the_account_is_rejected(self):
+        payload = {"name": "Household", "reference_form": self.belgium_form.pk}
+
+        response = self.client.post(BASE_URL, data=payload, format="json")
+
+        self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(m.EntityType.objects.filter(account=self.belgium, name="Household").count(), 1)
+
+    def test_create_with_a_form_of_another_account_is_rejected(self):
+        payload = {"name": "Pregnant woman", "reference_form": self.france_form.pk}
+
+        response = self.client.post(BASE_URL, data=payload, format="json")
+
+        self.assertHasError(self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST), "reference_form")
+        self.assertFalse(m.EntityType.objects.filter(name="Pregnant woman").exists())
+
+    def test_partial_update_of_another_account_type_is_not_found(self):
+        before = self.entity_type_state(self.france_type)
+
+        response = self.client.patch(
+            f"{BASE_URL}{self.france_type.pk}/", data={"name": "Renamed", "fields_list_view": ["name"]}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.entity_type_state(self.france_type), before)
+
+    def test_partial_update_of_own_type(self):
+        response = self.client.patch(
+            f"{BASE_URL}{self.belgium_type.pk}/", data={"name": "Renamed", "fields_list_view": ["name"]}, format="json"
+        )
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.belgium_type.refresh_from_db()
+        self.assertEqual(self.belgium_type.name, "Renamed")
+        self.assertEqual(self.belgium_type.fields_list_view, ["name"])
+        self.assertEqual(self.belgium_type.account, self.belgium)
+
+    def test_update_is_not_allowed(self):
+        before = self.entity_type_state(self.belgium_type)
+        payload = {"name": "Renamed", "reference_form": self.france_form.pk, "account": self.france.pk}
+
+        response = self.client.put(f"{BASE_URL}{self.belgium_type.pk}/", data=payload, format="json")
+
+        self.assertJSONResponse(response, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.assertEqual(self.entity_type_state(self.belgium_type), before)
+
+    def test_delete_of_another_account_type_is_not_found(self):
+        response = self.client.delete(f"{BASE_URL}{self.france_type.pk}/")
+
+        self.assertJSONResponse(response, status.HTTP_404_NOT_FOUND)
+        self.assertTrue(m.EntityType.objects.filter(pk=self.france_type.pk).exists())
+
+    def test_delete_of_own_type(self):
+        response = self.client.delete(f"{BASE_URL}{self.belgium_type.pk}/")
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(m.EntityType.objects.filter(pk=self.belgium_type.pk).exists())
+
+    def test_delete_of_a_type_with_entities_is_refused(self):
+        m.Entity.objects.create(name="Dupont family", entity_type=self.belgium_type, account=self.belgium)
+
+        response = self.client.delete(f"{BASE_URL}{self.belgium_type.pk}/")
+
+        res = self.assertJSONResponse(response, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.assertEqual(res["detail"], "Cannot delete EntityType as it is linked to one or more Entitys")
+        self.assertTrue(m.EntityType.objects.filter(pk=self.belgium_type.pk).exists())

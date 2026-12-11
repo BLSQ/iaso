@@ -89,7 +89,7 @@ class ProtectDestroyMixin(DestroyModelMixin):
             super().perform_destroy(instance)
         except ProtectedError as e:
             instance_model_name = instance.__class__.__name__
-            linked_model_name = e.protected_objects.model.__name__
+            linked_model_name = next(iter(e.protected_objects)).__class__.__name__
 
             raise MethodNotAllowed(
                 self.request.method,

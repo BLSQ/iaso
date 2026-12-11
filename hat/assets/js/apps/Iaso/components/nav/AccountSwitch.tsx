@@ -22,9 +22,9 @@ export const AccountSwitch: FunctionComponent<Props> = ({
     const [open, setOpen] = useState(false);
     const anchorRef = useRef<HTMLDivElement>(null);
 
-    const { mutateAsync: switchAccount } = useSwitchAccount(() => {
+    const { mutateAsync: switchAccount } = useSwitchAccount(data => {
         setOpen(false);
-        window.location.href = '/';
+        window.location.href = data?.next ?? '/';
     });
 
     const handleToggle = () => {

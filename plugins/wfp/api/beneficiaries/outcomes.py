@@ -34,13 +34,13 @@ def status_criteria(status: BeneficiaryStatus, start, stop, today, programme=Non
     For the journeys of its programme and programme type, of `programme` (the one of the filters) when given.
     """
     if status.key in VISIT_STATUS_KEYS:
-        criteria = Q(status=status.key) & _in_period("date__date", start, stop)
+        criteria = Q(status=status.key) & in_period("date__date", start, stop)
     elif status.key == MISSED_VISIT:
-        criteria = Q(is_last=True, journey__exit_type__isnull=True, next_visit_date__lt=today) & _in_period(
+        criteria = Q(is_last=True, journey__exit_type__isnull=True, next_visit_date__lt=today) & in_period(
             "next_visit_date", start, stop
         )
     else:
-        criteria = Q(journey__exit_type=status.key) & _in_period("journey__end_date", start, stop)
+        criteria = Q(journey__exit_type=status.key) & in_period("journey__end_date", start, stop)
     if programme or status.programme:
         criteria &= Q(journey__nutrition_programme=programme or status.programme)
     if status.programme_type:
@@ -80,7 +80,7 @@ def with_is_last(visits: QuerySet) -> QuerySet:
     return visits.annotate(is_last=~Exists(later))
 
 
-def _in_period(field, start, stop) -> Q:
+def in_period(field, start, stop) -> Q:
     criteria = Q()
     if start:
         criteria &= Q(**{f"{field}__gte": start})

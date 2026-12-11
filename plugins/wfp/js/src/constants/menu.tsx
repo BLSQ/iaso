@@ -18,7 +18,7 @@ export const menu: MenuItem[] = [
                 icon: props => <AssignmentIndIcon {...props} />,
             },
             {
-                label: MESSAGES.beneficiaryExtraction,
+                label: MESSAGES.beneficiaryManagement,
                 key: 'wfp-beneficiary-extraction',
                 permissions: wfpBeneficiaryExtractionPath.permissions,
                 icon: props => <ManageSearchIcon {...props} />,

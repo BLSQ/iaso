@@ -19,6 +19,8 @@ What's out of graph (needs dedicated code):
     is SET_NULL and therefore partial
   - Form — linked via projects M2M
   - OrgUnitType — linked via projects M2M
+  - Sources and types shared inside an organization (used by another account's
+    projects, or owned by an organization with other accounts) are kept
   - Orphan audit log cleanup (content-type based, not FK based)
   - Orphan export log cleanup (no incoming M2M reference, not content-type or FK based)
 
@@ -679,6 +681,29 @@ class Command(BaseCommand):
             if deleted_count:
                 self._log(f"  {step_label}: {deleted_count:,} deleted ({time.monotonic() - step_started_at:.1f}s)")
 
+    def _delete_instances(self, instances, label):
+        """Delete instances with the entities whose attributes they are and their files."""
+        entities_qs = Entity.objects_include_deleted.filter(attributes__in=instances)
+
+        with self._doing(f"Entity {label}"):
+            # Instance.entity is DO_NOTHING — PostgreSQL still enforces the FK.
+            # Null it out before deleting Entity to avoid IntegrityError.
+            self._update_qs(
+                Instance.objects.filter(entity__in=entities_qs),
+                label=f"Instance.entity=NULL[{label}]",
+                entity=None,
+            )
+            self._delete_qs(entities_qs, label=f"Entity[{label}]")
+
+        with self._doing(f"InstanceFile {label}"):
+            self._delete_qs(
+                InstanceFile.objects.filter(instance__in=instances),
+                label=f"InstanceFile[{label}]",
+            )
+
+        with self._doing(f"Instance {label}"):
+            self._delete_qs_in_chunks(instances, label=f"Instance[{label}]")
+
     def _delete_datasource_tree(self, datasources, label_prefix=""):
         """Delete each DataSource fully before moving to the next."""
         ds_list = datasources if isinstance(datasources, list) else list(datasources)
@@ -687,27 +712,7 @@ class Command(BaseCommand):
         for ds in ds_list:
             ds_label = f"{label_prefix}ds[{ds.id}]"
             versions_qs = ds.versions.all()
-            instances_in_ds = Instance.objects.filter(org_unit__version__in=versions_qs)
-            entities_qs = Entity.objects_include_deleted.filter(attributes__in=instances_in_ds)
-
-            with self._doing(f"Entity {ds_label}"):
-                # Instance.entity is DO_NOTHING — PostgreSQL still enforces the FK.
-                # Null it out before deleting Entity to avoid IntegrityError.
-                self._update_qs(
-                    Instance.objects.filter(entity__in=entities_qs),
-                    label=f"Instance.entity=NULL[{ds_label}]",
-                    entity=None,
-                )
-                self._delete_qs(entities_qs, label=f"Entity[{ds_label}]")
-
-            with self._doing(f"InstanceFile {ds_label}"):
-                self._delete_qs(
-                    InstanceFile.objects.filter(instance__in=instances_in_ds),
-                    label=f"InstanceFile[{ds_label}]",
-                )
-
-            with self._doing(f"Instance {ds_label}"):
-                self._delete_qs_in_chunks(instances_in_ds, label=f"Instance[{ds_label}]")
+            self._delete_instances(Instance.objects.filter(org_unit__version__in=versions_qs), ds_label)
 
             # Planning.org_unit = PROTECT blocks OrgUnit deletion (hence DataSource cascade).
             # Cycle: Planning.selected_sampling_result = PROTECT(PSR) ↔ PSR.planning = CASCADE(Planning)
@@ -949,16 +954,15 @@ class Command(BaseCommand):
         form_ids = list(
             Form.objects_include_deleted.filter(projects__account=account).values_list("pk", flat=True).distinct()
         )
-        org_unit_type_ids = list(
-            OrgUnitType.objects.filter(projects__account=account).values_list("pk", flat=True).distinct()
-        )
+        # Sources and types can be shared inside an organization: only the ones no other
+        # account uses are deleted, the shared pyramid stays for the other accounts.
+        data_source_ids = list(self._not_shared_with_other_accounts(DataSource, account).values_list("pk", flat=True))
+        org_unit_type_ids = self._prepare_org_unit_type_deletion(account, data_source_ids)
         matching_algorithm_ids = list(
             MatchingAlgorithm.objects.filter(projects__account=account).values_list("pk", flat=True)
         )
         org_unit_ids = list(
-            OrgUnit.objects.filter(version__data_source__projects__account=account)
-            .values_list("pk", flat=True)
-            .distinct()
+            OrgUnit.objects.filter(version__data_source_id__in=data_source_ids).values_list("pk", flat=True)
         )
         record_type_ids = list(RecordType.objects.filter(projects__account=account).values_list("pk", flat=True))
         report_version_ids = list(
@@ -996,11 +1000,13 @@ class Command(BaseCommand):
         # Must run BEFORE the auto step because Instance/OrgUnit deletions within it
         # clear FK references that would otherwise block the topo-sorted deletions.
         with self._doing(f"account={account.id} DataSource tree"):
-            for project in Project.objects.filter(account=account):
-                self._delete_datasource_tree(
-                    list(project.data_sources.all()),
-                    label_prefix=f"proj[{project.id}]/",
-                )
+            self._delete_datasource_tree(
+                list(DataSource.objects.filter(pk__in=data_source_ids)),
+                label_prefix=f"account[{account.id}]/",
+            )
+            # The account's instances on org units of a source that is kept (shared in the
+            # organization) did not go with a source: Instance.project is DO_NOTHING.
+            self._delete_instances(Instance.objects.filter(project__account=account), f"account[{account.id}]")
 
         # ---- Step 1b: Out-of-graph — CommentIaso (GenericForeignKey to OrgUnit, no real FK) ----
         # Uses org_unit_ids captured at the top — OrgUnit rows are already gone by now.
@@ -1152,6 +1158,57 @@ class Command(BaseCommand):
 
         # ---- Step 6: Account itself ----
         self._delete_qs(Account.objects.filter(pk=account.pk), label=f"Account[{account.id}] {account.name!r}")
+
+    @staticmethod
+    def _not_shared_with_other_accounts(model, account):
+        """
+        DataSource or OrgUnitType rows of `account` (linked to one of its projects or owned by its
+        organization) that no other account uses: none of their projects belongs to another
+        account and their organization has no other account.
+        """
+        used_by_account = Q(projects__account=account)
+        if account.organization_id:
+            used_by_account |= Q(organization_id=account.organization_id)
+        other_accounts = Account.objects.exclude(pk=account.pk)
+        shared = model.objects.filter(
+            Q(projects__account__in=other_accounts) | Q(organization__accounts__in=other_accounts)
+        )
+        return model.objects.filter(used_by_account).exclude(pk__in=shared.values("pk")).distinct()
+
+    def _prepare_org_unit_type_deletion(self, account, data_source_ids):
+        """
+        Returns the ids of the org unit types to delete: the ones no other account uses, minus the
+        ones still used by org units of a source that is kept (OrgUnit.org_unit_type is CASCADE,
+        deleting the type would delete them). Those kept types are given an organization.
+        """
+        candidate_ids = list(self._not_shared_with_other_accounts(OrgUnitType, account).values_list("pk", flat=True))
+        kept_usages = (
+            OrgUnit.objects.filter(org_unit_type_id__in=candidate_ids)
+            .exclude(version__data_source_id__in=data_source_ids)
+            .values_list("org_unit_type_id", "version__data_source__organization_id")
+            .distinct()
+        )
+        organizations_by_kept_type = defaultdict(set)
+        for type_id, organization_id in kept_usages:
+            organizations_by_kept_type[type_id].add(organization_id)
+        self._give_kept_types_an_organization(organizations_by_kept_type)
+        return [pk for pk in candidate_ids if pk not in organizations_by_kept_type]
+
+    def _give_kept_types_an_organization(self, organizations_by_kept_type):
+        """
+        A kept type without organization loses this account's project links: nothing would tie it to
+        the accounts still using it, and deleting the last of them would leave it behind. It takes
+        the organization of the sources whose org units use it, when they all have the same one.
+        """
+        for type_id, organization_ids in organizations_by_kept_type.items():
+            if len(organization_ids) != 1 or None in organization_ids:
+                continue
+            (organization_id,) = organization_ids
+            self._update_qs(
+                OrgUnitType.objects.filter(pk=type_id, organization=None),
+                label=f"OrgUnitType[{type_id}].organization={organization_id}",
+                organization_id=organization_id,
+            )
 
     def _execute_graph_deletion(self, discovered, deletion_order, account, skip_models=None):
         """

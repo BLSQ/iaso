@@ -47,6 +47,7 @@ class ImportGpkgAPITestCase(TaskAPITestCase):
         self.assertEqual(import_gpkg.version_number, 1)
         self.assertEqual(import_gpkg.description, "test import")
         self.assertEqual(import_gpkg.data_source, self.data_source)
+        self.assertEqual(import_gpkg.account, self.account)
 
         expected_file_name = import_gpkg_upload_to(import_gpkg, self.FILE_NAME)
         self.assertEqual(import_gpkg.file.name, expected_file_name)

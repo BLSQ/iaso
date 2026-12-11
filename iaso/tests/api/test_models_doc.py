@@ -24,7 +24,7 @@ class ModelDataViewTestCase(APITestCase):
 
         resp = self.client.get("/models/")
 
-        html = resp.content.decode()
+        resp.content.decode()
         self.assertContains(resp, "<!DOCTYPE html>", status_code=200)
         self.assertContains(resp, "d3", status_code=200)
         self.assertContains(resp, "Instance", status_code=200)

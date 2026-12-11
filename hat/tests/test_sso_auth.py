@@ -5,6 +5,7 @@ import json
 from unittest.mock import patch
 
 from allauth.socialaccount.models import SocialAccount
+from django.contrib.auth import get_user_model
 from django.test import override_settings
 from django.urls import reverse
 
@@ -12,6 +13,9 @@ from hat.sso_views import ExtraData
 from iaso import models as m
 from iaso.models.tenant_users import UserCreationData
 from iaso.test import APITestCase
+
+
+User = get_user_model()
 
 
 def make_test_token(app_id="test-client-id", tenant_id="test-tenant"):
@@ -86,8 +90,8 @@ class SSOAuthTestCase(APITestCase):
         )
         self.assertEqual(response.status_code, 200)
 
-        self.assertEqual(m.User.objects.count(), 1)
-        new_user = m.User.objects.get(email="jane@who.int")
+        self.assertEqual(User.objects.count(), 1)
+        new_user = User.objects.get(email="jane@who.int")
         self.assertEqual(new_user.username, "jane@who.int")
         self.assertEqual(new_user.first_name, "Jane")
         self.assertEqual(new_user.last_name, "Doe")
@@ -159,7 +163,7 @@ class SSOAuthTestCase(APITestCase):
             {"details": "Invalid app id", "message": "Invalid app id", "result": "error"},
         )
         # Nothing should be provisioned for an invalid app id.
-        self.assertEqual(m.User.objects.count(), 0)
+        self.assertEqual(User.objects.count(), 0)
         self.assertEqual(m.Profile.objects.count(), 0)
         self.assertEqual(SocialAccount.objects.count(), 0)
 
@@ -207,7 +211,7 @@ class SSOAuthTestCase(APITestCase):
             },
         )
         # Nothing should be provisioned when the account is misconfigured.
-        self.assertEqual(m.User.objects.count(), 0)
+        self.assertEqual(User.objects.count(), 0)
         self.assertEqual(m.Profile.objects.count(), 0)
         self.assertEqual(SocialAccount.objects.count(), 0)
 
@@ -231,7 +235,7 @@ class SSOAuthTestCase(APITestCase):
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response.json()["message"], "Token was not issued for this application")
         # Nothing is provisioned for a token that was not issued for our app.
-        self.assertEqual(m.User.objects.count(), 0)
+        self.assertEqual(User.objects.count(), 0)
         self.assertEqual(SocialAccount.objects.count(), 0)
 
     @patch("requests.get")
@@ -257,7 +261,7 @@ class SSOAuthTestCase(APITestCase):
         )
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response.json()["message"], "Token was not issued for this application")
-        self.assertEqual(m.User.objects.count(), 0)
+        self.assertEqual(User.objects.count(), 0)
         self.assertEqual(SocialAccount.objects.count(), 0)
 
     @patch("requests.get")

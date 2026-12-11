@@ -10,12 +10,10 @@ class SelectionFilterBackend(filters.BaseFilterBackend):
         unselected_ids = request.GET.get("unselected_ids", "")
         selected_ids_list = [int(id) for id in selected_ids.split(",") if id]
         unselected_ids_list = [int(id) for id in unselected_ids.split(",") if id]
-        if not select_all:
-            if selected_ids_list:
-                queryset = queryset.filter(pk__in=selected_ids_list)
-        if select_all:
-            if unselected_ids_list:
-                queryset = queryset.exclude(pk__in=unselected_ids_list)
+        if not select_all and selected_ids_list:
+            queryset = queryset.filter(pk__in=selected_ids_list)
+        if select_all and unselected_ids_list:
+            queryset = queryset.exclude(pk__in=unselected_ids_list)
         return queryset
 
 

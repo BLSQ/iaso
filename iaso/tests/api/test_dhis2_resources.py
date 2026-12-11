@@ -1,10 +1,14 @@
 import requests
 import responses
 
+from django.contrib.auth import get_user_model
 from rest_framework import status
 
 from iaso import models as m
 from iaso.test import APITestCase
+
+
+User = get_user_model()
 
 
 class Dhis2APITestCase(APITestCase):
@@ -24,7 +28,7 @@ class Dhis2APITestCase(APITestCase):
 
         source.projects.add(cls.project)
 
-        user = m.User.objects.create(username="link")
+        user = User.objects.create(username="link")
         user.set_password("tiredofplayingthesameagain")
         user.save()
         p = m.Profile(user=user, account=account)

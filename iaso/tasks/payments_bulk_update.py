@@ -89,10 +89,7 @@ def payments_bulk_update(
             payment_lot_id=payment_lot_id
         )
 
-        if not select_all:
-            queryset = queryset.filter(pk__in=selected_ids)
-        else:
-            queryset = queryset.exclude(pk__in=unselected_ids)
+        queryset = queryset.filter(pk__in=selected_ids) if not select_all else queryset.exclude(pk__in=unselected_ids)
 
         total = queryset.count()
 

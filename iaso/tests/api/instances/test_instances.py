@@ -2187,7 +2187,7 @@ class InstancesAPITestCase(TaskAPITestCase):
 
         # Check that once the FormVersion is created and instance.json updated with a "_version" instance.form_version_id is properly updated
 
-        form_version = FormVersion.objects.create(version_id="2022112301", form_id=instance.form.id)
+        FormVersion.objects.create(version_id="2022112301", form_id=instance.form.id)
 
         instance.json = {
             "end": "2022-11-23T12:12:45.803+01:00",

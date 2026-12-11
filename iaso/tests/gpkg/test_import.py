@@ -1,8 +1,8 @@
 from django.contrib.gis.geos import Point
 
 from hat.audit.models import Modification
-from iaso.gpkg.import_gpkg import import_gpkg_file
-from iaso.models import Account, DataSource, Group, OrgUnit, OrgUnitType, Project, SourceVersion
+from iaso.gpkg.import_gpkg import get_import_account, import_gpkg_file, import_gpkg_file2
+from iaso.models import Account, DataSource, Group, OrgUnit, OrgUnitType, Project, SourceVersion, Task
 from iaso.test import TestCase
 
 
@@ -687,3 +687,57 @@ class GPKGImportInternalRefs(TestCase):
             self.assertNotIn("iaso#", group.source_ref)  # there was 1 old ref, but it was replaced
 
         # TODO: check pyramid structure?
+
+
+class GPKGImportAccount(TestCase):
+    """A data source can be used by several accounts of an organization: the import is made for one of them."""
+
+    FILE = "./iaso/tests/fixtures/gpkg/minimal.gpkg"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.account_a = Account.objects.create(name="a")
+        cls.account_b = Account.objects.create(name="b", organization=cls.account_a.organization)
+        cls.project_a = Project.objects.create(name="Project a", account=cls.account_a, app_id="a")
+        cls.project_b = Project.objects.create(name="Project b", account=cls.account_b, app_id="b")
+        cls.user_b = cls.create_user_with_profile(username="user_b", account=cls.account_b)
+        cls.source = DataSource.objects.create(name="shared", organization=cls.account_a.organization)
+        cls.source.projects.set([cls.project_a, cls.project_b])
+
+    def import_file(self, **kwargs):
+        return import_gpkg_file2(
+            self.FILE, self.source, version_number=1, validation_status="new", description="", **kwargs
+        )
+
+    def test_explicit_account_gets_the_default_version_and_types(self):
+        self.import_file(user=None, task=None, account=self.account_b)
+
+        self.account_a.refresh_from_db()
+        self.account_b.refresh_from_db()
+        self.assertEqual(self.account_b.default_version, self.source.versions.get(number=1))
+        self.assertIsNone(self.account_a.default_version)
+        for org_unit_type in OrgUnitType.objects.all():
+            self.assertCountEqual(org_unit_type.projects.all(), [self.project_a, self.project_b])
+
+    def test_account_from_task_then_user(self):
+        task = Task.objects.create(name="import_gpkg_task", account=self.account_b)
+        self.assertEqual(get_import_account(self.source, None, None, task), self.account_b)
+        self.assertEqual(get_import_account(self.source, None, self.user_b, None), self.account_b)
+        self.assertEqual(get_import_account(self.source, self.account_a, self.user_b, task), self.account_a)
+
+    def test_account_from_the_only_account_using_the_source(self):
+        self.source.projects.set([self.project_b])
+
+        self.assertEqual(get_import_account(self.source, None, None, None), self.account_b)
+
+    def test_shared_source_without_account_is_refused(self):
+        with self.assertRaisesMessage(ValueError, "is used by 2 accounts"):
+            self.import_file(user=None, task=None)
+
+        self.assertFalse(OrgUnit.objects.exists())
+
+    def test_account_not_using_the_source_is_refused(self):
+        other_account = Account.objects.create(name="other")
+
+        with self.assertRaisesMessage(ValueError, f"isn't used by any project of account {other_account.id}"):
+            self.import_file(user=None, task=None, account=other_account)

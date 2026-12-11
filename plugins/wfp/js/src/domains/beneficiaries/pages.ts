@@ -26,7 +26,7 @@ export const BENEFICIARY_PAGES: Record<BeneficiaryPage, BeneficiaryPageConfig> =
         },
         extraction: {
             baseUrl: baseUrls.wfpBeneficiaryExtraction,
-            title: MESSAGES.beneficiaryExtraction,
+            title: MESSAGES.beneficiaryManagement,
             exports: ['raw', 'coda'],
             withDetails: true,
             withOutcomeFilters: true,

@@ -12,6 +12,13 @@ export const AccountList = zod.strictObject({
     name: zod.string().min(1),
     created_at: zod.iso.datetime({ offset: true }),
     updated_at: zod.iso.datetime({ offset: true }),
+    organization: zod.union([
+        zod.strictObject({
+            id: zod.int(),
+            name: zod.string(),
+        }),
+        zod.null(),
+    ]),
 });
 
 export type AccountList = zod.input<typeof AccountList>;

@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework import status
 
 from iaso.api.org_units.pagination import SHAPE_RESULTS_MAX
-from iaso.api.query_params import APP_ID, IDS, LIMIT, PAGE
+from iaso.api.query_params import APP_ID, CURSOR, IDS, LIMIT, PAGE, encode_cursor
 from iaso.models import (
     Account,
     DataSource,
@@ -536,6 +536,135 @@ class MobileOrgUnitAPITestCase(APITestCase):
                     f"Org unit {org_unit['name']} ({org_unit['id']}) has parent_id {parent_id} which is not in the list of org units"
                 )
 
+    def get_all_pages(self, follow_cursor: bool, **params) -> tuple[list[dict], list[dict]]:
+        """(org units, pages without their org units) of a sync following `has_next`, like the app.
+        With `follow_cursor`, the next pages pass the `next_cursor` of the previous one, with `page` too."""
+        org_units, pages = [], []
+        cursor = None
+        for page in range(1, 20):
+            data = {APP_ID: BASE_APP_ID, PAGE: page, **params}
+            if follow_cursor and cursor:
+                data[CURSOR] = cursor
+            response_data = self.assertJSONResponse(self.client.get(BASE_URL, data=data), status.HTTP_200_OK)
+            org_units += response_data.pop("orgUnits")
+            pages.append(response_data)
+            if not response_data["has_next"]:
+                return org_units, pages
+            cursor = response_data["next_cursor"]
+        raise AssertionError(f"still has_next after {page} pages: the same org units are listed again")
+
+    def assert_cursor_pages_like_page_numbers(self, expected_ids: list[int]):
+        """Following `next_cursor` returns the org units of the page number sync, in the same order,
+        counted on page 1 only."""
+        cache.clear()
+        by_page_number, number_pages = self.get_all_pages(follow_cursor=False, **{LIMIT: 1})
+        cache.clear()
+        with CaptureQueriesContext(connection) as context:
+            by_cursor, cursor_pages = self.get_all_pages(follow_cursor=True, **{LIMIT: 1})
+
+        number_ids = [org_unit["id"] for org_unit in by_page_number]
+        self.assertCountEqual(number_ids, expected_ids)
+        self.assertEqual([org_unit["id"] for org_unit in by_cursor], number_ids, "cursor sync differs from page sync")
+        self.assert_parents_listed_before_children(by_cursor, allow_missing_parent=True)
+
+        page_count = len(expected_ids)
+        self.assertEqual(len(cursor_pages), page_count)
+        self.assert_page(
+            cursor_pages[0], count=page_count, limit=1, page=1, pages=page_count, has_next=True, has_previous=False
+        )
+        for page, cursor_page in enumerate(cursor_pages[1:], start=2):
+            is_last = page == page_count
+            self.assert_page(
+                cursor_page, count=None, limit=1, page=page, pages=None, has_next=not is_last, has_previous=True
+            )
+            self.assertEqual(cursor_page["next_cursor"] is None, is_last, f"next_cursor of page {page}")
+        # the page number sync returns the same cursors, a client can switch to cursors at any page
+        self.assertEqual([p["next_cursor"] for p in number_pages], [p["next_cursor"] for p in cursor_pages])
+
+        counts = [
+            query["sql"]
+            for query in context.captured_queries
+            if query["sql"].startswith('SELECT COUNT(*) AS "__count" FROM "iaso_orgunit"')
+        ]
+        self.assertEqual(len(counts), 1, f"only page 1 is counted: {counts}")
+
+    def test_orgunits_list_cursor(self):
+        self.client.force_authenticate(self.user)
+
+        self.assert_cursor_pages_like_page_numbers([self.bardock.id, self.raditz.id, self.gohan.id, self.goten.id])
+
+    def test_orgunits_list_cursor_with_null_paths(self):
+        """Postgres lists the org units without path last: the cursor must page through them too, by id"""
+        common = {"version": self.sw_version_2, "validation_status": OrgUnit.VALIDATION_VALID}
+        belgium = OrgUnit.objects.create(name="Belgium", org_unit_type=self.warriors, **common)
+        france = OrgUnit.objects.create(name="France", org_unit_type=self.warriors, **common)
+        OrgUnit.objects.filter(id__in=[belgium.id, france.id]).update(path=None)
+        self.client.force_authenticate(self.user)
+
+        self.assert_cursor_pages_like_page_numbers(
+            [self.bardock.id, self.raditz.id, self.gohan.id, self.goten.id, belgium.id, france.id]
+        )
+
+    def test_orgunits_list_cursor_never_ors_null_paths(self):
+        """`path > P OR path IS NULL` makes Postgres read the index from the start on every page (the OFFSET cost the
+        cursor removes): the null paths are a separate query, run once the others run out"""
+        common = {"version": self.sw_version_2, "validation_status": OrgUnit.VALIDATION_VALID}
+        belgium = OrgUnit.objects.create(name="Belgium", org_unit_type=self.warriors, **common)
+        OrgUnit.objects.filter(id=belgium.id).update(path=None)
+        self.client.force_authenticate(self.user)
+        cache.clear()
+
+        with CaptureQueriesContext(connection) as context:
+            org_units, _ = self.get_all_pages(follow_cursor=True, **{LIMIT: 1})
+
+        self.assertEqual([org_unit["id"] for org_unit in org_units][-2:], [self.goten.id, belgium.id])
+        null_path_queries = [query["sql"] for query in context if '"iaso_orgunit"."path" IS NULL' in query["sql"]]
+        self.assertEqual(
+            len(null_path_queries),
+            2,
+            "null paths read only once the others run out: the goten page (to know a next page exists), then belgium",
+        )
+        self.assertFalse([sql for sql in null_path_queries if " OR " in sql], "no `path > P OR path IS NULL`")
+
+    def test_orgunits_list_cache_is_per_cursor(self):
+        """Same `page`, different `cursor`: a client switching to cursors mid-sync must not get a cached page"""
+        self.client.force_authenticate(self.user)
+        cache.clear()
+        org_units, pages = self.get_all_pages(follow_cursor=False, **{LIMIT: 1})
+
+        response = self.client.get(
+            BASE_URL, data={APP_ID: BASE_APP_ID, LIMIT: 1, PAGE: 2, CURSOR: pages[1]["next_cursor"]}
+        )
+        response_data = self.assertJSONResponse(response, status.HTTP_200_OK)
+
+        self.assertEqual([org_unit["id"] for org_unit in response_data["orgUnits"]], [org_units[2]["id"]])
+
+    def test_orgunits_list_cursor_with_shapes_limited(self):
+        self.client.force_authenticate(self.user)
+        cursor = encode_cursor("orgunits", self.bardock.id)
+
+        response = self.client.get(
+            BASE_URL, data={APP_ID: BASE_APP_ID, "shapes": "true", LIMIT: 25000, PAGE: 2, CURSOR: cursor}
+        )
+
+        self.assertEqual(self.assertJSONResponse(response, status.HTTP_200_OK)["limit"], SHAPE_RESULTS_MAX)
+
+    def test_orgunits_list_invalid_cursor(self):
+        self.client.force_authenticate(self.user)
+        invalid_cursors = {
+            "not a cursor": ("abc!", "Invalid cursor 'abc!'."),
+            "entities cursor": (
+                encode_cursor("entities", self.bardock.id),
+                "This cursor pages 'entities', not 'orgunits'.",
+            ),
+            "unknown org unit": (encode_cursor("orgunits", 0), "The org unit of this cursor no longer exists."),
+        }
+        for name, (cursor, message) in invalid_cursors.items():
+            with self.subTest(name):
+                response = self.client.get(BASE_URL, data={APP_ID: BASE_APP_ID, LIMIT: 1, PAGE: 2, CURSOR: cursor})
+
+                self.assertEqual(self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST), {CURSOR: message})
+
     def test_org_unit_have_correct_parent_id_without_limit_with_shape(self):
         self.client.force_authenticate(self.user)
 
@@ -693,6 +822,27 @@ class MobileOrgUnitAPITestCase(APITestCase):
 
         data = self.assertJSONResponse(response, status.HTTP_200_OK)
         self.assertEqual([instance["id"] for instance in data["instances"]], [new_instance.id])
+
+    def test_reference_instances_limit(self):
+        """`limit` still sets the page size of the reference instances (10 by default), with the same response keys"""
+        for name in ["Belgium form", "France form"]:
+            form = Form.objects.create(name=name)
+            instance = Instance.objects.create(
+                form=form, org_unit=self.raditz, form_version=FormVersion.objects.create(form=form, version_id=1)
+            )
+            OrgUnitReferenceInstance.objects.create(org_unit=self.raditz, instance=instance, form=form)
+        self.client.force_authenticate(self.user)
+
+        response = self.client.get(
+            f"{BASE_URL}{self.raditz.pk}/reference_instances/", data={APP_ID: BASE_APP_ID, LIMIT: 1, PAGE: 2}
+        )
+
+        response_data = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual(len(response_data.pop("instances")), 1)
+        self.assertEqual(
+            response_data,
+            {"count": 2, "has_next": False, "has_previous": True, "page": 2, "pages": 2, "limit": 1},
+        )
 
     @time_machine.travel("2023-10-26T09:00:00.000Z", tick=False)
     def test_reference_instances(self):
@@ -1278,13 +1428,13 @@ class MobileOrgUnitAPITestCase(APITestCase):
                 "mission_id": self.mission_form_1.id,
             }
         ]
-        with self.assertLogs(logger="iaso.api.org_units.serializers.misc", level="WARNING") as l:
+        with self.assertLogs(logger="iaso.api.org_units.serializers.misc", level="WARNING") as log:
             response = self.client.post(
                 f"{BASE_URL}?{APP_ID}={self.project.app_id}",
                 data=data,
             )
 
-        log_record = l.records[-1]
+        log_record = log.records[-1]
         self.assertEqual(log_record.message, "Unexpected mission type")
         self.assertEqual(log_record.mission_id, self.mission_form_1.id)
         self.assertEqual(log_record.mission_type, self.mission_form_1.MISSION_TYPE)

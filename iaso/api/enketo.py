@@ -1,9 +1,11 @@
+import contextlib
 import os
 
 from logging import getLogger
 from uuid import uuid4
 
 from bs4 import BeautifulSoup as Soup  # type: ignore
+from django.contrib.auth import get_user_model
 from django.http import (
     HttpRequest,
     HttpResponse,
@@ -14,7 +16,7 @@ from django.http import (
 )
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext as _, gettext_noop
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, status
 from rest_framework.decorators import api_view, permission_classes
@@ -35,12 +37,14 @@ from iaso.enketo import (
 )
 from iaso.enketo.enketo_url import generate_signed_url
 from iaso.enketo.enketo_xml import collect_values, inject_xml_find_uuid, parse_to_structured_dict
-from iaso.models import Form, Instance, InstanceFile, OrgUnit, Profile, Project, User
+from iaso.models import Form, Instance, InstanceFile, OrgUnit, Profile, Project
 from iaso.permissions.core_permissions import CORE_SUBMISSIONS_UPDATE_PERMISSION
 from iaso.utils.encryption import calculate_md5
 
 
 logger = getLogger(__name__)
+
+User = get_user_model()
 
 
 def public_url_for_enketo(request: HttpRequest, path):
@@ -58,6 +62,9 @@ def _rewrite_host_for_enketo_dev(url: str) -> str:
         return url
     iaso_host = settings["ENKETO_DEV_IASO_HOST"]
     return url.replace("localhost:8081", iaso_host).replace("127.0.0.1:8081", iaso_host)
+
+
+NO_FORM_VERSION_MESSAGE = gettext_noop("This form has no version yet: upload an XLSForm first")
 
 
 # it's now actually an edition, we extract a fresh "data" xml from the form definition
@@ -99,6 +106,8 @@ def enketo_create_url(request):
     uuid = str(uuid4())
     now = timezone.now()
     form = get_object_or_404(Form, id=form_id)
+    if form.latest_version is None:
+        return JsonResponse({"error": _(NO_FORM_VERSION_MESSAGE)}, status=400)
 
     instance = Instance(
         form_id=form_id,
@@ -205,6 +214,8 @@ def enketo_public_create_url(request):
         url_for_edition = _build_url_for_edition(request, instance, user_id)
         return JsonResponse({"url": url_for_edition}, status=201)
     # creation
+    if form.latest_version is None:
+        return JsonResponse({"error": "No form version", "message": _(NO_FORM_VERSION_MESSAGE)}, status=400)
     uuid = str(uuid4())
     now = timezone.now()
     instance = Instance.objects.create(
@@ -444,7 +455,7 @@ class EnketoSubmissionAPIView(APIView):
             try:
                 user_id = soup.meta.editUserID.contents[0].strip()
                 user = User.objects.filter(id=user_id).first()
-            except:
+            except Exception:
                 user = None
             original = Instance.objects.get(id=instanceid)
             instance = Instance.objects.get(id=instanceid)
@@ -461,7 +472,7 @@ class EnketoSubmissionAPIView(APIView):
             instance.save()
 
             # copy-pasted from the "create" code
-            try:
+            with contextlib.suppress(Exception):
                 instance.get_and_save_json_of_xml()
                 try:
                     instance.convert_location_from_field(save=False)
@@ -472,8 +483,6 @@ class EnketoSubmissionAPIView(APIView):
                     # Whatever succeeded before a conversion raised should still be persisted,
                     # exactly like when each convert_* method saved itself individually.
                     instance.save()
-            except:
-                pass
 
             used_files = collect_values(parse_to_structured_dict(xml))
             deprecated_files = instance.instancefile_set.exclude(name__in=used_files)

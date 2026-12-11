@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 09:00+0000\n"
+"POT-Creation-Date: 2026-12-10 09:03+0000\n"
 "PO-Revision-Date: 2025-02-06 10:24+0100\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -68,6 +68,10 @@ msgstr "Créé à une date supérieure ou égale à"
 #: iaso/api/enketo.py iaso/api/logs.py
 msgid "Unauthorized"
 msgstr "Non autorisé"
+
+#: iaso/api/enketo.py
+msgid "This form has no version yet: upload an XLSForm first"
+msgstr "Ce formulaire n'a pas encore de version : importez d'abord un XLSForm"
 
 #: iaso/api/enketo.py
 msgid ""
@@ -1410,6 +1414,10 @@ msgstr "Circuit de validation"
 #: iaso/permissions/core_permissions.py
 msgid "Account management"
 msgstr "Gestion du compte"
+
+#: iaso/permissions/core_permissions.py
+msgid "Create accounts"
+msgstr "Créer des comptes"
 
 #: iaso/permissions/core_permissions.py
 msgid "Pipeline management"

@@ -24,7 +24,8 @@ import time
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from iaso.models import DataSource, OrgUnit, OrgUnitType, SourceVersion
+from iaso.management.data_sources import add_organization_argument, get_or_create_data_source
+from iaso.models import OrgUnit, OrgUnitType, SourceVersion
 
 from ...tasks.dhis2_ou_importer import (
     get_api,
@@ -88,6 +89,7 @@ class Command(BaseCommand):
             "-f", "--force", action="store_true", help="Force the deletion of the pyramid snapshot prior importing"
         )
         parser.add_argument("--validate", action="store_true", help="Mark all the newly imported units as validated")
+        add_organization_argument(parser)
         parser.add_argument(
             "--continue_on_error",
             action="store_true",
@@ -105,6 +107,7 @@ class Command(BaseCommand):
         dhis2_url=None,
         dhis2_user=None,
         dhis2_password=None,
+        organization_id=None,
         **kwargs,
     ):
         iaso_logger = CommandLogger(self.stdout)
@@ -113,7 +116,7 @@ class Command(BaseCommand):
         # the transaction prevent tons of small commits, and improve performance
         # moved to outside, so we have proper stats
         with transaction.atomic():
-            source, _created = DataSource.objects.get_or_create(name=source_name)
+            source = get_or_create_data_source(source_name, organization_id)
             try:
                 connection_config = get_api_config(dhis2_url, dhis2_user, dhis2_password, source)
             except ValueError:

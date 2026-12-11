@@ -45,14 +45,17 @@ describe('SubmissionAccordion', () => {
         expect(screen.getByText('Submission 1')).toBeInTheDocument();
     });
 
-    it('renders formatted created by text', () => {
+    it('shows the version on a single line', () => {
         renderWithThemeAndIntlProvider(
             <SubmissionAccordion {...defaultProps} />,
         );
 
-        expect(
-            screen.getByText(/By John Doe on 2024-01-01 10:00:00/i),
-        ).toBeInTheDocument();
+        expect(screen.getByText(/· John Doe ·/)).toBeInTheDocument();
+        expect(screen.getByText('01/01')).toHaveAttribute(
+            'title',
+            '2024-01-01 10:00:00',
+        );
+        expect(screen.queryByRole('progressbar')).toBeNull();
     });
 
     it('renders approved status text', () => {
@@ -91,40 +94,12 @@ describe('SubmissionAccordion', () => {
         expect(screen.getByText('Pending')).toBeInTheDocument();
     });
 
-    it('renders Drafts icon when submission is most recent', () => {
-        renderWithThemeAndIntlProvider(
-            <SubmissionAccordion {...defaultProps} isMostRecent={true} />,
-        );
-
-        expect(screen.getByTestId('DraftsIcon')).toBeInTheDocument();
-    });
-
-    it('renders Email icon when submission is not most recent', () => {
-        renderWithThemeAndIntlProvider(
-            <SubmissionAccordion {...defaultProps} isMostRecent={false} />,
-        );
-
-        expect(screen.getByTestId('EmailIcon')).toBeInTheDocument();
-    });
-
     it('renders expand icon', () => {
         renderWithThemeAndIntlProvider(
             <SubmissionAccordion {...defaultProps} />,
         );
 
         expect(screen.getByTestId('ExpandMoreIcon')).toBeInTheDocument();
-    });
-
-    it('renders progressbar with correct aria-label', () => {
-        renderWithThemeAndIntlProvider(
-            <SubmissionAccordion {...defaultProps} />,
-        );
-
-        expect(
-            screen.getByRole('progressbar', {
-                name: 'Progress',
-            }),
-        ).toBeInTheDocument();
     });
 
     it('renders SubmissionList component', () => {
@@ -143,23 +118,6 @@ describe('SubmissionAccordion', () => {
         expect(
             screen.getByText(/SubmissionList - totalSteps: 7/i),
         ).toBeInTheDocument();
-    });
-
-    it('sets progressbar value correctly', () => {
-        renderWithThemeAndIntlProvider(
-            <SubmissionAccordion
-                {...defaultProps}
-                totalSteps={4}
-                submission={{
-                    ...baseSubmission,
-                    active_steps: 2,
-                }}
-            />,
-        );
-
-        const progressbar = screen.getByRole('progressbar');
-
-        expect(progressbar).toHaveAttribute('aria-valuenow', '50');
     });
 
     it('accordion is expanded by default when most recent', () => {

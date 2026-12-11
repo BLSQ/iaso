@@ -17,6 +17,10 @@ import { useCurrentUser } from 'Iaso/utils/usersUtils';
 type InstanceValidationWidgetPaperProps = {
     currentInstanceId: number;
 };
+
+type InstanceValidationContentProps = InstanceValidationWidgetPaperProps & {
+    workflowName?: string;
+};
 /**
  * Whether the validation workflow is available to the current user, and why not
  * when it is unavailable. The detail rail uses this to label its collapsed row
@@ -45,7 +49,8 @@ export const useValidationAvailability = ():
  */
 export const InstanceValidationContent = ({
     currentInstanceId,
-}: InstanceValidationWidgetPaperProps) => {
+    workflowName,
+}: InstanceValidationContentProps) => {
     const { formatMessage } = useSafeIntl();
     const availability = useValidationAvailability();
     const permissionsMessages = usePermissionsMessages();
@@ -78,6 +83,7 @@ export const InstanceValidationContent = ({
         <InstanceValidation
             instanceId={currentInstanceId}
             data={validationWorkflow}
+            workflowName={workflowName}
         />
     );
 };

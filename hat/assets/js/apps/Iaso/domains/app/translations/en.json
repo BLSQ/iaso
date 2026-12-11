@@ -2517,5 +2517,6 @@
     "iaso.forms.fieldsSection": "Fields",
     "iaso.forms.fieldsSectionInfo": "Which questions the platform uses and shows",
     "iaso.forms.personalDataAndWorkflow": "Personal data (PII) and workflow",
-    "iaso.forms.personalDataAndWorkflowInfo": "Who can see personal data and how submissions are processed"
+    "iaso.forms.personalDataAndWorkflowInfo": "Who can see personal data and how submissions are processed",
+    "iaso.forms.editPeriodType": "Edit the Period type"
 }

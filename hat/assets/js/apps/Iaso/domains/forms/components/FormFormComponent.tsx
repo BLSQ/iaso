@@ -26,6 +26,7 @@ import { CR_MODE_NONE, changeRequestModeOptions } from '../constants';
 import MESSAGES from '../messages';
 import { FormValues } from '../types/forms';
 import { FormLegendInput } from './FormLegendInput';
+import { FormPeriodTypeField } from './FormPeriodTypeField';
 import { FormSectionCard, FormSubsection } from './FormSectionCard';
 
 // const useStyles = makeStyles(() => ({
@@ -139,7 +140,7 @@ const FormForm: FunctionComponent<FormFormProps> = ({
     return (
         <>
             <FormSectionCard title={formatMessage(MESSAGES.generalInformation)}>
-                <Grid container spacing={2} alignItems="center">
+                <Grid container spacing={2} alignItems="flex-start">
                     <Grid xs={12} md={6} item>
                         <InputComponent
                             keyValue="name"
@@ -150,6 +151,9 @@ const FormForm: FunctionComponent<FormFormProps> = ({
                             label={MESSAGES.name}
                             required
                         />
+                    </Grid>
+                    <Grid xs={12} md={6} item>
+                        <FormPeriodTypeField periodType={values.period_type} />
                     </Grid>
                     {/* <Grid xs={12} md={6} item>
                         {showPeriodFields ? (

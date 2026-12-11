@@ -1001,6 +1001,10 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
         defaultMessage:
             'Who can see personal data and how submissions are processed',
     },
+    editPeriodType: {
+        id: 'iaso.forms.editPeriodType',
+        defaultMessage: 'Edit the Period type',
+    },
 });
 
 export default MESSAGES;

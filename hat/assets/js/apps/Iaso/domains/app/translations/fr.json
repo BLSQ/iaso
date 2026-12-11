@@ -2515,5 +2515,6 @@
     "iaso.forms.fieldsSection": "Champs",
     "iaso.forms.fieldsSectionInfo": "Les questions que la plateforme utilise et affiche",
     "iaso.forms.personalDataAndWorkflow": "Données personnelles (PII) et workflow",
-    "iaso.forms.personalDataAndWorkflowInfo": "Qui peut voir les données personnelles et comment les soumissions sont traitées"
+    "iaso.forms.personalDataAndWorkflowInfo": "Qui peut voir les données personnelles et comment les soumissions sont traitées",
+    "iaso.forms.editPeriodType": "Modifier le type de période"
 }

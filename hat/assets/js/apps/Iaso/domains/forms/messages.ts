@@ -984,6 +984,23 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
         id: 'iaso.label.history',
         defaultMessage: 'History',
     },
+    fieldsSection: {
+        id: 'iaso.forms.fieldsSection',
+        defaultMessage: 'Fields',
+    },
+    fieldsSectionInfo: {
+        id: 'iaso.forms.fieldsSectionInfo',
+        defaultMessage: 'Which questions the platform uses and shows',
+    },
+    personalDataAndWorkflow: {
+        id: 'iaso.forms.personalDataAndWorkflow',
+        defaultMessage: 'Personal data (PII) and workflow',
+    },
+    personalDataAndWorkflowInfo: {
+        id: 'iaso.forms.personalDataAndWorkflowInfo',
+        defaultMessage:
+            'Who can see personal data and how submissions are processed',
+    },
 });
 
 export default MESSAGES;

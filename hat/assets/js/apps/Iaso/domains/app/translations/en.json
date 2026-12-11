@@ -2513,5 +2513,9 @@
     "iaso.forms.mapLegendInfo": "Colours used on the submissions map.",
     "iaso.forms.advancedSettings": "Advanced settings",
     "iaso.forms.advancedSettingsInfo": "Technical fields, default columns, change requests and derivation.",
-    "iaso.forms.changePeriod": "Change"
+    "iaso.forms.changePeriod": "Change",
+    "iaso.forms.fieldsSection": "Fields",
+    "iaso.forms.fieldsSectionInfo": "Which questions the platform uses and shows",
+    "iaso.forms.personalDataAndWorkflow": "Personal data (PII) and workflow",
+    "iaso.forms.personalDataAndWorkflowInfo": "Who can see personal data and how submissions are processed"
 }

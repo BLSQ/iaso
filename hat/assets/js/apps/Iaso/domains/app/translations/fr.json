@@ -2511,5 +2511,9 @@
     "iaso.forms.mapLegendInfo": "Couleurs utilisées sur la carte des soumissions.",
     "iaso.forms.advancedSettings": "Paramètres avancés",
     "iaso.forms.advancedSettingsInfo": "Champs techniques, colonnes par défaut, demandes de modification et dérivation.",
-    "iaso.forms.changePeriod": "Modifier"
+    "iaso.forms.changePeriod": "Modifier",
+    "iaso.forms.fieldsSection": "Champs",
+    "iaso.forms.fieldsSectionInfo": "Les questions que la plateforme utilise et affiche",
+    "iaso.forms.personalDataAndWorkflow": "Données personnelles (PII) et workflow",
+    "iaso.forms.personalDataAndWorkflowInfo": "Qui peut voir les données personnelles et comment les soumissions sont traitées"
 }

@@ -1,5 +1,6 @@
 import React, { FunctionComponent, useMemo } from 'react';
 import Box from '@mui/material/Box/Box';
+import Divider from '@mui/material/Divider/Divider';
 import Grid from '@mui/material/Grid/Grid';
 // import Link from '@mui/material/Link/Link';
 // import Typography from '@mui/material/Typography/Typography';
@@ -25,7 +26,7 @@ import { CR_MODE_NONE, changeRequestModeOptions } from '../constants';
 import MESSAGES from '../messages';
 import { FormValues } from '../types/forms';
 import { FormLegendInput } from './FormLegendInput';
-import { FormSectionCard } from './FormSectionCard';
+import { FormSectionCard, FormSubsection } from './FormSectionCard';
 
 // const useStyles = makeStyles(() => ({
 //     radio: {
@@ -391,126 +392,149 @@ const FormForm: FunctionComponent<FormFormProps> = ({
                 subtitle={formatMessage(MESSAGES.advancedSettingsInfo)}
                 collapsible
             >
-                <Grid container spacing={2}>
-                    <Grid item xs={12} md={6}>
-                        <InputComponent
-                            keyValue="device_field"
-                            onChange={(key, value) => setFieldValue(key, value)}
-                            value={values.device_field}
-                            errors={getErrors('device_field')}
-                            type="text"
-                            label={MESSAGES.deviceField}
-                        />
+                <FormSubsection
+                    title={formatMessage(MESSAGES.fieldsSection)}
+                    subtitle={formatMessage(MESSAGES.fieldsSectionInfo)}
+                >
+                    <Grid container spacing={2}>
+                        <Grid item xs={12} md={6}>
+                            <InputComponent
+                                keyValue="device_field"
+                                onChange={(key, value) =>
+                                    setFieldValue(key, value)
+                                }
+                                value={values.device_field}
+                                errors={getErrors('device_field')}
+                                type="text"
+                                label={MESSAGES.deviceField}
+                            />
+                        </Grid>
+                        <Grid item xs={12} md={6}>
+                            <InputComponent
+                                keyValue="location_field"
+                                onChange={(key, value) =>
+                                    setFieldValue(key, value)
+                                }
+                                value={values.location_field}
+                                errors={getErrors('location_field')}
+                                type="text"
+                                label={MESSAGES.locationField}
+                            />
+                        </Grid>
                     </Grid>
-                    <Grid item xs={12} md={6}>
-                        <InputComponent
-                            keyValue="location_field"
-                            onChange={(key, value) => setFieldValue(key, value)}
-                            value={values.location_field}
-                            errors={getErrors('location_field')}
-                            type="text"
-                            label={MESSAGES.locationField}
-                        />
-                    </Grid>
-                </Grid>
-                <InputComponent
-                    multi
-                    clearable
-                    keyValue="label_keys"
-                    onChange={(key, value) => {
-                        setFieldValue(
-                            key,
-                            commaSeparatedIdsToStringArray(value),
-                        );
-                    }}
-                    value={values.label_keys}
-                    errors={getErrors('label_keys')}
-                    type="select"
-                    options={labelKeysOptions}
-                    label={MESSAGES.fields}
-                />
-                <InputComponent
-                    multi
-                    clearable
-                    keyValue="summary_fields"
-                    onChange={(key, value) => {
-                        setFieldValue(
-                            key,
-                            commaSeparatedIdsToStringArray(value),
-                        );
-                    }}
-                    value={values.summary_fields}
-                    errors={getErrors('summary_fields')}
-                    type="select"
-                    options={labelKeysOptions}
-                    label={MESSAGES.summaryFields}
-                    helperText={formatMessage(MESSAGES.summaryFieldsHelp)}
-                />
-                <InputComponent
-                    keyValue="non_pii_fields_enabled"
-                    onChange={(_key, value) =>
-                        setFieldValue('non_pii_fields', value ? [] : null)
-                    }
-                    value={values.non_pii_fields !== null}
-                    type="checkbox"
-                    label={MESSAGES.restrictPii}
-                />
-                {values.non_pii_fields !== null && (
                     <InputComponent
                         multi
                         clearable
-                        keyValue="non_pii_fields"
+                        keyValue="label_keys"
                         onChange={(key, value) => {
                             setFieldValue(
                                 key,
                                 commaSeparatedIdsToStringArray(value),
                             );
                         }}
-                        value={values.non_pii_fields}
-                        errors={getErrors('non_pii_fields')}
+                        value={values.label_keys}
+                        errors={getErrors('label_keys')}
                         type="select"
                         options={labelKeysOptions}
-                        label={MESSAGES.nonPiiFields}
-                        helperText={formatMessage(MESSAGES.nonPiiFieldsHelp)}
+                        label={MESSAGES.fields}
                     />
-                )}
-                <Grid container spacing={2} alignItems="center">
-                    <Grid item xs={12} md={6}>
+                    <InputComponent
+                        multi
+                        clearable
+                        keyValue="summary_fields"
+                        onChange={(key, value) => {
+                            setFieldValue(
+                                key,
+                                commaSeparatedIdsToStringArray(value),
+                            );
+                        }}
+                        value={values.summary_fields}
+                        errors={getErrors('summary_fields')}
+                        type="select"
+                        options={labelKeysOptions}
+                        label={MESSAGES.summaryFields}
+                        helperText={formatMessage(MESSAGES.summaryFieldsHelp)}
+                    />
+                </FormSubsection>
+                <Divider sx={{ mt: 3 }} />
+                <FormSubsection
+                    title={formatMessage(MESSAGES.personalDataAndWorkflow)}
+                    subtitle={formatMessage(
+                        MESSAGES.personalDataAndWorkflowInfo,
+                    )}
+                >
+                    <InputComponent
+                        keyValue="non_pii_fields_enabled"
+                        onChange={(_key, value) =>
+                            setFieldValue('non_pii_fields', value ? [] : null)
+                        }
+                        value={values.non_pii_fields !== null}
+                        type="checkbox"
+                        label={MESSAGES.restrictPii}
+                    />
+                    {values.non_pii_fields !== null && (
                         <InputComponent
-                            keyValue="change_request_mode"
+                            multi
                             clearable
-                            onChange={(key, value) => setFieldValue(key, value)}
-                            value={values.change_request_mode || CR_MODE_NONE}
-                            errors={getErrors('change_request_mode')}
+                            keyValue="non_pii_fields"
+                            onChange={(key, value) => {
+                                setFieldValue(
+                                    key,
+                                    commaSeparatedIdsToStringArray(value),
+                                );
+                            }}
+                            value={values.non_pii_fields}
+                            errors={getErrors('non_pii_fields')}
                             type="select"
-                            options={changeRequestModeOptions}
-                            label={MESSAGES.changeRequestMode}
+                            options={labelKeysOptions}
+                            label={MESSAGES.nonPiiFields}
+                            helperText={formatMessage(
+                                MESSAGES.nonPiiFieldsHelp,
+                            )}
                         />
-                    </Grid>
-                    {hasDhis2Module && (
+                    )}
+                    <Grid container spacing={2} alignItems="center">
                         <Grid item xs={12} md={6}>
                             <InputComponent
-                                keyValue="derived"
+                                keyValue="change_request_mode"
+                                clearable
                                 onChange={(key, value) =>
                                     setFieldValue(key, value)
                                 }
-                                value={values.derived}
-                                errors={getErrors('derived')}
-                                type="checkbox"
-                                required
-                                label={MESSAGES.derived}
+                                value={
+                                    values.change_request_mode || CR_MODE_NONE
+                                }
+                                errors={getErrors('change_request_mode')}
+                                type="select"
+                                options={changeRequestModeOptions}
+                                label={MESSAGES.changeRequestMode}
                             />
                         </Grid>
-                    )}
-                </Grid>
-                <ValidationWorkflowDropdown
-                    clearable
-                    keyValue="validation_workflow"
-                    onChange={(key, value) => setFieldValue(key, value)}
-                    value={values.validation_workflow ?? undefined}
-                    errors={getErrors('validation_workflow')}
-                    label={MESSAGES.validationWorkflow}
-                />
+                        {hasDhis2Module && (
+                            <Grid item xs={12} md={6}>
+                                <InputComponent
+                                    keyValue="derived"
+                                    onChange={(key, value) =>
+                                        setFieldValue(key, value)
+                                    }
+                                    value={values.derived}
+                                    errors={getErrors('derived')}
+                                    type="checkbox"
+                                    required
+                                    label={MESSAGES.derived}
+                                />
+                            </Grid>
+                        )}
+                    </Grid>
+                    <ValidationWorkflowDropdown
+                        clearable
+                        keyValue="validation_workflow"
+                        onChange={(key, value) => setFieldValue(key, value)}
+                        value={values.validation_workflow ?? undefined}
+                        errors={getErrors('validation_workflow')}
+                        label={MESSAGES.validationWorkflow}
+                    />
+                </FormSubsection>
             </FormSectionCard>
         </>
     );

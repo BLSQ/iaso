@@ -31,6 +31,31 @@ const SectionTitle: FunctionComponent<{ title: string; subtitle?: string }> = ({
     </Box>
 );
 
+type SubsectionProps = {
+    title: string;
+    subtitle?: string;
+    children: ReactNode;
+};
+
+// A titled part of a card, e.g. "Fields" in the advanced settings
+export const FormSubsection: FunctionComponent<SubsectionProps> = ({
+    title,
+    subtitle,
+    children,
+}) => (
+    <Box component="section" mt={3} sx={{ '&:first-of-type': { mt: 1 } }}>
+        <Typography variant="subtitle1" component="h3">
+            {title}
+        </Typography>
+        {subtitle && (
+            <Typography variant="caption" color="text.secondary" component="p">
+                {subtitle}
+            </Typography>
+        )}
+        {children}
+    </Box>
+);
+
 export const FormSectionCard: FunctionComponent<Props> = ({
     title,
     subtitle,

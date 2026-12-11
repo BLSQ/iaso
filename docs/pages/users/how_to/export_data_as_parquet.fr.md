@@ -12,7 +12,7 @@ Téléchargez deux fichiers depuis l'interface web :
 - sur la page **Soumissions**, sélectionnez **un seul** formulaire, puis **Télécharger** > **Parquet** :
   `submissions.parquet` ;
 - sur la page **Unités d'organisation**, recherchez avec le statut **Tous** dans votre version de source de données,
-  puis **Télécharger** > **Parquet** : `pyramid.parquet`.
+  puis **Télécharger** > **Exporter Parquet** > **De base** : `pyramid.parquet`.
 
 Chaque ligne d'unité d'organisation contient déjà toute sa hiérarchie (`level_1_name`, `level_2_name`,
 `level_3_name`...) : une seule jointure donne tous les niveaux de la pyramide à chaque soumission. Avec DuckDB :
@@ -125,7 +125,12 @@ Joignez ensuite chaque `form_<id>.parquet` à `pyramid.parquet` comme ci-dessus.
 
 ### Contours et groupes des unités d'organisation
 
-La pyramide peut aussi contenir les contours et les groupes des unités d'organisation, avec `extra_fields` :
+La pyramide peut aussi contenir les contours et les groupes des unités d'organisation. Dans l'interface web, choisissez
+la variante dans **Télécharger** > **Exporter Parquet** :
+
+![Bouton Télécharger de la page des unités d'organisation, avec les variantes de l'export parquet](../reference/user_guide_attachments/orgunits_download_parquet.fr.png)
+
+Avec l'API, ajoutez `extra_fields` :
 
 ```python
 iaso.download_parquet(

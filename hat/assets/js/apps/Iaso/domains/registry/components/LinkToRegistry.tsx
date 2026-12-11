@@ -1,6 +1,6 @@
 import React, { FunctionComponent } from 'react';
 import { makeRedirectionUrl } from 'bluesquare-components';
-import { LinkTo } from '../../../components/nav/LinkTo';
+import { LinkTo, SizeType } from '../../../components/nav/LinkTo';
 import { baseUrls } from '../../../constants/urls';
 import { REGISTRY_READ, REGISTRY_WRITE } from '../../../utils/permissions';
 import { useCurrentUser } from '../../../utils/usersUtils';
@@ -14,10 +14,11 @@ type Props = {
     useIcon?: boolean;
     className?: string;
     replace?: boolean;
-    iconSize?: 'small' | 'medium' | 'large' | 'default' | 'inherit';
-    size?: 'small' | 'medium' | 'large' | 'default' | 'inherit';
+    iconSize?: SizeType;
+    size?: SizeType;
     color?: string;
     params?: Record<string, string>;
+    linkStyle?: React.CSSProperties;
 };
 
 export const LinkToRegistry: FunctionComponent<Props> = ({
@@ -29,6 +30,7 @@ export const LinkToRegistry: FunctionComponent<Props> = ({
     size = 'medium',
     color = 'inherit',
     params = {},
+    linkStyle,
 }) => {
     const user = useCurrentUser();
     const condition =
@@ -52,6 +54,7 @@ export const LinkToRegistry: FunctionComponent<Props> = ({
             text={text}
             tooltipMessage={MESSAGES.seeRegistry}
             color={color}
+            linkStyle={linkStyle}
         />
     );
 };

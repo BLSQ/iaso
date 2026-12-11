@@ -37,10 +37,8 @@ class EntityTypeSerializer(serializers.ModelSerializer):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         request = self.context.get("request")
-        if request and request.user.is_authenticated:
-            self.fields["reference_form"].queryset = Form.objects.filter(
-                projects__account=request.user.iaso_profile.account
-            ).distinct()
+        if request:
+            self.fields["reference_form"].queryset = Form.objects.filter_for_user_and_app_id(request.user)
 
     @staticmethod
     def get_entities_count(obj: EntityType):

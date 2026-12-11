@@ -44,20 +44,14 @@ export const useGetForm = (
     });
 };
 
+// Errors are handled by useSaveForm: field errors on the inputs, other errors in a snackbar
 export const createForm = (formData: FormWritePayload): Promise<Form> =>
-    postRequest('/api/forms/', formData).catch(error => {
-        openSnackBar(errorSnackBar('createFormError', null, error));
-        throw error;
-    });
+    postRequest('/api/forms/', formData);
 
 export const updateForm = (
     formId: number,
     formData: FormWritePayload,
-): Promise<Form> =>
-    putRequest(`/api/forms/${formId}/`, formData).catch(error => {
-        openSnackBar(errorSnackBar('updateFormError', null, error));
-        throw error;
-    });
+): Promise<Form> => putRequest(`/api/forms/${formId}/`, formData);
 
 // A removed or modified question some configuration reads, the target being the object to check
 export type ConfigurationImpact = {

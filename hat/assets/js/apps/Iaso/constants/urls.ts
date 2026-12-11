@@ -67,6 +67,7 @@ export const baseRouteConfigs: Record<string, RouteConfig> = {
             'projectsIds',
             'validationWorkflowIds',
             'fields',
+            'tab',
             ...paginationPathParams,
         ],
     },

@@ -3,9 +3,9 @@ from django.utils import timezone
 from iaso.test import IasoMigratorTestCase
 
 
-class Test0429BackfillMetricTypesAndOpenhexaWorkspacesOrganization(IasoMigratorTestCase):
-    migrate_from = ("iaso", "0428_organization_on_metric_types_and_openhexa_workspaces")
-    migrate_to = ("iaso", "0429_backfill_metric_types_and_openhexa_workspaces_organization")
+class Test0430BackfillMetricTypesAndOpenhexaWorkspacesOrganization(IasoMigratorTestCase):
+    migrate_from = ("iaso", "0429_organization_on_metric_types_and_openhexa_workspaces")
+    migrate_to = ("iaso", "0430_backfill_metric_types_and_openhexa_workspaces_organization")
 
     def prepare(self):
         old_apps = self.old_state.apps

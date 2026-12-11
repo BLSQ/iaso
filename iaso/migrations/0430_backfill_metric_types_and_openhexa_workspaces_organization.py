@@ -23,7 +23,7 @@ def backfill_organization_from_account(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("iaso", "0428_organization_on_metric_types_and_openhexa_workspaces"),
+        ("iaso", "0429_organization_on_metric_types_and_openhexa_workspaces"),
     ]
 
     operations = [

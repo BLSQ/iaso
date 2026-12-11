@@ -18,6 +18,7 @@ import {
     DownloadMenuButton,
     useDownloadOption,
 } from '../../components/DownloadMenuButton';
+import { TopBarWithTabs } from '../../components/nav/TopBarWithTabs';
 import snackMessages from '../../components/snackBars/messages';
 import { TableWithDeepLink } from '../../components/tables/TableWithDeepLink';
 import { baseUrls } from '../../constants/urls';
@@ -30,7 +31,6 @@ import { CreateReAssignDialog } from './components/CreateReAssignDialogComponent
 import InstancesFiltersComponent from './components/InstancesFiltersComponent';
 import { InstancesMap } from './components/InstancesMap/InstancesMap';
 import { PaginatedInstancesFilesList } from './components/PaginatedInstancesFilesList';
-import { InstancesTopBar as TopBar } from './components/TopBar';
 import MESSAGES from './messages';
 import {
     fetchFormDetailsForInstance,
@@ -154,13 +154,26 @@ const Instances = () => {
         classes,
     );
 
+    const title =
+        formIds?.length === 1
+            ? `${formatMessage(MESSAGES.title)}: ${formName}`
+            : formatMessage(MESSAGES.titleMulti);
+    const topBarTabs = useMemo(
+        () => [
+            { value: 'list' as const, label: formatMessage(MESSAGES.list) },
+            { value: 'map' as const, label: formatMessage(MESSAGES.map) },
+            { value: 'files' as const, label: formatMessage(MESSAGES.files) },
+        ],
+        [formatMessage],
+    );
+
     return (
         <section className={classes.relativeContainer}>
-            <TopBar
-                formName={formName}
+            <TopBarWithTabs
+                title={title}
+                tabs={topBarTabs}
                 tab={tab}
-                handleChangeTab={(newTab: Tab) => handleChangeTab(newTab)}
-                formIds={formIds}
+                handleChangeTab={handleChangeTab}
             />
             <Box className={classes.containerFullHeightPadded}>
                 <PiiRestrictedBanner sx={{ mb: 2 }} />

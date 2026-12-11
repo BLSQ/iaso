@@ -118,7 +118,7 @@ const makeForm = (overrides: Record<string, any> = {}) => ({
 // fireEvent (instead of userEvent) keeps the click wrapped in act():
 // user-event ships its own @testing-library/dom copy, not configured by RTL
 const showAdvancedSettings = () =>
-    fireEvent.click(screen.getByText('Show advanced settings'));
+    fireEvent.click(screen.getByText('Advanced settings'));
 
 describe('FormFormComponent - org unit groups', () => {
     beforeEach(() => {
@@ -217,8 +217,11 @@ describe('FormFormComponent - show advanced settings', () => {
         renderWithThemeAndIntlProvider(
             <FormForm currentForm={makeForm()} setFieldValue={vi.fn()} />,
         );
+        expect(
+            screen.queryByTestId('input-device_field'),
+        ).not.toBeInTheDocument();
         showAdvancedSettings();
-        expect(screen.getByText('Hide advanced settings')).toBeInTheDocument();
+        expect(screen.getByTestId('input-device_field')).toBeInTheDocument();
         expect(screen.getByTestId('input-field-derived')).toHaveValue('false');
     });
 

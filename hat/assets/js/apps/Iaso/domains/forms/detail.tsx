@@ -6,13 +6,9 @@ import React, {
     useState,
 } from 'react';
 import Box from '@mui/material/Box/Box';
-import Button from '@mui/material/Button/Button';
-import Tab from '@mui/material/Tab/Tab';
-import Tabs from '@mui/material/Tabs/Tabs';
 import makeStyles from '@mui/styles/makeStyles/makeStyles';
 import {
     LoadingSpinner,
-    commonStyles,
     useGoBack,
     useRedirectToReplace,
     useSafeIntl,
@@ -22,7 +18,7 @@ import mapValues from 'lodash/mapValues';
 import { useQueryClient } from 'react-query';
 import { FormPredefinedFilters } from 'Iaso/domains/forms/components/FormPredefinedFilters';
 import { isApiError400 } from 'Iaso/libs/Api';
-import TopBar from '../../components/nav/TopBarComponent';
+import { TopBarWithTabs } from '../../components/nav/TopBarWithTabs';
 import { openSnackBar } from '../../components/snackBars/EventDispatcher';
 import { succesfullSnackBar } from '../../constants/snackBars';
 import { baseUrls } from '../../constants/urls';
@@ -31,6 +27,7 @@ import { useParamsObject } from '../../routing/hooks/useParamsObject';
 import { isFieldValid, isFormValid } from '../../utils/forms';
 import { NO_PERIOD } from '../periods/constants';
 import { FormAttachments } from './components/FormAttachments';
+import { FormDetailHeader } from './components/FormDetailHeader';
 import FormForm from './components/FormFormComponent';
 import FormVersions from './components/FormVersionsComponent';
 import { requiredFields } from './config/index';
@@ -39,13 +36,33 @@ import MESSAGES from './messages';
 import { createForm, updateForm, useGetForm } from './requests';
 import { FormDataType, FormParams, FormWritePayload } from './types/forms';
 
+// Heights of the top bar, with and without its tabs row
+const TOP_BAR_HEIGHT = 64;
+const TOP_BAR_WITH_TABS_HEIGHT = 112;
+const DETAILS_MAX_WIDTH = 860;
+
 const useStyles = makeStyles(theme => ({
-    ...(commonStyles(theme) as unknown as Record<string, any>),
-    tabs: {
-        ...(commonStyles(theme).tabs as unknown as Record<string, any>),
-        padding: 0,
+    // The page scrolls inside this box so that the header can stick to its top
+    page: {
+        height: `calc(100vh - ${TOP_BAR_WITH_TABS_HEIGHT}px)`,
+        overflow: 'auto',
+        backgroundColor: theme.palette.grey[100],
+        padding: theme.spacing(0, 4, 4),
+        [theme.breakpoints.down('md')]: {
+            padding: theme.spacing(0, 2, 2),
+        },
+    },
+    pageWithoutTabs: {
+        height: `calc(100vh - ${TOP_BAR_HEIGHT}px)`,
     },
 }));
+
+type Tab =
+    | 'details'
+    | 'period-deadline'
+    | 'versions'
+    | 'attachments'
+    | 'filters';
 
 const defaultForm = {
     id: null,
@@ -172,7 +189,7 @@ const FormDetail: FunctionComponent = () => {
     );
     const [isLoading, setIsLoading] = useState(false);
     const [isSaved, setIsSaved] = useState(false);
-    const [tab, setTab] = useState(params.tab || 'versions');
+    const [tab, setTab] = useState<Tab>((params.tab as Tab) || 'details');
     const redirectToReplace = useRedirectToReplace();
     const { formatMessage } = useSafeIntl();
     const classes: Record<string, string> = useStyles();
@@ -269,7 +286,7 @@ const FormDetail: FunctionComponent = () => {
         [goBack, handleReset, isNew],
     );
 
-    const handleChangeTab = (newTab: string) => {
+    const handleChangeTab = (newTab: Tab) => {
         setTab(newTab);
         const newParams = {
             ...params,
@@ -283,102 +300,106 @@ const FormDetail: FunctionComponent = () => {
         }
     }, [form, setFormState]);
 
-    const originalSinglePerPeriod = useMemo(() => {
-        let singlePerPeriodValue = false;
-        if (form) {
-            singlePerPeriodValue = form.period_type
-                ? form.single_per_period
-                : false;
-        }
-        return singlePerPeriodValue;
-    }, [form]);
+    // const originalSinglePerPeriod = useMemo(() => {
+    //     let singlePerPeriodValue = false;
+    //     if (form) {
+    //         singlePerPeriodValue = form.period_type
+    //             ? form.single_per_period
+    //             : false;
+    //     }
+    //     return singlePerPeriodValue;
+    // }, [form]);
+    const topBarTabs = useMemo(
+        () =>
+            isNew
+                ? []
+                : [
+                      {
+                          value: 'details' as const,
+                          label: formatMessage(MESSAGES.details),
+                      },
+                      //   {
+                      //       value: 'period-deadline' as const,
+                      //       label: formatMessage(MESSAGES.periodDeadlineTab),
+                      //   },
+                      //   {
+                      //       value: 'versions' as const,
+                      //       label: formatMessage(MESSAGES.formVersions),
+                      //   },
+                      //   {
+                      //       value: 'attachments' as const,
+                      //       label: formatMessage(MESSAGES.attachments),
+                      //   },
+                      //   {
+                      //       value: 'filters' as const,
+                      //       label: formatMessage(MESSAGES.predefinedFilters),
+                      //   },
+                  ],
+        [formatMessage, isNew],
+    );
+    const formId = parseInt(params.formId, 10);
     return (
         <>
-            <TopBar
+            <TopBarWithTabs<Tab>
                 title={`${formatMessage(MESSAGES.detailTitle)}: ${
                     currentForm.name.value
                 }`}
+                tabs={topBarTabs}
+                tab={tab}
+                handleChangeTab={handleChangeTab}
                 displayBackButton
                 goBack={() => goBack()}
             />
             {(isLoading || isFormLoading) && <LoadingSpinner />}
-            <Box className={classes.containerFullHeightNoTabPadded}>
-                <FormForm
-                    currentForm={currentForm}
-                    setFieldValue={onChange}
-                    originalSinglePerPeriod={originalSinglePerPeriod}
+            <Box
+                className={`${classes.page} ${
+                    isNew ? classes.pageWithoutTabs : ''
+                }`}
+            >
+                <FormDetailHeader
+                    title={formatMessage(MESSAGES.details)}
+                    formId={isNew ? undefined : formId}
+                    periodType={currentForm.period_type.value}
+                    isModified={isFormModified}
+                    showCancel={currentForm.id.value !== ''}
+                    cancelDisabled={!isNew && !isFormModified}
+                    saveDisabled={
+                        !isFormModified ||
+                        !isFormValid(detailRequiredFields, currentForm)
+                    }
+                    onCancel={handleCancel}
+                    onSave={() => onConfirm()}
+                    maxWidth={DETAILS_MAX_WIDTH}
                 />
-                <Box mt={2} justifyContent="flex-end" display="flex">
-                    {currentForm.id.value !== '' && (
-                        <Button
-                            data-id="form-detail-cancel"
-                            className={classes.marginLeft}
-                            disabled={!isNew && !isFormModified}
-                            variant="contained"
-                            onClick={handleCancel}
-                        >
-                            {formatMessage(MESSAGES.cancel)}
-                        </Button>
+                <Box maxWidth={DETAILS_MAX_WIDTH} mx="auto">
+                    {tab === 'details' && (
+                        <FormForm
+                            currentForm={currentForm}
+                            setFieldValue={onChange}
+                            // originalSinglePerPeriod={originalSinglePerPeriod}
+                        />
                     )}
-                    <Button
-                        data-id="form-detail-confirm"
-                        disabled={
-                            !isFormModified ||
-                            !isFormValid(detailRequiredFields, currentForm)
-                        }
-                        variant="contained"
-                        className={classes.marginLeft}
-                        color="primary"
-                        onClick={() => onConfirm()}
-                    >
-                        {formatMessage(MESSAGES.save)}
-                    </Button>
+                    {!isNew && (
+                        <>
+                            {tab === 'versions' && (
+                                <FormVersions
+                                    periodType={
+                                        currentForm.period_type.value ||
+                                        undefined
+                                    }
+                                    formId={formId}
+                                    params={params}
+                                />
+                            )}
+                            {tab === 'attachments' && (
+                                <FormAttachments params={params} />
+                            )}
+                            {tab === 'filters' && (
+                                <FormPredefinedFilters params={params} />
+                            )}
+                        </>
+                    )}
                 </Box>
-                {!isNew && (
-                    <>
-                        <Box>
-                            <Tabs
-                                value={tab}
-                                classes={{
-                                    root: classes.tabs,
-                                }}
-                                onChange={(_, newtab) =>
-                                    handleChangeTab(newtab)
-                                }
-                            >
-                                <Tab
-                                    value="versions"
-                                    label={formatMessage(MESSAGES.versions)}
-                                />
-                                <Tab
-                                    value="attachments"
-                                    label={formatMessage(MESSAGES.attachments)}
-                                />
-                                <Tab
-                                    value="filters"
-                                    label={formatMessage(
-                                        MESSAGES.predefinedFilters,
-                                    )}
-                                />
-                            </Tabs>
-                        </Box>
-                        {tab === 'versions' && (
-                            <FormVersions
-                                periodType={
-                                    currentForm.period_type.value || undefined
-                                }
-                                formId={parseInt(params.formId, 10)}
-                                params={params}
-                            />
-                        )}
-                        {tab === 'attachments' && (
-                            <FormAttachments params={params} />
-                        )}
-                        {tab === 'filters' && (
-                            <FormPredefinedFilters params={params} />
-                        )}
-                    </>
-                )}
             </Box>
         </>
     );

@@ -2501,5 +2501,15 @@
     "iaso.mappings.checkDataSource": "Vérifier la source de données",
     "iaso.mappings.dhis2InvalidCredentials": "Recherche indisponible : DHIS2 a refusé les identifiants de cette source de données.",
     "iaso.mappings.dhis2NoCredentials": "Recherche indisponible : aucun identifiant DHIS2 n'est configuré sur cette source de données.",
-    "iaso.mappings.dhis2Unavailable": "Recherche indisponible : impossible de joindre DHIS2. Réessayez plus tard ou vérifiez son adresse."
+    "iaso.mappings.dhis2Unavailable": "Recherche indisponible : impossible de joindre DHIS2. Réessayez plus tard ou vérifiez son adresse.",
+    "iaso.forms.label.period_deadline": "Période & échéance",
+    "iaso.forms.unsavedChanges": "Modifications non enregistrées",
+    "iaso.forms.generalInformation": "Informations générales",
+    "iaso.forms.projectsAndOrgUnits": "Projets & unités d'organisation",
+    "iaso.forms.projectsAndOrgUnitsInfo": "Où ce formulaire peut être collecté.",
+    "iaso.forms.mapLegend": "Légende de la carte",
+    "iaso.forms.mapLegendInfo": "Couleurs utilisées sur la carte des soumissions.",
+    "iaso.forms.advancedSettings": "Paramètres avancés",
+    "iaso.forms.advancedSettingsInfo": "Champs techniques, colonnes par défaut, demandes de modification et dérivation.",
+    "iaso.forms.changePeriod": "Modifier"
 }

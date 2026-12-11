@@ -1,7 +1,6 @@
 import React, { FunctionComponent, useCallback, useMemo } from 'react';
 
 import Add from '@mui/icons-material/Add';
-import Box from '@mui/material/Box/Box';
 import Button from '@mui/material/Button/Button';
 import {
     ConfirmCancelModal,
@@ -59,16 +58,21 @@ const LegendBuilderDialog: FunctionComponent<Props> = ({
         },
     });
     const handleSetError = useCallback(
-        (keyValue, message) => {
+        (keyValue: string, message: string) => {
             const parts = keyValue.split('-');
             const rangeIndex = parseInt(parts[2], 10) - 1;
             setFieldError(`rangeValues[${rangeIndex}].percent`, message);
         },
         [setFieldError],
     );
+
     const mappedErrors = useMemo(() => {
         return Array.isArray(errors.rangeValues)
-            ? errors.rangeValues.map(error => error?.percent || undefined)
+            ? errors.rangeValues.map(error =>
+                  typeof error === 'object' && error?.percent
+                      ? error.percent
+                      : undefined,
+              )
             : [];
     }, [errors]);
     return (
@@ -108,14 +112,12 @@ const AddButton: FunctionComponent<PropsIcon> = ({ onClick }) => {
     const { formatMessage } = useSafeIntl();
     return (
         <Button
-            variant="contained"
+            variant="outlined"
             color="primary"
             onClick={onClick}
             size="small"
+            startIcon={<Add fontSize="small" />}
         >
-            <Box display="inline-block" mr={1} position="relative" top="4px">
-                <Add fontSize="small" />
-            </Box>
             {formatMessage(MESSAGES.createLegend)}
         </Button>
     );

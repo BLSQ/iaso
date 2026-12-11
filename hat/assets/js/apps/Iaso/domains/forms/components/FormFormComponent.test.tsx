@@ -5,6 +5,7 @@ import { renderWithThemeAndIntlProvider } from '../../../../../tests/helpers';
 import * as useGetGroupsModule from '../../orgUnits/hooks/requests/useGetGroups';
 import { NO_PERIOD, PERIOD_TYPE_MONTH } from '../../periods/constants';
 import { userHasAccessToModule } from '../../users/utils';
+import { FormValues } from '../types/forms';
 import FormForm from './FormFormComponent';
 
 vi.mock('../../projects/hooks/requests', () => ({
@@ -87,33 +88,35 @@ const mockUseGetGroupDropdown = vi.mocked(
     useGetGroupsModule.useGetGroupDropdown,
 ) as any;
 
-const makeField = (value: any) => ({ value, errors: [] });
+// No field in error: the errors are tested with their own getErrors
+const noErrors = () => [];
 
-const makeForm = (overrides: Record<string, any> = {}) => ({
-    id: makeField(null),
-    name: makeField('My form'),
-    short_name: makeField(''),
-    depth: makeField(null),
-    org_unit_type_ids: makeField([]),
-    org_unit_group_ids: makeField([]),
-    project_ids: makeField([]),
-    period_type: makeField(null),
-    derived: makeField(false),
-    single_per_period: makeField(false),
-    periods_before_allowed: makeField(0),
-    periods_after_allowed: makeField(0),
-    promptness_grace_period_days: makeField(null),
-    device_field: makeField('deviceid'),
-    location_field: makeField(''),
-    possible_fields: makeField([]),
-    label_keys: makeField([]),
-    non_pii_fields: makeField(null),
-    summary_fields: makeField([]),
-    legend_threshold: makeField(null),
-    change_request_mode: makeField('CR_MODE_NONE'),
-    validation_workflow: makeField(null),
-    ...overrides,
-});
+const makeForm = (overrides: Record<string, any> = {}): FormValues =>
+    ({
+        id: null,
+        name: 'My form',
+        short_name: '',
+        depth: null,
+        org_unit_type_ids: [],
+        org_unit_group_ids: [],
+        project_ids: [],
+        period_type: null,
+        derived: false,
+        single_per_period: false,
+        periods_before_allowed: 0,
+        periods_after_allowed: 0,
+        promptness_grace_period_days: null,
+        device_field: 'deviceid',
+        location_field: '',
+        possible_fields: [],
+        label_keys: [],
+        non_pii_fields: null,
+        summary_fields: [],
+        legend_threshold: null,
+        change_request_mode: 'CR_MODE_NONE',
+        validation_workflow: null,
+        ...overrides,
+    }) as FormValues;
 
 // fireEvent (instead of userEvent) keeps the click wrapped in act():
 // user-event ships its own @testing-library/dom copy, not configured by RTL
@@ -134,7 +137,11 @@ describe('FormFormComponent - org unit groups', () => {
 
     it('renders the org unit groups field', () => {
         renderWithThemeAndIntlProvider(
-            <FormForm currentForm={makeForm()} setFieldValue={vi.fn()} />,
+            <FormForm
+                values={makeForm()}
+                setFieldValue={vi.fn()}
+                getErrors={noErrors}
+            />,
         );
         expect(
             screen.getByTestId('input-org_unit_group_ids'),
@@ -143,7 +150,11 @@ describe('FormFormComponent - org unit groups', () => {
 
     it('disables the org unit groups field when no project is selected', () => {
         renderWithThemeAndIntlProvider(
-            <FormForm currentForm={makeForm()} setFieldValue={vi.fn()} />,
+            <FormForm
+                values={makeForm()}
+                setFieldValue={vi.fn()}
+                getErrors={noErrors}
+            />,
         );
         expect(
             screen.getByTestId('input-field-org_unit_group_ids'),
@@ -153,8 +164,9 @@ describe('FormFormComponent - org unit groups', () => {
     it('enables the org unit groups field and shows options when a project is selected', () => {
         renderWithThemeAndIntlProvider(
             <FormForm
-                currentForm={makeForm({ project_ids: makeField([1]) })}
+                values={makeForm({ project_ids: [1] })}
                 setFieldValue={vi.fn()}
+                getErrors={noErrors}
             />,
         );
         expect(
@@ -168,8 +180,9 @@ describe('FormFormComponent - org unit groups', () => {
     it('only fetches the groups of the selected projects', () => {
         renderWithThemeAndIntlProvider(
             <FormForm
-                currentForm={makeForm({ project_ids: makeField([1, 2]) })}
+                values={makeForm({ project_ids: [1, 2] })}
                 setFieldValue={vi.fn()}
+                getErrors={noErrors}
             />,
         );
         expect(mockUseGetGroupDropdown).toHaveBeenCalledWith(
@@ -181,11 +194,12 @@ describe('FormFormComponent - org unit groups', () => {
     it('displays the selected org unit groups', () => {
         renderWithThemeAndIntlProvider(
             <FormForm
-                currentForm={makeForm({
-                    project_ids: makeField([1]),
-                    org_unit_group_ids: makeField([1, 2]),
+                values={makeForm({
+                    project_ids: [1],
+                    org_unit_group_ids: [1, 2],
                 })}
                 setFieldValue={vi.fn()}
+                getErrors={noErrors}
             />,
         );
         expect(
@@ -197,8 +211,9 @@ describe('FormFormComponent - org unit groups', () => {
         const setFieldValue = vi.fn();
         renderWithThemeAndIntlProvider(
             <FormForm
-                currentForm={makeForm({ project_ids: makeField([1]) })}
+                values={makeForm({ project_ids: [1] })}
                 setFieldValue={setFieldValue}
+                getErrors={noErrors}
             />,
         );
         fireEvent.change(screen.getByTestId('input-field-org_unit_group_ids'), {
@@ -215,7 +230,11 @@ describe('FormFormComponent - show advanced settings', () => {
     it('shows the advanced settings and the tick box "deduced from another form" when user belongs to an account without Dhis2 module', () => {
         vi.mocked(userHasAccessToModule).mockReturnValue(true);
         renderWithThemeAndIntlProvider(
-            <FormForm currentForm={makeForm()} setFieldValue={vi.fn()} />,
+            <FormForm
+                values={makeForm()}
+                setFieldValue={vi.fn()}
+                getErrors={noErrors}
+            />,
         );
         expect(
             screen.queryByTestId('input-device_field'),
@@ -228,7 +247,11 @@ describe('FormFormComponent - show advanced settings', () => {
     it('hides the checkbox when user belongs to an account without Dhis2 module', () => {
         vi.mocked(userHasAccessToModule).mockReturnValue(false);
         renderWithThemeAndIntlProvider(
-            <FormForm currentForm={makeForm()} setFieldValue={vi.fn()} />,
+            <FormForm
+                values={makeForm()}
+                setFieldValue={vi.fn()}
+                getErrors={noErrors}
+            />,
         );
         showAdvancedSettings();
         expect(
@@ -241,14 +264,16 @@ describe('FormFormComponent - promptness grace period days', () => {
     const renderForm = (
         overrides: Record<string, any> = {},
         setFieldValue = vi.fn(),
+        errors: Record<string, string[]> = {},
     ) =>
         renderWithThemeAndIntlProvider(
             <FormForm
-                currentForm={makeForm({
-                    period_type: makeField(PERIOD_TYPE_MONTH),
+                values={makeForm({
+                    period_type: PERIOD_TYPE_MONTH,
                     ...overrides,
                 })}
                 setFieldValue={setFieldValue}
+                getErrors={(key: string) => errors[key] ?? []}
             />,
         );
 
@@ -268,14 +293,14 @@ describe('FormFormComponent - promptness grace period days', () => {
     });
 
     it('is hidden when the form has no period type', () => {
-        renderForm({ period_type: makeField(null) });
+        renderForm({ period_type: null });
         expect(
             screen.queryByTestId('input-promptness_grace_period_days'),
         ).not.toBeInTheDocument();
     });
 
     it('displays the current value', () => {
-        renderForm({ promptness_grace_period_days: makeField(5) });
+        renderForm({ promptness_grace_period_days: 5 });
         expect(
             screen.getByTestId('input-field-promptness_grace_period_days'),
         ).toHaveValue('5');
@@ -296,10 +321,7 @@ describe('FormFormComponent - promptness grace period days', () => {
 
     it('sets the value to null when the input is cleared', () => {
         const setFieldValue = vi.fn();
-        renderForm(
-            { promptness_grace_period_days: makeField(5) },
-            setFieldValue,
-        );
+        renderForm({ promptness_grace_period_days: 5 }, setFieldValue);
         fireEvent.change(
             screen.getByTestId('input-field-promptness_grace_period_days'),
             { target: { value: '' } },
@@ -312,10 +334,7 @@ describe('FormFormComponent - promptness grace period days', () => {
 
     it('resets the value to null when the period type is removed', () => {
         const setFieldValue = vi.fn();
-        renderForm(
-            { promptness_grace_period_days: makeField(5) },
-            setFieldValue,
-        );
+        renderForm({ promptness_grace_period_days: 5 }, setFieldValue);
         fireEvent.change(screen.getByTestId('input-field-period_type'), {
             target: { value: NO_PERIOD },
         });
@@ -328,11 +347,8 @@ describe('FormFormComponent - promptness grace period days', () => {
 
     it('displays the errors returned by the backend', () => {
         const backendError = 'Ensure this value is greater than or equal to 0.';
-        renderForm({
-            promptness_grace_period_days: {
-                value: -1,
-                errors: [backendError],
-            },
+        renderForm({ promptness_grace_period_days: -1 }, vi.fn(), {
+            promptness_grace_period_days: [backendError],
         });
         expect(
             screen.getByTestId('errors-promptness_grace_period_days'),

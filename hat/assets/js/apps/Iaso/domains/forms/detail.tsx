@@ -1,7 +1,6 @@
 import React, {
     FunctionComponent,
     useCallback,
-    useEffect,
     useMemo,
     useState,
 } from 'react';
@@ -13,28 +12,25 @@ import {
     useRedirectToReplace,
     useSafeIntl,
 } from 'bluesquare-components';
-import isEqual from 'lodash/isEqual';
-import mapValues from 'lodash/mapValues';
-import { useQueryClient } from 'react-query';
+import { useFormik } from 'formik';
 import { FormPredefinedFilters } from 'Iaso/domains/forms/components/FormPredefinedFilters';
-import { isApiError400 } from 'Iaso/libs/Api';
 import { TopBarWithTabs } from '../../components/nav/TopBarWithTabs';
-import { openSnackBar } from '../../components/snackBars/EventDispatcher';
-import { succesfullSnackBar } from '../../constants/snackBars';
 import { baseUrls } from '../../constants/urls';
-import { useFormState } from '../../hooks/form';
+import {
+    useApiErrorValidation,
+    useTranslatedErrors,
+} from '../../libs/validation';
 import { useParamsObject } from '../../routing/hooks/useParamsObject';
-import { isFieldValid, isFormValid } from '../../utils/forms';
-import { NO_PERIOD } from '../periods/constants';
 import { FormAttachments } from './components/FormAttachments';
 import { FormDetailHeader } from './components/FormDetailHeader';
 import FormForm from './components/FormFormComponent';
 import FormVersions from './components/FormVersionsComponent';
-import { requiredFields } from './config/index';
 import { CR_MODE_NONE } from './constants';
+import { useSaveForm } from './hooks/useSaveForm';
 import MESSAGES from './messages';
-import { createForm, updateForm, useGetForm } from './requests';
-import { FormDataType, FormParams, FormWritePayload } from './types/forms';
+import { useGetForm } from './requests';
+import { Form, FormParams, FormValues } from './types/forms';
+import { useFormDetailValidation } from './validation';
 
 // Heights of the top bar, with and without its tabs row
 const TOP_BAR_HEIGHT = 64;
@@ -90,7 +86,7 @@ const defaultForm = {
 };
 
 // Detail API payload is wider than `Form` (short_name, nested relations, etc.).
-const formatFormData = (value?: Record<string, any> | null) => {
+const formatFormData = (value?: Record<string, any> | null): FormValues => {
     let form = value;
     if (!form) form = defaultForm;
     return {
@@ -123,44 +119,14 @@ const formatFormData = (value?: Record<string, any> | null) => {
         legend_threshold: form.legend_threshold,
         change_request_mode: form.change_request_mode,
         validation_workflow: form.validation_workflow,
-    };
+    } as FormValues;
 };
-
-const getFormWritePayload = (formState: FormDataType): FormWritePayload => ({
-    id: formState.id.value,
-    name: formState.name.value,
-    short_name: formState.short_name.value,
-    depth: formState.depth.value,
-    org_unit_type_ids: formState.org_unit_type_ids.value,
-    org_unit_group_ids: formState.org_unit_group_ids.value,
-    project_ids: formState.project_ids.value,
-    period_type: formState.period_type.value,
-    derived: formState.derived.value,
-    single_per_period: formState.single_per_period.value,
-    periods_before_allowed: formState.periods_before_allowed.value,
-    periods_after_allowed: formState.periods_after_allowed.value,
-    device_field: formState.device_field.value,
-    location_field: formState.location_field.value,
-    label_keys: formState.label_keys.value,
-    non_pii_fields: formState.non_pii_fields.value,
-    summary_fields: formState.summary_fields.value,
-    legend_threshold: formState.legend_threshold?.value,
-    change_request_mode: formState.change_request_mode.value,
-    validation_workflow: formState.validation_workflow?.value,
-    ...(formState.period_type.value
-        ? {
-              promptness_grace_period_days:
-                  formState.promptness_grace_period_days?.value,
-          }
-        : {}),
-});
 
 const FormDetail: FunctionComponent = () => {
     const params = useParamsObject(
         baseUrls.formDetail,
     ) as unknown as FormParams;
     const goBack = useGoBack(baseUrls.forms);
-    const queryClient = useQueryClient();
     const { data: form, isLoading: isFormLoading } = useGetForm(
         params.formId,
         Boolean(params.formId) && params.formId !== '0',
@@ -187,103 +153,68 @@ const FormDetail: FunctionComponent = () => {
             'validation_workflow',
         ].join(','),
     );
-    const [isLoading, setIsLoading] = useState(false);
-    const [isSaved, setIsSaved] = useState(false);
     const [tab, setTab] = useState<Tab>((params.tab as Tab) || 'details');
     const redirectToReplace = useRedirectToReplace();
     const { formatMessage } = useSafeIntl();
     const classes: Record<string, string> = useStyles();
-    const [currentForm, setFieldValue, setFieldErrors, setFormState] =
-        useFormState(formatFormData(form));
-    const isFormModified = useMemo(() => {
-        return (
-            !isEqual(
-                mapValues(currentForm, v => v.value),
-                formatFormData(form),
-            ) && !isSaved
-        );
-    }, [currentForm, form, isSaved]);
-
-    const detailRequiredFields = useMemo(() => {
-        if (
-            currentForm.period_type.value === NO_PERIOD ||
-            !currentForm.period_type.value
-        ) {
-            return requiredFields.filter(
-                field => field.key !== 'single_per_period',
-            );
-        }
-        return requiredFields;
-    }, [currentForm.period_type.value]);
     const isNew = params.formId === '0';
-    const onConfirm = async () => {
-        const formData = getFormWritePayload(currentForm);
-        let isUpdate = false;
-        let saveForm;
 
-        if (isNew) {
-            saveForm = createForm(formData);
-        } else {
-            const formId: number | null = currentForm.id.value;
-            if (formId === null) {
-                return;
-            }
-            isUpdate = true;
-            saveForm = updateForm(formId, formData);
-        }
-        setIsLoading(true);
-        let savedFormData;
-        try {
-            savedFormData = await saveForm;
-            queryClient.invalidateQueries(['forms']);
-            openSnackBar(succesfullSnackBar());
-
-            if (!isUpdate) {
+    const { mutateAsync: saveForm } = useSaveForm();
+    const { apiErrors, payload, mutation } = useApiErrorValidation<
+        FormValues,
+        Form
+    >({
+        mutationFn: saveForm,
+    });
+    const validationSchema = useFormDetailValidation(apiErrors, payload);
+    const initialValues = useMemo(() => formatFormData(form), [form]);
+    const {
+        values,
+        errors,
+        touched,
+        dirty,
+        isValid,
+        isSubmitting,
+        setFieldValue,
+        setFieldTouched,
+        handleSubmit,
+        resetForm,
+    } = useFormik<FormValues>({
+        initialValues,
+        enableReinitialize: true,
+        validationSchema,
+        onSubmit: async (submittedValues, helpers) => {
+            const savedForm = await mutation(submittedValues, helpers);
+            // Nothing returned: the API errors are displayed on the fields
+            if (!savedForm) return;
+            if (isNew) {
                 redirectToReplace(baseUrls.formDetail, {
-                    formId: String(savedFormData.id),
+                    formId: String(savedForm.id),
                 });
+            } else {
+                // The saved values become the new reference for "Unsaved changes"
+                helpers.resetForm({ values: submittedValues });
             }
-        } catch (error: unknown) {
-            if (!isApiError400(error)) {
-                return;
-            }
-            Object.entries(error.details).forEach(
-                ([errorKey, errorMessages]) => {
-                    setFieldErrors(errorKey, errorMessages);
-                },
-            );
-        } finally {
-            setIsLoading(false);
-            setIsSaved(true);
-        }
-    };
-
-    const handleReset = useCallback(() => {
-        setFormState(formatFormData(form));
-    }, [form, setFormState]);
+        },
+    });
 
     const onChange = useCallback(
         (keyValue: string, value: any) => {
-            if (isSaved) setIsSaved(false);
+            setFieldTouched(keyValue, true, false);
             setFieldValue(keyValue, value);
-            if (!isFieldValid(keyValue, value, detailRequiredFields)) {
-                setFieldErrors(keyValue, [
-                    formatMessage(MESSAGES.requiredField),
-                ]);
-            }
         },
-        [
-            isSaved,
-            setFieldValue,
-            detailRequiredFields,
-            setFieldErrors,
-            formatMessage,
-        ],
+        [setFieldTouched, setFieldValue],
     );
+    const getErrors = useTranslatedErrors({
+        errors,
+        touched,
+        formatMessage,
+        messages: MESSAGES,
+    });
 
     const handleCancel = useCallback(
-        () => (isNew ? goBack() : handleReset()),
-        [goBack, handleReset, isNew],
+        () => (isNew ? goBack() : resetForm()),
+        [goBack, resetForm, isNew],
     );
 
     const handleChangeTab = (newTab: Tab) => {
@@ -294,11 +225,6 @@ const FormDetail: FunctionComponent = () => {
         };
         redirectToReplace(baseUrls.formDetail, newParams);
     };
-    useEffect(() => {
-        if (form) {
-            setFormState(formatFormData(form));
-        }
-    }, [form, setFormState]);
 
     // const originalSinglePerPeriod = useMemo(() => {
     //     let singlePerPeriodValue = false;
@@ -341,16 +267,14 @@ const FormDetail: FunctionComponent = () => {
     return (
         <>
             <TopBarWithTabs<Tab>
-                title={`${formatMessage(MESSAGES.detailTitle)}: ${
-                    currentForm.name.value
-                }`}
+                title={`${formatMessage(MESSAGES.detailTitle)}: ${values.name}`}
                 tabs={topBarTabs}
                 tab={tab}
                 handleChangeTab={handleChangeTab}
                 displayBackButton
                 goBack={() => goBack()}
             />
-            {(isLoading || isFormLoading) && <LoadingSpinner />}
+            {(isFormLoading || isSubmitting) && <LoadingSpinner />}
             <Box
                 className={`${classes.page} ${
                     isNew ? classes.pageWithoutTabs : ''
@@ -359,23 +283,21 @@ const FormDetail: FunctionComponent = () => {
                 <FormDetailHeader
                     title={formatMessage(MESSAGES.details)}
                     formId={isNew ? undefined : formId}
-                    periodType={currentForm.period_type.value}
-                    isModified={isFormModified}
-                    showCancel={currentForm.id.value !== ''}
-                    cancelDisabled={!isNew && !isFormModified}
-                    saveDisabled={
-                        !isFormModified ||
-                        !isFormValid(detailRequiredFields, currentForm)
-                    }
+                    periodType={values.period_type}
+                    isModified={dirty}
+                    showCancel
+                    cancelDisabled={!isNew && !dirty}
+                    saveDisabled={!dirty || !isValid || isSubmitting}
                     onCancel={handleCancel}
-                    onSave={() => onConfirm()}
+                    onSave={() => handleSubmit()}
                     maxWidth={DETAILS_MAX_WIDTH}
                 />
                 <Box maxWidth={DETAILS_MAX_WIDTH} mx="auto">
                     {tab === 'details' && (
                         <FormForm
-                            currentForm={currentForm}
+                            values={values}
                             setFieldValue={onChange}
+                            getErrors={getErrors}
                             // originalSinglePerPeriod={originalSinglePerPeriod}
                         />
                     )}
@@ -383,10 +305,7 @@ const FormDetail: FunctionComponent = () => {
                         <>
                             {tab === 'versions' && (
                                 <FormVersions
-                                    periodType={
-                                        currentForm.period_type.value ||
-                                        undefined
-                                    }
+                                    periodType={values.period_type || undefined}
                                     formId={formId}
                                     params={params}
                                 />

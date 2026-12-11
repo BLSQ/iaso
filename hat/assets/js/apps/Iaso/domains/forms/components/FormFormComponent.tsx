@@ -23,7 +23,7 @@ import { useGetProjectsDropdownOptions } from '../../projects/hooks/requests';
 import { userHasAccessToModule } from '../../users/utils';
 import { CR_MODE_NONE, changeRequestModeOptions } from '../constants';
 import MESSAGES from '../messages';
-import { FormDataType } from '../types/forms';
+import { FormValues } from '../types/forms';
 import { FormLegendInput } from './FormLegendInput';
 import { FormSectionCard } from './FormSectionCard';
 
@@ -44,14 +44,18 @@ import { FormSectionCard } from './FormSectionCard';
 // ] as const;
 
 type FormFormProps = {
-    currentForm: FormDataType;
+    values: FormValues;
+    // Sets the value and marks the field as touched
     setFieldValue: (key: string, value: any) => void;
+    // Translated validation errors of a field, from useTranslatedErrors
+    getErrors: (key: string) => string[];
     // originalSinglePerPeriod?: boolean;
 };
 
 const FormForm: FunctionComponent<FormFormProps> = ({
-    currentForm,
+    values,
     setFieldValue,
+    getErrors,
     // originalSinglePerPeriod,
 }) => {
     // const classes = useStyles();
@@ -62,11 +66,11 @@ const FormForm: FunctionComponent<FormFormProps> = ({
     const currentUser = useCurrentUser();
     const hasDhis2Module = userHasAccessToModule('DHIS2_MAPPING', currentUser);
     // const displayPeriods =
-    //     Boolean(currentForm.period_type.value) &&
-    //     currentForm.period_type.value !== NO_PERIOD;
+    //     Boolean(values.period_type) &&
+    //     values.period_type !== NO_PERIOD;
     // Keep the period fields open when the backend returned errors on them
     // const hasPeriodErrors = PERIOD_FIELDS.some(
-    //     key => (currentForm[key]?.errors?.length ?? 0) > 0,
+    //     key => getErrors(key).length > 0,
     // );
     // const showPeriodFields = isEditingPeriod || hasPeriodErrors;
 
@@ -90,13 +94,13 @@ const FormForm: FunctionComponent<FormFormProps> = ({
     //     const option = periodTypeOptionsWithNoPeriod.find(
     //         periodOption =>
     //             periodOption.value ===
-    //             (currentForm.period_type.value || NO_PERIOD),
+    //             (values.period_type || NO_PERIOD),
     //     );
     //     return option ? formatMessage(option.label) : '';
-    // }, [currentForm.period_type.value, formatMessage]);
+    // }, [values.period_type, formatMessage]);
 
     const labelKeysOptions = useMemo(() => {
-        return currentForm.possible_fields.value
+        return values.possible_fields
             .map(field => ({
                 label: `${formatLabel(field)} [${field.name}]`,
                 value: field.name,
@@ -104,34 +108,31 @@ const FormForm: FunctionComponent<FormFormProps> = ({
             .sort((option1, option2) =>
                 option1.label.localeCompare(option2.label),
             );
-    }, [currentForm.possible_fields.value]);
+    }, [values.possible_fields]);
     let orgUnitTypes;
-    if (currentForm.org_unit_type_ids.value.length > 0) {
-        orgUnitTypes = currentForm.org_unit_type_ids.value.join(',');
+    if (values.org_unit_type_ids.length > 0) {
+        orgUnitTypes = values.org_unit_type_ids.join(',');
     }
     let orgUnitGroups;
-    if (currentForm.org_unit_group_ids.value.length > 0) {
-        orgUnitGroups = currentForm.org_unit_group_ids.value.join(',');
+    if (values.org_unit_group_ids.length > 0) {
+        orgUnitGroups = values.org_unit_group_ids.join(',');
     }
     let projects: number[] = [];
-    if (currentForm.project_ids.value.length > 0) {
-        projects = currentForm.project_ids.value;
+    if (values.project_ids.length > 0) {
+        projects = values.project_ids;
     }
 
-    const { validation_workflow } = currentForm;
     const { data: allOrgUnitTypes, isFetching: isOuTypeLoading } =
         useGetOrgUnitTypesDropdownOptions({
-            projectIds: currentForm.project_ids.value,
+            projectIds: values.project_ids,
             // we only want to fetch the org unit types if the project ids are set, project ids is a required field
-            enabled:
-                currentForm.project_ids.value &&
-                currentForm.project_ids.value.length > 0,
+            enabled: values.project_ids && values.project_ids.length > 0,
         });
     const { data: allOrgUnitGroups, isFetching: isOuGroupLoading } =
         useGetGroupDropdown(
-            { projectIds: currentForm.project_ids.value.join(',') },
+            { projectIds: values.project_ids.join(',') },
             // we only want to fetch the groups if the project ids are set, project ids is a required field
-            Boolean(currentForm.project_ids?.value?.length),
+            Boolean(values.project_ids?.length),
         );
 
     return (
@@ -142,8 +143,8 @@ const FormForm: FunctionComponent<FormFormProps> = ({
                         <InputComponent
                             keyValue="name"
                             onChange={(key, value) => setFieldValue(key, value)}
-                            value={currentForm.name.value}
-                            errors={currentForm.name.errors}
+                            value={values.name}
+                            errors={getErrors('name')}
                             type="text"
                             label={MESSAGES.name}
                             required
@@ -156,9 +157,9 @@ const FormForm: FunctionComponent<FormFormProps> = ({
                                 clearable
                                 onChange={(key, value) => setPeriodType(value)}
                                 value={
-                                    currentForm.period_type.value || NO_PERIOD
+                                    values.period_type || NO_PERIOD
                                 }
-                                errors={currentForm.period_type.errors}
+                                errors={getErrors('period_type')}
                                 type="select"
                                 options={periodTypeOptionsWithNoPeriod}
                                 label={MESSAGES.periodType}
@@ -215,14 +216,10 @@ const FormForm: FunctionComponent<FormFormProps> = ({
                                             )
                                         }
                                         value={
-                                            currentForm
-                                                .promptness_grace_period_days
-                                                ?.value ?? undefined
+                                            values.promptness_grace_period_days ?? undefined
                                         }
                                         errors={
-                                            currentForm
-                                                .promptness_grace_period_days
-                                                ?.errors ?? []
+                                            getErrors('promptness_grace_period_days')
                                         }
                                         type="number"
                                         label={
@@ -241,11 +238,11 @@ const FormForm: FunctionComponent<FormFormProps> = ({
                                         setFieldValue(key, value === 'true');
                                     }}
                                     value={formatBooleanForRadio(
-                                        currentForm.single_per_period.value ??
+                                        values.single_per_period ??
                                             false,
                                     )}
                                     errors={
-                                        currentForm.single_per_period.value ===
+                                        values.single_per_period ===
                                         null
                                             ? [
                                                   formatMessage(
@@ -277,11 +274,10 @@ const FormForm: FunctionComponent<FormFormProps> = ({
                                         setFieldValue(key, value)
                                     }
                                     value={
-                                        currentForm.periods_before_allowed.value
+                                        values.periods_before_allowed
                                     }
                                     errors={
-                                        currentForm.periods_before_allowed
-                                            .errors
+                                        getErrors('periods_before_allowed')
                                     }
                                     type="number"
                                     label={MESSAGES.periodsBeforeAllowed}
@@ -295,10 +291,10 @@ const FormForm: FunctionComponent<FormFormProps> = ({
                                         setFieldValue(key, value)
                                     }
                                     value={
-                                        currentForm.periods_after_allowed.value
+                                        values.periods_after_allowed
                                     }
                                     errors={
-                                        currentForm.periods_after_allowed.errors
+                                        getErrors('periods_after_allowed')
                                     }
                                     type="number"
                                     label={MESSAGES.periodsAfterAllowed}
@@ -322,7 +318,7 @@ const FormForm: FunctionComponent<FormFormProps> = ({
                         setFieldValue(key, commaSeparatedIdsToArray(value))
                     }
                     value={projects.join(',')}
-                    errors={currentForm.project_ids.errors}
+                    errors={getErrors('project_ids')}
                     type="select"
                     options={allProjects || []}
                     label={MESSAGES.projects}
@@ -345,14 +341,14 @@ const FormForm: FunctionComponent<FormFormProps> = ({
                                     )
                                 }
                                 value={orgUnitTypes}
-                                errors={currentForm.org_unit_type_ids.errors}
+                                errors={getErrors('org_unit_type_ids')}
                                 type="select"
                                 options={allOrgUnitTypes || []}
                                 label={MESSAGES.orgUnitsTypes}
                                 loading={isOuTypeLoading}
                                 disabled={
-                                    !currentForm.project_ids.value ||
-                                    currentForm.project_ids.value.length === 0
+                                    !values.project_ids ||
+                                    values.project_ids.length === 0
                                 }
                             />
                         </InputWithInfos>
@@ -372,21 +368,19 @@ const FormForm: FunctionComponent<FormFormProps> = ({
                                     )
                                 }
                                 value={orgUnitGroups}
-                                errors={currentForm.org_unit_group_ids.errors}
+                                errors={getErrors('org_unit_group_ids')}
                                 type="select"
                                 options={allOrgUnitGroups || []}
                                 label={MESSAGES.orgUnitsGroups}
                                 loading={isOuGroupLoading}
-                                disabled={
-                                    !currentForm.project_ids?.value?.length
-                                }
+                                disabled={!values.project_ids?.length}
                             />
                         </InputWithInfos>
                     </Grid>
                 </Grid>
                 <Box mt={2}>
                     <FormLegendInput
-                        currentForm={currentForm}
+                        values={values}
                         setFieldValue={setFieldValue}
                     />
                 </Box>
@@ -402,8 +396,8 @@ const FormForm: FunctionComponent<FormFormProps> = ({
                         <InputComponent
                             keyValue="device_field"
                             onChange={(key, value) => setFieldValue(key, value)}
-                            value={currentForm.device_field.value}
-                            errors={currentForm.device_field.errors}
+                            value={values.device_field}
+                            errors={getErrors('device_field')}
                             type="text"
                             label={MESSAGES.deviceField}
                         />
@@ -412,8 +406,8 @@ const FormForm: FunctionComponent<FormFormProps> = ({
                         <InputComponent
                             keyValue="location_field"
                             onChange={(key, value) => setFieldValue(key, value)}
-                            value={currentForm.location_field.value}
-                            errors={currentForm.location_field.errors}
+                            value={values.location_field}
+                            errors={getErrors('location_field')}
                             type="text"
                             label={MESSAGES.locationField}
                         />
@@ -429,8 +423,8 @@ const FormForm: FunctionComponent<FormFormProps> = ({
                             commaSeparatedIdsToStringArray(value),
                         );
                     }}
-                    value={currentForm.label_keys.value}
-                    errors={currentForm.possible_fields.errors}
+                    value={values.label_keys}
+                    errors={getErrors('label_keys')}
                     type="select"
                     options={labelKeysOptions}
                     label={MESSAGES.fields}
@@ -445,8 +439,8 @@ const FormForm: FunctionComponent<FormFormProps> = ({
                             commaSeparatedIdsToStringArray(value),
                         );
                     }}
-                    value={currentForm.summary_fields.value}
-                    errors={currentForm.summary_fields.errors}
+                    value={values.summary_fields}
+                    errors={getErrors('summary_fields')}
                     type="select"
                     options={labelKeysOptions}
                     label={MESSAGES.summaryFields}
@@ -457,11 +451,11 @@ const FormForm: FunctionComponent<FormFormProps> = ({
                     onChange={(_key, value) =>
                         setFieldValue('non_pii_fields', value ? [] : null)
                     }
-                    value={currentForm.non_pii_fields.value !== null}
+                    value={values.non_pii_fields !== null}
                     type="checkbox"
                     label={MESSAGES.restrictPii}
                 />
-                {currentForm.non_pii_fields.value !== null && (
+                {values.non_pii_fields !== null && (
                     <InputComponent
                         multi
                         clearable
@@ -472,8 +466,8 @@ const FormForm: FunctionComponent<FormFormProps> = ({
                                 commaSeparatedIdsToStringArray(value),
                             );
                         }}
-                        value={currentForm.non_pii_fields.value}
-                        errors={currentForm.non_pii_fields.errors}
+                        value={values.non_pii_fields}
+                        errors={getErrors('non_pii_fields')}
                         type="select"
                         options={labelKeysOptions}
                         label={MESSAGES.nonPiiFields}
@@ -486,11 +480,8 @@ const FormForm: FunctionComponent<FormFormProps> = ({
                             keyValue="change_request_mode"
                             clearable
                             onChange={(key, value) => setFieldValue(key, value)}
-                            value={
-                                currentForm.change_request_mode.value ||
-                                CR_MODE_NONE
-                            }
-                            errors={currentForm.change_request_mode.errors}
+                            value={values.change_request_mode || CR_MODE_NONE}
+                            errors={getErrors('change_request_mode')}
                             type="select"
                             options={changeRequestModeOptions}
                             label={MESSAGES.changeRequestMode}
@@ -503,8 +494,8 @@ const FormForm: FunctionComponent<FormFormProps> = ({
                                 onChange={(key, value) =>
                                     setFieldValue(key, value)
                                 }
-                                value={currentForm.derived.value}
-                                errors={currentForm.derived.errors}
+                                value={values.derived}
+                                errors={getErrors('derived')}
                                 type="checkbox"
                                 required
                                 label={MESSAGES.derived}
@@ -516,9 +507,8 @@ const FormForm: FunctionComponent<FormFormProps> = ({
                     clearable
                     keyValue="validation_workflow"
                     onChange={(key, value) => setFieldValue(key, value)}
-                    value={validation_workflow?.value}
-                    errors={currentForm?.validation_workflow?.errors ?? []}
-                    disabled={!Boolean(validation_workflow)}
+                    value={values.validation_workflow ?? undefined}
+                    errors={getErrors('validation_workflow')}
                     label={MESSAGES.validationWorkflow}
                 />
             </FormSectionCard>

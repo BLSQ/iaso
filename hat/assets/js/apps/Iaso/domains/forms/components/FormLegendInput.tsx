@@ -12,22 +12,22 @@ import {
     EditLegendDialog,
 } from '../../../components/LegendBuilder/LegendBuilderDialog';
 import MESSAGES from '../messages';
-import { FormDataType } from '../types/forms';
+import { FormValues } from '../types/forms';
 
 type FormFormProps = {
-    currentForm: FormDataType;
+    values: FormValues;
     setFieldValue: (key: string, value: any) => void;
 };
 
 export const FormLegendInput: FunctionComponent<FormFormProps> = ({
-    currentForm,
+    values,
     setFieldValue,
 }) => {
     const { formatMessage } = useSafeIntl();
-    if (currentForm.legend_threshold?.value === undefined) {
+    if (values.legend_threshold === undefined) {
         return null;
     }
-    const threshold = currentForm.legend_threshold.value;
+    const threshold = values.legend_threshold;
     const hasLegend = !isEmpty(threshold);
     return (
         <Box

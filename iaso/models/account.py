@@ -1,3 +1,6 @@
+from dataclasses import dataclass
+from typing import Optional
+
 from django.conf import settings
 from django.core.validators import MinLengthValidator
 from django.db import models, transaction
@@ -91,6 +94,7 @@ class Account(CreatedAndUpdatedModel):
         return text if len(text) >= 1 else "invalid_name"
 
     def as_dict(self):
+        config = get_account_config(self)
         return {
             "name": self.name,
             "id": self.id,
@@ -98,12 +102,13 @@ class Account(CreatedAndUpdatedModel):
             "updated_at": self.updated_at.timestamp() if self.updated_at else None,
             "default_version": self.default_version.as_dict() if self.default_version else None,
             "feature_flags": [flag.code for flag in self.feature_flags.all()],
-            "user_manual_path": self.user_manual_path or settings.USER_MANUAL_PATH,
-            "forum_path": self.forum_path or settings.FORUM_PATH,
+            "user_manual_path": config.user_manual_path,
+            "forum_path": config.forum_path,
             "analytics_script": self.analytics_script,
         }
 
     def as_small_dict(self):
+        config = get_account_config(self)
         return {
             "name": self.name,
             "id": self.id,
@@ -111,8 +116,8 @@ class Account(CreatedAndUpdatedModel):
             "updated_at": self.updated_at.timestamp() if self.updated_at else None,
             "default_version": self.default_version.as_small_dict() if self.default_version else None,
             "feature_flags": [flag.code for flag in self.feature_flags.all()],
-            "user_manual_path": self.user_manual_path or settings.USER_MANUAL_PATH,
-            "forum_path": self.forum_path or settings.FORUM_PATH,
+            "user_manual_path": config.user_manual_path,
+            "forum_path": config.forum_path,
             "analytics_script": self.analytics_script,
             "modules": self.modules,
         }
@@ -131,3 +136,21 @@ class Account(CreatedAndUpdatedModel):
         for module in self.iaso_modules:
             permissions.extend(module.permissions)
         return permissions
+
+
+@dataclass(frozen=True)
+class AccountConfig:
+    anthropic_api_key: Optional[str]
+    enforce_password_validation: bool
+    user_manual_path: str
+    forum_path: str
+
+
+def get_account_config(account: Account) -> AccountConfig:
+    """Configuration that will move to the account's organization; still read from the account (O5)."""
+    return AccountConfig(
+        anthropic_api_key=account.anthropic_api_key or None,
+        enforce_password_validation=account.enforce_password_validation,
+        user_manual_path=account.user_manual_path or settings.USER_MANUAL_PATH,
+        forum_path=account.forum_path or settings.FORUM_PATH,
+    )

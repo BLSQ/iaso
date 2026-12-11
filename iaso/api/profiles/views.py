@@ -53,7 +53,7 @@ from iaso.api.profiles.serializers import (
 from iaso.api.profiles.serializers.dropdown import ProfileDropdownSerializer
 from iaso.api.profiles.serializers.update import BaseProfileUpdateSerializer, ProfileUpdatePasswordSerializer
 from iaso.mail.branding import core_email_branding_context
-from iaso.models import OrgUnit, OrgUnitType, Profile, Project, Team, TenantUser, UserRole
+from iaso.models import OrgUnit, OrgUnitType, Profile, Project, Team, TenantUser, UserRole, get_account_config
 from iaso.permissions.core_permissions import CORE_USERS_ADMIN_PERMISSION, CORE_USERS_MANAGED_PERMISSION
 from iaso.utils import is_mobile_request
 from iaso.utils.doc import format_doc
@@ -216,10 +216,8 @@ class ProfilesViewSet(ModelViewSet):
 
         password = serializer.validated_data["password"]
         user = instance.user
-        account = instance.account
-
         try:
-            if account.enforce_password_validation:
+            if get_account_config(instance.account).enforce_password_validation:
                 validate_password(password=password, user=user)
         except django_exceptions.ValidationError as e:
             raise serializers.ValidationError({"password": e.messages}) from e

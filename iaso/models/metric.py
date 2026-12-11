@@ -2,9 +2,10 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from iaso.models import OrgUnit
+from iaso.models.organization import OrganizationFromAccountMixin
 
 
-class MetricType(models.Model):
+class MetricType(OrganizationFromAccountMixin, models.Model):
     class LegendType(models.TextChoices):
         THRESHOLD = "threshold", _("Threshold")
         LINEAR = "linear", _("Linear")

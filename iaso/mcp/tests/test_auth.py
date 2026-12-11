@@ -102,7 +102,7 @@ class McpOAuthScopeTest(APITestCase):
             "get",
             f"/api/mobile/checkversion/?app_id={self.project.app_id}&app_version=1",
             status.HTTP_204_NO_CONTENT,
-            {"auth_user": 1, "iaso_project": 1},
+            {"auth_user": 1, "iaso_project": 1, "iaso_blacklistedaccesstoken": 1},
         )
 
     def test_middleware_authenticates_oauth_token_on_mcp_endpoint(self):

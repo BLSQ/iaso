@@ -130,6 +130,9 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         feature_flag = m.FeatureFlag.objects.create(name=f"ff_{suffix}", code=f"ff_{suffix}")
         project_feature_flags = m.ProjectFeatureFlags.objects.create(featureflag=feature_flag, project=project)
         config = Config.objects.create(slug=f"config-{suffix}", content={})
+        # No FK to account or user at all (only the raw `user_id` claim of the token): blacklisted tokens must
+        # survive any account deletion, a deleted user's leaked token must stay refused.
+        blacklisted_access_token = m.BlacklistedAccessToken.objects.create(jti=f"jti-{suffix}", user_id=user.id)
         # django_sql_dashboard is a third-party app with no FK to Account at all — its FK
         # to User must still be cleared before that user is deleted (IA-5268 regression:
         # Postgres raised an IntegrityError on commit because that FK wasn't nulled first).
@@ -354,6 +357,7 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
             "feature_flag": feature_flag,
             "project_feature_flags": project_feature_flags,
             "config": config,
+            "blacklisted_access_token": blacklisted_access_token,
             "openhexa_instance": openhexa_instance,
             "organization": organization,
             "openhexa_workspace": openhexa_workspace,
@@ -490,6 +494,10 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         self.assertFalse(m.AlgorithmRun.objects.filter(pk=other_models["algorithm_run"].pk).exists())
         self.assertFalse(APIImport.objects.filter(pk=other_models["api_import"].pk).exists())
         self.assertFalse(Assignment.objects_include_deleted.filter(pk=other_models["assignment"].pk).exists())
+        # Blacklisted access tokens are global and never deleted
+        self.assertTrue(
+            m.BlacklistedAccessToken.objects.filter(pk=other_models["blacklisted_access_token"].pk).exists()
+        )
         self.assertFalse(m.BulkCreateUserFile.objects.filter(pk=other_models["bulk_create_user_file"].pk).exists())
         self.assertFalse(m.CommentIaso.objects.filter(pk=other_models["comment_iaso"].pk).exists())
         self.assertFalse(m.DataSource.objects.filter(pk=data_source.pk).exists())
@@ -685,6 +693,9 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         self.assertTrue(m.AlgorithmRun.objects.filter(pk=other_models["algorithm_run"].pk).exists())
         self.assertTrue(APIImport.objects.filter(pk=other_models["api_import"].pk).exists())
         self.assertTrue(Assignment.objects_include_deleted.filter(pk=other_models["assignment"].pk).exists())
+        self.assertTrue(
+            m.BlacklistedAccessToken.objects.filter(pk=other_models["blacklisted_access_token"].pk).exists()
+        )
         self.assertTrue(m.BulkCreateUserFile.objects.filter(pk=other_models["bulk_create_user_file"].pk).exists())
         self.assertTrue(m.CommentIaso.objects.filter(pk=other_models["comment_iaso"].pk).exists())
         self.assertTrue(m.DataSource.objects.filter(pk=data_source.pk).exists())
@@ -1228,6 +1239,7 @@ class DeleteAccountsModelCoverageTestCase(TestCase):
             "iaso.AccountFeatureFlag",
             "iaso.AlgorithmRun",
             "iaso.Assignment",
+            "iaso.BlacklistedAccessToken",
             "iaso.BulkCreateUserFile",
             "iaso.CommentIaso",
             "iaso.Config",

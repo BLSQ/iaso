@@ -685,6 +685,19 @@ class StockLedgerItemMobileListAPITestCase(SwaggerTestCaseMixin, APITestCase):
             [self.item_stock_count, self.item_delivery, self.item_without_form, self.item_without_submission],
         )
 
+    def test_list_user_org_units_filter_is_indexable(self):
+        self.user.iaso_profile.org_units.set([self.brussels, self.liege])
+        self.client.force_authenticate(self.user)
+        with CaptureQueriesContext(connection) as context:
+            response = self.client.get(LEDGER_ITEM_URL, data={"app_id": self.project.app_id})
+            self.assertJSONResponse(response, rest_framework.status.HTTP_200_OK)
+
+        page_query = next(
+            q["sql"] for q in context.captured_queries if q["sql"].startswith('SELECT "iaso_stockledgeritem"')
+        )
+        self.assertEqual(2, page_query.count(" <@ "))
+        self.assertNotIn("ARRAY", page_query)
+
     def test_list_last_sync(self):
         m.StockLedgerItem.objects.filter(id__in=[self.item_stock_count.id, self.item_without_form.id]).update(
             received_at=self.LAST_SYNC - timedelta(seconds=1)

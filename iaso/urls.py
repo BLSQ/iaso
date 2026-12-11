@@ -106,6 +106,7 @@ from .api.org_unit_types.viewsets import OrgUnitTypeViewSetV2
 from .api.org_unit_validation_status import ValidationStatusViewSet
 from .api.org_units.views import OrgUnitViewSet
 from .api.org_units.views_mobile import MobileOrgUnitViewSet
+from .api.organizations.views import OrganizationAccountViewSet
 from .api.pages import PagesViewSet
 from .api.payments.views import PaymentLotsViewSet, PaymentOptionsViewSet, PaymentsViewSet, PotentialPaymentsViewSet
 from .api.periods import PeriodsViewSet
@@ -191,6 +192,9 @@ router.register(r"mobile/devices/sync", DeviceLogsViewSet, basename="mobile_devi
 router.register(r"datasources/sync", DataSourceVersionsSynchronizationViewSet, basename="datasources_synchronization")
 router.register(r"datasources", DataSourceViewSet, basename="datasources")
 router.register(r"accounts", AccountViewSet, basename="accounts")
+router.register(
+    r"organizations/(?P<organization_pk>\d+)/accounts", OrganizationAccountViewSet, basename="organization-accounts"
+)
 router.register(r"account-feature-flags", AccountFeatureFlagViewSet, basename="account_feature_flags")
 router.register(r"apitoken", APITokenViewSet, basename="apitoken")
 router.register(r"sourceversions", SourceVersionViewSet, basename="sourceversion")

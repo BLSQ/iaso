@@ -21,6 +21,14 @@ def extra_org_unit_permissions(user):
     return granted
 
 
+def set_up_account(account, template_account):
+    """Let each active plugin set up its own data for an account created from `template_account`."""
+    for plugin_settings in _plugin_settings_modules():
+        set_up = getattr(plugin_settings, "set_up_account", None)
+        if set_up is not None:
+            set_up(account, template_account)
+
+
 def plugin_log_access(user, obj):
     """Ask plugins whether this user can read the audit log of obj.
 

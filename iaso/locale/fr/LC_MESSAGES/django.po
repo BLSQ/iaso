@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 09:03+0000\n"
+"POT-Creation-Date: 2026-12-11 12:49+0000\n"
 "PO-Revision-Date: 2025-02-06 10:24+0100\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -65,13 +65,13 @@ msgstr "Type de fichier non pris en charge."
 msgid "Created at greater than or equal to"
 msgstr "Créé à une date supérieure ou égale à"
 
-#: iaso/api/enketo.py iaso/api/logs.py
-msgid "Unauthorized"
-msgstr "Non autorisé"
-
 #: iaso/api/enketo.py
 msgid "This form has no version yet: upload an XLSForm first"
 msgstr "Ce formulaire n'a pas encore de version : importez d'abord un XLSForm"
+
+#: iaso/api/enketo.py iaso/api/logs.py
+msgid "Unauthorized"
+msgstr "Non autorisé"
 
 #: iaso/api/enketo.py
 msgid ""
@@ -519,6 +519,16 @@ msgstr "Le type d'unité organisationnelle est requis"
 msgid "Parent is not in the same version"
 msgstr "Le parent n'est pas dans la même version"
 
+#: iaso/api/organizations/serializers.py
+msgid "An account with this name already exists."
+msgstr "Un compte avec ce nom existe déjà."
+
+#: iaso/api/organizations/serializers.py
+#: iaso/api/profiles/serializers/create.py
+#: iaso/utils/serializer/id_or_uuid_field.py
+msgid "This field is required."
+msgstr "Ce champ est requis."
+
 #: iaso/api/pages.py
 msgid "Users must belong to your account."
 msgstr "Les utilisateurs doivent appartenir à votre compte."
@@ -625,11 +635,6 @@ msgstr "Certains projets ne relèvent pas de votre champ d'action'."
 msgid "One or more user roles do not belong to the provided account."
 msgstr ""
 "Un ou plusieurs rôles d'utilisateur n'appartiennent pas au compte fourni."
-
-#: iaso/api/profiles/serializers/create.py
-#: iaso/utils/serializer/id_or_uuid_field.py
-msgid "This field is required."
-msgstr "Ce champ est requis."
 
 #: iaso/api/profiles/serializers/update.py
 msgid "Username already exists"

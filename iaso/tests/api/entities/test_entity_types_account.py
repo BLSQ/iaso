@@ -1,7 +1,11 @@
+import json
+
 from django.contrib.auth.models import User
+from django.contrib.contenttypes.models import ContentType
 from django.test import SimpleTestCase
 from rest_framework import status
 
+from hat.audit.models import ENTITY_TYPE_API, Modification
 from iaso import models as m
 from iaso.api.entity_types import codify
 from iaso.permissions.core_permissions import CORE_ENTITY_TYPE_WRITE_PERMISSION
@@ -318,3 +322,98 @@ class EntityTypeAccountAPITestCase(APITestCase):
         res = self.assertJSONResponse(response, status.HTTP_405_METHOD_NOT_ALLOWED)
         self.assertEqual(res["detail"], "Cannot delete EntityType as it is linked to one or more Entitys")
         self.assertTrue(m.EntityType.objects.filter(pk=self.belgium_type.pk).exists())
+
+
+class EntityTypeAuditAPITestCase(APITestCase):
+    """Every write through the entity types API leaves a `Modification`."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.belgium = m.Account.objects.create(name="Belgium")
+        cls.belgium_project = m.Project.objects.create(
+            name="Belgium households", app_id="be.households", account=cls.belgium
+        )
+        cls.belgium_form = m.Form.objects.create(name="Belgium household registration")
+        cls.belgium_form.projects.add(cls.belgium_project)
+        cls.household = m.EntityType.objects.create(
+            name="Household", code="household_be", reference_form=cls.belgium_form, account=cls.belgium
+        )
+        cls.user = cls.create_user_with_profile(
+            username="brussels", account=cls.belgium, permissions=[CORE_ENTITY_TYPE_WRITE_PERMISSION]
+        )
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(self.user)
+
+    @staticmethod
+    def modifications_of(entity_type_id):
+        return list(
+            Modification.objects.filter(
+                content_type=ContentType.objects.get_for_model(m.EntityType), object_id=str(entity_type_id)
+            )
+        )
+
+    def assertSingleModification(self, entity_type_id) -> Modification:
+        modifications = self.modifications_of(entity_type_id)
+        self.assertEqual(len(modifications), 1, f"expected one Modification for entity type {entity_type_id}")
+        modification = modifications[0]
+        self.assertEqual(modification.source, ENTITY_TYPE_API)
+        self.assertEqual(modification.user, self.user)
+        return modification
+
+    @staticmethod
+    def fields(serialized_instance):
+        return serialized_instance[0]["fields"]
+
+    def test_create_is_audited(self):
+        payload = {"name": "Pregnant woman", "reference_form": self.belgium_form.pk}
+
+        self.assertJSONResponse(self.client.post(BASE_URL, data=payload, format="json"), status.HTTP_201_CREATED)
+
+        created = m.EntityType.objects.get(name="Pregnant woman")
+        modification = self.assertSingleModification(created.pk)
+        self.assertEqual(modification.past_value, [])
+        self.assertEqual(self.fields(modification.new_value)["name"], "Pregnant woman")
+        self.assertEqual(self.fields(modification.new_value)["code"], f"pregnant_woman_{self.belgium.pk}")
+        self.assertEqual(self.fields(modification.new_value)["account"], self.belgium.pk)
+
+    def test_partial_update_is_audited(self):
+        response = self.client.patch(
+            f"{BASE_URL}{self.household.pk}/", data={"name": "Family", "fields_list_view": ["name"]}, format="json"
+        )
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        modification = self.assertSingleModification(self.household.pk)
+        self.assertEqual(self.fields(modification.past_value)["name"], "Household")
+        self.assertIsNone(self.fields(modification.past_value)["fields_list_view"])
+        self.assertEqual(self.fields(modification.new_value)["name"], "Family")
+        # Django's serializer stores an ArrayField as a JSON string
+        self.assertEqual(json.loads(self.fields(modification.new_value)["fields_list_view"]), ["name"])
+
+    def test_delete_is_audited(self):
+        self.assertEqual(self.client.delete(f"{BASE_URL}{self.household.pk}/").status_code, status.HTTP_204_NO_CONTENT)
+
+        self.assertFalse(m.EntityType.objects.filter(pk=self.household.pk).exists())
+        modification = self.assertSingleModification(self.household.pk)
+        self.assertEqual(self.fields(modification.past_value)["name"], "Household")
+        self.assertEqual(self.fields(modification.past_value)["code"], "household_be")
+        self.assertEqual(modification.new_value, [])
+
+    def test_refused_writes_are_not_audited(self):
+        m.EntityType.objects.create(name="Patient", code="patient_be", account=self.belgium)
+        m.Entity.objects.create(name="Dupont family", entity_type=self.household, account=self.belgium)
+        detail_url = f"{BASE_URL}{self.household.pk}/"
+        refused = {
+            "delete with entities": (lambda: self.client.delete(detail_url), status.HTTP_405_METHOD_NOT_ALLOWED),
+            "duplicate name": (
+                lambda: self.client.patch(detail_url, data={"name": "Patient"}, format="json"),
+                status.HTTP_400_BAD_REQUEST,
+            ),
+            "invalid create": (lambda: self.client.post(BASE_URL, data={}, format="json"), status.HTTP_400_BAD_REQUEST),
+        }
+        for case, (send, expected_status) in refused.items():
+            with self.subTest(case):
+                self.assertEqual(send().status_code, expected_status)
+
+        self.assertFalse(Modification.objects.exists())

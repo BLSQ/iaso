@@ -1,9 +1,13 @@
+from copy import copy
+
+from django.db import transaction
 from django_filters.rest_framework import DjangoFilterBackend  # type: ignore
 from drf_spectacular.utils import extend_schema
 from rest_framework import filters, serializers, status
 from rest_framework.response import Response
 from unidecode import unidecode
 
+from hat.audit.models import ENTITY_TYPE_API, log_modification
 from iaso.api.common import HasAccountAndProfile, ModelViewSet, ReadOnlyOrHasPermission, TimestampField
 from iaso.api.common.serializer_fields import CurrentAccountDefault
 from iaso.models import Entity, EntityType, Form
@@ -56,6 +60,17 @@ class EntityTypeSerializer(serializers.ModelSerializer):
         if duplicates.exists():
             raise serializers.ValidationError("An entity type with this name already exists in this account")
         return name
+
+    def create(self, validated_data):
+        entity_type = super().create(validated_data)
+        log_modification(None, entity_type, ENTITY_TYPE_API, user=self.context["request"].user)
+        return entity_type
+
+    def update(self, entity_type, validated_data):
+        original = copy(entity_type)
+        entity_type = super().update(entity_type, validated_data)
+        log_modification(original, entity_type, ENTITY_TYPE_API, user=self.context["request"].user)
+        return entity_type
 
     @staticmethod
     def get_entities_count(obj: EntityType):
@@ -118,6 +133,9 @@ class EntityTypeViewSet(ModelViewSet):
         Provides an API to delete the an entity type
         Needs iaso_entity_type_write permission
         """
-        self.perform_destroy(self.get_object())
+        entity_type = self.get_object()
+        with transaction.atomic():  # no Modification left behind when the deletion is refused
+            log_modification(entity_type, None, ENTITY_TYPE_API, user=request.user)
+            self.perform_destroy(entity_type)
 
         return Response(status=status.HTTP_204_NO_CONTENT)

@@ -14,7 +14,10 @@ IN_RANGE = {"dateFrom": "2026-01-01", "dateTo": "2026-12-31"}
 
 
 class SubmissionsFilterData:
-    """Brussels: 2 submissions in 2026 and 1 in 2025, Antwerp: 1 in 2025, Liège: 1 in 2026, Ghent: none."""
+    """Brussels: 2 submissions in 2026 and 1 in 2025, Antwerp: 1 in 2025, Liège: 1 in 2026.
+
+    Ghent only has 2026 submissions that don't count: deleted, without file, from a test device, from another account.
+    """
 
     def create_data(self):
         belgium = m.Account.objects.create(name="Belgium")
@@ -34,18 +37,27 @@ class SubmissionsFilterData:
                 name=name, version=version, org_unit_type=city, validation_status=m.OrgUnit.VALIDATION_VALID
             )
 
-        def submission(org_unit, year, day):
-            instance = m.Instance.objects.create(form=form, org_unit=org_unit, project=project, file="visit.xml")
+        def submission(org_unit, year, day, **fields):
+            fields = {"project": project, "file": "visit.xml", **fields}
+            instance = m.Instance.objects.create(form=form, org_unit=org_unit, **fields)
             created_at = datetime.datetime(year, 6, day, tzinfo=datetime.timezone.utc)
             m.Instance.objects.filter(pk=instance.pk).update(created_at=created_at)
 
         brussels, antwerp, liege = org_unit("Brussels"), org_unit("Antwerp"), org_unit("Liège")
-        org_unit("Ghent")
+        ghent = org_unit("Ghent")
         submission(brussels, 2026, 1)
         submission(brussels, 2026, 2)
         submission(brussels, 2025, 1)
         submission(antwerp, 2025, 1)
         submission(liege, 2026, 3)
+
+        france = m.Account.objects.create(name="France")
+        france_project = m.Project.objects.create(name="Santé", app_id="fr.sante", account=france)
+        test_device = m.Device.objects.create(installation_id="test-phone", test_device=True)
+        submission(ghent, 2026, 4, deleted=True)
+        submission(ghent, 2026, 4, file="")
+        submission(ghent, 2026, 4, device=test_device)
+        submission(ghent, 2026, 4, project=france_project)
 
         return self.create_user_with_profile(
             username="brussels", account=belgium, permissions=[CORE_ORG_UNITS_PERMISSION]

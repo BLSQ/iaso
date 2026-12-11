@@ -319,8 +319,9 @@ acceptés.
 
 Le filtre **Soumissions de formulaire** de la page : `hasInstances` (`true` : unités d'organisation avec des
 soumissions, `false` : sans, `duplicates` : avec des soumissions en double), `dateFrom` et `dateTo` (unités
-d'organisation avec au moins une soumission créée pendant cette période, `2026-01-01` ou `2026-01-01 00:00`). Chaque
-unité d'organisation apparaît une seule fois, quel que soit son nombre de soumissions.
+d'organisation avec au moins une soumission créée pendant cette période, `2026-01-01` ou `2026-01-01 00:00` ; les
+soumissions supprimées et celles des appareils de test ne comptent pas). Chaque unité d'organisation apparaît une
+seule fois, quel que soit son nombre de soumissions.
 
 Colonnes :
 

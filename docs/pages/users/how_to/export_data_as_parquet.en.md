@@ -311,7 +311,8 @@ The filters go in `searches`, a JSON list with **one** search using the keys of 
 
 The **Form submissions** filter of the page: `hasInstances` (`true`: org units with submissions, `false`: without,
 `duplicates`: with duplicate submissions), `dateFrom` and `dateTo` (org units with at least one submission created in
-this period, `2026-01-01` or `2026-01-01 00:00`). Each org unit appears once, whatever its number of submissions.
+this period, `2026-01-01` or `2026-01-01 00:00`; deleted submissions and the ones of test devices don't count). Each
+org unit appears once, whatever its number of submissions.
 
 Columns:
 

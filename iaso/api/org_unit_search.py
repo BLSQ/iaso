@@ -120,8 +120,15 @@ def build_org_units_queryset(queryset, params, profile):
         queryset = queryset.filter(version=profile.account.default_version)
 
     if date_from is not None or date_to is not None:
-        # EXISTS rather than a join on the submissions: one row per org unit, whatever its number of submissions
-        submissions_in_range = Instance.objects.filter(org_unit=OuterRef("pk"))
+        # EXISTS rather than a join on the submissions: one row per org unit, whatever its number of submissions.
+        # Same submissions as instances_count: with a file, not deleted, not from a test device, of the account.
+        submissions_in_range = (
+            Instance.objects.filter(org_unit=OuterRef("pk"), deleted=False)
+            .exclude(file="")
+            .exclude(device__test_device=True)
+        )
+        if profile is not None:
+            submissions_in_range = submissions_in_range.filter(project__account=profile.account)
         if date_from is not None:
             submissions_in_range = submissions_in_range.filter(created_at__gte=date_from)
         if date_to is not None:

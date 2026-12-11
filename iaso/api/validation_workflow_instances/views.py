@@ -4,7 +4,6 @@ from django.db.models import (
     BooleanField,
     Case,
     Exists,
-    F,
     Max,
     OuterRef,
     Prefetch,
@@ -12,9 +11,8 @@ from django.db.models import (
     Subquery,
     Value,
     When,
-    Window,
 )
-from django.db.models.functions import Coalesce, Lag
+from django.db.models.functions import Coalesce
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema
 from rest_framework.filters import OrderingFilter
@@ -72,8 +70,11 @@ class ValidationWorkflowInstanceViewSet(RetrieveModelMixin, CustomPaginationList
             return qs.select_related("form__validation_workflow").prefetch_related(
                 Prefetch(
                     "validationnode_set",
-                    queryset=ValidationNode.objects.select_related("instance", "created_by", "updated_by", "node")
-                    .prefetch_related("node__roles_required")
+                    # the steps' required roles come from the workflow's node templates prefetched below
+                    queryset=ValidationNode.objects.select_related(
+                        "instance", "created_by", "updated_by__iaso_profile", "node"
+                    )
+                    .prefetch_related("updated_by__iaso_profile__user_roles")
                     .order_by("-created_at"),
                     to_attr="prefetched_validation_nodes",
                 ),
@@ -84,7 +85,8 @@ class ValidationWorkflowInstanceViewSet(RetrieveModelMixin, CustomPaginationList
                             "next_node_templates",
                             queryset=ValidationNodeTemplate.objects.order_by("id"),
                             to_attr="prefetched_next_nodes",
-                        )
+                        ),
+                        "roles_required__group",
                     ).annotate(
                         has_previous=Exists(
                             ValidationNodeTemplate.previous_node_templates.through.objects.filter(
@@ -92,28 +94,6 @@ class ValidationWorkflowInstanceViewSet(RetrieveModelMixin, CustomPaginationList
                             )
                         )
                     ),
-                ),
-                Prefetch(
-                    "validationnode_set",
-                    queryset=(
-                        ValidationNode.objects.filter(
-                            Q(status=ValidationNodeStatus.SUBMISSION) | Q(status=ValidationNodeStatus.NEW_VERSION)
-                        )
-                        .select_related(
-                            "instance",
-                            "created_by",
-                            "updated_by",
-                            "node",
-                        )
-                        .annotate(
-                            next_created_at=Window(
-                                expression=Lag("created_at"),
-                                order_by=F("created_at").desc(),
-                            )
-                        )
-                        .order_by("-created_at")
-                    ),
-                    to_attr="prefetched_submission_nodes",
                 ),
             )
         if self.action == "list":

@@ -1,13 +1,22 @@
-from django.shortcuts import get_object_or_404
+from copy import copy
+
+from django.db import transaction
 from django_filters.rest_framework import DjangoFilterBackend  # type: ignore
 from drf_spectacular.utils import extend_schema
 from rest_framework import filters, serializers, status
 from rest_framework.response import Response
 from unidecode import unidecode
 
-from iaso.api.common import ModelViewSet, TimestampField
-from iaso.models import Entity, EntityType
+from hat.audit.models import ENTITY_TYPE_API, log_modification
+from iaso.api.common import HasAccountAndProfile, ModelViewSet, ReadOnlyOrHasPermission, TimestampField
+from iaso.api.common.serializer_fields import CurrentAccountDefault
+from iaso.models import Entity, EntityType, Form
 from iaso.permissions.core_permissions import CORE_ENTITY_TYPE_WRITE_PERMISSION
+
+
+def codify(name: str, account_id: int) -> str:
+    """Stable code of an entity type: its name in ASCII snake case, suffixed with the account id."""
+    return f"{unidecode(name).lower().replace(' ', '_')}_{account_id}"
 
 
 class EntityTypeSerializer(serializers.ModelSerializer):
@@ -27,10 +36,41 @@ class EntityTypeSerializer(serializers.ModelSerializer):
             "fields_duplicate_search",
             "prevent_add_if_duplicate_found",
         ]
+        read_only_fields = ["code"]  # generated on creation, never changes: ETL scripts rely on it
 
     created_at = TimestampField(read_only=True)
     updated_at = TimestampField(read_only=True)
     entities_count = serializers.SerializerMethodField()
+    account = serializers.PrimaryKeyRelatedField(read_only=True, default=CurrentAccountDefault())
+    reference_form = serializers.PrimaryKeyRelatedField(queryset=Form.objects.none(), required=False, allow_null=True)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get("request")
+        if request:
+            self.fields["reference_form"].queryset = Form.objects.filter_for_user_and_app_id(request.user)
+        if self.instance is not None:
+            self.fields["reference_form"].read_only = True  # only chosen on creation
+
+    def validate_name(self, name):
+        account = self.instance.account if self.instance else self.context["request"].user.iaso_profile.account
+        duplicates = EntityType.objects.filter(account=account, name=name)
+        if self.instance:
+            duplicates = duplicates.exclude(pk=self.instance.pk)
+        if duplicates.exists():
+            raise serializers.ValidationError("An entity type with this name already exists in this account")
+        return name
+
+    def create(self, validated_data):
+        entity_type = super().create(validated_data)
+        log_modification(None, entity_type, ENTITY_TYPE_API, user=self.context["request"].user)
+        return entity_type
+
+    def update(self, entity_type, validated_data):
+        original = copy(entity_type)
+        entity_type = super().update(entity_type, validated_data)
+        log_modification(original, entity_type, ENTITY_TYPE_API, user=self.context["request"].user)
+        return entity_type
 
     @staticmethod
     def get_entities_count(obj: EntityType):
@@ -46,6 +86,8 @@ class EntityTypeViewSet(ModelViewSet):
     """
 
     results_key = "types"
+    permission_classes = [HasAccountAndProfile, ReadOnlyOrHasPermission(CORE_ENTITY_TYPE_WRITE_PERMISSION)]
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     include_results_key_if_not_paginated = False
     filter_backends = [filters.OrderingFilter, DjangoFilterBackend]
 
@@ -59,30 +101,17 @@ class EntityTypeViewSet(ModelViewSet):
             queryset = queryset.filter(name__icontains=search)
         return queryset
 
-    def partial_update(self, request, pk=None):
+    def partial_update(self, request, *args, **kwargs):
         """
         PATCH /api/entitytypes/{id}/
-        Provides an API to edit an Entity Type
+        Provides an API to edit an Entity Type: only the fields sent are changed
         Needs iaso_entity_type_write permission
         """
-
-        if not request.user.has_perm(CORE_ENTITY_TYPE_WRITE_PERMISSION.full_name()):
-            return Response(status=status.HTTP_403_FORBIDDEN)
-
-        name = request.data.get("name", None)
-        if name is None:
-            raise serializers.ValidationError({"name": "This field is required"})
-        try:
-            entity_type = EntityType.objects.get(pk=pk)
-            entity_type.name = name
-            entity_type.fields_duplicate_search = request.data.get("fields_duplicate_search", None)
-            entity_type.fields_list_view = request.data.get("fields_list_view", None)
-            entity_type.fields_detail_info_view = request.data.get("fields_detail_info_view", None)
-            entity_type.prevent_add_if_duplicate_found = request.data.get("prevent_add_if_duplicate_found", False)
-            entity_type.save()
-            return Response(entity_type.as_dict())
-        except Exception:
-            return Response(status=status.HTTP_404_NOT_FOUND)
+        entity_type = self.get_object()
+        serializer = self.get_serializer(entity_type, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(entity_type.as_dict())
 
     def create(self, request, pk=None):
         """
@@ -91,16 +120,11 @@ class EntityTypeViewSet(ModelViewSet):
         Needs iaso_entity_type_write permission
         """
 
-        if not request.user.has_perm(CORE_ENTITY_TYPE_WRITE_PERMISSION.full_name()):
-            return Response(status=status.HTTP_403_FORBIDDEN)
-        name = request.data.get("name", None)
-        account = request.data.get("account", None)
-        if name is not None and account is not None:
-            name_to_code = unidecode(name).lower().replace(" ", "_")
-            request.data["code"] = f"{name_to_code}_{account}"
+        account = request.user.iaso_profile.account
         entity_type_serializer = EntityTypeSerializer(data=request.data, context={"request": request})
         entity_type_serializer.is_valid(raise_exception=True)
-        entity_type = entity_type_serializer.save()
+        code = codify(entity_type_serializer.validated_data["name"], account.id)
+        entity_type = entity_type_serializer.save(account=account, code=code)
         return Response(entity_type.as_dict(), status=status.HTTP_201_CREATED)
 
     def destroy(self, request, pk=None, *args, **kwargs):
@@ -109,10 +133,9 @@ class EntityTypeViewSet(ModelViewSet):
         Provides an API to delete the an entity type
         Needs iaso_entity_type_write permission
         """
-        if not request.user.has_perm(CORE_ENTITY_TYPE_WRITE_PERMISSION.full_name()):
-            return Response(status=status.HTTP_403_FORBIDDEN)
-
-        obj = get_object_or_404(EntityType, pk=pk)
-        obj.delete()
+        entity_type = self.get_object()
+        with transaction.atomic():  # no Modification left behind when the deletion is refused
+            log_modification(entity_type, None, ENTITY_TYPE_API, user=request.user)
+            self.perform_destroy(entity_type)
 
         return Response(status=status.HTTP_204_NO_CONTENT)

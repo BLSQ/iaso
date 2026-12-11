@@ -53,6 +53,22 @@ class ReadOnlyOrHasPermission:
         return self._permission_class()
 
 
+class HasAccountAndProfile(permissions.BasePermission):
+    """
+    Allows access only to authenticated users with an `iaso_profile` linked to an account.
+    """
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False
+
+        if not getattr(user, "iaso_profile", None):
+            return False
+
+        return bool(getattr(user.iaso_profile, "account", None))
+
+
 class IsAdminOrSuperUser(permissions.BasePermission):
     """
     Allows access only to admin users.

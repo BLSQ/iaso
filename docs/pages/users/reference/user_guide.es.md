@@ -322,9 +322,12 @@ Puede seleccionar una Navegación de Unidad Organizacional y:
 
 ![alt text](./user_guide_attachments/orgunitmap.png)
 
-Los resultados de búsqueda pueden ser exportados en CSV, XLSX o GPKG.
+Los resultados de búsqueda pueden ser exportados con el botón **Descargar** en CSV, XLSX, GPKG o Parquet.
+**Exportar Parquet** abre las variantes de la exportación: **Básico**, **Con los grupos** (una columna por grupo),
+**Con la geometría simplificada** o **Con los grupos y la geometría simplificada**, ver
+[Exportar datos en parquet](../how_to/export_data_as_parquet.md).
 
-![alt text](<./user_guide_attachments/download orgunits.png>)
+![Botón Descargar de la página de unidades organizativas, con las variantes de la exportación parquet](./user_guide_attachments/orgunits_download_parquet.en.png)
 
 
 Los resultados pueden verse en una lista o en un mapa

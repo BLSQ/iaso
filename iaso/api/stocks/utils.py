@@ -4,7 +4,7 @@ from rest_framework import serializers
 
 from iaso.api.stocks.serializers import StockLedgerItemWriteSerializer
 from iaso.api.stocks.use_cases import compute_new_stock_item_value
-from iaso.models import Project, StockItem, StockRulesVersion, StockRulesVersionsStatus
+from iaso.models import Project, StockItem, StockLedgerItem, StockRulesVersion, StockRulesVersionsStatus
 
 
 COPY_OF_PREFIX = "Copy of "
@@ -31,10 +31,13 @@ def make_deep_copy_with_relations(orig_version: StockRulesVersion, request) -> S
     return new_version
 
 
-def import_stock_ledger_items(user, app_id, data, queryset):
+def import_stock_ledger_items(user, app_id, data):
     project = Project.objects.get_for_user_and_app_id(user, app_id)
+    # The items already imported are looked for in the whole project, not only in the user's org units: an item of
+    # another org unit must not be created twice
+    already_imported = StockLedgerItem.objects.filter_for_project(project)
     for item in data:
-        if queryset.filter(id=item["id"]).exists():
+        if already_imported.filter(id=item["id"]).exists():
             continue
         serializer = StockLedgerItemWriteSerializer(data=item)
         serializer.is_valid(raise_exception=True)

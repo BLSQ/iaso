@@ -89,9 +89,10 @@ class ProtectDestroyMixin(DestroyModelMixin):
             super().perform_destroy(instance)
         except ProtectedError as e:
             instance_model_name = instance.__class__.__name__
-            linked_model_name = next(iter(e.protected_objects)).__class__.__name__
+            # `protected_objects` is a set that can mix models: name them all, in a stable order
+            linked_model_names = sorted({f"{obj.__class__.__name__}s" for obj in e.protected_objects})
 
             raise MethodNotAllowed(
                 self.request.method,
-                f"Cannot delete {instance_model_name} as it is linked to one or more {linked_model_name}s",
+                f"Cannot delete {instance_model_name} as it is linked to one or more {', '.join(linked_model_names)}",
             ) from None

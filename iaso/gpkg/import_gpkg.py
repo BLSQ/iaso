@@ -255,9 +255,7 @@ def validate_property(props: dict[str, str], property_name: str, orgunit_name: s
     return None
 
 
-def get_import_account(
-    source: DataSource, account: Optional[Account], user: Optional[User], task: Optional[Task]
-) -> Account:
+def get_import_account(source: DataSource, account: Account | None, user: User | None, task: Task | None) -> Account:
     """
     The account the import is made for: a data source can be used by several accounts of an organization.
 

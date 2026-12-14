@@ -16,6 +16,7 @@ Usage:
 """
 
 import logging
+import re
 import traceback
 
 from datetime import date, datetime, time, timedelta, timezone as dt_timezone
@@ -87,8 +88,25 @@ NEW_GUIDE_LINES_FORMS = [
 
 ACCOUNT_WITH_GUIDELINE = "South Sudan"
 
+# The colours of the beneficiaries at their visits
+GREEN = "Green"
+YELLOW = "Yellow"
+RED = "Red"
 # Mapping of raw WHZ color values from forms to their standard full-word form
-WHZ_COLOR_MAP = {"Y": "Yellow", "R": "Red", "G": "Green", "green": "Green", "yellow": "Yellow", "red": "Red"}
+WHZ_COLOR_MAP = {
+    "Y": YELLOW,
+    "R": RED,
+    "G": GREEN,
+    "green": GREEN,
+    "yellow": YELLOW,
+    "red": RED,
+}
+VISIT_COLOR_FIELDS = ("_Xfinal_color_result", "_status")
+PBWG_COLOR_FIELDS = ("_mothers_muac_color_name", "_mother_muac_color_name")
+PBWG_MUAC_COLOR_FIELDS = ("_muac_color_name", "muac_color")
+CHILD_WHZ_COLOR_FIELDS = ("_Xwhz_color", "_whz_color_name")
+CHILD_OEDEMA_FIELDS = ("child_oedema__int__", "oedema_status__int__")
+PBWG_INFANT_FIELDS = ("_whz_color_name", "_whz_color", "_whz_score", "whz_score")
 
 # ---------------------------------------------------------------------------
 # Field extraction helpers
@@ -384,10 +402,27 @@ def extract_visit_entry_point(submission):
     )
 
 
-def extract_whz_color(data):
-    """Extract WHZ color from form data and normalize to full word."""
-    raw = first_of(data, "_Xwhz_color", "_Xfinal_color_result", "_status")
-    return WHZ_COLOR_MAP.get(raw, raw)
+def extract_whz_color(data, programme_type=None):
+    """The colour of the beneficiary at an anthropometric visit (see `VISIT_COLOR_FIELDS`), as a full word ("Green",
+    "Yellow" or "Red"). Red for a child with oedema (see `CHILD_OEDEMA_FIELDS`).
+
+    For women (`programme_type` "PLW"), the colour of their MUAC when the form has no final colour nor status, never
+    the WHZ or MUAC colour of their infant.
+    """
+    if programme_type != "PLW":
+        if any(str(data.get(field)) == "1" for field in CHILD_OEDEMA_FIELDS):
+            return RED
+        other_fields = CHILD_WHZ_COLOR_FIELDS
+    elif first_of(data, *PBWG_INFANT_FIELDS) is None:
+        other_fields = PBWG_COLOR_FIELDS + PBWG_MUAC_COLOR_FIELDS
+    else:
+        other_fields = PBWG_COLOR_FIELDS
+    raw = first_of(data, *VISIT_COLOR_FIELDS, *other_fields)
+    if raw is None:
+        return None
+    raw = re.sub(r"[^A-Za-z]", "", str(raw))
+    color = WHZ_COLOR_MAP.get(raw.lower() if len(raw) > 1 else raw, raw)
+    return color or None
 
 
 def is_oedema_visit(data):
@@ -1174,7 +1209,7 @@ class ETL:
             date=self._extract_visit_date(anthro_sub),
             number=visit_number,
             muac_size=extract_muac(anthro_data),
-            whz_color=extract_whz_color(anthro_data),
+            whz_color=extract_whz_color(anthro_data, journey.programme_type),
             oedema=is_oedema_visit(anthro_data),
             org_unit_id=anthro_sub.get("org_unit_id"),
             instance_id=anthro_sub["id"],

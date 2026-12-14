@@ -3,7 +3,7 @@ import random
 
 from datetime import datetime, timedelta, timezone as dt_timezone
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
 from iaso import models as m
@@ -15,6 +15,7 @@ from plugins.wfp.common import (
     extract_bangladesh_visit_status,
     extract_exit_type,
     extract_form_visit_date,
+    extract_whz_color,
 )
 from plugins.wfp.models import Beneficiary, Journey, Step, Visit
 
@@ -1004,3 +1005,41 @@ class PlannedVisitDateTestCase(TestCase):
         ):
             with self.subTest(data=data):
                 self.assertIsNone(etl._extract_planned_visit_date([{"form__form_id": "assistance", "json": data}]))
+
+
+class VisitColourTestCase(SimpleTestCase):
+    """The colour stored on a visit is the one deciding the programme: the final colour, then the status, then the
+    other colour fields."""
+
+    def test_final_colour_first(self):
+        data = {"_Xwhz_color": "G", "_Xmuac_color": "Y", "_Xfinal_color_result": "Y", "_whz_color_name": "green"}
+        self.assertEqual(extract_whz_color(data, "U5"), "Yellow")
+
+    def test_child_with_oedema_is_red(self):
+        # the final colour of the TSFP forms ignores the oedema, and is empty when the MUAC wasn't taken
+        self.assertEqual(extract_whz_color({"child_oedema__int__": "1", "_Xfinal_color_result": "Y"}, "U5"), "Red")
+        self.assertEqual(extract_whz_color({"oedema_status__int__": "1"}, "U5"), "Red")
+        self.assertEqual(extract_whz_color({"child_oedema__int__": "0", "_Xfinal_color_result": "Y"}, "U5"), "Yellow")
+        # in the PBWG forms, the oedema is the infant's
+        self.assertEqual(
+            extract_whz_color({"oedema": "1", "child_oedema__int__": "1", "_status": "green"}, "PLW"), "Green"
+        )
+
+    def test_status_of_bsfp_and_nsep_forms(self):
+        self.assertEqual(extract_whz_color({"_status": "yellow", "_whz_color_name": "green"}, "U5"), "Yellow")
+
+    def test_other_colour_fields_at_last(self):
+        self.assertEqual(extract_whz_color({"_Xwhz_color": "R", "_whz_color_name": "green"}, "U5"), "Red")
+        self.assertEqual(extract_whz_color({"_Xfinal_color_result": "", "_whz_color_name": "green"}, "U5"), "Green")
+        self.assertIsNone(extract_whz_color({}, "U5"))
+
+    def test_women_never_get_the_colour_of_their_infant(self):
+        infant = {"_whz_color_name": "red", "_Xwhz_color": "R"}
+        self.assertEqual(extract_whz_color({**infant, "_status": "green"}, "PLW"), "Green")
+        self.assertEqual(extract_whz_color({**infant, "_mothers_muac_color_name": "green"}, "PLW"), "Green")
+        self.assertEqual(extract_whz_color({**infant, "_mother_muac_color_name": "yellow"}, "PLW"), "Yellow")
+        self.assertIsNone(extract_whz_color(infant, "PLW"))
+        # the MUAC colour is the infant's when the infant was measured, else the woman's
+        self.assertIsNone(extract_whz_color({**infant, "_muac_color_name": "red", "muac": "11.0"}, "PLW"))
+        self.assertEqual(extract_whz_color({"_muac_color_name": "yellow", "muac": "20.0"}, "PLW"), "Yellow")
+        self.assertEqual(extract_whz_color({"muac_color": "Green", "muac": "23.5"}, "PLW"), "Green")

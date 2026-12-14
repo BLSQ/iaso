@@ -411,7 +411,6 @@ const OrgUnitDetail: FunctionComponent = () => {
                     <Box sx={{ mx: 4 }}>
                         <OrgUnitBreadcrumbs
                             orgUnit={originalOrgUnit}
-                            replace={false}
                             params={breadcrumbParams}
                             defaultColor="white"
                         />

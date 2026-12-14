@@ -16,7 +16,7 @@ from django.http import (
 )
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext as _, gettext_noop
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, status
 from rest_framework.decorators import api_view, permission_classes
@@ -64,6 +64,9 @@ def _rewrite_host_for_enketo_dev(url: str) -> str:
     return url.replace("localhost:8081", iaso_host).replace("127.0.0.1:8081", iaso_host)
 
 
+NO_FORM_VERSION_MESSAGE = gettext_noop("This form has no version yet: upload an XLSForm first")
+
+
 # it's now actually an edition, we extract a fresh "data" xml from the form definition
 # and inject special variables like current_ou_name as described in iaso_special_question_names doc in the xml
 # that will get edited by enketo and the enduser
@@ -103,6 +106,8 @@ def enketo_create_url(request):
     uuid = str(uuid4())
     now = timezone.now()
     form = get_object_or_404(Form, id=form_id)
+    if form.latest_version is None:
+        return JsonResponse({"error": _(NO_FORM_VERSION_MESSAGE)}, status=400)
 
     instance = Instance(
         form_id=form_id,
@@ -209,6 +214,8 @@ def enketo_public_create_url(request):
         url_for_edition = _build_url_for_edition(request, instance, user_id)
         return JsonResponse({"url": url_for_edition}, status=201)
     # creation
+    if form.latest_version is None:
+        return JsonResponse({"error": "No form version", "message": _(NO_FORM_VERSION_MESSAGE)}, status=400)
     uuid = str(uuid4())
     now = timezone.now()
     instance = Instance.objects.create(

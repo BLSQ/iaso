@@ -9,7 +9,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ValidationError
 
 from iaso.models import OrgUnit
-from plugins.wfp.api.beneficiaries.outcomes import account_statuses, statuses_criteria, with_is_last
+from plugins.wfp.api.beneficiaries.outcomes import NOTHING, account_statuses, in_period, statuses_criteria, with_is_last
 from plugins.wfp.models import HOME_VISIT, NUTRITION_PROGRAMMES, REFERRAL, Beneficiary, Journey, Visit
 from plugins.wfp.utils.beneficiaries import partner_org_units, visit_scope, visits_in
 from plugins.wfp.utils.eligible_export import export_period
@@ -17,9 +17,11 @@ from plugins.wfp.utils.eligible_export import export_period
 
 NEW_ADMISSIONS = "new_admissions"
 EXISTING_FOLLOWUPS = "existing_followups"
+EXITED = "exited"
 CATEGORIES = [
     (NEW_ADMISSIONS, _("New admitted")),
     (EXISTING_FOLLOWUPS, _("Existing followups")),
+    (EXITED, _("Exited")),
 ]
 
 
@@ -43,9 +45,11 @@ class BeneficiaryFilter(django_filters.FilterSet):
     `visit_date_after` / `visit_date_before` keep the beneficiaries visited in the period (in the scope) for a journey
     they didn't exit yet (no exit type). `category` keeps, for such a journey, those admitted in the period without
     any followup in it (`new_admissions`, the admission being the first visit of the journey) or those with at least
-    one followup in the period (`existing_followups`, any later visit): a beneficiary is in one of them only. Several
-    categories can be given, separated by commas: the beneficiaries of any of them. Without a period, the category is
-    checked on all the visits of the scope, except for the eligible export, which has a default period.
+    one followup in the period (`existing_followups`, any later visit): a beneficiary is in one of them only. `exited`
+    keeps instead those who exited a journey in the period (an exit type, its `end_date` in the period, as the exit
+    outcomes of `outcomes.py`, with a visit in the scope) and have no journey still ongoing. Several categories can be
+    given, separated by commas: the beneficiaries of any of them. Without a period, the category is checked on all
+    the visits of the scope, except for the eligible export, which has a default period.
 
     `home_visit` and `referral` (the Beneficiary Extraction page: the `BeneficiaryStatus` of the account, see
     `outcomes.py`, for the journeys of `programme` when given) keep the
@@ -69,8 +73,8 @@ class BeneficiaryFilter(django_filters.FilterSet):
     category = ChoiceInFilter(
         choices=CATEGORIES,
         method="applied_by_filter_queryset",
-        help_text="new_admissions (admitted in the period) and/or existing_followups (followed up in the period), "
-        "separated by commas",
+        help_text="new_admissions (admitted in the period), existing_followups (followed up in the period) and/or "
+        "exited (exited in the period, without any journey still ongoing), separated by commas",
     )
     # the `BeneficiaryStatus` of the account, checked by `filter_outcomes`
     home_visit = django_filters.CharFilter(
@@ -142,7 +146,8 @@ class BeneficiaryFilter(django_filters.FilterSet):
         return queryset, bool(criteria)
 
     def filter_visits_in_period(self, queryset):
-        """The beneficiaries with a visit in the period (in the scope, for a journey not exited) of the categories."""
+        """The beneficiaries with a visit in the period (in the scope, for a journey not exited) of the categories, or
+        who exited a journey in it (`exited`)."""
         categories = set(self.form.cleaned_data.get("category") or [])
         start, stop = self._period()
         queryset, with_outcomes = self.filter_outcomes(queryset, start, stop)
@@ -153,23 +158,26 @@ class BeneficiaryFilter(django_filters.FilterSet):
             return queryset
 
         # `org_units` is set by `filter_queryset`, before the filters are applied.
-        visits = visits_in(self.org_units).filter(journey__exit_type__isnull=True)
-        if start:
-            visits = visits.filter(date__date__gte=start)
-        if stop:
-            visits = visits.filter(date__date__lte=stop)
-        if categories:
-            # the admission is the first visit of the journey (numbered from 0 or 1 by the ETL), wherever it was made
-            earlier = Visit.objects.filter(journey_id=OuterRef("journey_id"), number__lt=OuterRef("number"))
-            followups = visits.filter(Exists(earlier))
-            criteria = Q(pk__in=[])
-            if NEW_ADMISSIONS in categories:
-                # admitted in the period, and not followed up yet in it
-                criteria |= ~Q(Exists(earlier)) & ~Q(journey_id__in=followups.values("journey_id"))
-            if EXISTING_FOLLOWUPS in categories:
-                criteria |= Q(Exists(earlier))
-            visits = visits.filter(criteria)
-        return queryset.filter(id__in=visits.values("journey__beneficiary_id"))
+        visits = visits_in(self.org_units)
+        ongoing_in_period = Q(journey__exit_type__isnull=True) & in_period("date__date", start, stop)
+        if not categories:
+            return queryset.filter(id__in=visits.filter(ongoing_in_period).values("journey__beneficiary_id"))
+
+        # the admission is the first visit of the journey (numbered from 0 or 1 by the ETL), wherever it was made
+        earlier = Q(Exists(Visit.objects.filter(journey_id=OuterRef("journey_id"), number__lt=OuterRef("number"))))
+        criteria = NOTHING
+        if NEW_ADMISSIONS in categories:
+            # admitted in the period, and not followed up yet in it
+            followups = visits.filter(ongoing_in_period & earlier)
+            criteria |= ongoing_in_period & ~earlier & ~Q(journey_id__in=followups.values("journey_id"))
+        if EXISTING_FOLLOWUPS in categories:
+            criteria |= ongoing_in_period & earlier
+        if EXITED in categories:
+            ongoing = Journey.objects.filter(beneficiary_id=OuterRef("journey__beneficiary_id"), exit_type__isnull=True)
+            criteria |= (
+                Q(journey__exit_type__isnull=False) & in_period("journey__end_date", start, stop) & ~Q(Exists(ongoing))
+            )
+        return queryset.filter(id__in=visits.filter(criteria).values("journey__beneficiary_id"))
 
 
 class FacilityFilter(django_filters.FilterSet):

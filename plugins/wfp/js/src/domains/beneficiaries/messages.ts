@@ -58,9 +58,9 @@ const MESSAGES = defineMessages({
         id: 'iaso.wfp.beneficiaries.beneficiaryExport',
         defaultMessage: 'Beneficiary Export',
     },
-    beneficiaryExtraction: {
-        id: 'iaso.wfp.beneficiaries.beneficiaryExtraction',
-        defaultMessage: 'Beneficiary Data Extraction',
+    beneficiaryManagement: {
+        id: 'iaso.wfp.beneficiaries.beneficiaryManagement',
+        defaultMessage: 'Beneficiary management',
     },
     category: {
         id: 'iaso.wfp.beneficiaries.category',
@@ -212,13 +212,13 @@ const MESSAGES = defineMessages({
         id: 'iaso.label.no',
         defaultMessage: 'No',
     },
-    coda: {
-        id: 'iaso.wfp.beneficiaries.coda',
-        defaultMessage: 'CODA 2.0',
-    },
     rawData: {
         id: 'iaso.wfp.beneficiaries.rawData',
         defaultMessage: 'raw data',
+    },
+    register: {
+        id: 'iaso.wfp.beneficiaries.register',
+        defaultMessage: 'beneficiary register',
     },
     eligibleBeneficiaries: {
         id: 'iaso.wfp.beneficiaries.eligibleBeneficiaries',

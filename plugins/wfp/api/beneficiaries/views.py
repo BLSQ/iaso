@@ -55,7 +55,8 @@ class BeneficiaryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     UUID or start of the progress id), `visit_date_after` / `visit_date_before` (beneficiaries visited in the
     period for a journey they didn't exit yet: a 400 keyed by the field to correct when a date is invalid, see
     `VisitPeriodSerializer`) and `category` (one or several, separated by commas: `new_admissions`: admitted in the period without any followup in it, or
-    `existing_followups`: with at least one followup visit in the period, both for a journey they didn't exit yet). Users restricted to some org units only see the visits made there.
+    `existing_followups`: with at least one followup visit in the period, both for a journey they didn't exit yet, or
+    `exited`: exited a journey in the period, without any journey still ongoing). Users restricted to some org units only see the visits made there.
     `order` sorts the beneficiaries and `visits_order` (`date`, `-date`, `number` or `-number`) the visits of each
     journey, by date by default.
     The `export/coda/`, `export/raw/` and `export/eligible/` actions download the xlsx exports of the same selection.

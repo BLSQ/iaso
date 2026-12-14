@@ -66,7 +66,7 @@ const MESSAGES = defineMessages({
         id: 'iaso.label.validate',
     },
     valid: {
-        defaultMessage: 'Valid',
+        defaultMessage: 'Validated',
         id: 'iaso.label.valid',
     },
     validated: {

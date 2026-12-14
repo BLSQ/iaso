@@ -19,7 +19,7 @@ export const StepRoles: FunctionComponent<{ step: ValidationStep }> = ({
                 .map(role =>
                     formatMessage(MESSAGES.roleUserCount, {
                         role: role.name,
-                        count: `${role.user_count}`,
+                        ...numericValues({ count: role.user_count }),
                     }),
                 )
                 .join(', ')}

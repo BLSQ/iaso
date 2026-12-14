@@ -5,13 +5,17 @@ import { useSafeIntl } from 'bluesquare-components';
 import MESSAGES from '../../../messages';
 import { BypassStepActions, PendingStepActions } from './StepActions';
 import { StepActor } from './StepActor';
+import { StepComment } from './StepComment';
 import { StepRoles } from './StepRoles';
 import { StepStatus } from './StepStatus';
 import { ValidationStep } from './validationSteps';
 
 const DONE_STATES = ['approved', 'rejected', 'skipped'];
 
-/** Text of a step: its name and state, then who did it or who can do it */
+/**
+ * Text of a step: its name and state, then who did it and their comment, or
+ * who can do it
+ */
 export const StepContent: FunctionComponent<{
     step: ValidationStep;
     instanceId: number;
@@ -37,7 +41,14 @@ export const StepContent: FunctionComponent<{
                 })}
             </Typography>
             <StepStatus step={step} />
-            {isDone ? <StepActor item={item} /> : <StepRoles step={step} />}
+            {isDone ? (
+                <>
+                    <StepActor item={item} />
+                    <StepComment step={step} />
+                </>
+            ) : (
+                <StepRoles step={step} />
+            )}
             {state === 'pending' && canAct && (
                 <PendingStepActions
                     instanceId={instanceId}

@@ -2,6 +2,7 @@ import React, { FunctionComponent } from 'react';
 import Typography from '@mui/material/Typography/Typography';
 import { useSafeIntl } from 'bluesquare-components';
 import MESSAGES from '../../../messages';
+import { numericValues } from '../../../utils/intl';
 import { ValidationStep } from './validationSteps';
 
 /** Who can complete a step not done yet, e.g. "Validateur DRSP — 4 users" */

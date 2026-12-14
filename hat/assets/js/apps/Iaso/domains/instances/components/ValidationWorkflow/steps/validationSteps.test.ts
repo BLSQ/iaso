@@ -70,6 +70,18 @@ describe('getValidationSteps', () => {
         ]);
     });
 
+    it('never shows a (re)submission marker as a pending step', () => {
+        const data = makeData([
+            makeItem({ id: 2, order: 2, status: 'NEW_VERSION' }),
+            makeItem({ id: 1, order: 1, status: 'SUBMISSION' }),
+        ]);
+        expect(getValidationSteps(data).map(step => step.state)).toEqual([
+            'notStarted',
+            'notStarted',
+        ]);
+        expect(getCurrentStepOrder(getValidationSteps(data))).toBeUndefined();
+    });
+
     it('returns no steps without validation data', () => {
         expect(getValidationSteps(undefined)).toEqual([]);
     });

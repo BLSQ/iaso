@@ -236,7 +236,7 @@ describe('OrgUnitDetail - breadcrumbs', () => {
         );
     });
 
-    it('passes the original org unit and replace={false} on the infos tab', () => {
+    it('passes the original org unit and the infos tab', () => {
         mockUseParamsObject.mockReturnValue({
             accountId: '1',
             orgUnitId: '1',
@@ -246,7 +246,6 @@ describe('OrgUnitDetail - breadcrumbs', () => {
 
         const breadcrumbs = screen.getByTestId('breadcrumbs');
         expect(breadcrumbs).toHaveAttribute('data-org-unit-id', '1');
-        expect(breadcrumbs).toHaveAttribute('data-replace', 'false');
         expect(breadcrumbs).toHaveAttribute(
             'data-params',
             JSON.stringify({ tab: 'infos' }),

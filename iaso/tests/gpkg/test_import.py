@@ -623,6 +623,39 @@ class GPKGImportInternalRefs(TestCase):
         )
         cls.hf_new_ref.groups.set([cls.group_1, cls.group_old_ref, cls.group_new_ref])
 
+    HF_GROUPS = ["Public hospitals/Hôpitaux publics", "group - new internal ref", "group - old internal ref"]
+    EXPECTED_PYRAMID = {
+        "Burkina Faso": (None, "Burkina Faso", []),
+        "Boucle du Mouhoun": ("Burkina Faso", "Burkina Faso / Boucle du Mouhoun", []),
+        "DS Nouna": ("Boucle du Mouhoun", "Burkina Faso / Boucle du Mouhoun / DS Nouna", []),
+        "Madouba": ("DS Nouna", "Burkina Faso / Boucle du Mouhoun / DS Nouna / Madouba", []),
+        "CSPS Madouba": ("Madouba", "Burkina Faso / Boucle du Mouhoun / DS Nouna / Madouba / CSPS Madouba", []),
+        "org unit - old internal ref": (
+            "Madouba",
+            "Burkina Faso / Boucle du Mouhoun / DS Nouna / Madouba / org unit - old internal ref",
+            HF_GROUPS,
+        ),
+        "org unit - new internal ref": (
+            "Madouba",
+            "Burkina Faso / Boucle du Mouhoun / DS Nouna / Madouba / org unit - new internal ref",
+            HF_GROUPS,
+        ),
+    }
+
+    @staticmethod
+    def pyramid(version: SourceVersion) -> dict[str, tuple]:
+        """name: (parent name, path as names, group names) of the org units of the version"""
+        org_units = OrgUnit.objects.filter(version=version).select_related("parent").prefetch_related("groups")
+        names_by_id = {org_unit.id: org_unit.name for org_unit in org_units}
+        return {
+            org_unit.name: (
+                org_unit.parent.name if org_unit.parent else None,
+                " / ".join(names_by_id[int(i)] for i in org_unit.path),
+                sorted(group.name for group in org_unit.groups.all()),
+            )
+            for org_unit in org_units
+        }
+
     def test_import_in_new_source_version(self):
         count_groups_before = Group.objects.count()
         count_org_unit_types_before = OrgUnitType.objects.count()
@@ -654,7 +687,8 @@ class GPKGImportInternalRefs(TestCase):
         for group in new_groups:
             self.assertNotIn("iaso#", group.source_ref)  # there was 1 old ref, but it was replaced
 
-        # TODO: check pyramid structure?
+        self.assertEqual(self.pyramid(new_version), self.EXPECTED_PYRAMID)
+        self.assertEqual(self.pyramid(self.version), self.EXPECTED_PYRAMID)  # the existing version is unchanged
 
     def test_import_update_existing_source_version(self):
         count_groups_before = Group.objects.count()
@@ -686,7 +720,8 @@ class GPKGImportInternalRefs(TestCase):
         for group in groups:
             self.assertNotIn("iaso#", group.source_ref)  # there was 1 old ref, but it was replaced
 
-        # TODO: check pyramid structure?
+        self.assertEqual(self.pyramid(self.version), self.EXPECTED_PYRAMID)
+        self.assertEqual(OrgUnit.objects.get(name="org unit - old internal ref").id, self.hf_old_ref.id)
 
 
 class GPKGImportAccount(TestCase):

@@ -11,7 +11,7 @@ Download two files from the web interface:
 
 - on the **Submissions** page, select **one** form, then **Download** > **Parquet**: `submissions.parquet`;
 - on the **Org units** page, search with the status **All** in your data source version, then **Download** >
-  **Parquet**: `pyramid.parquet`.
+  **Export Parquet** > **Basic**: `pyramid.parquet`.
 
 Each org unit row already contains its whole hierarchy (`level_1_name`, `level_2_name`, `level_3_name`...), so a
 single join gives every level of the pyramid to each submission. With DuckDB:
@@ -124,7 +124,12 @@ Then join each `form_<id>.parquet` to `pyramid.parquet` as above.
 
 ### Shapes and groups of the org units
 
-The pyramid can also include the shapes and the groups of the org units, with `extra_fields`:
+The pyramid can also include the shapes and the groups of the org units. In the web interface, choose the variant in
+**Download** > **Export Parquet**:
+
+![Download button of the org units page, with the variants of the parquet export](../reference/user_guide_attachments/orgunits_download_parquet.en.png)
+
+With the API, add `extra_fields`:
 
 ```python
 iaso.download_parquet(

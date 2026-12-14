@@ -1,6 +1,22 @@
 import { defineMessages } from 'react-intl';
 
 const MESSAGES = defineMessages({
+    parquetBasic: {
+        defaultMessage: 'Basic',
+        id: 'iaso.orgUnits.parquetBasic',
+    },
+    parquetWithGroups: {
+        defaultMessage: 'With groups',
+        id: 'iaso.orgUnits.parquetWithGroups',
+    },
+    parquetWithSimplifiedGeom: {
+        defaultMessage: 'With simplified geometry',
+        id: 'iaso.orgUnits.parquetWithSimplifiedGeom',
+    },
+    parquetWithGroupsAndSimplifiedGeom: {
+        defaultMessage: 'With groups and simplified geometry',
+        id: 'iaso.orgUnits.parquetWithGroupsAndSimplifiedGeom',
+    },
     images: {
         defaultMessage: 'Images',
         id: 'iaso.label.images',

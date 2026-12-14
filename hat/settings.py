@@ -538,7 +538,7 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "Iaso Swagger",
     "VERSION": "v1",
     "SERVE_PERMISSIONS": [
-        "iaso.drf_spectacular_utils.permissions.HasAccountAndProfile",
+        "iaso.api.common.permissions.HasAccountAndProfile",
     ],
     "TAGS": [
         {"name": "Mobile", "description": "Endpoints used by the mobile application"},

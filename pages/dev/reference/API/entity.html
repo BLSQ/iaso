@@ -1618,7 +1618,11 @@ submission</p>
 
         <details class="quote">
           <summary>Source code in <code>iaso/models/entity.py</code></summary>
-          <div class="highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">342</span>
+          <div class="highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">338</span>
+<span class="normal">339</span>
+<span class="normal">340</span>
+<span class="normal">341</span>
+<span class="normal">342</span>
 <span class="normal">343</span>
 <span class="normal">344</span>
 <span class="normal">345</span>
@@ -1790,11 +1794,7 @@ submission</p>
 <span class="normal">511</span>
 <span class="normal">512</span>
 <span class="normal">513</span>
-<span class="normal">514</span>
-<span class="normal">515</span>
-<span class="normal">516</span>
-<span class="normal">517</span>
-<span class="normal">518</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">Entity</span><span class="p">(</span><span class="n">SoftDeletableModel</span><span class="p">):</span>
+<span class="normal">514</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">Entity</span><span class="p">(</span><span class="n">SoftDeletableModel</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""An entity represents a physical object or person with a known Entity Type</span>
 
 <span class="sd">    Contrary to forms, they are not linked to a specific OrgUnit.</span>
@@ -2002,14 +2002,14 @@ submission</p>
 
       <details class="quote">
         <summary>Source code in <code>iaso/models/entity.py</code></summary>
-        <div class="highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">501</span>
+        <div class="highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">497</span>
+<span class="normal">498</span>
+<span class="normal">499</span>
+<span class="normal">500</span>
+<span class="normal">501</span>
 <span class="normal">502</span>
 <span class="normal">503</span>
-<span class="normal">504</span>
-<span class="normal">505</span>
-<span class="normal">506</span>
-<span class="normal">507</span>
-<span class="normal">508</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">get_latest_instance_created_at</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="normal">504</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">get_latest_instance_created_at</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Retrieve the datetime of the last created instance for this entity."""</span>
     <span class="n">instance_dates</span> <span class="o">=</span> <span class="p">(</span>
         <span class="n">saved_at</span>
@@ -2039,7 +2039,11 @@ submission</p>
 
       <details class="quote">
         <summary>Source code in <code>iaso/models/entity.py</code></summary>
-        <div class="highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">483</span>
+        <div class="highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">479</span>
+<span class="normal">480</span>
+<span class="normal">481</span>
+<span class="normal">482</span>
+<span class="normal">483</span>
 <span class="normal">484</span>
 <span class="normal">485</span>
 <span class="normal">486</span>
@@ -2051,11 +2055,7 @@ submission</p>
 <span class="normal">492</span>
 <span class="normal">493</span>
 <span class="normal">494</span>
-<span class="normal">495</span>
-<span class="normal">496</span>
-<span class="normal">497</span>
-<span class="normal">498</span>
-<span class="normal">499</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">get_pending_duplicate_ids</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="normal">495</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">get_pending_duplicate_ids</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Retrieve the id list of related pending duplicate entities."""</span>
     <span class="n">results</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
     <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"pending_duplicates1"</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"pending_duplicates2"</span><span class="p">):</span>
@@ -2100,7 +2100,11 @@ on its own before the entity was deleted stays deleted.</p>
 
       <details class="quote">
         <summary>Source code in <code>iaso/models/entity.py</code></summary>
-        <div class="highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">441</span>
+        <div class="highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">437</span>
+<span class="normal">438</span>
+<span class="normal">439</span>
+<span class="normal">440</span>
+<span class="normal">441</span>
 <span class="normal">442</span>
 <span class="normal">443</span>
 <span class="normal">444</span>
@@ -2136,11 +2140,7 @@ on its own before the entity was deleted stays deleted.</p>
 <span class="normal">474</span>
 <span class="normal">475</span>
 <span class="normal">476</span>
-<span class="normal">477</span>
-<span class="normal">478</span>
-<span class="normal">479</span>
-<span class="normal">480</span>
-<span class="normal">481</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@transaction</span><span class="o">.</span><span class="n">atomic</span>
+<span class="normal">477</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@transaction</span><span class="o">.</span><span class="n">atomic</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">restore_with_instances</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">audit_source</span><span class="p">,</span> <span class="n">user</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Undo `soft_delete_with_instances_and_pending_duplicates`:</span>
@@ -2206,7 +2206,11 @@ on its own before the entity was deleted stays deleted.</p>
 
       <details class="quote">
         <summary>Source code in <code>iaso/models/entity.py</code></summary>
-        <div class="highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">413</span>
+        <div class="highlight"><table class="highlighttable"><tbody><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">409</span>
+<span class="normal">410</span>
+<span class="normal">411</span>
+<span class="normal">412</span>
+<span class="normal">413</span>
 <span class="normal">414</span>
 <span class="normal">415</span>
 <span class="normal">416</span>
@@ -2228,11 +2232,7 @@ on its own before the entity was deleted stays deleted.</p>
 <span class="normal">432</span>
 <span class="normal">433</span>
 <span class="normal">434</span>
-<span class="normal">435</span>
-<span class="normal">436</span>
-<span class="normal">437</span>
-<span class="normal">438</span>
-<span class="normal">439</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@transaction</span><span class="o">.</span><span class="n">atomic</span>
+<span class="normal">435</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@transaction</span><span class="o">.</span><span class="n">atomic</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">soft_delete_with_instances_and_pending_duplicates</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">audit_source</span><span class="p">,</span> <span class="n">user</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    This method does a proper soft-deletion of the entity:</span>
@@ -2470,11 +2470,7 @@ on its own before the entity was deleted stays deleted.</p>
 <span class="normal">320</span>
 <span class="normal">321</span>
 <span class="normal">322</span>
-<span class="normal">323</span>
-<span class="normal">324</span>
-<span class="normal">325</span>
-<span class="normal">326</span>
-<span class="normal">327</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">EntityQuerySet</span><span class="p">(</span><span class="n">models</span><span class="o">.</span><span class="n">QuerySet</span><span class="p">):</span>
+<span class="normal">323</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">EntityQuerySet</span><span class="p">(</span><span class="n">models</span><span class="o">.</span><span class="n">QuerySet</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_filter_entities_with_instances</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">limit_date</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">org_units_qs</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">after_id</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""AND-combine, as *independent* conditions, an org-unit-scope check and a limit_date check</span>
 <span class="sd">        against an entity's related instances: each condition gets its own correlated Exists(...),</span>
@@ -2557,11 +2553,9 @@ on its own before the entity was deleted stays deleted.</p>
         <span class="n">json_content</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Entities queryset for the mobile app's "online search" action (IA-3021): a user can find</span>
-<span class="sd">        an entity that isn't scoped to their org units / synced to their device yet. This mode does</span>
-<span class="sd">        not scope by account either (matching pre-existing behaviour of that action, which relies on</span>
-<span class="sd">        the caller's own app_id/project scoping instead -- that scoping does not itself guarantee the</span>
-<span class="sd">        account matches the requesting user's when the project has needs_authentication=False,</span>
-<span class="sd">        tracked separately, not addressed by this method)."""</span>
+<span class="sd">        an entity that isn't scoped to their org units / synced to their device yet, still only in</span>
+<span class="sd">        their account: the app_id scoping alone lets anyone through a project with</span>
+<span class="sd">        needs_authentication=False."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_filter_for_mobile_entity</span><span class="p">(</span><span class="n">user</span><span class="p">,</span> <span class="n">limit_date</span><span class="p">,</span> <span class="n">json_content</span><span class="p">,</span> <span class="n">restrict_to_user_org_units</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_filter_for_mobile_entity</span><span class="p">(</span>
@@ -2576,11 +2570,9 @@ on its own before the entity was deleted stays deleted.</p>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">user</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">user</span><span class="o">.</span><span class="n">is_authenticated</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">UserNotAuthError</span><span class="p">(</span><span class="s2">"User not Authenticated"</span><span class="p">)</span>
 
-        <span class="n">queryset</span> <span class="o">=</span> <span class="bp">self</span>
+        <span class="n">queryset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">account</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">iaso_profile</span><span class="o">.</span><span class="n">account</span><span class="p">)</span>
         <span class="n">org_units_qs</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">restrict_to_user_org_units</span><span class="p">:</span>
-            <span class="n">profile</span> <span class="o">=</span> <span class="n">user</span><span class="o">.</span><span class="n">iaso_profile</span>
-            <span class="n">queryset</span> <span class="o">=</span> <span class="n">queryset</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">account</span><span class="o">=</span><span class="n">profile</span><span class="o">.</span><span class="n">account</span><span class="p">)</span>
             <span class="n">org_units_qs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_org_units_qs_for_user</span><span class="p">(</span><span class="n">user</span><span class="p">)</span>
 
         <span class="c1"># See _filter_entities_with_instances' docstring: org-unit scope and limit_date are applied</span>
@@ -2734,11 +2726,9 @@ instances/attributes the mobile serializer needs prefetched.</p>
   <div class="doc doc-contents ">
   
       <p>Entities queryset for the mobile app's "online search" action (IA-3021): a user can find
-an entity that isn't scoped to their org units / synced to their device yet. This mode does
-not scope by account either (matching pre-existing behaviour of that action, which relies on
-the caller's own app_id/project scoping instead -- that scoping does not itself guarantee the
-account matches the requesting user's when the project has needs_authentication=False,
-tracked separately, not addressed by this method).</p>
+an entity that isn't scoped to their org units / synced to their device yet, still only in
+their account: the app_id scoping alone lets anyone through a project with
+needs_authentication=False.</p>
 
       <details class="quote">
         <summary>Source code in <code>iaso/models/entity.py</code></summary>
@@ -2752,20 +2742,16 @@ tracked separately, not addressed by this method).</p>
 <span class="normal">228</span>
 <span class="normal">229</span>
 <span class="normal">230</span>
-<span class="normal">231</span>
-<span class="normal">232</span>
-<span class="normal">233</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">filter_for_mobile_entity_non_geo_restricted_search</span><span class="p">(</span>
+<span class="normal">231</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">filter_for_mobile_entity_non_geo_restricted_search</span><span class="p">(</span>
     <span class="bp">self</span><span class="p">,</span>
     <span class="n">user</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Optional</span><span class="p">[</span><span class="n">typing</span><span class="o">.</span><span class="n">Union</span><span class="p">[</span><span class="n">User</span><span class="p">,</span> <span class="n">AnonymousUser</span><span class="p">]],</span>
     <span class="n">limit_date</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">json_content</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Entities queryset for the mobile app's "online search" action (IA-3021): a user can find</span>
-<span class="sd">    an entity that isn't scoped to their org units / synced to their device yet. This mode does</span>
-<span class="sd">    not scope by account either (matching pre-existing behaviour of that action, which relies on</span>
-<span class="sd">    the caller's own app_id/project scoping instead -- that scoping does not itself guarantee the</span>
-<span class="sd">    account matches the requesting user's when the project has needs_authentication=False,</span>
-<span class="sd">    tracked separately, not addressed by this method)."""</span>
+<span class="sd">    an entity that isn't scoped to their org units / synced to their device yet, still only in</span>
+<span class="sd">    their account: the app_id scoping alone lets anyone through a project with</span>
+<span class="sd">    needs_authentication=False."""</span>
     <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_filter_for_mobile_entity</span><span class="p">(</span><span class="n">user</span><span class="p">,</span> <span class="n">limit_date</span><span class="p">,</span> <span class="n">json_content</span><span class="p">,</span> <span class="n">restrict_to_user_org_units</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 </code></pre></div></td></tr></tbody></table></div>
       </details>

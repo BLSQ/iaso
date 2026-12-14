@@ -54,9 +54,7 @@ class ChangeRequestPiiSerializersTestCase(ChangeRequestPiiTestCase):
                 with_request = InstanceForChangeRequestSerializer(
                     scenario.instances[NEW], context={"request": self.make_request(user)}
                 ).data["values"]
-                without_request = InstanceForChangeRequestSerializer(scenario.instances[NEW], context={}).data[
-                    "values"
-                ]
+                without_request = InstanceForChangeRequestSerializer(scenario.instances[NEW], context={}).data["values"]
 
                 self.assertEqual(with_request, {**answers(NEW), "_version": "1"})
                 self.assert_answers(without_request, NEW, scenario, has_perm=False)

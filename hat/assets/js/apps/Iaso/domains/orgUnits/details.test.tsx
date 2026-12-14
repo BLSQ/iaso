@@ -77,17 +77,14 @@ vi.mock('../../components/nav/TopBarComponent', () => ({
 vi.mock('./components/breadcrumbs/OrgUnitBreadcrumbs', () => ({
     OrgUnitBreadcrumbs: ({
         orgUnit,
-        replace,
         params,
     }: {
         orgUnit: { id: number };
-        replace?: boolean;
         params?: Record<string, string>;
     }) => (
         <div
             data-testid="breadcrumbs"
             data-org-unit-id={orgUnit.id}
-            data-replace={String(replace)}
             data-params={JSON.stringify(params ?? {})}
         />
     ),

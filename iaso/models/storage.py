@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from django.contrib.auth.models import User
 from django.db import models
-from django.db.models import QuerySet
+from django.db.models import Max, Q, QuerySet
 from django.utils import timezone
 
 
@@ -127,7 +127,9 @@ class StorageLogEntryManager(models.Manager):
         Create a new StorageLogEntry, and perform StorageDevice-related operations:
 
         - update the device, so it is linked to the org unit and entity referenced in the log entry
-        - if the log entry is of type WRITE_PROFILE to a new Storage device, blacklist old devices for the same entity
+        - if the log entry is of type RESET, restore a blacklisted device back to OK status
+        - if the log entry is of type WRITE_PROFILE to a Storage device, blacklist older devices for the same entity
+          (or blacklist this device if a newer WRITE_PROFILE already exists on another device for the same entity)
 
         This is the preferred method to create new log entries. It is assumed the StorageDevice already exists when this
         method is called.
@@ -150,18 +152,53 @@ class StorageLogEntryManager(models.Manager):
         device.org_unit = concerned_orgunit
         device.save()
 
+        if operation_type == StorageLogEntry.RESET and device.status == StorageDevice.BLACKLISTED:
+            has_newer_write_profile = device.log_entries.filter(
+                operation_type=StorageLogEntry.WRITE_PROFILE,
+                performed_at__gt=performed_at,
+            ).exists()
+            if not has_newer_write_profile:
+                device.change_status(
+                    new_status=StorageDevice.OK,
+                    reason="",
+                    comment=f"Device was reset on {performed_at}",
+                    performed_by=user,
+                )
+
         # Blacklist old devices with OK status and the same entity
         if operation_type == StorageLogEntry.WRITE_PROFILE:
-            old_devices = (
-                StorageDevice.objects.filter(entity=concerned_entity)
-                .filter(status=StorageDevice.OK)
+            other_devices = (
+                StorageDevice.objects.filter(entity=concerned_entity, status=StorageDevice.OK)
                 .exclude(id=device.id)
+                .annotate(
+                    last_write_profile_at=Max(
+                        "log_entries__performed_at",
+                        filter=Q(log_entries__operation_type=StorageLogEntry.WRITE_PROFILE)
+                        & Q(log_entries__entity=concerned_entity),
+                    )
+                )
             )
-            for old_device in old_devices:
-                old_device.change_status(
+            newer_device = None
+            for other_device in other_devices:
+                if other_device.last_write_profile_at is not None and other_device.last_write_profile_at > performed_at:
+                    if newer_device is None or other_device.last_write_profile_at > newer_device.last_write_profile_at:
+                        newer_device = other_device
+                else:
+                    other_device.change_status(
+                        new_status=StorageDevice.BLACKLISTED,
+                        reason=StorageDevice.OTHER,
+                        comment=f"Profile was written on {device.customer_chosen_id} on {performed_at}",
+                        performed_by=user,
+                    )
+
+            if newer_device is not None and device.status == StorageDevice.OK:
+                device.change_status(
                     new_status=StorageDevice.BLACKLISTED,
                     reason=StorageDevice.OTHER,
-                    comment=f"Profile was written on {device.customer_chosen_id} on {performed_at}",
+                    comment=(
+                        f"Profile was written on {newer_device.customer_chosen_id} "
+                        f"on {newer_device.last_write_profile_at}"
+                    ),
                     performed_by=user,
                 )
 

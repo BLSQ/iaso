@@ -7,7 +7,7 @@ from django.contrib.gis.geos import GEOSGeometry
 from django.db.models import Case, Count, Exists, IntegerField, OuterRef, Q, QuerySet, Sum, When
 from django.db.models.functions import Cast
 
-from iaso.models import DataSource, Instance, OrgUnit
+from iaso.models import DataSource, Group, Instance, OrgUnit
 from iaso.utils import search_by_ids_refs
 
 
@@ -101,7 +101,9 @@ def build_org_units_queryset(queryset, params, profile):
         queryset = apply_org_unit_search(queryset, search)
 
     if group:
-        queryset = queryset.filter(groups__in=_split_ids(group)).distinct()
+        # EXISTS rather than a join: one row per org unit even when it is in several of the groups.
+        in_groups = Group.org_units.through.objects.filter(orgunit_id=OuterRef("pk"), group_id__in=_split_ids(group))
+        queryset = queryset.filter(Exists(in_groups))
 
     if source:
         source = DataSource.objects.get(id=source)

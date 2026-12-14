@@ -17,6 +17,7 @@ class SubmissionsFilterData:
     """Brussels: 2 submissions in 2026 and 1 in 2025, Antwerp: 1 in 2025, Liège: 1 in 2026.
 
     Ghent only has 2026 submissions that don't count: deleted, without file, from a test device, from another account.
+    Groups: "Hospitals" has Brussels and Antwerp, "Universities" has Brussels and Liège.
     """
 
     def create_data(self):
@@ -59,6 +60,11 @@ class SubmissionsFilterData:
         submission(ghent, 2026, 4, device=test_device)
         submission(ghent, 2026, 4, project=france_project)
 
+        self.hospitals = m.Group.objects.create(name="Hospitals", source_version=version)
+        self.hospitals.org_units.add(brussels, antwerp)
+        self.universities = m.Group.objects.create(name="Universities", source_version=version)
+        self.universities.org_units.add(brussels, liege)
+
         return self.create_user_with_profile(
             username="brussels", account=belgium, permissions=[CORE_ORG_UNITS_PERMISSION]
         )
@@ -89,6 +95,12 @@ class OrgUnitsSubmissionsFilterAPITestCase(SubmissionsFilterData, APITestCase):
         self.assertSearchNames(["Brussels", "Liège"], hasInstances="true", **IN_RANGE)
         self.assertSearchNames(["Antwerp", "Brussels"], hasInstances="true", dateTo="2025-12-31")
 
+    def test_submissions_dates_with_groups(self):
+        both_groups = f"{self.hospitals.id},{self.universities.id}"
+        self.assertSearchNames(["Brussels"], group=str(self.hospitals.id), **IN_RANGE)
+        self.assertSearchNames(["Brussels", "Liège"], group=both_groups, **IN_RANGE)
+        self.assertSearchNames(["Antwerp", "Brussels", "Liège"], group=both_groups)
+
     def test_instances_count_is_not_multiplied_by_the_dates(self):
         res = self.search(fields="id,name,instances_count", dateFrom="2026-01-01")
 
@@ -116,3 +128,10 @@ class OrgUnitsSubmissionsFilterParquetTestCase(SubmissionsFilterData, BaseAPITra
         self.assertParquetNames(["Brussels", "Liège"], dateFrom="2026-01-01")
         self.assertParquetNames(["Antwerp", "Brussels"], dateTo="2025-12-31")
         self.assertParquetNames(["Brussels", "Liège"], hasInstances="true", **IN_RANGE)
+
+    def test_parquet_with_groups(self):
+        both_groups = f"{self.hospitals.id},{self.universities.id}"
+        self.assertParquetNames(["Antwerp", "Brussels"], group=str(self.hospitals.id))
+        self.assertParquetNames(["Antwerp", "Brussels", "Liège"], group=both_groups)
+        self.assertParquetNames(["Brussels"], group=str(self.hospitals.id), **IN_RANGE)
+        self.assertParquetNames(["Brussels", "Liège"], group=both_groups, **IN_RANGE)

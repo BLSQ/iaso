@@ -1540,7 +1540,7 @@ ou Superset.</p>
 <li>sur la page <strong>Soumissions</strong>, sélectionnez <strong>un seul</strong> formulaire, puis <strong>Télécharger</strong> &gt; <strong>Parquet</strong> :
   <code>submissions.parquet</code> ;</li>
 <li>sur la page <strong>Unités d'organisation</strong>, recherchez avec le statut <strong>Tous</strong> dans votre version de source de données,
-  puis <strong>Télécharger</strong> &gt; <strong>Parquet</strong> : <code>pyramid.parquet</code>.</li>
+  puis <strong>Télécharger</strong> &gt; <strong>Exporter Parquet</strong> &gt; <strong>De base</strong> : <code>pyramid.parquet</code>.</li>
 </ul>
 <p>Chaque ligne d'unité d'organisation contient déjà toute sa hiérarchie (<code>level_1_name</code>, <code>level_2_name</code>,
 <code>level_3_name</code>...) : une seule jointure donne tous les niveaux de la pyramide à chaque soumission. Avec DuckDB :</p>
@@ -1680,7 +1680,10 @@ for form_id in FORM_IDS:
 <p>Lancez-le avec <a href="https://docs.astral.sh/uv/">uv</a> : <code>IASO_USERNAME=... IASO_PASSWORD=... uv run export.py</code>.</p>
 <p>Joignez ensuite chaque <code>form_&lt;id&gt;.parquet</code> à <code>pyramid.parquet</code> comme ci-dessus.</p>
 <h3 id="contours-et-groupes-des-unites-dorganisation">Contours et groupes des unités d'organisation<a class="headerlink" href="#contours-et-groupes-des-unites-dorganisation" title="Permanent link">#</a></h3>
-<p>La pyramide peut aussi contenir les contours et les groupes des unités d'organisation, avec <code>extra_fields</code> :</p>
+<p>La pyramide peut aussi contenir les contours et les groupes des unités d'organisation. Dans l'interface web, choisissez
+la variante dans <strong>Télécharger</strong> &gt; <strong>Exporter Parquet</strong> :</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../reference/user_guide_attachments/orgunits_download_parquet.png" data-desc-position="bottom"><img alt="Bouton Télécharger de la page des unités d'organisation, avec les variantes de l'export parquet" src="../reference/user_guide_attachments/orgunits_download_parquet.png"></a></p>
+<p>Avec l'API, ajoutez <code>extra_fields</code> :</p>
 <pre><code class="language-python">iaso.download_parquet(
     "/api/orgunits/",
     "pyramid_with_shapes.parquet",

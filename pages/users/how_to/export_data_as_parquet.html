@@ -1537,7 +1537,7 @@ polars or Superset.</p>
 <ul>
 <li>on the <strong>Submissions</strong> page, select <strong>one</strong> form, then <strong>Download</strong> &gt; <strong>Parquet</strong>: <code>submissions.parquet</code>;</li>
 <li>on the <strong>Org units</strong> page, search with the status <strong>All</strong> in your data source version, then <strong>Download</strong> &gt;
-  <strong>Parquet</strong>: <code>pyramid.parquet</code>.</li>
+  <strong>Export Parquet</strong> &gt; <strong>Basic</strong>: <code>pyramid.parquet</code>.</li>
 </ul>
 <p>Each org unit row already contains its whole hierarchy (<code>level_1_name</code>, <code>level_2_name</code>, <code>level_3_name</code>...), so a
 single join gives every level of the pyramid to each submission. With DuckDB:</p>
@@ -1677,7 +1677,10 @@ for form_id in FORM_IDS:
 <p>Run it with <a href="https://docs.astral.sh/uv/">uv</a>: <code>IASO_USERNAME=... IASO_PASSWORD=... uv run export.py</code>.</p>
 <p>Then join each <code>form_&lt;id&gt;.parquet</code> to <code>pyramid.parquet</code> as above.</p>
 <h3 id="shapes-and-groups-of-the-org-units">Shapes and groups of the org units<a class="headerlink" href="#shapes-and-groups-of-the-org-units" title="Permanent link">#</a></h3>
-<p>The pyramid can also include the shapes and the groups of the org units, with <code>extra_fields</code>:</p>
+<p>The pyramid can also include the shapes and the groups of the org units. In the web interface, choose the variant in
+<strong>Download</strong> &gt; <strong>Export Parquet</strong>:</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../reference/user_guide_attachments/orgunits_download_parquet.png" data-desc-position="bottom"><img alt="Download button of the org units page, with the variants of the parquet export" src="../reference/user_guide_attachments/orgunits_download_parquet.png"></a></p>
+<p>With the API, add <code>extra_fields</code>:</p>
 <pre><code class="language-python">iaso.download_parquet(
     "/api/orgunits/",
     "pyramid_with_shapes.parquet",

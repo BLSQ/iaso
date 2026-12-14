@@ -1,9 +1,11 @@
 import React, { FunctionComponent, ReactNode, useState } from 'react';
+import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import Box from '@mui/material/Box/Box';
 import Button from '@mui/material/Button/Button';
 import Chip from '@mui/material/Chip/Chip';
 import Collapse from '@mui/material/Collapse/Collapse';
+import Link from '@mui/material/Link/Link';
 import Typography from '@mui/material/Typography/Typography';
 import { textPlaceholder, useSafeIntl } from 'bluesquare-components';
 import { SxStyles } from 'Iaso/types/general';
@@ -30,6 +32,13 @@ const styles: SxStyles = {
     label: { fontSize: 13, color: 'text.secondary' },
     value: { fontSize: 13, wordBreak: 'break-word' },
     empty: { fontSize: 13, color: 'text.disabled' },
+    downloadXml: {
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 0.5,
+        mt: 1.25,
+        fontSize: 13,
+    },
 };
 
 const isEmpty = (value: ReactNode): boolean =>
@@ -53,9 +62,10 @@ const Row: FunctionComponent<{ label: string; value: ReactNode }> = ({
 );
 
 /** The technical details of the submission, folded away by default */
-export const TechnicalDetails: FunctionComponent<{ rows: TechnicalRow[] }> = ({
-    rows,
-}) => {
+export const TechnicalDetails: FunctionComponent<{
+    rows: TechnicalRow[];
+    xmlFileUrl?: string;
+}> = ({ rows, xmlFileUrl }) => {
     const { formatMessage } = useSafeIntl();
     const [isOpen, setIsOpen] = useState(false);
     return (
@@ -87,6 +97,18 @@ export const TechnicalDetails: FunctionComponent<{ rows: TechnicalRow[] }> = ({
                     {rows.map(([label, value]) => (
                         <Row key={label} label={label} value={value} />
                     ))}
+                    {xmlFileUrl && (
+                        <Link
+                            href={xmlFileUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            underline="hover"
+                            sx={styles.downloadXml}
+                        >
+                            <DescriptionOutlinedIcon fontSize="small" />
+                            {formatMessage(MESSAGES.downloadXml)}
+                        </Link>
+                    )}
                 </Box>
             </Collapse>
         </>

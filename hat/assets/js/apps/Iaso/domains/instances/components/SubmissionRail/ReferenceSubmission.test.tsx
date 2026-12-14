@@ -1,5 +1,5 @@
 import React from 'react';
-import { renderHook, screen } from '@testing-library/react';
+import { renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithThemeAndIntlProvider } from '../../../../../../tests/helpers';
@@ -87,6 +87,14 @@ describe('ReferenceSubmissionContent', () => {
         expect(checkbox).not.toBeChecked();
 
         await user.click(checkbox);
+        // it replaces the org unit's current reference: confirmed first
+        expect(mockSaveOrgUnit).not.toHaveBeenCalled();
+        expect(
+            screen.getByText(
+                'Are you sure you want to link this submission to the orgUnit as a reference one ?',
+            ),
+        ).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Confirm' }));
         expect(mockSaveOrgUnit).toHaveBeenCalledWith({
             id: instance.org_unit.id,
             reference_instance_id: instance.id,
@@ -107,8 +115,34 @@ describe('ReferenceSubmissionContent', () => {
         expect(checkbox).toBeChecked();
 
         await user.click(checkbox);
+        expect(mockSaveOrgUnit).not.toHaveBeenCalled();
+        expect(
+            screen.getByText(
+                'Are you sure you want to unlink this reference submission from the orgUnit ?',
+            ),
+        ).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Confirm' }));
         expect(mockSaveOrgUnit).toHaveBeenCalledWith(
             expect.objectContaining({ reference_instance_action: 'unflag' }),
+        );
+    });
+
+    it('changes nothing when the confirmation is cancelled', async () => {
+        const user = userEvent.setup();
+        renderWithThemeAndIntlProvider(
+            <ReferenceSubmissionContent
+                currentInstance={makeInstance({
+                    is_instance_of_reference_form: true,
+                })}
+            />,
+        );
+        await user.click(screen.getByRole('checkbox'));
+        await user.click(screen.getByRole('button', { name: 'Cancel' }));
+        expect(mockSaveOrgUnit).not.toHaveBeenCalled();
+        await waitFor(() =>
+            expect(
+                screen.queryByTestId('reference-submission-confirm-modal'),
+            ).not.toBeInTheDocument(),
         );
     });
 

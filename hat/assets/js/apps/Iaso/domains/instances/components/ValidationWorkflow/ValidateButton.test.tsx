@@ -15,9 +15,13 @@ vi.mock('bluesquare-components', async () => {
     };
 });
 
+const noop = () => undefined;
+
 describe('ValidateButton', () => {
     it('renders with default size and variant', () => {
-        renderWithTheme(<ValidateButton buttonText={'buttonText'} />);
+        renderWithTheme(
+            <ValidateButton buttonText={'buttonText'} onClick={noop} />,
+        );
         const button = screen.getByRole('button');
 
         expect(button).toBeInTheDocument();
@@ -30,7 +34,9 @@ describe('ValidateButton', () => {
     });
 
     it('renders custom buttonText', () => {
-        renderWithTheme(<ValidateButton buttonText="Click Me" />);
+        renderWithTheme(
+            <ValidateButton buttonText="Click Me" onClick={noop} />,
+        );
         const button = screen.getByRole('button');
 
         expect(button).toHaveTextContent('Click Me');
@@ -42,6 +48,7 @@ describe('ValidateButton', () => {
                 size="large"
                 variant="outlined"
                 buttonText={'buttonText'}
+                onClick={noop}
             />,
         );
         const button = screen.getByRole('button');
@@ -56,6 +63,7 @@ describe('ValidateButton', () => {
                 id="my-button"
                 disabled
                 buttonText={'buttonText'}
+                onClick={noop}
             />,
         );
         const button = screen.getByRole('button');

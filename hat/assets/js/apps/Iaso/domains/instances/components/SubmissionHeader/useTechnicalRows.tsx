@@ -64,7 +64,11 @@ export const useTechnicalRows = (
             formatTimestamp(currentInstance.source_created_at),
         ],
         [
-            formatMessage(MESSAGES.lastUpdated),
+            formatMessage(
+                currentInstance.deleted
+                    ? MESSAGES.deleted_at
+                    : MESSAGES.lastUpdated,
+            ),
             <>
                 {lastUpdated}
                 {showHistoryLink && (
@@ -88,6 +92,10 @@ export const useTechnicalRows = (
             currentInstance.file_content?._version,
         ],
         [formatMessage(MESSAGES.device_id), currentInstance.device_id],
+        [
+            formatMessage(MESSAGES.device_app_version),
+            currentInstance.device_app_version,
+        ],
         [formatMessage(MESSAGES.uuid), currentInstance.uuid],
     ];
 };

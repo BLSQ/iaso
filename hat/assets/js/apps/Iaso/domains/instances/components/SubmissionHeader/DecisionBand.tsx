@@ -8,11 +8,12 @@ import Box from '@mui/material/Box/Box';
 import Button from '@mui/material/Button/Button';
 import Typography from '@mui/material/Typography/Typography';
 import { useSafeIntl } from 'bluesquare-components';
+import { numericValues } from 'Iaso/domains/instances/utils/intl';
 import { SxStyles } from 'Iaso/types/general';
 import MESSAGES from '../../messages';
+import { ApproveStepModal } from '../ValidationWorkflow/ApproveStepModal';
 import { RejectStepButton } from '../ValidationWorkflow/RejectStepButton';
 import { useCompleteNode } from '../ValidationWorkflow/useSaveNode';
-import { ValidationApproveModal } from '../ValidationWorkflow/ValidationModal';
 import { PendingDecision } from './pendingDecision';
 
 type Props = {
@@ -73,10 +74,12 @@ export const DecisionBand: FunctionComponent<Props> = ({
                 </Typography>
                 <Typography sx={styles.meta}>
                     {formatMessage(MESSAGES.pendingStep, {
-                        order: `${decision.order}`,
-                        total: `${decision.totalSteps}`,
+                        ...numericValues({
+                            order: decision.order,
+                            total: decision.totalSteps,
+                            days: decision.pendingForDays,
+                        }),
                         step: decision.stepName,
-                        days: `${decision.pendingForDays}`,
                     })}
                 </Typography>
                 {decision.resubmittedAfterRejection && (
@@ -103,7 +106,7 @@ export const DecisionBand: FunctionComponent<Props> = ({
                     onClick={() => setIsCommentOpen(true)}
                     disabled={isLoading}
                 >
-                    {formatMessage(MESSAGES.comment)}
+                    {formatMessage(MESSAGES.approveWithComment)}
                 </Button>
                 <Button
                     variant="contained"
@@ -111,18 +114,19 @@ export const DecisionBand: FunctionComponent<Props> = ({
                     onClick={() => complete({ approved: true })}
                     disabled={isLoading}
                 >
-                    {formatMessage(MESSAGES.approveStep, {
-                        order: `${decision.order}`,
-                    })}
+                    {formatMessage(
+                        MESSAGES.approveStep,
+                        numericValues({ order: decision.order }),
+                    )}
                 </Button>
             </Box>
-            {/* the comment travels with the approval */}
+            {/* the same dialog as the rejection, approving the step */}
             {isCommentOpen && (
-                <ValidationApproveModal
-                    isOpen
-                    closeDialog={() => setIsCommentOpen(false)}
+                <ApproveStepModal
                     instanceId={instanceId}
                     nodeId={decision.nodeId}
+                    stepOrder={decision.order}
+                    closeDialog={() => setIsCommentOpen(false)}
                 />
             )}
         </Box>

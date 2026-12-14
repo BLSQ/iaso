@@ -1,9 +1,11 @@
-import React, { FunctionComponent } from 'react';
+import React, { FunctionComponent, useState } from 'react';
 import Box from '@mui/material/Box/Box';
-import { useSafeIntl } from 'bluesquare-components';
+import Typography from '@mui/material/Typography/Typography';
+import { ConfirmCancelModal, useSafeIntl } from 'bluesquare-components';
 import InputComponent from 'Iaso/components/forms/InputComponent';
 import { useSaveOrgUnit } from 'Iaso/domains/orgUnits/hooks';
 import { userHasPermission } from 'Iaso/domains/users/utils';
+import { SxStyles } from 'Iaso/types/general';
 import {
     hasFeatureFlag,
     SHOW_LINK_INSTANCE_REFERENCE,
@@ -16,6 +18,10 @@ import {
 import { REFERENCE_FLAG_CODE, REFERENCE_UNFLAG_CODE } from '../../constants';
 import MESSAGES from '../../messages';
 import { Instance } from '../../types/instance';
+
+const styles: SxStyles = {
+    confirmTitle: { fontSize: 16, fontWeight: 500, lineHeight: 1.4 },
+};
 
 /**
  * Whether the reference submission row applies to this submission. Same rule as
@@ -47,7 +53,7 @@ export const ReferenceSubmissionContent: FunctionComponent<Props> = ({
     const canEditOrgUnit = useCheckUserHasWritePermissionOnOrgunit(
         orgUnit?.org_unit_type_id,
     );
-    // the submission's flags come from the instance query: refresh it
+
     const { mutate: saveOrgUnit, isLoading } = useSaveOrgUnit(undefined, [
         'instance',
     ]);
@@ -56,6 +62,11 @@ export const ReferenceSubmissionContent: FunctionComponent<Props> = ({
         userHasPermission(SUBMISSIONS_UPDATE, currentUser) &&
         currentInstance.can_user_modify &&
         !currentInstance.deleted;
+
+    const [pendingAction, setPendingAction] = useState<
+        typeof REFERENCE_FLAG_CODE | typeof REFERENCE_UNFLAG_CODE | undefined
+    >();
+    const closeDialog = () => setPendingAction(undefined);
 
     return (
         <Box>
@@ -68,15 +79,46 @@ export const ReferenceSubmissionContent: FunctionComponent<Props> = ({
                     orgUnit: orgUnit?.name ?? '',
                 })}
                 onChange={(_key, checked) =>
-                    saveOrgUnit({
-                        id: orgUnit.id,
-                        reference_instance_id: currentInstance.id,
-                        reference_instance_action: checked
-                            ? REFERENCE_FLAG_CODE
-                            : REFERENCE_UNFLAG_CODE,
-                    })
+                    setPendingAction(
+                        checked ? REFERENCE_FLAG_CODE : REFERENCE_UNFLAG_CODE,
+                    )
                 }
             />
+            {pendingAction && (
+                <ConfirmCancelModal
+                    open
+                    onClose={closeDialog}
+                    closeDialog={closeDialog}
+                    onCancel={closeDialog}
+                    onConfirm={() =>
+                        saveOrgUnit({
+                            id: orgUnit.id,
+                            reference_instance_id: currentInstance.id,
+                            reference_instance_action: pendingAction,
+                        })
+                    }
+                    id="reference-submission-confirm"
+                    dataTestId="reference-submission-confirm-modal"
+                    maxWidth="xs"
+                    titleMessage={
+                        <Typography component="span" sx={styles.confirmTitle}>
+                            {formatMessage(
+                                pendingAction === REFERENCE_FLAG_CODE
+                                    ? MESSAGES.linkOrgUnitToInstanceReferenceTitle
+                                    : MESSAGES.linkOffOrgUnitToInstanceReferenceTitle,
+                            )}
+                        </Typography>
+                    }
+                    confirmMessage={MESSAGES.confirm}
+                    cancelMessage={MESSAGES.cancel}
+                >
+                    <Typography variant="body2" color="text.secondary">
+                        {formatMessage(
+                            MESSAGES.linkOrgUnitToInstanceReferenceWarning,
+                        )}
+                    </Typography>
+                </ConfirmCancelModal>
+            )}
         </Box>
     );
 };

@@ -122,6 +122,10 @@ const MESSAGES = defineMessages({
         id: 'iaso.instance.device',
         defaultMessage: 'IMEI device',
     },
+    downloadXml: {
+        id: 'iaso.label.downloadXml',
+        defaultMessage: 'Download XML',
+    },
     device_app_version: {
         id: 'iaso.instance.device_app_version',
         defaultMessage: 'Device App Version',
@@ -1057,6 +1061,10 @@ const MESSAGES = defineMessages({
         id: 'iaso.instance.approveStep',
         defaultMessage: 'Approve step {order}',
     },
+    approveWithComment: {
+        id: 'iaso.instance.approveWithComment',
+        defaultMessage: 'Approve with comment',
+    },
     submittedBy: {
         id: 'iaso.instance.submittedBy',
         defaultMessage: 'Submitted by',
@@ -1104,6 +1112,10 @@ const MESSAGES = defineMessages({
     yes: {
         id: 'iaso.label.yes',
         defaultMessage: 'Yes',
+    },
+    confirm: {
+        id: 'iaso.label.confirm',
+        defaultMessage: 'Confirm',
     },
     no: {
         id: 'iaso.label.no',

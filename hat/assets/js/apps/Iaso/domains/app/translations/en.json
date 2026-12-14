@@ -2531,5 +2531,6 @@
     "iaso.instance.validationModule": "Module: Validation workflows · {workflow}",
     "iaso.instance.earlierVersions": "Earlier versions",
     "iaso.instance.resubmittedAfterYourRejection": "Resubmitted after your rejection",
-    "iaso.instance.roleUserCount": "{role} — {count, plural, one {# user} other {# users}}"
+    "iaso.instance.roleUserCount": "{role} — {count, plural, one {# user} other {# users}}",
+    "iaso.instance.approveWithComment": "Approve with comment"
 }

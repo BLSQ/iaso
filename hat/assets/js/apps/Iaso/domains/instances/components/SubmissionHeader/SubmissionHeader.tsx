@@ -55,7 +55,10 @@ export const SubmissionHeader: FunctionComponent<Props> = ({
                 createdBy={createdBy}
             />
             <Divider />
-            <TechnicalDetails rows={technicalRows} />
+            <TechnicalDetails
+                rows={technicalRows}
+                xmlFileUrl={currentInstance.file_url}
+            />
         </Paper>
     );
 };

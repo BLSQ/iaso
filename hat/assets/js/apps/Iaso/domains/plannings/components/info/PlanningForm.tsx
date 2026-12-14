@@ -110,16 +110,6 @@ export const PlanningForm: FC = () => {
                     loading={isFetchingProjects}
                     disabled={isReadOnly}
                 />
-                <ToggleButtonGroupInput
-                    keyValue="publishingStatus"
-                    onChange={onChange}
-                    value={values.publishingStatus}
-                    errors={getErrors('publishingStatus')}
-                    label={formatMessage(MESSAGES.publishingStatus)}
-                    options={publishingStatusOptions}
-                    required
-                    disabled={isReadOnly}
-                />
                 {isOpenHexaConfigured && (
                     <InputComponent
                         type="select"
@@ -134,6 +124,16 @@ export const PlanningForm: FC = () => {
                         disabled={isReadOnly}
                     />
                 )}
+                <ToggleButtonGroupInput
+                    keyValue="publishingStatus"
+                    onChange={onChange}
+                    value={values.publishingStatus}
+                    errors={getErrors('publishingStatus')}
+                    label={formatMessage(MESSAGES.publishingStatus)}
+                    options={publishingStatusOptions}
+                    required
+                    disabled={isReadOnly}
+                />
             </FormikProvider>
         </Card>
     );

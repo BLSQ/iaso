@@ -10,7 +10,7 @@ import { LevelOrgUnitType } from '../orgUnitLevels/types';
 import { OpenhexaIntegrationDrawer } from './OpenhexaIntegrationDrawer';
 import { SamplingsDialog } from './SamplingsDialog';
 import { useUsedSampling } from './useUsedSampling';
-import { canLaunchSampling, getPlanningLevelTypes } from './utils';
+import { getLaunchSamplingBlocker, getPlanningLevelTypes } from './utils';
 
 const styles = {
     button: { alignSelf: 'flex-start' },
@@ -73,7 +73,7 @@ export const SamplingsButton: FC<Props> = ({ levelsCount, types }) => {
                 onClose={close}
                 onUse={handleUseSampling}
                 onNewSampling={openNewSampling}
-                canLaunch={canLaunchSampling(planningWithFormPipelines)}
+                launchBlocker={getLaunchSamplingBlocker(formik.values)}
                 planning={planningWithFormPipelines}
                 usedSamplingId={usedSamplingId}
                 levelsCount={levelsCount}

@@ -1044,6 +1044,10 @@ const MESSAGES = defineMessages({
         defaultMessage:
             'Org unit groups filled from sampling {id} ({pipeline}). You can still edit them.',
     },
+    planningAlreadyStarted: {
+        id: 'iaso.plannings.label.planningAlreadyStarted',
+        defaultMessage: 'Planning has already started',
+    },
     stopUsingSampling: {
         id: 'iaso.plannings.label.stopUsingSampling',
         defaultMessage: 'Stop using this sampling',

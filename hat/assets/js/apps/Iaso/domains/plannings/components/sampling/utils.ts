@@ -3,7 +3,7 @@ import { numericValues } from 'Iaso/domains/instances/utils/intl';
 import { ACTIVE_STATUSES } from 'Iaso/domains/tasks/utils';
 import { FormatMessage } from 'Iaso/types/general';
 import MESSAGES from '../../messages';
-import { Planning, SamplingResult } from '../../types';
+import { SamplingResult } from '../../types';
 import {
     LevelGroup,
     LevelOrgUnitType,
@@ -126,13 +126,20 @@ export const removeSamplingGroupFromLevels = (
         groups: level.groups.filter(group => group.id !== samplingGroupId),
     }));
 
-export const canLaunchSampling = (planning: Planning): boolean => {
-    const isPublished = Boolean(planning.published_at);
-    const hasStarted = Boolean(
-        planning.started_at &&
-        moment().isAfter(moment(planning.started_at), 'day'),
-    );
-    return !isPublished && !hasStarted;
+export type LaunchSamplingBlocker = 'published' | 'started';
+
+export const getLaunchSamplingBlocker = ({
+    publishingStatus,
+    startDate,
+}: {
+    publishingStatus?: string;
+    startDate?: string;
+}): LaunchSamplingBlocker | undefined => {
+    if (publishingStatus === 'published') return 'published';
+    if (startDate && moment().isAfter(moment(startDate, 'L'), 'day')) {
+        return 'started';
+    }
+    return undefined;
 };
 
 export const getPlanningLevelTypes = (

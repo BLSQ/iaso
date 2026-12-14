@@ -40,6 +40,7 @@ import {
     getSampledTypeNames,
     getSamplingMismatch,
     getSamplingStatus,
+    LaunchSamplingBlocker,
 } from './utils';
 
 const styles = {
@@ -64,12 +65,22 @@ const styles = {
     alert: { mt: 2 },
 } satisfies SxStyles;
 
+const LAUNCH_BLOCKER_MESSAGES = {
+    published: MESSAGES.planningAlreadyPublished,
+    started: MESSAGES.planningAlreadyStarted,
+};
+
+const formatOrgUnitCount = (count?: number): string =>
+    count === undefined || count === null
+        ? textPlaceholder
+        : formatThousand(count);
+
 type Props = {
     isOpen: boolean;
     onClose: () => void;
     onUse: (sampling: SamplingResult) => void;
     onNewSampling: () => void;
-    canLaunch: boolean;
+    launchBlocker?: LaunchSamplingBlocker;
     planning: Planning;
     usedSamplingId?: number | null;
     levelsCount: number;
@@ -82,7 +93,7 @@ export const SamplingsDialog: FC<Props> = ({
     onClose,
     onUse,
     onNewSampling,
-    canLaunch,
+    launchBlocker,
     planning,
     usedSamplingId,
     levelsCount,
@@ -145,11 +156,11 @@ export const SamplingsDialog: FC<Props> = ({
                     </Typography>
                     <Tooltip
                         title={
-                            canLaunch
-                                ? undefined
-                                : formatMessage(
-                                      MESSAGES.planningAlreadyPublished,
+                            launchBlocker
+                                ? formatMessage(
+                                      LAUNCH_BLOCKER_MESSAGES[launchBlocker],
                                   )
+                                : undefined
                         }
                     >
                         <Box component="span" sx={styles.newSamplingButton}>
@@ -158,7 +169,7 @@ export const SamplingsDialog: FC<Props> = ({
                                 size="small"
                                 startIcon={<AddIcon />}
                                 onClick={onNewSampling}
-                                disabled={disabled || !canLaunch}
+                                disabled={disabled || Boolean(launchBlocker)}
                             >
                                 {formatMessage(MESSAGES.newSampling)}
                             </Button>
@@ -263,12 +274,10 @@ export const SamplingsDialog: FC<Props> = ({
                                     </TableCell>
                                     <TableCell align="right">
                                         <EllipsisText
-                                            text={
-                                                formatThousand(
-                                                    sampling.group_details
-                                                        ?.org_unit_count,
-                                                ) ?? textPlaceholder
-                                            }
+                                            text={formatOrgUnitCount(
+                                                sampling.group_details
+                                                    ?.org_unit_count,
+                                            )}
                                         />
                                     </TableCell>
                                     <TableCell align="right">

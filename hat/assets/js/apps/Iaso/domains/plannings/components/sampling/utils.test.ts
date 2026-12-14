@@ -1,3 +1,4 @@
+import moment from 'moment';
 import { describe, expect, it } from 'vitest';
 import { SamplingResult } from '../../types';
 import { LevelOrgUnitType, PlanningLevel } from '../orgUnitLevels/types';
@@ -5,6 +6,7 @@ import { TaskStatus } from './types';
 import {
     applySamplingGroupToLevels,
     getDefaultLqasParameters,
+    getLaunchSamplingBlocker,
     getPlanningLevelTypes,
     getSampledTypeNames,
     getSamplingMismatch,
@@ -176,5 +178,37 @@ describe('removeSamplingGroupFromLevels', () => {
             { orgUnitTypeIds: [1], groups: [{ id: 5, name: 'Rural' }] },
             { orgUnitTypeIds: [2], groups: [] },
         ]);
+    });
+});
+
+describe('getLaunchSamplingBlocker', () => {
+    const yesterday = moment().subtract(1, 'day').format('L');
+    const tomorrow = moment().add(1, 'day').format('L');
+
+    it('allows launching on a draft planning that has not started', () => {
+        expect(
+            getLaunchSamplingBlocker({
+                publishingStatus: 'draft',
+                startDate: tomorrow,
+            }),
+        ).toBeUndefined();
+    });
+
+    it('blocks a published planning', () => {
+        expect(
+            getLaunchSamplingBlocker({
+                publishingStatus: 'published',
+                startDate: tomorrow,
+            }),
+        ).toBe('published');
+    });
+
+    it('blocks a draft planning whose start date has passed, as started', () => {
+        expect(
+            getLaunchSamplingBlocker({
+                publishingStatus: 'draft',
+                startDate: yesterday,
+            }),
+        ).toBe('started');
     });
 });

@@ -5,6 +5,7 @@ import Typography from '@mui/material/Typography/Typography';
 import moment from 'moment';
 import { Timeline } from 'Iaso/domains/validationWorkflowsConfiguration/types/validationNodes';
 import { SxStyles } from 'Iaso/types/general';
+import { getLocaleDateFormat } from 'Iaso/utils/dates';
 
 const styles: SxStyles = {
     root: { display: 'flex', alignItems: 'center', gap: 1.25, mt: 1 },
@@ -28,14 +29,14 @@ const getInitials = (name: string): string =>
         .map(part => part[0].toUpperCase())
         .join('');
 
-/** Who completed a step: name, roles and date, e.g. "Validateur DRSP · 12/11 10:30" */
+/** Who completed a step: name, roles and date, e.g. "Validateur DRSP · 12/11/2026 10:30" */
 export const StepActor: FunctionComponent<{ item: Timeline }> = ({ item }) => {
     if (!item.updated_by) {
         return null;
     }
     const details = [
         ...(item.updated_by_roles ?? []).map(role => role.name),
-        moment(item.updated_at).format('DD/MM HH:mm'),
+        moment(item.updated_at).format(getLocaleDateFormat('LTS')),
     ].join(' · ');
     return (
         <Box sx={styles.root}>

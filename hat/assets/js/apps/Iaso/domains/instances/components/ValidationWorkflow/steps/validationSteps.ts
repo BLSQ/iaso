@@ -29,8 +29,13 @@ const getStepState = (item: Timeline): StepState => {
             return 'rejected';
         case 'SKIPPED':
             return 'skipped';
-        default:
+        case 'UNKNOWN':
+            // created, waiting for a decision
             return 'pending';
+        default:
+            // SUBMISSION / NEW_VERSION mark a (re)submission, not a step: the
+            // API leaves them out of the timeline
+            return 'notStarted';
     }
 };
 

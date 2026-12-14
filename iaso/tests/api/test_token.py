@@ -221,7 +221,7 @@ class TokenAPITestCase(APITestCase):
 
         with self.assertRaises(User.DoesNotExist):
             # bug in DRF-JWT, will be fixed in future version
-            response = self.client.post("/api/token/refresh/", data={"refresh": refresh_token}, format="json")
+            self.client.post("/api/token/refresh/", data={"refresh": refresh_token}, format="json")
 
     def test_no_token(self):
         """Test invalid authentication tokens"""

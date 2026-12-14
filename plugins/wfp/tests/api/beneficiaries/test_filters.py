@@ -276,9 +276,7 @@ class CategoryFilterTestCase(BeneficiariesTestData, APITestCase):
         journey = Journey.objects.create(
             beneficiary=Beneficiary.objects.get(entity=self.entity), nutrition_programme="BSFP"
         )
-        Visit.objects.create(
-            journey=journey, date=datetime(2026, 5, 18, tzinfo=timezone.utc), number=1, org_unit=self.facility
-        )
+        Visit.objects.create(journey=journey, date=datetime(2026, 5, 18, tzinfo=UTC), number=1, org_unit=self.facility)
         self.assertEqual(self._entity_ids(self.user, {**self.MAY_10_TO_20, "category": "exited"}), [])
         # still a new admission
         params = {**self.MAY_10_TO_20, "category": "new_admissions"}

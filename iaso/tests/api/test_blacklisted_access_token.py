@@ -8,7 +8,7 @@ from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from iaso import models as m
-from iaso.test import APITestCase
+from iaso.test import APITestCase, AuthTokenTestCaseMixin
 
 
 OLD_KEY = "old-secret-key-for-tests"
@@ -18,16 +18,7 @@ ME_URL = "/api/profiles/me/"
 REFRESH_URL = "/api/token/refresh/"
 
 
-def sign(token, key: str) -> str:
-    raw = jwt.encode(token.payload, key, algorithm="HS256")
-    return raw.decode() if isinstance(raw, bytes) else raw  # PyJWT < 2 returns bytes
-
-
-def decode_with(raw_token: str, key: str) -> dict:
-    return jwt.decode(raw_token, key, algorithms=["HS256"])
-
-
-class BlacklistedAccessTokenAPITestCase(APITestCase):
+class BlacklistedAccessTokenAPITestCase(APITestCase, AuthTokenTestCaseMixin):
     """Access tokens on API endpoints: current and fallback signing keys, blacklisted jtis."""
 
     @classmethod
@@ -60,19 +51,19 @@ class BlacklistedAccessTokenAPITestCase(APITestCase):
 
     @override_settings(JWT_SECRET_KEY_FALLBACKS=[OLD_KEY])
     def test_fallback_key_not_blacklisted_is_accepted(self):
-        raw_token = sign(self.token, OLD_KEY)
+        raw_token = self.sign(self.token, OLD_KEY)
         response = self.get_me(raw_token)
         data = self.assertJSONResponse(response, status.HTTP_200_OK)
         self.assertEqual(self.user.id, data["user_id"])
 
     @override_settings(JWT_SECRET_KEY_FALLBACKS=[OLDER_KEY, OLD_KEY])
     def test_any_fallback_key_is_accepted(self):
-        raw_token = sign(self.token, OLDER_KEY)
+        raw_token = self.sign(self.token, OLDER_KEY)
         response = self.get_me(raw_token)
         data = self.assertJSONResponse(response, status.HTTP_200_OK)
         self.assertEqual(self.user.id, data["user_id"])
 
-        raw_token = sign(self.token, OLD_KEY)
+        raw_token = self.sign(self.token, OLD_KEY)
         response = self.get_me(raw_token)
         data = self.assertJSONResponse(response, status.HTTP_200_OK)
         self.assertEqual(self.user.id, data["user_id"])
@@ -80,26 +71,26 @@ class BlacklistedAccessTokenAPITestCase(APITestCase):
     @override_settings(JWT_SECRET_KEY_FALLBACKS=[OLD_KEY])
     def test_fallback_key_blacklisted_is_refused(self):
         self.blacklist(self.token)
-        raw_token = sign(self.token, OLD_KEY)
+        raw_token = self.sign(self.token, OLD_KEY)
         response = self.get_me(raw_token)
         self.assertJSONResponse(response, status.HTTP_401_UNAUTHORIZED)
 
     @override_settings(JWT_SECRET_KEY_FALLBACKS=[])
     def test_old_key_is_refused_without_fallback_keys(self):
-        raw_token = sign(self.token, OLD_KEY)
+        raw_token = self.sign(self.token, OLD_KEY)
         response = self.get_me(raw_token)
         self.assertJSONResponse(response, status.HTTP_401_UNAUTHORIZED)
 
     @override_settings(JWT_SECRET_KEY_FALLBACKS=[OLD_KEY])
     def test_unknown_key_is_refused(self):
-        raw_token = sign(self.token, UNKNOWN_KEY)
+        raw_token = self.sign(self.token, UNKNOWN_KEY)
         response = self.get_me(raw_token)
         self.assertJSONResponse(response, status.HTTP_401_UNAUTHORIZED)
 
     @override_settings(JWT_SECRET_KEY_FALLBACKS=[OLD_KEY])
     def test_expired_token_signed_with_fallback_key_is_refused(self):
         self.token.payload["exp"] = self.token.payload["iat"] - 60
-        raw_token = sign(self.token, OLD_KEY)
+        raw_token = self.sign(self.token, OLD_KEY)
         response = self.get_me(raw_token)
         self.assertJSONResponse(response, status.HTTP_401_UNAUTHORIZED)
 
@@ -125,7 +116,7 @@ class BlacklistedAccessTokenAPITestCase(APITestCase):
         self.assertJSONResponse(response, status.HTTP_401_UNAUTHORIZED)
 
 
-class RefreshTokenWithFallbackKeysAPITestCase(APITestCase):
+class RefreshTokenWithFallbackKeysAPITestCase(APITestCase, AuthTokenTestCaseMixin):
     """`/api/token/refresh/` accepts refresh tokens signed with a fallback key and issues tokens signed with the current key."""
 
     @classmethod
@@ -141,24 +132,24 @@ class RefreshTokenWithFallbackKeysAPITestCase(APITestCase):
         return self.client.post(REFRESH_URL, data={"refresh": raw_token}, format="json")
 
     def assert_signed_with_current_key_only(self, raw_token: str, old_key: str = OLD_KEY) -> dict:
-        payload = decode_with(raw_token, api_settings.SIGNING_KEY)
+        payload = self.decode_with(raw_token, api_settings.SIGNING_KEY)
         with self.assertRaises(jwt.InvalidSignatureError):
-            decode_with(raw_token, old_key)
+            self.decode_with(raw_token, old_key)
         return payload
 
     def test_current_key_is_accepted(self):
         raw_token = str(self.refresh)
         response = self.post_refresh(raw_token)
         data = self.assertJSONResponse(response, status.HTTP_200_OK)
-        access = decode_with(data["access"], api_settings.SIGNING_KEY)
-        new_refresh = decode_with(data["refresh"], api_settings.SIGNING_KEY)
+        access = self.decode_with(data["access"], api_settings.SIGNING_KEY)
+        new_refresh = self.decode_with(data["refresh"], api_settings.SIGNING_KEY)
         expected = {"access_user_id": self.user.id, "refresh_user_id": self.user.id}
         result = {"access_user_id": access["user_id"], "refresh_user_id": new_refresh["user_id"]}
         self.assertEqual(expected, result)
 
     @override_settings(JWT_SECRET_KEY_FALLBACKS=[OLD_KEY])
     def test_fallback_key_is_accepted_and_new_tokens_use_current_key(self):
-        raw_token = sign(self.refresh, OLD_KEY)
+        raw_token = self.sign(self.refresh, OLD_KEY)
         response = self.post_refresh(raw_token)
         data = self.assertJSONResponse(response, status.HTTP_200_OK)
 
@@ -183,26 +174,26 @@ class RefreshTokenWithFallbackKeysAPITestCase(APITestCase):
 
     @override_settings(JWT_SECRET_KEY_FALLBACKS=[OLDER_KEY, OLD_KEY])
     def test_any_fallback_key_is_accepted(self):
-        raw_token = sign(self.refresh, OLDER_KEY)
+        raw_token = self.sign(self.refresh, OLDER_KEY)
         response = self.post_refresh(raw_token)
         self.assertJSONResponse(response, status.HTTP_200_OK)
 
     @override_settings(JWT_SECRET_KEY_FALLBACKS=[])
     def test_old_key_is_refused_without_fallback_keys(self):
-        raw_token = sign(self.refresh, OLD_KEY)
+        raw_token = self.sign(self.refresh, OLD_KEY)
         response = self.post_refresh(raw_token)
         self.assertJSONResponse(response, status.HTTP_401_UNAUTHORIZED)
 
     @override_settings(JWT_SECRET_KEY_FALLBACKS=[OLD_KEY])
     def test_unknown_key_is_refused(self):
-        raw_token = sign(self.refresh, UNKNOWN_KEY)
+        raw_token = self.sign(self.refresh, UNKNOWN_KEY)
         response = self.post_refresh(raw_token)
         self.assertJSONResponse(response, status.HTTP_401_UNAUTHORIZED)
 
     @override_settings(JWT_SECRET_KEY_FALLBACKS=[OLD_KEY])
     def test_expired_refresh_token_signed_with_fallback_key_is_refused(self):
         self.refresh.payload["exp"] = self.refresh.payload["iat"] - 60
-        raw_token = sign(self.refresh, OLD_KEY)
+        raw_token = self.sign(self.refresh, OLD_KEY)
         response = self.post_refresh(raw_token)
         self.assertJSONResponse(response, status.HTTP_401_UNAUTHORIZED)
 
@@ -219,7 +210,7 @@ class RefreshTokenWithFallbackKeysAPITestCase(APITestCase):
         self.assertJSONResponse(response, status.HTTP_200_OK)
 
 
-class TokenAuthLinkAPITestCase(APITestCase):
+class TokenAuthLinkAPITestCase(APITestCase, AuthTokenTestCaseMixin):
     """`/api/token_auth/` (auto-login links sent by email) uses the same access token checks."""
 
     BASE_URL = "/api/token_auth/"
@@ -256,7 +247,7 @@ class TokenAuthLinkAPITestCase(APITestCase):
 
     @override_settings(JWT_SECRET_KEY_FALLBACKS=[OLD_KEY])
     def test_fallback_key_logs_in(self):
-        raw_token = sign(self.token, OLD_KEY)
+        raw_token = self.sign(self.token, OLD_KEY)
         response = self.get_link(raw_token)
         self.assert_logged_in(response)
 
@@ -269,19 +260,19 @@ class TokenAuthLinkAPITestCase(APITestCase):
     @override_settings(JWT_SECRET_KEY_FALLBACKS=[OLD_KEY])
     def test_blacklisted_token_signed_with_fallback_key_is_refused(self):
         m.BlacklistedAccessToken.objects.create(jti=self.token["jti"], user_id=self.user.id)
-        raw_token = sign(self.token, OLD_KEY)
+        raw_token = self.sign(self.token, OLD_KEY)
         response = self.get_link(raw_token)
         self.assert_refused(response)
 
     @override_settings(JWT_SECRET_KEY_FALLBACKS=[])
     def test_old_key_is_refused_without_fallback_keys(self):
-        raw_token = sign(self.token, OLD_KEY)
+        raw_token = self.sign(self.token, OLD_KEY)
         response = self.get_link(raw_token)
         self.assert_refused(response)
 
     @override_settings(JWT_SECRET_KEY_FALLBACKS=[OLD_KEY])
     def test_unknown_key_is_refused(self):
-        raw_token = sign(self.token, UNKNOWN_KEY)
+        raw_token = self.sign(self.token, UNKNOWN_KEY)
         response = self.get_link(raw_token)
         self.assert_refused(response)
 
@@ -294,7 +285,7 @@ class TokenAuthLinkAPITestCase(APITestCase):
         self.assertEqual(status.HTTP_400_BAD_REQUEST, response.status_code)
 
 
-class FormUploadAPITestCase(APITestCase):
+class FormUploadAPITestCase(APITestCase, AuthTokenTestCaseMixin):
     """`/sync/form_upload/` can be called anonymously, uses the access token to find the user, refuses blacklisted ones."""
 
     BASE_URL = "/sync/form_upload/"
@@ -349,19 +340,19 @@ class FormUploadAPITestCase(APITestCase):
 
     @override_settings(JWT_SECRET_KEY_FALLBACKS=[OLD_KEY])
     def test_fallback_key_sets_the_user(self):
-        raw_token = sign(self.token, OLD_KEY)
+        raw_token = self.sign(self.token, OLD_KEY)
         response = self.upload(f"Bearer {raw_token}")
         self.assert_uploaded_by(response, self.user)
 
     @override_settings(JWT_SECRET_KEY_FALLBACKS=[])
     def test_old_key_without_fallback_keys_is_anonymous(self):
-        raw_token = sign(self.token, OLD_KEY)
+        raw_token = self.sign(self.token, OLD_KEY)
         response = self.upload(f"Bearer {raw_token}")
         self.assert_uploaded_by(response, None)
 
     @override_settings(JWT_SECRET_KEY_FALLBACKS=[OLD_KEY])
     def test_unknown_key_is_anonymous(self):
-        raw_token = sign(self.token, UNKNOWN_KEY)
+        raw_token = self.sign(self.token, UNKNOWN_KEY)
         response = self.upload(f"Bearer {raw_token}")
         self.assert_uploaded_by(response, None)
 
@@ -393,6 +384,6 @@ class FormUploadAPITestCase(APITestCase):
     @override_settings(JWT_SECRET_KEY_FALLBACKS=[OLD_KEY])
     def test_blacklisted_token_signed_with_fallback_key_is_refused(self):
         m.BlacklistedAccessToken.objects.create(jti=self.token["jti"], user_id=self.user.id)
-        raw_token = sign(self.token, OLD_KEY)
+        raw_token = self.sign(self.token, OLD_KEY)
         response = self.upload(f"Bearer {raw_token}")
         self.assert_refused(response)

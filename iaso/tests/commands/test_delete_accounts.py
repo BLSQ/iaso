@@ -868,6 +868,84 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
                 Modification.objects.filter(pk=post_deletion_only_orphans["modification_orphan"].pk).exists()
             )
 
+    def test_delete_account_keeps_sources_and_types_shared_in_its_organization(self):
+        organization = self.account_to_keep.organization
+        self.account_to_delete.organization = organization
+        self.account_to_delete.save()
+
+        # Source and type linked to both accounts' projects.
+        self.data_source_to_keep.organization = organization
+        self.data_source_to_keep.save()
+        self.data_source_to_keep.projects.add(self.project_to_delete)
+        shared_type = self.create_org_unit_type("shared", [self.project_to_keep, self.project_to_delete])
+        shared_org_unit = self.create_valid_org_unit("shared ou", shared_type, self.version_to_keep)
+        form = m.Form.objects.create(name="form deleted", form_id="form_deleted")
+        self.project_to_delete.forms.set([form])
+        instance_to_delete = self.create_form_instance(
+            project=self.project_to_delete, form=form, org_unit=shared_org_unit
+        )
+
+        # Source and type only linked to the deleted account, but owned by the shared organization.
+        self.data_source_to_delete.organization = organization
+        self.data_source_to_delete.save()
+        organization_type = self.create_org_unit_type("org", [self.project_to_delete])
+        organization_type.organization = organization
+        organization_type.save()
+
+        management.call_command("delete_accounts", accounts_to_delete=[self.account_to_delete.pk], verbosity=0)
+
+        self.assertDeleted(self.account_to_delete, instance_to_delete)
+        self.assertExists(self.data_source_to_keep, self.version_to_keep, shared_org_unit, shared_type)
+        self.assertEqual(list(shared_type.projects.all()), [self.project_to_keep])
+        self.assertExists(self.data_source_to_delete, self.version_to_delete, organization_type)
+
+    def test_delete_account_keeps_sources_and_types_linked_to_another_account_project(self):
+        # No organization: only the project of the other account, in another organization, keeps them.
+        self.data_source_to_keep.projects.add(self.project_to_delete)
+        shared_type = self.create_org_unit_type("shared", [self.project_to_keep, self.project_to_delete])
+        self.assertIsNone(self.data_source_to_keep.organization_id)
+        self.assertNotEqual(self.account_to_keep.organization_id, self.account_to_delete.organization_id)
+
+        management.call_command("delete_accounts", accounts_to_delete=[self.account_to_delete.pk], verbosity=0)
+
+        self.assertDeleted(self.account_to_delete, self.data_source_to_delete)
+        self.assertExists(self.data_source_to_keep, self.version_to_keep, shared_type)
+        self.assertEqual(list(shared_type.projects.all()), [self.project_to_keep])
+
+    def test_delete_last_account_of_its_organization_deletes_the_organization_sources_and_types(self):
+        organization = self.account_to_delete.organization
+        self.data_source_to_delete.organization = organization
+        self.data_source_to_delete.save()
+        # Owned by the organization, linked to no project.
+        unlinked_source = m.DataSource.objects.create(name="unlinked source", organization=organization)
+        unlinked_type = m.OrgUnitType.objects.create(name="unlinked", organization=organization)
+
+        management.call_command("delete_accounts", accounts_to_delete=[self.account_to_delete.pk], verbosity=0)
+
+        self.assertDeleted(self.data_source_to_delete, unlinked_source, unlinked_type)
+        self.assertExists(self.data_source_to_keep)
+
+    def test_delete_account_keeps_its_types_used_by_org_units_of_a_kept_source(self):
+        self.data_source_to_keep.organization = self.account_to_keep.organization
+        self.data_source_to_keep.save()
+        # OrgUnit.org_unit_type is CASCADE: deleting the type would delete the other account's org units.
+        type_to_delete = self.create_org_unit_type("deleted", [self.project_to_delete])
+        type_used_elsewhere = self.create_org_unit_type("elsewher", [self.project_to_delete])
+        org_unit_to_keep = self.create_valid_org_unit("kept ou", type_used_elsewhere, self.version_to_keep)
+
+        management.call_command("delete_accounts", accounts_to_delete=[self.account_to_delete.pk], verbosity=0)
+
+        self.assertDeleted(type_to_delete)
+        self.assertExists(type_used_elsewhere, org_unit_to_keep)
+        # It lost its only project link: it takes the organization of the source using it, so that
+        # deleting the last account of that organization deletes it too.
+        type_used_elsewhere.refresh_from_db()
+        self.assertEqual(type_used_elsewhere.organization, self.data_source_to_keep.organization)
+
+        management.call_command("delete_accounts", accounts_to_delete=[self.account_to_keep.pk], verbosity=0)
+
+        self.assertDeleted(type_used_elsewhere)
+
     def test_list_accounts_mode(self):
         management.call_command("delete_accounts", list_accounts=True, verbosity=0)
 

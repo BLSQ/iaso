@@ -8,7 +8,7 @@ from django.db.models import QuerySet
 from numpy import emath
 from typing_extensions import Self
 
-from iaso.models import Project
+from iaso.models import OrgUnit, Project
 from iaso.models.entity import UserNotAuthError
 from iaso.utils.models.soft_deletable import (
     DefaultSoftDeletableManager,
@@ -175,8 +175,19 @@ class StockLedgerItemQuerySet(QuerySet):
         return self.filter(sku__account=profile.account)
 
     def filter_for_user_and_app_id(self, user: typing.Optional[typing.Union[User, AnonymousUser]], app_id: str):
+        """
+        The ledger items of the project, limited to the user's org units and their descendants (a user without org
+        units isn't restricted, as for the entities).
+        """
         project = Project.objects.get_for_user_and_app_id(user, app_id)
-        return self.filter_for_project(project)
+        queryset = self.filter_for_project(project)
+        profile = getattr(user, "iaso_profile", None)
+        org_units = list(profile.org_units.only("path")) if profile else []
+        if org_units:
+            # A list, not a QuerySet: `hierarchy` then builds one GiST-indexable `path <@ ...` condition per org unit
+            # instead of a `path <@ ARRAY(...)` one (see `EntityQuerySet._org_units_qs_for_user`)
+            queryset = queryset.filter(org_unit__in=OrgUnit.objects.hierarchy(org_units))
+        return queryset
 
     def filter_for_project(self, project: Project):
         return self.filter(

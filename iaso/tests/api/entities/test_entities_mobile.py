@@ -27,6 +27,12 @@ class ExpectedPage:
 class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
     BASE_URL = "/api/mobile/entities/"
 
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        # the mobile serializer only returns instances of a form version it knows
+        cls.form_1_version_1 = m.FormVersion.objects.create(form=cls.form_1, version_id="1")
+
     def test_list_entities_empty_does_not_issue_extra_query_for_queryset_truthiness(self):
         self.client.force_authenticate(self.yoda)
 
@@ -509,7 +515,6 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
     def test_list_entities_builds_the_instance_serializer_once_per_response(self):
         """Building a serializer (its fields) costs far more than serializing an instance: it must not be built
         again for every entity of the page."""
-        m.FormVersion.objects.create(form=self.form_1, version_id="1")
         created_at = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
         for name in ("Belgium", "France", "Luxembourg"):
             registration = self.create_instance_for_serialization(None, {"_version": "1"}, created_at)
@@ -537,7 +542,7 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
         type). Deleted instances, instances without json and instances of a form version unknown to the account are
         left out of `instances`; `form_version_id` matches each instance's version."""
         self.maxDiff = None
-        version_1 = m.FormVersion.objects.create(form=self.form_1, version_id="1")
+        version_1 = self.form_1_version_1
         version_2 = m.FormVersion.objects.create(form=self.form_1, version_id="2")
         created_at = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
 
@@ -608,9 +613,6 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
     def test_list_entities_filter_by_limit_date_ignores_soft_deleted_instances(self):
         self.client.force_authenticate(self.yoda)
 
-        # context for the serializer
-        m.FormVersion.objects.create(form=self.form_1, version_id="1")
-
         now = timezone.now()
         older_date = now - datetime.timedelta(days=10)
         newer_date = now - datetime.timedelta(days=2)
@@ -655,7 +657,6 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
 
     def test_entity_deleted_then_restored_from_web_is_synced(self):
         """Check that restored entities are brought back in an incremental sync (`limit_date`)"""
-        m.FormVersion.objects.create(form=self.form_1, version_id="1")
         now = timezone.now()
         old_date = now - datetime.timedelta(days=10)
         limit_date_str = (now - datetime.timedelta(days=1)).strftime("%Y-%m-%d")
@@ -698,9 +699,6 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
 
     def test_get_entities_by_type_ignores_soft_deleted_instances(self):
         self.client.force_authenticate(self.yoda)
-
-        # context for the serializer
-        m.FormVersion.objects.create(form=self.form_1, version_id="1")
 
         now = timezone.now()
         older_date = now - datetime.timedelta(days=10)
@@ -747,9 +745,6 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
 
     def test_get_entities_by_type_filtered_by_json_content(self):
         self.client.force_authenticate(self.yoda)
-
-        # context for the serializer
-        m.FormVersion.objects.create(form=self.form_1, version_id="1")
 
         inst_a = self.create_form_instance(
             project=self.project,
@@ -824,7 +819,6 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
 
         The project, its form and its entity type all belong to `self.account`, not to the caller's account.
         """
-        m.FormVersion.objects.create(form=self.form_1, version_id="1")
         bertrand, bernadette = self.create_person("Bertrand"), self.create_person("Bernadette")
         self.assertFalse(self.project.needs_authentication)
         self.assertEqual(self.entity_type.account, self.account)
@@ -846,7 +840,6 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
 
     def test_entities_by_type_ignores_another_account(self):
         """Same call without json_content (the sync path): filtered on the caller's account."""
-        m.FormVersion.objects.create(form=self.form_1, version_id="1")
         self.create_person("Bertrand")
         self.create_person("Bernadette")
         self.client.force_authenticate(self.yop_solo)

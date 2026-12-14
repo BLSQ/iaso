@@ -826,8 +826,10 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
         self.assertNotEqual(self.yop_solo.iaso_profile.account, self.account)
         json_content = json.dumps({"in": ["Ber", {"var": "name"}]})
         self.client.force_authenticate(self.yoda)
+        own_account_results = self.get_entities_of_type(json_content=json_content)["results"]
+        own_account_ids = [result["id"] for result in own_account_results]
         self.assertCountEqual(
-            [result["id"] for result in self.get_entities_of_type(json_content=json_content)["results"]],
+            own_account_ids,
             [str(bertrand.uuid), str(bernadette.uuid)],
             "the search matches both entities for a user of their account",
         )

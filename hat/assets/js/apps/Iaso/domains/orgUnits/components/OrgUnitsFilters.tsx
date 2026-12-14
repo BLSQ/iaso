@@ -374,7 +374,7 @@ export const OrgUnitFilters: FunctionComponent<Props> = ({
                     value={
                         isLoadingValidationStatusOptions
                             ? undefined
-                            : filters?.validation_status
+                            : (filters?.validation_status ?? 'VALID')
                     }
                     label={MESSAGES.validationStatus}
                     options={validationStatusOptions || []}

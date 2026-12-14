@@ -2509,7 +2509,7 @@
     "iaso.instance.characterCount": "{count, plural, one {# caractère} other {# caractères}}",
     "iaso.instance.rejectionVisibility": "Visible par l'auteur de la soumission et par tous les validateurs de la chaîne.",
     "iaso.instance.reasonForRejection": "Motif du rejet",
-    "iaso.instance.rejectLaterStepsWait": "{laterCount, plural, one {L'étape {laterSteps} ne sera pas notifiée} other {Les étapes {laterSteps} ne seront pas notifiées}} tant qu'elle n'aura pas été soumise à nouveau et réapprouvée {againCount, plural, one {à l'étape {stepsAgain}} other {aux étapes {stepsAgain}}}.",
+    "iaso.instance.rejectLaterStepsWait": "{laterCount, plural, one {L'étape {laterSteps} ne sera pas notifiée tant qu'elle n'aura pas été soumise à nouveau et réapprouvée} other {Les étapes {laterSteps} ne seront pas notifiées tant qu'elles n'auront pas été soumises à nouveau et réapprouvées}} {againCount, plural, one {à l'étape {stepsAgain}} other {aux étapes {stepsAgain}}}.",
     "iaso.instance.rejectSendsBack": "Rejeter à l'étape {order} renvoie la soumission à son auteur pour correction.",
     "iaso.instance.rejectSendsBackTo": "Rejeter à l'étape {order} renvoie la soumission à {submitter} ({orgUnit}) pour correction.",
     "iaso.instance.rejectSubmissionNamed": "Rejeter la soumission {name}",

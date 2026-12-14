@@ -40,6 +40,7 @@ from .base import (
 from .org_unit import OrgUnit, OrgUnitChangeRequest, OrgUnitReferenceInstance, OrgUnitType
 from .instances import Instance, InstanceFile, InstanceLock, InstanceQuerySet
 from .project import Project
+from .auth import BlacklistedAccessToken
 from .bulk_create_user_csv_file import BulkCreateUserFile
 from .comment import CommentIaso
 from .data_source import DataSource, DataSourceVersionsSynchronization, SourceVersion

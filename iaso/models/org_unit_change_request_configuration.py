@@ -1,4 +1,4 @@
-import typing
+from typing import Self
 
 from django.contrib.auth.models import AnonymousUser, User
 from django.contrib.postgres.fields import ArrayField
@@ -6,7 +6,6 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q, QuerySet
 from django.utils.translation import gettext_lazy as _
-from typing_extensions import Self
 
 from iaso.models.entity import UserNotAuthError
 from iaso.utils.models.soft_deletable import (
@@ -21,7 +20,7 @@ from iaso.utils.models.soft_deletable import (
 
 
 class OrgUnitChangeRequestConfigurationQuerySet(QuerySet):
-    def filter_for_user(self, user: typing.Optional[typing.Union[User, AnonymousUser]]) -> Self:
+    def filter_for_user(self, user: User | AnonymousUser | None) -> Self:
         if not user or not user.is_authenticated:
             raise UserNotAuthError("User not Authenticated")
 

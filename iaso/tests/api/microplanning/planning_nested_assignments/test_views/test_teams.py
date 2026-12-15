@@ -641,7 +641,7 @@ class NestedPlanningAssignmentTeamAPIPerfTestCase(APITestCase):
 
             Team.objects.bulk_create(teams)
 
-            teams_by_ou_id.update((ou.pk, team) for ou, team in zip(ous, teams))
+            teams_by_ou_id.update((ou.pk, team) for ou, team in zip(ous, teams, strict=False))
 
         return teams_by_ou_id
 

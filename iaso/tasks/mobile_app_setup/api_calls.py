@@ -1,9 +1,9 @@
 import logging
 
-from collections.abc import Collection, Iterator
+from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Callable, Optional
+from typing import Any
 
 from iaso.models import FeatureFlag
 from iaso.tasks.mobile_app_setup.assets import AssetFile, form_attachment_files, form_version_files, report_files
@@ -25,7 +25,7 @@ class Page:
     filename: str
     payload: Any
     # 1-based page number, None when the call isn't paginated.
-    number: Optional[int] = None
+    number: int | None = None
     total_pages: int = 1
 
 
@@ -38,17 +38,17 @@ class ApiCall:
     filename: str
     default_params: dict = field(default_factory=dict)
     # The call is skipped when the app doesn't have this feature flag.
-    required_feature_flag: Optional[str] = None
+    required_feature_flag: str | None = None
     # None when the endpoint isn't paginated.
-    pagination: Optional[Pagination] = None
+    pagination: Pagination | None = None
     # The `limit` sent to a paginated endpoint (the server's default otherwise).
-    page_size: Optional[int] = None
+    page_size: int | None = None
     # The share of the task's progress bar for this call, spread over its pages.
     sub_steps: int = 1
     # For responses that reference files (form XMLs, attachments, reports):
     # `extract_asset_files(payload, app_id)` returns the files to download into the zip, and
     # changes `payload` in place so that each file's URL becomes a local path in the zip.
-    extract_asset_files: Optional[Callable[[Any, str], list[AssetFile]]] = None
+    extract_asset_files: Callable[[Any, str], list[AssetFile]] | None = None
 
     def is_enabled(self, feature_flags: Collection[str]) -> bool:
         return self.required_feature_flag is None or self.required_feature_flag in feature_flags

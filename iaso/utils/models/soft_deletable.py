@@ -1,8 +1,9 @@
+from typing import override
+
 from django.db import models
 from django.db.models.manager import Manager
 from django.db.models.query import QuerySet
 from django.utils.timezone import now
-from typing_extensions import override
 
 
 class BaseSoftDeletableQuerySet(QuerySet):

@@ -1,6 +1,6 @@
 import uuid
 
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import UTC, datetime, timedelta
 
 import rest_framework.status
 
@@ -491,8 +491,8 @@ class StockLedgerItemMobileAPITestCase(APITestCase):
 
 
 class StockLedgerItemMobileListAPITestCase(SwaggerTestCaseMixin, APITestCase):
-    CREATED_AT = datetime(2026, 1, 15, 10, 0, tzinfo=dt_timezone.utc)
-    LAST_SYNC = datetime(2026, 2, 1, tzinfo=dt_timezone.utc)
+    CREATED_AT = datetime(2026, 1, 15, 10, 0, tzinfo=UTC)
+    LAST_SYNC = datetime(2026, 2, 1, tzinfo=UTC)
 
     @classmethod
     def setUpTestData(cls):

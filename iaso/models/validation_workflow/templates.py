@@ -90,7 +90,7 @@ class ValidationWorkflow(CreatedAndUpdatedModel, SoftDeletableModel):
                     from_validationnodetemplate_id=prev,
                     to_validationnodetemplate_id=nxt,
                 )
-                for (prev, nxt) in zip(previous_nodes, next_nodes)
+                for (prev, nxt) in zip(previous_nodes, next_nodes, strict=False)
             ],
             ignore_conflicts=True,
             batch_size=100,
@@ -239,7 +239,7 @@ class ValidationWorkflow(CreatedAndUpdatedModel, SoftDeletableModel):
         through_table.objects.bulk_create(
             [
                 through_table(from_validationnodetemplate_id=prev, to_validationnodetemplate_id=nxt)
-                for (prev, nxt) in zip(old_previous, old_next)
+                for (prev, nxt) in zip(old_previous, old_next, strict=False)
             ]
             + [
                 through_table(from_validationnodetemplate_id=prev, to_validationnodetemplate_id=node.id)
@@ -362,7 +362,7 @@ class ValidationWorkflow(CreatedAndUpdatedModel, SoftDeletableModel):
                 for node in nodes
             ]
         )
-        new_node_id_by_old_id = {node.id: new_node.id for node, new_node in zip(nodes, new_nodes)}
+        new_node_id_by_old_id = {node.id: new_node.id for node, new_node in zip(nodes, new_nodes, strict=False)}
 
         roles_through = ValidationNodeTemplate.roles_required.through
         roles_through.objects.bulk_create(

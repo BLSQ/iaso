@@ -7,9 +7,10 @@ URLs in the API responses to their path in the zip, so the app can find them loc
 
 import re
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
-from typing import Any, Callable, Optional
+from typing import Any
 from urllib.parse import unquote, urlparse
 
 
@@ -25,7 +26,7 @@ class AssetFile:
     # Served by the API (authenticated)
     from_api: bool = False
     # Callable applied to the downloaded content before it's saved
-    rewrite: Optional[Callable[[bytes], bytes]] = None
+    rewrite: Callable[[bytes], bytes] | None = None
 
 
 def form_version_files(payload: Any, app_id: str) -> list[AssetFile]:

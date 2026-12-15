@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest import mock
 
 from rest_framework import status
@@ -29,7 +29,7 @@ class ExportsTestMixin:
         """The rows of the CODA export (after its two header rows) and its first header row (the steps)."""
         rows = list(self._workbook(CODA_EXPORT_URL, user, params).active.iter_rows(values_only=True))
         headers = rows[1]
-        return [dict(zip(headers, row)) for row in rows[2:]], rows[0]
+        return [dict(zip(headers, row, strict=False)) for row in rows[2:]], rows[0]
 
     def _coda_facilities(self, user, params=None):
         rows, _ = self._coda_rows(user, params)
@@ -62,9 +62,9 @@ class CodaExportTestCase(ExportsTestMixin, ExportTestData, APITestCase):
     def test_next_visit_date_of_the_visit(self):
         rows, _ = self._coda_rows(self.user)
         self.assertIsNone(rows[0]["next visit date"])
-        Visit.objects.update(next_visit_date=datetime(2026, 5, 15, tzinfo=timezone.utc).date())
+        Visit.objects.update(next_visit_date=datetime(2026, 5, 15, tzinfo=UTC).date())
         rows, _ = self._coda_rows(self.user)
-        self.assertEqual(rows[0]["next visit date"].date(), datetime(2026, 5, 15, tzinfo=timezone.utc).date())
+        self.assertEqual(rows[0]["next visit date"].date(), datetime(2026, 5, 15, tzinfo=UTC).date())
 
     def test_answers_of_the_visit_submissions_are_matched_loosely(self):
         rows, _ = self._coda_rows(self.user)
@@ -126,9 +126,9 @@ class RawExportTestCase(ExportsTestMixin, ExportTestData, APITestCase):
         self.assertEqual(sheets["steps"][0]["assistance_type"], "Soap")
 
     def test_next_visit_date_of_the_visits(self):
-        Visit.objects.update(next_visit_date=datetime(2026, 5, 15, tzinfo=timezone.utc).date())
+        Visit.objects.update(next_visit_date=datetime(2026, 5, 15, tzinfo=UTC).date())
         visit = self._raw_sheets(self.user)["visits"][0]
-        self.assertEqual(visit["next_visit_date"].date(), datetime(2026, 5, 15, tzinfo=timezone.utc).date())
+        self.assertEqual(visit["next_visit_date"].date(), datetime(2026, 5, 15, tzinfo=UTC).date())
 
     def test_submissions_are_tied_to_the_etl_rows(self):
         sheets = self._raw_sheets(self.user)
@@ -185,7 +185,7 @@ class OrgUnitScopeTestCase(ExportsTestMixin, OrgUnitScopeTestData, APITestCase):
         # a visit numbered after the others but dated before them
         journey = Journey.objects.get(beneficiary__entity=self.entity)
         Visit.objects.create(
-            journey=journey, date=datetime(2026, 4, 1, 10, tzinfo=timezone.utc), number=3, org_unit=self.facility
+            journey=journey, date=datetime(2026, 4, 1, 10, tzinfo=UTC), number=3, org_unit=self.facility
         )
         sheets = self._raw_sheets(self.user)
         numbers = [row["number"] for row in sheets["visits"] if row["entity_id"] == self.entity.id]
@@ -215,7 +215,7 @@ class OrgUnitScopeTestCase(ExportsTestMixin, OrgUnitScopeTestData, APITestCase):
             ("health center group name", "health center group id"),
         )
         for row in rows[2:]:
-            row = dict(zip(headers, row))
+            row = dict(zip(headers, row, strict=False))
             group_id, group_name = expected[row["health center name"]]
             self.assertEqual((row["health center group id"], row["health center group name"]), (group_id, group_name))
 

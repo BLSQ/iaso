@@ -186,7 +186,7 @@ class TaskSourceViewSet(ModelViewSet):
 
     @action(detail=False, methods=["get"], url_path="types")
     def types(self, _request):
-        available_types = Task.objects.order_by("name").values_list("name", flat=True).distinct("name")
+        available_types = self.get_queryset().order_by("name").values_list("name", flat=True).distinct("name")
 
         return Response(available_types)
 

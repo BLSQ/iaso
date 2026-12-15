@@ -253,6 +253,19 @@ class IasoTasksTestCase(APITestCase):
         self.assertEqual(task.status, ERRORED)
         self.assertEqual(task.launcher, self.johnny)
 
+    def test_types_of_the_user_account_only(self):
+        m.Task.objects.create(account=self.account, created_by=self.johnny, name="import_gpkg_task")
+        m.Task.objects.create(account=self.account, created_by=self.johnny, name="export_mobile_app_setup_for_user")
+        m.Task.objects.create(account=self.account, created_by=self.johnny, name="import_gpkg_task")
+        other_user = self.create_user_of_another_account()
+        m.Task.objects.create(account=other_user.iaso_profile.account, created_by=other_user, name="lqas-belgium")
+
+        self.client.force_authenticate(self.johnny)
+        response = self.client.get("/api/tasks/types/")
+
+        data = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual(data, ["export_mobile_app_setup_for_user", "import_gpkg_task"])
+
     def test_tasks_filtering(self):
         """
         Filtering tasks on: users, start_date, end_date, task_type, status

@@ -1704,8 +1704,17 @@ FROM 'pyramid_with_shapes.parquet'
 WHERE group_7_urban = 1;
 </code></pre>
 <p>Avec <code>groups_exploded_code</code> à la place, les colonnes ne contiennent pas l'identifiant (<code>group_urban</code>), mais l'export
-est refusé quand deux noms de groupes donnent la même colonne. Toutes les options sont dans la
-<a href="#reference">référence</a>.</p>
+est refusé quand deux noms de groupes donnent la même colonne.</p>
+<p>Avec <code>groups_json</code>, une seule colonne <code>org_unit_groups</code> liste les groupes de l'unité d'organisation en texte JSON
+(<code>[{"id": 7, "name": "Urban"}, {"id": 9, "name": "Capital city"}]</code>, <code>[]</code> sans groupe) : les colonnes ne changent pas
+quand des groupes sont ajoutés. Une ligne par unité d'organisation et par groupe :</p>
+<pre><code class="language-sql">SELECT org_unit_name, item.id AS group_id, item.name AS group_name
+FROM 'pyramid.parquet',
+     unnest(from_json(org_unit_groups, '[{"id": "INTEGER", "name": "VARCHAR"}]')) AS groups(item);
+</code></pre>
+<p>Pour n'exporter que les unités d'organisation de certains groupes, filtrez la recherche avec <code>group</code> (identifiants
+séparés par des virgules) : <code>searches=[{"defaultVersion": "true", "validation_status": "all", "group": "7,9"}]</code>.
+Toutes les options sont dans la <a href="#reference">référence</a>.</p>
 <h2 id="un-fichier-par-formulaire-pyramide-reponses-et-libelles">Un fichier par formulaire : pyramide, réponses et libellés<a class="headerlink" href="#un-fichier-par-formulaire-pyramide-reponses-et-libelles" title="Permanent link">#</a></h2>
 <p>Les colonnes des questions contiennent le nom des choix (<code>1</code>, <code>yes</code>...), leurs libellés sont dans la dernière version
 du formulaire. À la suite du script ci-dessus, ceci construit un seul <code>form_&lt;id&gt;_full.parquet</code> par formulaire avec :</p>
@@ -1836,6 +1845,11 @@ données personnelles » ne reçoivent que les questions marquées comme non per
 <strong>Unités d'organisation</strong> : <code>version</code>, <code>defaultVersion</code>, <code>validation_status</code> (<code>VALID</code> par défaut, <code>NEW</code>, <code>REJECTED</code>,
 <code>all</code>), <code>orgUnitTypeId</code>, <code>orgUnitParentId</code>, <code>group</code>... Seuls <code>parquet</code>, <code>searches</code>, <code>order</code> et <code>extra_fields</code> sont
 acceptés.</p>
+<p>Le filtre <strong>Soumissions de formulaire</strong> de la page : <code>hasInstances</code> (<code>true</code> : unités d'organisation avec des
+soumissions, <code>false</code> : sans, <code>duplicates</code> : avec des soumissions en double), <code>dateFrom</code> et <code>dateTo</code> (unités
+d'organisation avec au moins une soumission créée pendant cette période, <code>2026-01-01</code> ou <code>2026-01-01 00:00</code> ; les
+soumissions supprimées et celles des appareils de test ne comptent pas). Chaque unité d'organisation apparaît une
+seule fois, quel que soit son nombre de soumissions.</p>
 <p>Colonnes :</p>
 <ul>
 <li><code>org_unit_*</code> : l'unité d'organisation (<code>org_unit_id</code>, <code>org_unit_name</code>, <code>org_unit_source_ref</code>,

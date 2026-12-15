@@ -1704,7 +1704,17 @@ FROM 'pyramid_with_shapes.parquet'
 WHERE group_7_urban = 1;
 </code></pre>
 <p>With <code>groups_exploded_code</code> instead, the columns don't contain the id (<code>group_urban</code>), but the export is refused when
-two group names give the same column. All the options are in the <a href="#reference">reference</a>.</p>
+two group names give the same column.</p>
+<p>With <code>groups_json</code>, a single column <code>org_unit_groups</code> lists the groups of the org unit as JSON text
+(<code>[{"id": 7, "name": "Urban"}, {"id": 9, "name": "Capital city"}]</code>, <code>[]</code> without group): the columns don't change when
+groups are added. One row per org unit and group:</p>
+<pre><code class="language-sql">SELECT org_unit_name, item.id AS group_id, item.name AS group_name
+FROM 'pyramid.parquet',
+     unnest(from_json(org_unit_groups, '[{"id": "INTEGER", "name": "VARCHAR"}]')) AS groups(item);
+</code></pre>
+<p>To export only the org units of some groups, filter the search with <code>group</code> (comma separated ids):
+<code>searches=[{"defaultVersion": "true", "validation_status": "all", "group": "7,9"}]</code>. All the options are in the
+<a href="#reference">reference</a>.</p>
 <h2 id="one-file-per-form-pyramid-answers-and-labels">One file per form: pyramid, answers and labels<a class="headerlink" href="#one-file-per-form-pyramid-answers-and-labels" title="Permanent link">#</a></h2>
 <p>The question columns contain the choice names (<code>1</code>, <code>yes</code>...), their labels are in the latest version of the form.
 Continuing the script above, this builds a single <code>form_&lt;id&gt;_full.parquet</code> per form with:</p>
@@ -1829,6 +1839,10 @@ questions marked as not personal, even when asked in <code>only_question_names</
 <p>The filters go in <code>searches</code>, a JSON list with <strong>one</strong> search using the keys of the <strong>Org units</strong> page: <code>version</code>,
 <code>defaultVersion</code>, <code>validation_status</code> (<code>VALID</code> by default, <code>NEW</code>, <code>REJECTED</code>, <code>all</code>), <code>orgUnitTypeId</code>,
 <code>orgUnitParentId</code>, <code>group</code>... Only <code>parquet</code>, <code>searches</code>, <code>order</code> and <code>extra_fields</code> are accepted.</p>
+<p>The <strong>Form submissions</strong> filter of the page: <code>hasInstances</code> (<code>true</code>: org units with submissions, <code>false</code>: without,
+<code>duplicates</code>: with duplicate submissions), <code>dateFrom</code> and <code>dateTo</code> (org units with at least one submission created in
+this period, <code>2026-01-01</code> or <code>2026-01-01 00:00</code>; deleted submissions and the ones of test devices don't count). Each
+org unit appears once, whatever its number of submissions.</p>
 <p>Columns:</p>
 <ul>
 <li><code>org_unit_*</code>: the org unit (<code>org_unit_id</code>, <code>org_unit_name</code>, <code>org_unit_source_ref</code>, <code>org_unit_type_name</code>,

@@ -42,7 +42,7 @@ class CopyVersionSerializer(serializers.Serializer):
             destination_version = SourceVersion.objects.get(
                 data_source_id=destination_source_id, number=attrs["destination_version_number"]
             )
-        except:
+        except Exception:
             destination_version = None
 
         if destination_version and source_version.id == destination_version.id:

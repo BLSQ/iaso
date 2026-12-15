@@ -315,11 +315,11 @@ class FHIRLocationAPITestCase(APITestCase):
         links = data["link"]
 
         # Should have self link
-        self_link = next((l for l in links if l["relation"] == "self"), None)
+        self_link = next((link for link in links if link["relation"] == "self"), None)
         self.assertIsNotNone(self_link)
 
         # Should have previous link since we're not at the start
-        prev_link = next((l for l in links if l["relation"] == "previous"), None)
+        prev_link = next((link for link in links if link["relation"] == "previous"), None)
         self.assertIsNotNone(prev_link)
 
     def test_metadata_endpoint_returns_capability_statement(self):

@@ -29,9 +29,7 @@ class HasInstancePermission(permissions.BasePermission):
         if request.method in permissions.SAFE_METHODS:
             return True
         # if request.user.has_perm("menupermission.iaso_update_submission") and obj.can_user_modify(request.user):
-        if obj.can_user_modify(request.user):
-            return True
-        return False
+        return obj.can_user_modify(request.user)
 
 
 class HasInstanceETLPermission(permissions.BasePermission):

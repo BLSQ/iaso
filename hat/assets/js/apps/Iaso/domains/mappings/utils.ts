@@ -28,3 +28,19 @@ export const buildQuestionMapping = (
         isOrgUnitTarget(proposed) && iasoField && iasoField !== VALUE_FROM_FORM;
     return [withIasoField ? { ...proposed, iaso_field: iasoField } : proposed];
 };
+
+/**
+ * A program's data element or tracked entity attribute matches the search
+ * text when its name or code contains it, or when it is its DHIS2 id.
+ */
+export const matchesDhis2Search = (
+    item: { id: string; name: string; code?: string },
+    input = '',
+): boolean => {
+    const token = input.trim().toLowerCase();
+    return (
+        item.id === input.trim() ||
+        item.name.toLowerCase().includes(token) ||
+        Boolean(item.code?.toLowerCase().includes(token))
+    );
+};

@@ -31,7 +31,6 @@ const styles = {
         position: 'sticky',
         // Sticky offsets start below the scroll container's padding.
         top: theme => theme.spacing(-GREY_PAGE_BODY_PADDING_Y),
-        zIndex: 'appBar',
         zIndex: 2,
         // Opaque so the scrolled content doesn't show through.
         backgroundColor: theme => theme.palette.primary.background,

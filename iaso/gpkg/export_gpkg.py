@@ -184,17 +184,21 @@ def source_to_gpkg(filepath: str, source: SourceVersion) -> None:
 def org_units_to_gpkg_bytes(queryset: "QuerySet[OrgUnit]") -> bytes:
     """Export OrgUnit queryset in Geopackage (gpkg) format as bytes that can be streamed in response."""
 
-    # Tried to use a mkstemp, but it prevents the group.to_file from writing to it and is hard to remove later on
-    # NamedTemporaryFile works but the handle cannot be used to read again. So left the plain uuid thing.
-    filepath = os.path.join(tempfile.gettempdir(), str(uuid.uuid4()) + ".gpkg")
-    export_org_units_to_gpkg(filepath, queryset)
-    # see comment on the tabular export code path, previous version wasn't working with multi search union
-    org_ids = queryset.order_by("pk").values_list("pk", flat=True)
-    groups = Group.objects.filter(org_units__id__in=set(org_ids)).only("id", "name").distinct("id")
-    add_group_in_gpkg(filepath, groups)
+    # Use a UUID-based path instead of NamedTemporaryFile:
+    # - mkstemp caused issues with group.to_file writing to the file.
+    # - NamedTemporaryFile caused issues when external libraries needed to reopen the file.
+    # The file is explicitly removed in the finally block below.
+    filepath = os.path.join(tempfile.gettempdir(), f"{uuid.uuid4()}.gpkg")
 
-    f = open(filepath, "rb")
-    content = f.read()
-    f.close()
-    os.remove(filepath)
-    return content
+    try:
+        export_org_units_to_gpkg(filepath, queryset)
+
+        org_ids = queryset.order_by("pk").values_list("pk", flat=True)
+        groups = Group.objects.filter(org_units__id__in=set(org_ids)).only("id", "name").distinct("id")
+        add_group_in_gpkg(filepath, groups)
+
+        with open(filepath, "rb") as file:
+            return file.read()
+    finally:
+        if os.path.exists(filepath):
+            os.remove(filepath)

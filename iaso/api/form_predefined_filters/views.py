@@ -11,22 +11,24 @@ from iaso.api.query_params import FORM_ID
 from iaso.api.serializers import AppIdSerializer
 from iaso.models import Form, FormPredefinedFilter, Project
 from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION
+from iaso.utils.doc import format_doc
 
 
 @extend_schema(tags=["Form predefined filters"])
+@format_doc(CORE_FORMS_PERMISSION=CORE_FORMS_PERMISSION)
 class FormPredefinedFiltersViewSet(ModelViewSet):
-    f"""Form Predefined Filters API
+    """Form Predefined Filters API
 
-        Read-only methods are accessible to anonymous users. All other actions are restricted to authenticated users
-        having the "{CORE_FORMS_PERMISSION}" permission.
+    Read-only methods are accessible to anonymous users. All other actions are restricted to authenticated users
+    having the "{CORE_FORMS_PERMISSION}" permission.
 
-        GET /api/formpredefinedfilters/
-        GET /api/formpredefinedfilters/<id>
-        POST /api/formpredefinedfilters/
-        PUT /api/formpredefinedfilters/<id>
-        PATCH /api/formpredefinedfilters/<id>
-        DELETE /api/formpredefinedfilters/<id>
-        """
+    GET /api/formpredefinedfilters/
+    GET /api/formpredefinedfilters/<id>
+    POST /api/formpredefinedfilters/
+    PUT /api/formpredefinedfilters/<id>
+    PATCH /api/formpredefinedfilters/<id>
+    DELETE /api/formpredefinedfilters/<id>
+    """
 
     permission_classes = [HasFormPredefinedFilterPermission]
     serializer_class = FormPredefinedFilterSerializer
@@ -44,8 +46,8 @@ class FormPredefinedFiltersViewSet(ModelViewSet):
                 Project.objects.get_for_user_and_app_id(user=self.request.user, app_id=app_id)
             except Project.DoesNotExist:
                 if self.request.user.is_anonymous:
-                    raise exceptions.NotAuthenticated
-                raise exceptions.NotFound(f"Project not found for {app_id}")
+                    raise exceptions.NotAuthenticated from None
+                raise exceptions.NotFound(f"Project not found for {app_id}") from None
             queryset = queryset.filter(form__projects__app_id=app_id)
         elif self.request.user.is_anonymous:
             raise exceptions.NotAuthenticated

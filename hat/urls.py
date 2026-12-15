@@ -1,3 +1,4 @@
+import contextlib
 import importlib
 
 from importlib import import_module
@@ -32,10 +33,8 @@ def _sso_providers():
 
     result = []
     for provider in allauth_providers.registry.get_list():
-        try:
+        with contextlib.suppress(NoReverseMatch):
             result.append({"name": provider.name, "login_url": reverse(f"{provider.id}_login")})
-        except NoReverseMatch:
-            pass
     return result
 
 

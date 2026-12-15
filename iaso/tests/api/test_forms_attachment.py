@@ -8,6 +8,7 @@ import time_machine
 
 from django.conf import settings
 from django.core.files import File
+from django.core.files.base import ContentFile
 from django.db import connection, reset_queries
 from django.http import HttpResponse
 from django.test import RequestFactory, override_settings
@@ -130,6 +131,28 @@ class FormAttachmentsAPITestCase(APITestCase):
         )
         self.assertJSONResponse(response, status.HTTP_200_OK)
         self.assertValidAttachmentListData(response.json(), 2)
+
+    def test_attachment_list_filtered_by_app_id(self):
+        """Check that ?app_id=<app_id> returns only the attachments of the project's forms"""
+        other_project = m.Project.objects.create(
+            name="Other project", app_id="stars.empire.other", account=self.project_1.account
+        )
+        other_form = m.Form.objects.create(name="Other form")
+        other_project.forms.add(other_form)
+        other_form.attachments.create(name="other attachment", file=ContentFile(b"other", name="other.txt"), md5="3")
+        self.client.force_authenticate(self.yoda)
+
+        project_response = self.client.get(BASE_URL, data={"app_id": self.project_1.app_id})
+        other_project_response = self.client.get(BASE_URL, data={"app_id": other_project.app_id})
+        account_response = self.client.get(BASE_URL)
+
+        project_json = self.assertJSONResponse(project_response, status.HTTP_200_OK)
+        other_project_json = self.assertJSONResponse(other_project_response, status.HTTP_200_OK)
+        account_json = self.assertJSONResponse(account_response, status.HTTP_200_OK)
+        self.assertEqual({a["form_id"] for a in project_json["results"]}, {self.form_2.id})
+        self.assertEqual({a["form_id"] for a in other_project_json["results"]}, {other_form.id})
+        # Without app_id: the attachments of all the forms of the account
+        self.assertEqual({a["form_id"] for a in account_json["results"]}, {self.form_2.id, other_form.id})
 
     def test_form_attachments_retrieve(self):
         f"""GET {BASE_URL}<form_attachment_id>: allowed"""

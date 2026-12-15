@@ -1,9 +1,15 @@
+import typing
+
 from types import ModuleType
 
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import QuerySet
 from rest_framework.exceptions import PermissionDenied
+
+
+if typing.TYPE_CHECKING:
+    from iaso.permissions.base import IasoPermission
 
 
 def load_permissions_from_module(
@@ -56,11 +62,12 @@ def raise_error_if_user_lacks_admin_permission(user: User, requested_permission_
     """
     from iaso.permissions.core_permissions import CORE_USERS_ADMIN_PERMISSION  # Imported here to avoid circular import
 
-    if CORE_USERS_ADMIN_PERMISSION.codename in requested_permission_names:
-        if not user.has_perm(CORE_USERS_ADMIN_PERMISSION.full_name()):
-            raise PermissionDenied(
-                f"Only users with {CORE_USERS_ADMIN_PERMISSION.codename} permission can grant {CORE_USERS_ADMIN_PERMISSION.codename} permission"
-            )
+    if (CORE_USERS_ADMIN_PERMISSION.codename in requested_permission_names) and not user.has_perm(
+        CORE_USERS_ADMIN_PERMISSION.full_name()
+    ):
+        raise PermissionDenied(
+            f"Only users with {CORE_USERS_ADMIN_PERMISSION.codename} permission can grant {CORE_USERS_ADMIN_PERMISSION.codename} permission"
+        )
 
 
 def get_permissions_of_group(group_name: str) -> list["IasoPermission"]:

@@ -157,7 +157,9 @@ MUTATION_SCENARIOS = [
 
 
 def create_demo_version(datasource):
-    demo_datasource, _ = DataSource.objects.get_or_create(name=datasource.name + "_geom_demo")
+    demo_datasource, _ = DataSource.objects.get_or_create(
+        name=datasource.name + "_geom_demo", defaults={"organization": datasource.organization}
+    )
     for project in datasource.projects.all():
         demo_datasource.projects.add(project)
 

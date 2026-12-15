@@ -277,14 +277,14 @@ class InstanceImportMissionTestCase(APITestCase):
 
         for mission in [self.mission_org_unit_type, self.mission_form]:
             entity_uuid = uuid.uuid4()
-            with self.assertLogs(logger="iaso.api.instances.views", level="WARNING") as l:
+            with self.assertLogs(logger="iaso.api.instances.views", level="WARNING") as log:
                 response, instance_uuid = self.post_instance(
                     planningId=self.planning.id,
                     missionId=mission.id,
                     entityTypeId=self.entity_type.id,
                     entityUuid=entity_uuid,
                 )
-            log_record = l.records[-1]
+            log_record = log.records[-1]
             self.assertEqual(log_record.message, "Unexpected mission type")
             self.assertEqual(log_record.mission_id, mission.id)
             self.assertEqual(log_record.mission_type, mission.MISSION_TYPE)

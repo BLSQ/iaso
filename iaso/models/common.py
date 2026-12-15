@@ -1,9 +1,17 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from autoslug import AutoSlugField
 from autoslug.utils import crop_slug, get_prepopulated_value
 from django.db import models
 from django.db.models import Prefetch
 from django.db.models.expressions import Case, OuterRef, Subquery, When
 from django.utils.translation import gettext_lazy as _
+
+
+if TYPE_CHECKING:
+    from iaso.models import ValidationWorkflow
 
 
 class CreatedAndUpdatedModel(models.Model):
@@ -48,15 +56,26 @@ class ValidationWorkflowArtefactQuerySet(models.QuerySet):
             )
         )
 
-    def with_all_validation_nodes(self, workflow=None):
+    def with_all_validation_nodes(
+        self,
+        workflow: ValidationWorkflow | None = None,
+        ordering: list[str] | None = None,
+        select_related: list[str] | None = None,
+    ):
+        if not ordering:
+            ordering = ["-updated_at"]
+
+        if not select_related:
+            select_related = ["created_by", "updated_by", "node"]
+
         from iaso.models import ValidationNode
 
         return self.prefetch_related(
             Prefetch(
                 "validationnode_set",
                 queryset=ValidationNode.objects.filter(**{"node__workflow": workflow} if workflow else {})
-                .order_by("-created_at")
-                .select_related("created_by", "updated_by", "node"),
+                .order_by(*ordering)
+                .select_related(*select_related),
                 to_attr="all_validation_nodes",
             )
         )

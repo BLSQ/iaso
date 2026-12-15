@@ -1,10 +1,8 @@
 import React, { FunctionComponent } from 'react';
 import Box from '@mui/material/Box/Box';
-import Grid from '@mui/material/Grid/Grid';
 import makeStyles from '@mui/styles/makeStyles/makeStyles';
 import {
     LoadingSpinner,
-    UrlParams,
     commonStyles,
     useSafeIntl,
 } from 'bluesquare-components';
@@ -13,16 +11,20 @@ import TopBar from '../../components/nav/TopBarComponent';
 import { baseUrls } from '../../constants/urls';
 import { useParamsObject } from '../../routing/hooks/useParamsObject';
 import { CreateProjectDialog } from './components/CreateEditProjectDialog';
+import { ProjectsFilters } from './components/ProjectsFilters';
 import { baseUrl, useColumns } from './config';
 import { useGetProjectsPaginated, useSave } from './hooks/requests';
 import MESSAGES from './messages';
+import { ProjectsParams } from './types/project';
 
 const useStyles = makeStyles(theme => ({
     ...commonStyles(theme),
 }));
 
 export const Projects: FunctionComponent = () => {
-    const params = useParamsObject(baseUrls.projects) as unknown as UrlParams;
+    const params = useParamsObject(
+        baseUrls.projects,
+    ) as unknown as ProjectsParams;
     const classes: Record<string, string> = useStyles();
     const { formatMessage } = useSafeIntl();
 
@@ -42,13 +44,10 @@ export const Projects: FunctionComponent = () => {
             />
             <Box className={classes.containerFullHeightNoTabPadded}>
                 {isLoading && <LoadingSpinner absolute />}
-                <Grid
-                    container
-                    spacing={0}
-                    justifyContent="flex-end"
-                    alignItems="center"
-                    className={classes.marginTop}
-                >
+                <Box display="flex" alignItems="center" gap={2}>
+                    <Box flexGrow={1} minWidth={0}>
+                        <ProjectsFilters params={params} />
+                    </Box>
                     <CreateProjectDialog
                         saveProject={saveProject}
                         dialogType="create"
@@ -56,7 +55,7 @@ export const Projects: FunctionComponent = () => {
                             dataTestId: 'add-project-button',
                         }}
                     />
-                </Grid>
+                </Box>
                 <TableWithDeepLink
                     data={data?.projects ?? []}
                     pages={data?.pages ?? 1}

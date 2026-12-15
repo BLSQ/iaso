@@ -4,7 +4,8 @@ from rest_framework import filters, serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import AuthenticationFailed, NotFound, ParseError
 
-from iaso.api.common import ModelViewSet, TimestampField
+from iaso.api.common import TimestampField
+from iaso.api.common.views import ReadOnlyModelViewSet
 from iaso.api.mobile.entity import (
     LargeResultsSetPagination,
     MobileEntitySerializer,
@@ -58,7 +59,7 @@ class MobileEntityTypeSerializer(serializers.ModelSerializer):
 
 
 @extend_schema(tags=["Entity types", "Mobile"])
-class MobileEntityTypesViewSet(ModelViewSet):
+class MobileEntityTypesViewSet(ReadOnlyModelViewSet):
     """
     Mobile API to Serve Entity Types.
 
@@ -115,7 +116,7 @@ class MobileEntityTypesViewSet(ModelViewSet):
             queryset = queryset.filter(reference_form__projects=project)
 
         except Project.DoesNotExist:
-            raise NotFound(f"Project Not Found for app_id {app_id} and User")
+            raise NotFound(f"Project Not Found for app_id {app_id} and User") from None
 
         return queryset
 

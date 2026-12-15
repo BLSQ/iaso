@@ -15,4 +15,4 @@ class ValidationNodeUndoSerializer(serializers.Serializer):
                 self.instance, self.validated_data["user"], self.instance.instance, self.instance.node.workflow
             )
         except ValidationWorkflowEngineException as e:
-            raise ValidationError({api_settings.NON_FIELD_ERRORS_KEY: [str(e)]})
+            raise ValidationError({api_settings.NON_FIELD_ERRORS_KEY: [str(e)]}) from e

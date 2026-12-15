@@ -30,7 +30,7 @@ class JsonLogicTests(TestCase):
         querySet = MetricValue.objects.filter(q)
         self.assertEqual(str(querySet.query), expectedQuerySet)
 
-    def test_jsonlogic_to_exists_q_clauses__simple(self) -> None:
+    def test_jsonlogic_to_exists_q_clauses__not_equal(self) -> None:
         """Test a simple JsonLogic query to ensure it returns a Q object."""
         filters = {"!=": [{"var": 22}, 1]}
         expectedQuerySet = (

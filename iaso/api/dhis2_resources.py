@@ -77,9 +77,8 @@ class Dhis2ViewSet(viewsets.ViewSet):
             return _dhis2_error_response(Dhis2ErrorCode.UNAVAILABLE, "DHIS2 is not available")
         t1_stop = process_time()
 
-        if "pager" in resp:
-            if "nextPage" in resp["pager"]:
-                del resp["pager"]["nextPage"]
+        if "pager" in resp and "nextPage" in resp["pager"]:
+            del resp["pager"]["nextPage"]
 
         resp["stats"] = {"elapsedTimeMs": (t1_stop - t1_start) * 1000}
         return Response(resp)

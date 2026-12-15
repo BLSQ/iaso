@@ -24,13 +24,22 @@ from django.db.models import Prefetch
 from iaso.models import Group, Instance, OrgUnit
 from iaso.utils.pii import filter_submission_json
 
-from ..common import _extract_rations
 from ..models import Beneficiary, Journey, Visit
+from ..steps import MALARIA_TREATMENT, extract_rations
 
 
 BATCH_SIZE = 500
 
-NON_FOOD_ASSISTANCE = {"Mosquito Net", "Soap", "ORS", "Vitamin", "albendazole", "Measles vaccination", "ART"}
+NON_FOOD_ASSISTANCE = {
+    "Mosquito Net",
+    "Soap",
+    "ORS",
+    "Vitamin",
+    "albendazole",
+    "Measles vaccination",
+    "ART",
+    MALARIA_TREATMENT,
+}
 
 
 def _normalize(name: str) -> str:
@@ -126,7 +135,7 @@ def _yes_no(value: typing.Optional[bool]):
 def _rations(ctx: VisitContext):
     items = []
     for answers in ctx.answers:
-        items.extend(_extract_rations(answers))
+        items.extend(extract_rations(answers))
     return [item for item in items if item.get("type")]
 
 
@@ -183,6 +192,7 @@ COLUMNS: list[tuple[str, str, typing.Callable[[VisitContext], typing.Any]]] = [
     ("Health Center details", "County", lambda ctx: ctx.ancestor(ctx.visit.org_unit, 2)),
     ("Health Center details", "Payam", lambda ctx: ctx.ancestor(ctx.visit.org_unit, 3)),
     ("Cycle details", "date and time", lambda ctx: ctx.visit.date),
+    ("Cycle details", "next visit date", lambda ctx: ctx.visit.next_visit_date),
     ("Cycle details", "Cycle number", lambda ctx: ctx.cycle_number),
     ("Cycle details", "visit number", lambda ctx: ctx.visit.number),
     ("Cycle details", "programme", lambda ctx: ctx.journey.nutrition_programme),

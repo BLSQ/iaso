@@ -19,8 +19,10 @@ const beneficiariesUrl = '/api/wfp/beneficiaries/';
 
 const withApiDates = <T extends Filters>(params: T): T => ({
     ...params,
-    visit_date_after: getApiParamDateString(params.visit_date_after) ?? undefined,
-    visit_date_before: getApiParamDateString(params.visit_date_before) ?? undefined,
+    visit_date_after:
+        getApiParamDateString(params.visit_date_after) ?? undefined,
+    visit_date_before:
+        getApiParamDateString(params.visit_date_before) ?? undefined,
 });
 
 export const useGetBeneficiaries = (
@@ -58,7 +60,9 @@ export const useGetFacilityOptions = (
     });
 
 export const exportUrl = (kind: ExportKind, filters: Filters): string => {
-    const queryString = new URLSearchParams(formatParams({ ...withApiDates(filters) })).toString();
+    const queryString = new URLSearchParams(
+        formatParams({ ...withApiDates(filters) }),
+    ).toString();
     return `${beneficiariesUrl}export/${kind}/${queryString ? `?${queryString}` : ''}`;
 };
 

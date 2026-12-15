@@ -150,10 +150,7 @@ class NestedSubmissionSerializer(ModelSerializer):
         ]
 
     def _get_instance(self, obj):
-        if "instance" in self.context:
-            instance = self.context.get("instance")
-        else:
-            instance = obj.instance
+        instance = self.context.get("instance") if "instance" in self.context else obj.instance
         return instance
 
     def _get_nodes_inside_submission_window(self, nodes, obj):

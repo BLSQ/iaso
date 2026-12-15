@@ -2,6 +2,7 @@ import collections
 
 import time_machine
 
+from django.contrib.auth import get_user_model
 from django.utils import timezone
 
 from iaso import models as m
@@ -12,6 +13,9 @@ from iaso.api.stocks.serializers_mobile import (
     StockRulesVersionMobileSerializer,
 )
 from iaso.test import TestCase
+
+
+User = get_user_model()
 
 
 @time_machine.travel("2025-08-19T13:00:00.000Z", tick=False)
@@ -33,7 +37,7 @@ class StockKeepingUnitMobileSerializerTestCase(TestCase):
         self.form_3 = form_3 = m.Form.objects.create(name="Form 3")
         form_3.projects.set([project_3])
 
-        self.user = user = m.User.objects.create(username="User 1")
+        self.user = user = User.objects.create(username="User 1")
         m.Profile.objects.create(user=user, account=account_1)
         self.sku = sku = m.StockKeepingUnit.objects.create(
             name="SKU 1",
@@ -95,7 +99,7 @@ class StockItemRuleMobileSerializerTestCase(TestCase):
         self.form_1 = form_1 = m.Form.objects.create(name="Form 1")
         self.project_1 = project_1 = m.Project.objects.create(name="Project 1", account=account_1)
 
-        self.user = user = m.User.objects.create(username="User 1")
+        self.user = user = User.objects.create(username="User 1")
         m.Profile.objects.create(user=user, account=account_1)
         self.sku = sku = m.StockKeepingUnit.objects.create(
             name="SKU 1",
@@ -152,7 +156,7 @@ class StockRulesVersionMobileSerializerTestCase(TestCase):
         self.form_1 = form_1 = m.Form.objects.create(name="Form 1")
         self.project_1 = project_1 = m.Project.objects.create(name="Project 1", account=account_1)
 
-        self.user = user = m.User.objects.create(username="User 1")
+        self.user = user = User.objects.create(username="User 1")
         m.Profile.objects.create(user=user, account=account_1)
         self.sku = sku = m.StockKeepingUnit.objects.create(
             name="SKU 1",
@@ -243,7 +247,7 @@ class StockLedgerItemMobileSerializerTestCase(TestCase):
         self.org_unit_1 = org_unit_1 = m.OrgUnit.objects.create(name="Org unit 1")
         self.project_1 = project_1 = m.Project.objects.create(name="Project 1", account=account_1)
 
-        self.user = user = m.User.objects.create(username="User 1")
+        self.user = user = User.objects.create(username="User 1")
         m.Profile.objects.create(user=user, account=account_1)
         self.sku = sku = m.StockKeepingUnit.objects.create(
             name="SKU 1",

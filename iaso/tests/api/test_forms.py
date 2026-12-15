@@ -969,7 +969,7 @@ class FormsAPITestCase(APITestCase):
         response = self.client.patch(
             f"/api/forms/{self.form_1.id}/", data={"promptness_grace_period_days": None}, format="json"
         )
-        response_data = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertJSONResponse(response, status.HTTP_200_OK)
         self.form_1.refresh_from_db()
         self.assertIsNone(self.form_1.promptness_grace_period_days)
 

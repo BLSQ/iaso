@@ -88,7 +88,7 @@ def create_payment_lot(
         # potential_payments_for_lot = potential_payments.filter((Q(task__isnull=True) | Q(task=the_task)))
         payment_lot.potential_payments.add(*potential_payments_for_lot, bulk=False)
         payment_lot.save()
-    except:
+    except Exception:
         end_task_and_delete_payment_lot(
             payment_lot=payment_lot,
             potential_payments=potential_payments,

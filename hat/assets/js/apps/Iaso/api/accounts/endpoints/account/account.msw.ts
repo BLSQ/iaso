@@ -16,6 +16,7 @@ import type {
     AccountRetrieve,
     AccountRetrieveAIApiKey,
     AccountRetrieveCurrent,
+    AccountSwitchResponse,
     PaginatedAccountListList,
 } from '../../models';
 
@@ -47,6 +48,15 @@ export const getApiAccountsListResponseMock = (
                         faker.date.past().toISOString().slice(0, 19) + 'Z',
                     updated_at:
                         faker.date.past().toISOString().slice(0, 19) + 'Z',
+                    organization: faker.helpers.arrayElement([
+                        {
+                            id: faker.number.int(),
+                            name: faker.string.alpha({
+                                length: { min: 10, max: 20 },
+                            }),
+                        },
+                        null,
+                    ]),
                 })),
                 undefined,
             ]),
@@ -76,6 +86,15 @@ export const getApiAccountsListResponseMock = (
                         faker.date.past().toISOString().slice(0, 19) + 'Z',
                     updated_at:
                         faker.date.past().toISOString().slice(0, 19) + 'Z',
+                    organization: faker.helpers.arrayElement([
+                        {
+                            id: faker.number.int(),
+                            name: faker.string.alpha({
+                                length: { min: 10, max: 20 },
+                            }),
+                        },
+                        null,
+                    ]),
                 })),
                 undefined,
             ]),
@@ -182,6 +201,13 @@ export const getApiAccountsMeRetrieveResponseMock = (
         {
             id: faker.number.int(),
             name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+            organization: faker.helpers.arrayElement([
+                {
+                    id: faker.number.int(),
+                    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+                },
+                null,
+            ]),
             default_version: faker.helpers.arrayElement([
                 {
                     id: faker.number.int(),
@@ -206,6 +232,15 @@ export const getApiAccountsMeRetrieveResponseMock = (
                 ).map(() => ({
                     id: faker.number.int(),
                     name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+                    organization: faker.helpers.arrayElement([
+                        {
+                            id: faker.number.int(),
+                            name: faker.string.alpha({
+                                length: { min: 10, max: 20 },
+                            }),
+                        },
+                        null,
+                    ]),
                 })),
                 null,
             ]),
@@ -228,6 +263,13 @@ export const getApiAccountsMeRetrieveResponseMock = (
         {
             id: faker.number.int(),
             name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+            organization: faker.helpers.arrayElement([
+                {
+                    id: faker.number.int(),
+                    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+                },
+                null,
+            ]),
             default_version: faker.helpers.arrayElement([
                 {
                     id: faker.number.int(),
@@ -252,6 +294,15 @@ export const getApiAccountsMeRetrieveResponseMock = (
                 ).map(() => ({
                     id: faker.number.int(),
                     name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+                    organization: faker.helpers.arrayElement([
+                        {
+                            id: faker.number.int(),
+                            name: faker.string.alpha({
+                                length: { min: 10, max: 20 },
+                            }),
+                        },
+                        null,
+                    ]),
                 })),
                 null,
             ]),
@@ -269,6 +320,20 @@ export const getApiAccountsMeRetrieveResponseMock = (
                 })),
                 null,
             ]),
+            ...overrideResponse,
+        },
+    ]);
+
+export const getApiAccountsSwitchCreateResponseMock = (
+    overrideResponse: Partial<Extract<AccountSwitchResponse, object>> = {},
+): AccountSwitchResponse =>
+    faker.helpers.arrayElement([
+        {
+            next: faker.string.alpha({ length: { min: 10, max: 20 } }),
+            ...overrideResponse,
+        },
+        {
+            next: faker.string.alpha({ length: { min: 10, max: 20 } }),
             ...overrideResponse,
         },
     ]);
@@ -592,10 +657,10 @@ export const getApiAccountsMeRetrieveMockHandler = (
 
 export const getApiAccountsSwitchCreateMockHandler = (
     overrideResponse?:
-        | void
+        | AccountSwitchResponse
         | ((
               info: Parameters<Parameters<typeof http.post>[1]>[0],
-          ) => Promise<void> | void),
+          ) => Promise<AccountSwitchResponse> | AccountSwitchResponse),
     options?: RequestHandlerOptions,
 ) => {
     return http.post(
@@ -607,11 +672,15 @@ export const getApiAccountsSwitchCreateMockHandler = (
                         ? parseInt(process.env.MSW_DELAY)
                         : 0)(),
             );
-            if (typeof overrideResponse === 'function') {
-                await overrideResponse(info);
-            }
 
-            return new HttpResponse(null, { status: 204 });
+            return HttpResponse.json(
+                overrideResponse !== undefined
+                    ? typeof overrideResponse === 'function'
+                        ? await overrideResponse(info)
+                        : overrideResponse
+                    : getApiAccountsSwitchCreateResponseMock(),
+                { status: 200 },
+            );
         },
         options,
     );

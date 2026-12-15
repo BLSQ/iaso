@@ -14,7 +14,7 @@ entity type.
 The identifiers (progress ID, case ID, FCN) and the camp are answers of the reference (registration) form; the INF
 is the org unit of the visit. The pregnant and breastfeeding women are split in one sheet per physiology status.
 Answers are filtered according to the PII configuration of their form, like in the other exports. The answers are
-read with the helpers of the ETL (`plugins.wfp.common`), so that both agree.
+read with the helpers of the ETL (`plugins.wfp.answers` and `plugins.wfp.common`), so that both agree.
 """
 
 import datetime
@@ -32,7 +32,8 @@ from django.utils import timezone
 from iaso.models import EntityType, Instance
 from iaso.utils.pii import filter_submission_json
 
-from ..common import _first_of, _safe_float, _to_date, extract_pbwg_physiology, extract_whz_color
+from ..answers import first_of, safe_float
+from ..common import _to_date, extract_pbwg_physiology, extract_whz_color
 from ..models import NUTRITION_PROGRAMMES, Beneficiary, Journey, Visit
 from ..programmes_by_country import PROGRAMMES_BY_ENTITY_TYPE
 
@@ -51,6 +52,14 @@ def current_period(today: datetime.date) -> tuple[datetime.date, datetime.date]:
     end = today.replace(day=25)
     start = end + relativedelta(months=-1, day=26)
     return start, end
+
+
+def export_period(
+    start_date: typing.Optional[datetime.date], end_date: typing.Optional[datetime.date], today: datetime.date
+) -> tuple[datetime.date, datetime.date]:
+    """The period of the export: each missing date is the one of the current period, ending today at the latest."""
+    default_start, default_end = current_period(today)
+    return start_date or default_start, end_date or min(default_end, today)
 
 
 @dataclass
@@ -80,7 +89,7 @@ class Row:
             "visit": [self.visit_answers],
         }[sources]
         for answers in all_answers:
-            value = _first_of(answers, *candidates)
+            value = first_of(answers, *candidates)
             if value is not None:
                 return value
         return None
@@ -168,6 +177,7 @@ COLUMNS: dict[str, list[tuple[str, typing.Callable[[Row], typing.Any]]]] = {
         ("Age (months)", Row.age_in_months),
         ("Sex", lambda row: row.beneficiary.gender),
         ("Actual Visit Date", lambda row: row.visit_date),
+        ("Next Visit Date", lambda row: row.visit.next_visit_date),
         ("Data Synchronisation Date", lambda row: row.synced_at),
         ("Nutritional Status", lambda row: row.nutritional_status),
         ("Name of INF", Row.inf),
@@ -177,6 +187,7 @@ COLUMNS: dict[str, list[tuple[str, typing.Callable[[Row], typing.Any]]]] = {
         *IDENTIFIERS,
         ("Age (years)", Row.age_in_years),
         ("Actual Visit Date", lambda row: row.visit_date),
+        ("Next Visit Date", lambda row: row.visit.next_visit_date),
         ("Data Synchronisation Date", lambda row: row.synced_at),
         ("Nutritional Status", lambda row: row.nutritional_status),
         ("Name of INF", Row.inf),
@@ -263,7 +274,7 @@ def nutritional_status(visit: Visit, kind: str, answers: typing.Optional[dict] =
     colour = visit.whz_color or extract_whz_color(answers or {})
     if colour:
         return "Green" if colour == "Green" else None
-    muac = _safe_float(visit.muac_size)
+    muac = safe_float(visit.muac_size)
     if muac is None:
         return None
     return "Normal" if muac >= NORMAL_MUAC[kind] else None
@@ -302,8 +313,7 @@ def iter_rows(
     included) defaults, for each missing date, to the current one (see `current_period`), ending today at the latest.
     """
     today = today or timezone.localdate()
-    default_start, default_end = current_period(today)
-    start, end = start_date or default_start, end_date or min(default_end, today)
+    start, end = export_period(start_date, end_date, today)
     cut_off = timezone.make_aware(datetime.datetime.combine(end + datetime.timedelta(days=1), datetime.time.min))
     visits = Visit.objects.select_related("org_unit__parent").order_by("-date", "-id")
     if org_units is not None:

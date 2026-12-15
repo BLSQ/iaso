@@ -110,7 +110,12 @@ class EligibleExportTestCase(APITestCase):
         self._visit(journey, date(2026, 9, 1), whz_color="Yellow")
         # the case id is only read from the registration form
         self._visit(
-            journey, date(2026, 11, 5), synced=_at(date(2026, 11, 6)), whz_color="Green", json={"case_id": "OTHER"}
+            journey,
+            date(2026, 11, 5),
+            synced=_at(date(2026, 11, 6)),
+            whz_color="Green",
+            json={"case_id": "OTHER"},
+            next_visit_date=date(2026, 11, 19),
         )
         [row] = self._export({"entity_type": self.children.id})["BSFP Child Under 5"]
         self.assertEqual(row["Progress ID"], "123456")
@@ -122,6 +127,7 @@ class EligibleExportTestCase(APITestCase):
         self.assertEqual(row["Age (months)"], 33)
         self.assertEqual(row["Sex"], "Female")
         self.assertEqual(row["Actual Visit Date"].date(), date(2026, 11, 5))
+        self.assertEqual(row["Next Visit Date"].date(), date(2026, 11, 19))
         self.assertEqual(row["Data Synchronisation Date"].date(), date(2026, 11, 6))
         self.assertEqual(row["Nutritional Status"], "Green")
         self.assertEqual(row["Name of INF"], "INF Kutupalong A")
@@ -349,6 +355,19 @@ class EligibleExportTestCase(APITestCase):
         self._visit(journey, date(2026, 11, 20), synced=_at(date(2026, 11, 5)), whz_color="Yellow")
         [row] = self._export({"entity_type": self.children.id})["BSFP Child Under 5"]
         self.assertEqual(row["Actual Visit Date"].date(), date(2026, 11, 5))
+
+    def test_category_in_the_default_period(self):
+        # admitted before the current period, followed up in it
+        followed_up = self._child()
+        self._visit(followed_up, date(2026, 10, 1), number=0, whz_color="Green")
+        self._visit(followed_up, date(2026, 11, 5), number=1, whz_color="Green")
+        admitted = self._child()
+        self._visit(admitted, date(2026, 11, 3), number=0, whz_color="Green")
+
+        for category, journey in [("new_admissions", admitted), ("existing_followups", followed_up)]:
+            with self.subTest(category):
+                [row] = self._export({"entity_type": self.children.id, "category": category})["BSFP Child Under 5"]
+                self.assertEqual(row["UUID"], str(journey.beneficiary.entity.uuid))
 
     def _with_etl_codes(self):
         """The entity types of the ETL (known by their code) have the sheets of the programmes of their country.

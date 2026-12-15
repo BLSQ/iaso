@@ -36,7 +36,8 @@ def extract_translations(path, trad_dir):
     )
     os.system(extract_cmd)
 
-    extracted = json.load(open(extracted_path, encoding="utf8"))
+    with open(extracted_path, encoding="utf8") as file:
+        extracted = json.load(file)
     print(f"Translations extracted {len(extracted)}")
     return extracted
 
@@ -71,15 +72,12 @@ if __name__ == "__main__":
         added_trad = 0
         for lang in ["en", "fr"]:
             original_name = trad_dir + lang + ".json"
-            original = json.load(open(original_name, encoding="utf8"))
+            with open(original_name, encoding="utf8") as file_read:
+                original = json.load(file_read)
             previous_trad_for_lang = previous_trad[lang]
 
             for new_key, value in extracted.items():
-                if (
-                    new_key not in original.keys()
-                    and not new_key.startswith("blsq")
-                    and new_key not in previous_trad_for_lang
-                ):
+                if new_key not in original and not new_key.startswith("blsq") and new_key not in previous_trad_for_lang:
                     added_trad += 1
                     missing_translations += 1
                     # ADD CHECKME so we can see the new strings easily

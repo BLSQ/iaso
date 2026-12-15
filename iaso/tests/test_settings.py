@@ -36,7 +36,7 @@ class GzipMiddlewareTestCase(TestCase):
 
         # Simple test to verify gzip middleware is properly configured
         # and can be included in middleware stack without errors
-        client = Client()
+        Client()
 
         # Create a simple response with enough content to potentially trigger compression
         content = "Hello World! " * 100  # Repeated content that compresses well

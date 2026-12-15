@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     buildQuestionMapping,
+    matchesDhis2Search,
     ORG_UNIT_IASO_FIELD,
     VALUE_FROM_FORM,
 } from './utils';
@@ -42,5 +43,41 @@ describe('buildQuestionMapping', () => {
         expect(
             buildQuestionMapping(weight, 'EVENT_TRACKER', ORG_UNIT_IASO_FIELD),
         ).toEqual([weight]);
+    });
+});
+
+describe('matchesDhis2Search', () => {
+    const temperature = {
+        id: 'ZO2YnMXpBPF',
+        name: 'Body temperature',
+        code: 'BE_TEMP',
+    };
+
+    it('matches the name, ignoring case', () => {
+        expect(matchesDhis2Search(temperature, 'TEMPERATURE')).toBe(true);
+    });
+
+    it('matches the code, ignoring case', () => {
+        expect(matchesDhis2Search(temperature, 'be_temp')).toBe(true);
+    });
+
+    it('matches the exact DHIS2 id, pasted with spaces around', () => {
+        expect(matchesDhis2Search(temperature, ' ZO2YnMXpBPF ')).toBe(true);
+    });
+
+    it('does not match the id in another case nor a part of it', () => {
+        expect(matchesDhis2Search(temperature, 'zo2ynmxpbpf')).toBe(false);
+        expect(matchesDhis2Search(temperature, 'ZO2YnMX')).toBe(false);
+    });
+
+    it('does not match an unrelated text, with or without a code', () => {
+        expect(matchesDhis2Search(temperature, 'weight')).toBe(false);
+        expect(
+            matchesDhis2Search({ id: 'deWeight', name: 'Weight' }, 'France'),
+        ).toBe(false);
+    });
+
+    it('matches everything on an empty search', () => {
+        expect(matchesDhis2Search(temperature)).toBe(true);
     });
 });

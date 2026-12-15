@@ -90,8 +90,8 @@ def parse_instance_filters(req: QueryDict) -> dict[str, Any]:
     # TODO discuss to enforce it stays json serialize/deserialiable to prevent future issues
     try:
         json.dumps(filters)
-    except:
-        raise ValidationError("filters should remain serializable to/from json")
+    except Exception as e:
+        raise ValidationError("filters should remain serializable to/from json") from e
 
     return filters
 

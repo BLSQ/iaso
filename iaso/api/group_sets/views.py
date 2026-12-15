@@ -11,6 +11,7 @@ from iaso.api.permission_checks import AuthenticationEnforcedPermission
 from iaso.models import GroupSet, Project, SourceVersion
 from iaso.permissions.core_permissions import CORE_ORG_UNITS_PERMISSION, CORE_ORG_UNITS_READ_PERMISSION
 
+from ...utils.doc import format_doc
 from ..common import HasPermission, ModelViewSet
 from .filters import GroupSetFilter
 from .serializers import GroupSetSerializer
@@ -48,8 +49,11 @@ class GroupSetDropdownSerializer(serializers.ModelSerializer):
 
 
 @extend_schema(tags=["Groups", "Group sets"])
+@format_doc(
+    CORE_ORG_UNITS_PERMISSION=CORE_ORG_UNITS_PERMISSION, CORE_ORG_UNITS_READ_PERMISSION=CORE_ORG_UNITS_READ_PERMISSION
+)
 class GroupSetsViewSet(ModelViewSet):
-    f"""Groups API
+    """Groups API
 
     This API is restricted to users having the "{CORE_ORG_UNITS_PERMISSION}", "{CORE_ORG_UNITS_READ_PERMISSION}" permission
 
@@ -59,6 +63,7 @@ class GroupSetsViewSet(ModelViewSet):
     PATCH /api/group_sets/<id>
     DELETE /api/group_sets/<id>
     """
+
     lookup_field = "id"
 
     permission_classes = [
@@ -135,7 +140,7 @@ class GroupSetsViewSet(ModelViewSet):
             try:
                 project = Project.objects.get_for_user_and_app_id(user, app_id)
             except Project.DoesNotExist:
-                raise serializers.ValidationError("No project found for the given app_id")
+                raise serializers.ValidationError("No project found for the given app_id") from None
             versions = SourceVersion.objects.filter(data_source__projects=project)
         group_sets = GroupSet.objects.filter(source_version__in=versions).distinct()
 

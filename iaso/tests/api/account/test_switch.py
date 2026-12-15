@@ -34,7 +34,7 @@ class TestAccountSwitch(APITestCase):
         self.client.force_authenticate(self.jane_doe)
         with self.assertNumQueries(11):
             res = self.client.post(reverse("accounts-switch"), data={"account_id": self.other_account.pk})
-            self.assertEqual(res.status_code, status.HTTP_204_NO_CONTENT)
+            self.assertEqual(res.status_code, status.HTTP_200_OK)
 
     def test_permissions(self):
         res = self.client.post(reverse("accounts-switch"))
@@ -54,9 +54,39 @@ class TestAccountSwitch(APITestCase):
         self.client.force_authenticate(self.jane_doe)
         res = self.client.post(reverse("accounts-switch"), data={"account_id": self.other_account.pk})
 
-        self.assertEqual(res.status_code, status.HTTP_204_NO_CONTENT)
+        res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
+        self.assertEqual(res_data, {"next": "/"})
         logged_in_user = auth.get_user(self.client)
         self.assertEqual(logged_in_user.iaso_profile.account.name, self.other_account.name)
+
+    def test_switch_returns_next_path(self):
+        self.client.force_authenticate(self.jane_doe)
+        next_path = "/dashboard/forms/list/accountId/2?search=malaria"
+        res = self.client.post(
+            reverse("accounts-switch"), data={"account_id": self.other_account.pk, "next": next_path}
+        )
+
+        res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
+        self.assertEqual(res_data, {"next": next_path})
+        self.assertEqual(auth.get_user(self.client).iaso_profile.account, self.other_account)
+
+    def test_switch_replaces_next_outside_the_site_by_root(self):
+        for next_path in [
+            "",
+            "dashboard/forms",
+            "https://example.com/dashboard",
+            "//example.com/dashboard",
+            "/\\example.com",
+            "javascript:alert(1)",
+        ]:
+            with self.subTest(next=next_path):
+                self.client.force_authenticate(self.jane_doe)
+                res = self.client.post(
+                    reverse("accounts-switch"), data={"account_id": self.other_account.pk, "next": next_path}
+                )
+
+                res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
+                self.assertEqual(res_data, {"next": "/"})
 
     def test_switch_one_user(self):
         TenantUser.objects.create(main_user=self.john_wick, account_user=self.john_wick)

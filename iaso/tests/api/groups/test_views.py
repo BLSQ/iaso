@@ -394,6 +394,53 @@ class GroupsAPITestCase(APITestCase):
         count_blank_source_refs = m.Group.objects.filter(source_ref="", source_version=self.source_version_2).count()
         self.assertEqual(count_blank_source_refs, 2)
 
+    def test_groups_partial_update_with_own_source_ref(self):
+        """PATCH /groups/<group_id>: sending the group's own (unchanged) source_ref must not be seen as a duplicate"""
+        group = m.Group.objects.create(
+            name="group with source ref",
+            source_version=self.source_version_2,  # default version
+            source_ref="my_source_ref",
+        )
+
+        self.client.force_authenticate(self.core_permission_user)
+        payload = {
+            "name": "group with source ref (updated)",
+            "source_ref": "my_source_ref",  # same as before
+        }
+        response = self.client.patch(
+            f"/api/groups/{group.id}/",
+            data=payload,
+            format="json",
+        )
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+
+        group.refresh_from_db()
+        self.assertEqual(group.name, "group with source ref (updated)")
+        self.assertEqual(group.source_ref, "my_source_ref")
+
+    def test_groups_partial_update_error_source_ref_of_another_group(self):
+        """PATCH /groups/<group_id>: using the source_ref of another group in the default version -> 400"""
+        shared_source_ref = "sOuRcErEf"
+        self.group_2.source_ref = shared_source_ref
+        self.group_2.save()
+
+        group = m.Group.objects.create(
+            name="group with source ref",
+            source_version=self.source_version_2,  # default version
+            source_ref="my_source_ref",
+        )
+
+        self.client.force_authenticate(self.core_permission_user)
+        response = self.client.patch(f"/api/groups/{group.id}/", data={"source_ref": shared_source_ref}, format="json")
+        self.assertContains(
+            response,
+            "This source ref is already used by another group in your default version",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+        group.refresh_from_db()
+        self.assertEqual(group.source_ref, "my_source_ref")
+
     def test_groups_update_not_implemented(self):
         """PUT /groups/<group_id>: 405"""
 
@@ -513,7 +560,7 @@ class GroupsAPITestCase(APITestCase):
         # Create a second data source for testing
         second_data_source = m.DataSource.objects.create(name="Second source")
         second_version = m.SourceVersion.objects.create(data_source=second_data_source, number=1)
-        second_group = m.Group.objects.create(name="Second Group", source_version=second_version)
+        m.Group.objects.create(name="Second Group", source_version=second_version)
 
         # Add second data source to the project
         self.project_1.data_sources.add(second_data_source)
@@ -549,9 +596,7 @@ class GroupsAPITestCase(APITestCase):
         """GET /groups/dropdown/ with blockOfCountries filter"""
 
         # Create a group with block_of_countries=True
-        block_group = m.Group.objects.create(
-            name="Countries Block", source_version=self.source_version_1, block_of_countries=True
-        )
+        m.Group.objects.create(name="Countries Block", source_version=self.source_version_1, block_of_countries=True)
 
         self.client.force_authenticate(self.core_permission_user)
         response = self.client.get("/api/groups/dropdown/?blockOfCountries=true")
@@ -613,9 +658,7 @@ class GroupsAPITestCase(APITestCase):
         # Create a group for the secondary account
         secondary_account_data_source = m.DataSource.objects.create(name="Secondary source")
         secondary_account_version = m.SourceVersion.objects.create(data_source=secondary_account_data_source, number=1)
-        secondary_account_group = m.Group.objects.create(
-            name="Secondary Account Group", source_version=secondary_account_version
-        )
+        m.Group.objects.create(name="Secondary Account Group", source_version=secondary_account_version)
 
         # Add secondary account data source to a project
         secondary_account_project = m.Project.objects.create(

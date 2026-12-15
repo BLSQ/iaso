@@ -190,10 +190,8 @@ def ensure_workflows(
                 {"entity_type_id": entity_type_id, "name": name},
                 dry_run=dry_run or entity_type_id < 0,
             )
-            if dry_run or entity_type_id < 0:
-                version_id = -len(actions) - 1
-            else:
-                version_id = _version_id(created or {})
+
+            version_id = -len(actions) - 1 if dry_run or entity_type_id < 0 else _version_id(created or {})
             actions.append(
                 {
                     "op": "create",

@@ -21,6 +21,7 @@ class ThreeDimPointField(serializers.Field):
     def to_internal_value(self, value):
         if not value and not self.required:
             return None
+
         if value and isinstance(value, dict):
             try:
                 latitude = value.get("latitude")
@@ -29,7 +30,8 @@ class ThreeDimPointField(serializers.Field):
                 return GEOSGeometry(f"POINT({longitude} {latitude} {altitude})", srid=4326)
             except (GEOSException, ValueError):
                 self.fail("invalid")
-        self.fail("invalid")
+
+        self.fail("invalid")  # noqa: RET503
 
     def to_representation(self, value):
         if isinstance(value, GEOSGeometry):

@@ -15,6 +15,7 @@ from iaso.api.common import CONTENT_TYPE_CSV, CONTENT_TYPE_XLSX
 from iaso.models import DataSource, Link, OrgUnit
 from iaso.permissions.core_permissions import CORE_LINKS_PERMISSION
 from iaso.utils import geojson_queryset
+from iaso.utils.doc import format_doc
 
 
 class LinkSerializer(serializers.ModelSerializer):
@@ -41,8 +42,9 @@ class LinkSerializer(serializers.ModelSerializer):
 
 
 @extend_schema(tags=["Links"])
+@format_doc(CORE_LINKS_PERMISSION=CORE_LINKS_PERMISSION)
 class LinkViewSet(viewsets.ViewSet):
-    f"""Links API
+    """Links API
 
     This API is restricted to authenticated users having the "{CORE_LINKS_PERMISSION}" permission
 
@@ -200,9 +202,9 @@ class LinkViewSet(viewsets.ViewSet):
         validated = request.data.get("validated", None)
         if validated is not None:
             link.validated = validated
-        if validated == True:
+        if validated is True:
             link.validator = request.user
-        if validated == False:
+        if validated is False:
             link.validator = None
 
         log_modification(original_copy, link, source=ORG_UNIT_API, user=request.user)

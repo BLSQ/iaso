@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import datetime
 
 import time_machine
@@ -36,10 +38,17 @@ class OrgUnitChangeRequestConfigurationAPITestCase(OUCRCAPIBase):
     def make_patch_api_call_with_non_existing_id_in_attribute(self, attribute_name):
         self._make_api_call_with_non_existing_id_in_attribute(attribute_name, "patch")
 
-    def make_post_api_call_with_non_existing_id_in_attribute(self, attribute_name, additional_data={}):
+    def make_post_api_call_with_non_existing_id_in_attribute(self, attribute_name, additional_data: dict | None = None):
+        if additional_data is None:
+            additional_data = {}
         self._make_api_call_with_non_existing_id_in_attribute(attribute_name, "post", additional_data)
 
-    def _make_api_call_with_non_existing_id_in_attribute(self, attribute_name, method, additional_data={}):
+    def _make_api_call_with_non_existing_id_in_attribute(
+        self, attribute_name, method, additional_data: dict | None = None
+    ):
+        if additional_data is None:
+            additional_data = {}
+
         self.client.force_authenticate(self.user_ash_ketchum)
         probably_not_a_valid_id = 1234567890
         data = {
@@ -928,19 +937,15 @@ class OrgUnitChangeRequestConfigurationAPITestCase(OUCRCAPIBase):
     def test_check_availability_with_project_id_not_accessible_to_user(self):
         self.client.force_authenticate(self.user_misty)
         new_project, _ = self.create_new_project_and_account(project_name="new project", account_name="new account")
-        new_org_unit_type = self.create_new_org_unit_type(name="new org unit type", project=new_project)
+        self.create_new_org_unit_type(name="new org unit type", project=new_project)
         # There should be one result since there is no OUCRC for the new project, but the user doesn't have access to it
         data = {
             "project_id": new_project.id,
-            "org_unit_type_id": new_org_unit_type.id,
-            "org_units_editable": False,
+            "type": m.OrgUnitChangeRequestConfiguration.Type.EDITION,
         }
         response = self.client.get(
             f"{self.OUCRC_API_URL}check_availability/",
-            {
-                "project_id": new_project.id,
-                "type": m.OrgUnitChangeRequestConfiguration.Type.EDITION,
-            },
+            data,
             format="json",
         )
         self.assertContains(

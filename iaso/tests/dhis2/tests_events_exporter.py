@@ -7,6 +7,7 @@ from unittest import mock
 
 import responses
 
+from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point
 from django.core.files.uploadedfile import UploadedFile
 from django.test import TestCase
@@ -33,11 +34,12 @@ from iaso.models import (
     Project,
     SourceVersion,
     Task,
-    User,
 )
 
 
 logger = logging.getLogger(__name__)
+
+User = get_user_model()
 
 
 def mock_system_info_old_dhis2_version():
@@ -118,10 +120,11 @@ class DataValueExporterTests(TestCase):
 
         instance.location = Point(1.5, 7.3, 0)
 
-        instance.file = UploadedFile(open("iaso/tests/fixtures/hydroponics_test_upload.xml"))
-        instance.form = form
-        instance.project = self.project
-        instance.save()
+        with open("iaso/tests/fixtures/hydroponics_test_upload.xml") as f:
+            instance.file = UploadedFile(f)
+            instance.form = form
+            instance.project = self.project
+            instance.save()
         # force to past creation date
         # looks the the first save don't take it
         instance.source_created_at = datetime.strptime("2018-02-16 11:00 AM", "%Y-%m-%d %I:%M %p").replace(

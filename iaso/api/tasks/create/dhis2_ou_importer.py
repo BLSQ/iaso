@@ -36,7 +36,7 @@ class Dhis2OuImporterSerializer(serializers.Serializer):
                 DataSource.objects.filter(projects__in=account.project_set.all()).distinct().get(id=attrs["source_id"])
             )
         except DataSource.DoesNotExist:
-            raise serializers.ValidationError("Unauthorized source_id")
+            raise serializers.ValidationError("Unauthorized source_id") from None
         dhis2_url = attrs.get("dhis2_url", None)
         dhis2_login = attrs.get("dhis2_login", None)
         dhis2_password = attrs.get("dhis2_password", None)

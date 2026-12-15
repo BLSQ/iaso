@@ -57,15 +57,15 @@ class EntityTestCase(TestCase):
         )
         main_entity, other1, other2, other3 = entities
 
-        dup1 = m.EntityDuplicate.objects.create(
+        m.EntityDuplicate.objects.create(
             entity1=main_entity, entity2=other1, validation_status=ValidationStatus.PENDING
         )
 
-        dup2 = m.EntityDuplicate.objects.create(
+        m.EntityDuplicate.objects.create(
             entity1=other2, entity2=main_entity, validation_status=ValidationStatus.PENDING
         )
 
-        dup3 = m.EntityDuplicate.objects.create(
+        m.EntityDuplicate.objects.create(
             entity1=main_entity, entity2=other3, validation_status=ValidationStatus.VALIDATED
         )
 

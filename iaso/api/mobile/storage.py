@@ -60,7 +60,7 @@ class MobileStoragePasswordViewSet(ModelViewSet):
             if app_id is None or app_id == "":
                 raise ValidationError(f"parameters '{APP_ID}' is required")
         except MultiValueDictKeyError:
-            raise ValidationError(f"parameters '{APP_ID}' is required")
+            raise ValidationError(f"parameters '{APP_ID}' is required") from None
 
         project = get_object_or_404(Project, app_id=app_id, account=self.request.user.iaso_profile.account)
         return StoragePassword.objects.order_by("-created_at").filter(project=project)

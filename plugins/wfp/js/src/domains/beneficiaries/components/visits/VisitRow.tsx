@@ -5,7 +5,7 @@ import { alpha } from '@mui/material/styles';
 import useTheme from '@mui/material/styles/useTheme';
 import TableCell from '@mui/material/TableCell/TableCell';
 import TableRow from '@mui/material/TableRow/TableRow';
-import { ColorChip, useSafeIntl } from 'bluesquare-components';
+import { ColorChip, IntlMessage, useSafeIntl } from 'bluesquare-components';
 import { SxStyles } from 'Iaso/types/general';
 import MESSAGES from '../../messages';
 import { Visit } from '../../types';
@@ -43,6 +43,13 @@ const styles: SxStyles = {
     },
 };
 
+// The labels of `Visit.status` (as `VISIT_STATUSES` of the API)
+const STATUS_MESSAGES: Record<NonNullable<Visit['status']>, IntlMessage> = {
+    sc: MESSAGES.referralToSc,
+    phc: MESSAGES.referralToPhc,
+    no_weight_gain: MESSAGES.noWeightGain,
+};
+
 type Props = {
     visit: Visit;
     programmeType?: string | null;
@@ -62,6 +69,26 @@ export const VisitRow: FunctionComponent<Props> = ({
                 </Box>
             </TableCell>
             <TableCell sx={styles.noWrap}>{formatDate(visit.date)}</TableCell>
+            <TableCell sx={styles.noWrap}>
+                {formatDate(visit.next_visit_date)}
+            </TableCell>
+            <TableCell sx={styles.noWrap}>
+                {visit.status && (
+                    <ColorChip
+                        size="small"
+                        color={
+                            visit.status === 'no_weight_gain'
+                                ? theme.palette.warning.main
+                                : theme.palette.info.main
+                        }
+                        label={
+                            STATUS_MESSAGES[visit.status]
+                                ? formatMessage(STATUS_MESSAGES[visit.status])
+                                : visit.status
+                        }
+                    />
+                )}
+            </TableCell>
             <TableCell>{visit.org_unit_name ?? ''}</TableCell>
             <TableCell sx={styles.noWrap}>
                 {visit.muac_size && (

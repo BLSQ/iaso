@@ -9,6 +9,7 @@ from rest_framework.viewsets import GenericViewSet
 from iaso.modules import MODULES
 from iaso.permissions.core_permissions import CORE_ACCOUNT_MANAGEMENT_PERMISSION, CORE_MODULES_PERMISSION
 
+from ...utils.doc import format_doc
 from ..common import HasPermission
 from .filters import ModuleFilter, ModuleOrderingFilter
 from .serializers.dropdown import ModuleDropdownSerializer
@@ -34,8 +35,12 @@ from .serializers.list import ModuleListSerializer
         ),
     ],
 )
+@format_doc(
+    CORE_MODULES_PERMISSION=CORE_MODULES_PERMISSION,
+    CORE_ACCOUNT_MANAGEMENT_PERMISSION=CORE_ACCOUNT_MANAGEMENT_PERMISSION,
+)
 class ModulesViewSet(ListModelMixin, GenericViewSet):
-    f"""Modules API
+    """Modules API
 
     This API is restricted to authenticated users having the "{CORE_MODULES_PERMISSION}" or "{CORE_ACCOUNT_MANAGEMENT_PERMISSION}" permission for reading only
 

@@ -9,6 +9,12 @@ import * as zod from 'zod';
 
 export const AccountSwitchRequest = zod.strictObject({
     account_id: zod.int(),
+    next: zod
+        .string()
+        .optional()
+        .describe(
+            'Path to open in the new account. Anything but a path of this site is replaced by /.',
+        ),
 });
 
 export type AccountSwitchRequest = zod.input<typeof AccountSwitchRequest>;

@@ -20,6 +20,7 @@ class FunctionalTestHelperViewSet(viewsets.GenericViewSet):
     def get_serializer_class(self):
         if self.action == "create_user":
             return CreateUserSerializer
+        raise NotImplementedError(f"Serializer not implemented for action {self.action}")
 
     def perform_create(self, serializer):
         serializer.save()

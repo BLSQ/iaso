@@ -85,7 +85,7 @@ def visit(node, questions_by_name):
     else:
         try:
             questions_by_name[node["name"]] = node
-        except:
+        except Exception:
             print("error", node)
 
 
@@ -148,7 +148,7 @@ def visit_by_path(node, questions_by_name, current_path):
     else:
         try:
             questions_by_name[node_current_path] = node
-        except:
+        except Exception:
             visit_by_path("error", node, node_current_path)
 
 
@@ -170,7 +170,7 @@ def parse_xls_form(xls_file: typing.BinaryIO, *, previous_version: str | None = 
     try:
         survey = create_survey_from_xls_buffered(xls_file)
     except errors.PyXFormError as e:
-        raise ParsingError(f"Invalid XLS file: {e}")
+        raise ParsingError(f"Invalid XLS file: {e}") from e
 
     if survey.version == "":
         survey.version = _generate_form_version(previous_version)

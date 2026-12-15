@@ -382,6 +382,12 @@ CORE_ACCOUNT_MANAGEMENT_PERMISSION = CorePermission(
     module=MODULE_DEFAULT,
     ui_group=PERMISSION_GROUP_ADMIN,
 )
+CORE_ACCOUNTS_CREATE_PERMISSION = CorePermission(
+    codename="iaso_accounts_create",
+    label=_("Create accounts"),
+    module=MODULE_DEFAULT,
+    ui_group=PERMISSION_GROUP_ADMIN,
+)
 CORE_PIPELINE_MANAGEMENT_PERMISSION = CorePermission(
     codename="iaso_pipeline_management",
     label=_("Pipeline management"),
@@ -420,6 +426,9 @@ class CorePermissionSupport(models.Model):
         managed = False
         default_permissions = []
         permissions = [perm.model_permission() for perm in permissions.values()]
+
+    def __str__(self) -> str:
+        return f"CorePermissionSupport {self.pk}"
 
 
 permission_models = [CorePermissionSupport]

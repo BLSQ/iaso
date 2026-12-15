@@ -43,9 +43,9 @@ def setup_health_facility_level_default_form(account_name, iaso_client):
 
     sample_file = "data/default_Health_facility_form.xlsx"
     data = {"form_id": sample_form_id, "xls_file": sample_file}
-    form_files = {"xls_file": open(sample_file, "rb")}
-
-    form_version = iaso_client.post("/api/formversions/", files=form_files, data=data)
+    with open(sample_file, "rb") as f:
+        form_files = {"xls_file": f}
+        form_version = iaso_client.post("/api/formversions/", files=form_files, data=data)
 
     ######## creating submissions/instances
     print("-- Downloading org units")

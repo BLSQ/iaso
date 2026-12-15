@@ -8,7 +8,7 @@ from iaso.exports import CleaningFileResponse
 
 class CleaningFileResponseTestCase(SimpleTestCase):
     def create_file(self, content: bytes) -> str:
-        tmp = tempfile.NamedTemporaryFile(suffix=".csv", delete=False)
+        tmp = tempfile.NamedTemporaryFile(suffix=".csv", delete=False)  # noqa: SIM115
         tmp.write(content)
         tmp.close()
         self.addCleanup(lambda: os.path.exists(tmp.name) and os.remove(tmp.name))

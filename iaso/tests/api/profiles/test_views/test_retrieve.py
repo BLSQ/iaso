@@ -5,7 +5,7 @@ from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 
-from iaso.models import AccountFeatureFlag, Project, UserRole
+from iaso.models import Account, AccountFeatureFlag, Project, TenantUser, UserRole
 from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION
 from iaso.tests.api.profiles.test_views.common import BaseProfileAPITestCase
 from iaso.utils.colors import DEFAULT_COLOR
@@ -30,6 +30,26 @@ class ProfileRetrieveAPITestCase(BaseProfileAPITestCase):
             settings.USER_MANUAL_PATH,
         )
         self.assertEqual(response_data["account"]["forum_path"], settings.FORUM_PATH)
+
+    def test_account_and_other_accounts_include_their_organization(self):
+        other_account = Account.objects.create(name="Other account")
+        main_user = get_user_model().objects.create(username="main_user")
+        jane_in_other_account = self.create_user_with_profile(username="jane_other", account=other_account)
+        TenantUser.objects.create(main_user=main_user, account_user=self.jane)
+        TenantUser.objects.create(main_user=main_user, account_user=jane_in_other_account)
+
+        self.client.force_authenticate(self.jane)
+        response = self.client.get(reverse("profiles-detail", kwargs={"pk": "me"}))
+        response_data = self.assertJSONResponse(response, status.HTTP_200_OK)
+
+        self.assertEqual(
+            response_data["account"]["organization"],
+            {"id": self.account.organization_id, "name": self.account.organization.name},
+        )
+        self.assertEqual(
+            [account["organization"] for account in response_data["other_accounts"]],
+            [{"id": other_account.organization_id, "name": other_account.organization.name}],
+        )
 
     def test_account_feature_flags_is_included(self):
         aff = AccountFeatureFlag.objects.create(code="shape", name="Can edit shape")

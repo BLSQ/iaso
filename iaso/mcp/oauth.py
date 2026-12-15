@@ -12,6 +12,7 @@ import uuid
 from urllib.parse import urlparse
 
 from django.conf import settings
+from django.core.exceptions import DisallowedRedirect
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.template.loader import render_to_string
 from django.views.decorators.csrf import csrf_exempt
@@ -112,7 +113,24 @@ def dcr_rate_limited(request: HttpRequest) -> bool:
     return count > limit
 
 
+def is_unambiguous_redirect_uri(uri) -> bool:
+    r"""Whether the host `urlparse` sees is the only host the URI can resolve to.
+
+    The stored redirect URIs are split on whitespace, so whitespace would register
+    extra URIs that skipped the host check. Browsers read `\` as `/`, so
+    `https://evil.example\@claude.ai` parses as claude.ai but opens evil.example.
+    """
+    if not isinstance(uri, str):
+        return False
+    if any(char.isspace() or not char.isprintable() or char == "\\" for char in uri):
+        return False
+    parsed = urlparse(uri)
+    return not (parsed.username or parsed.password or parsed.fragment)
+
+
 def redirect_uri_error(uri: str) -> str | None:
+    if not is_unambiguous_redirect_uri(uri):
+        return "Redirect URI is malformed"
     parsed = urlparse(uri)
     host = parsed.hostname
     scheme = parsed.scheme
@@ -150,11 +168,11 @@ def dynamic_client_registration(request: HttpRequest) -> JsonResponse:
     redirect_uris = data.get("redirect_uris", [])
     client_name = data.get("client_name", "MCP Client")
 
-    if not redirect_uris:
+    if not redirect_uris or not isinstance(redirect_uris, list):
         return JsonResponse(
             {
                 "error": "invalid_client_metadata",
-                "error_description": "redirect_uris is required",
+                "error_description": "redirect_uris must be a non-empty list",
             },
             status=400,
         )
@@ -209,6 +227,12 @@ class OAuthAuthorizeView(AuthorizationView):
         return context
 
     def redirect(self, redirect_to, application):
+        # The page sends the browser to `redirect_to`, so check it again here: this
+        # also covers clients registered before redirect_uri_error rejected
+        # ambiguous URIs.
+        error = redirect_uri_error(redirect_to)
+        if error:
+            raise DisallowedRedirect(error)
         html = render_to_string(
             "oauth2_provider/authorized.html",
             {"redirect_uri": redirect_to, "tools": mcp_tools()},

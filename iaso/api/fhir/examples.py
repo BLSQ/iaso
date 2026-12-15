@@ -85,7 +85,6 @@ class FHIRLocationClient:
             FHIR Bundle containing matching Location resources
         """
         url = f"{self.base_url}/fhir/Location/"
-        params = {"status": status}
 
         response = requests.get(url, headers=self.headers)
         response.raise_for_status()

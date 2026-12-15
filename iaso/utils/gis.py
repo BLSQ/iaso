@@ -31,7 +31,7 @@ def simplify_geom(geom: MultiPolygon) -> MultiPolygon:
     tolerance = round(0.001 * _max, 10)
     simplified_geom = geom.simplify(tolerance=tolerance)
 
-    if type(simplified_geom) == Polygon:
+    if isinstance(simplified_geom, Polygon):
         simplified_geom = MultiPolygon(simplified_geom)
 
     return simplified_geom

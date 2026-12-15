@@ -224,7 +224,7 @@ class UserRoleAPITestCase(APITestCase):
         self.client.force_authenticate(self.user)
 
         response = self.client.delete(f"/api/userroles/{self.user_role.id}/")
-        r = self.assertJSONResponse(response, status.HTTP_204_NO_CONTENT)
+        self.assertJSONResponse(response, status.HTTP_204_NO_CONTENT)
 
     def test_delete_user_role_and_remove_users_in_it(self):
         self.client.force_authenticate(self.user)
@@ -244,7 +244,7 @@ class UserRoleAPITestCase(APITestCase):
             list(m.UserRole.objects.filter(id__in=[userRole_2.id, userRole_1.id])),
         )
         response = self.client.delete(f"/api/userroles/{userRole_1.id}/")
-        r = self.assertJSONResponse(response, status.HTTP_204_NO_CONTENT)
+        self.assertJSONResponse(response, status.HTTP_204_NO_CONTENT)
 
         self.assertEqual(
             list(self.user.iaso_profile.user_roles.all()),

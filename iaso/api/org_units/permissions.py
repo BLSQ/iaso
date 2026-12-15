@@ -17,10 +17,7 @@ class HasCreateOrgUnitPermission(permissions.BasePermission):
         if not request.user.is_authenticated:
             return False
 
-        if not request.user.has_perm(CORE_ORG_UNITS_PERMISSION.full_name()):
-            return False
-
-        return True
+        return request.user.has_perm(CORE_ORG_UNITS_PERMISSION.full_name())
 
 
 class HasOrgUnitPermission(permissions.BasePermission):

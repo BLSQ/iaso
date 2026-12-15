@@ -220,7 +220,7 @@ def rename_entity_submission_picture(path, picture, files, field, uuid):
     new_name = f"{path}/{current_datetime}_{uuid}_{picture}"
     os.rename(old_name, new_name)
 
-    file = open(f"{new_name}", "rb")
+    file = open(f"{new_name}", "rb")  # noqa: SIM115
     files[field] = file
     # After uploaded the picture, put back the original name
     os.rename(new_name, old_name)

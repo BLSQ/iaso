@@ -137,7 +137,7 @@ class BulkCreateItemSerializer(serializers.ModelSerializer):
                 try:
                     validate_password(password=password, user=user)
                 except django_exceptions.ValidationError as e:
-                    raise serializers.ValidationError({"password": e.messages})
+                    raise serializers.ValidationError({"password": e.messages}) from e
 
         return attrs
 
@@ -235,8 +235,8 @@ class BulkCreateItemSerializer(serializers.ModelSerializer):
                 if not phonenumbers.is_valid_number(parsed_number):
                     raise serializers.ValidationError(f"Invalid phone number: {data}")
                 return phonenumbers.format_number(parsed_number, phonenumbers.PhoneNumberFormat.E164)
-            except phonenumbers.NumberParseException:
-                raise serializers.ValidationError(f"Invalid phone number format: {data}")
+            except phonenumbers.NumberParseException as e:
+                raise serializers.ValidationError(f"Invalid phone number format: {data}") from e
         return data
 
     def create(self, validated_data) -> (AbstractBaseUser, Profile, bool):

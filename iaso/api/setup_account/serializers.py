@@ -183,7 +183,7 @@ class SetupAccountSerializer(serializers.Serializer):
                 if account.enforce_password_validation:
                     validate_password(password=password, user=user)
             except django_exceptions.ValidationError as e:
-                raise serializers.ValidationError({"password": e.messages})
+                raise serializers.ValidationError({"password": e.messages}) from e
 
         # Create a setup_account project with an app_id represented by the account name
         app_id = validated_data["account_name"].replace(" ", ".").replace("-", ".")
@@ -203,6 +203,7 @@ class SetupAccountSerializer(serializers.Serializer):
         # Link data source to projects and source version
         data_source.projects.set([initial_project])
         data_source.default_version = source_version
+        data_source.organization = account.organization
         data_source.save()
 
         # Create a main org unit type and org unit if requested
@@ -215,6 +216,7 @@ class SetupAccountSerializer(serializers.Serializer):
                 name="Main org unit type",
                 short_name="Main ou type",
                 depth=0,
+                organization=account.organization,
             )
             main_org_unit_type.projects.set([initial_project])
 

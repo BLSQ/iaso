@@ -110,11 +110,11 @@ class Period:
         return f"<{self.__class__.__name__} {self.value}>"
 
     def __le__(self, other):
-        assert type(self) == type(other)
+        assert isinstance(self, type(other))
         return self.value <= other.value
 
     def __lt__(self, other):
-        assert type(self) == type(other)
+        assert isinstance(self, type(other))
         return self.value < other.value
 
     @property
@@ -131,7 +131,7 @@ class Period:
         raise NotImplementedError()
 
     def range_period_to(self, other: "Period"):
-        if not type(self) == type(other):
+        if not isinstance(self, type(other)):
             raise ValueError(f"{self} not the same type as {other}")
         if not self <= other:
             raise ValueError(f"{self} not greater than {other}")
@@ -363,7 +363,7 @@ class DayPeriod(Period):
 
     @property
     def parts(self):
-        year, month, day = int(self.value[:4]), int(self.value[4:6]), int(self.value[6:])
+        year, month = int(self.value[:4]), int(self.value[4:6])
         return year, month
 
     def next_period(self):

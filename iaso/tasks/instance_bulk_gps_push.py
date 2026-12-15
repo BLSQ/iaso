@@ -59,10 +59,7 @@ def instance_bulk_gps_push(
     queryset = queryset.select_related("org_unit")
     queryset = queryset.for_filters(**parsed_filters)
 
-    if not select_all:
-        queryset = queryset.filter(pk__in=selected_ids)
-    else:
-        queryset = queryset.exclude(pk__in=unselected_ids)
+    queryset = queryset.filter(pk__in=selected_ids) if not select_all else queryset.exclude(pk__in=unselected_ids)
 
     if not queryset:
         raise Exception("No matching instances found")

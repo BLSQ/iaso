@@ -32,5 +32,5 @@ class AxesAuthenticationForm(AuthenticationForm):
                 raise ValidationError(
                     _("Too many login attempts. Please try again later."),
                     code="too_many_attempts",
-                )
+                ) from None
             raise

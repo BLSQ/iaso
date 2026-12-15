@@ -14,6 +14,7 @@ from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION
 from iaso.utils.encryption import calculate_md5
 from iaso.utils.virus_scan.clamav import scan_uploaded_file_for_virus
 
+from ..utils.doc import format_doc
 from .common import ModelViewSet, TimestampField
 from .forms.permissions import HasFormPermission
 from .query_params import APP_ID
@@ -87,7 +88,7 @@ class FormAttachmentSerializer(serializers.ModelSerializer):
             )
         except Exception as e:
             # putting the error in an array to prevent front-end crash
-            raise serializers.ValidationError({"file": [e]})
+            raise serializers.ValidationError({"file": [e]}) from e
 
 
 class HasFormAttachmentPermission(HasFormPermission):
@@ -103,8 +104,9 @@ class HasFormAttachmentPermission(HasFormPermission):
 
 
 @extend_schema(tags=["Form attachments"])
+@format_doc(CORE_FORMS_PERMISSION=CORE_FORMS_PERMISSION)
 class FormAttachmentsViewSet(ModelViewSet):
-    f"""Form Attachments API
+    """Form Attachments API
 
     Read-only methods are accessible to anonymous users. All other actions are restricted to authenticated users
     having the "{CORE_FORMS_PERMISSION}" permission.
@@ -123,20 +125,22 @@ class FormAttachmentsViewSet(ModelViewSet):
     http_method_names = ["get", "post", "head", "delete", "options", "trace"]
 
     def get_queryset(self):
+        app_id = self.request.query_params.get(APP_ID)
         if self.request.user.is_anonymous:
-            app_id = self.request.query_params.get(APP_ID)
             if app_id is not None:
                 try:
                     Project.objects.get_for_user_and_app_id(self.request.user, app_id)
                     queryset = FormAttachment.objects.filter(form__projects__app_id=app_id)
                 except Project.DoesNotExist:
-                    raise NotFound(f"Project not found for {app_id}")
+                    raise NotFound(f"Project not found for {app_id}") from None
             else:
                 queryset = FormAttachment.objects.none()
 
         else:
             profile = self.request.user.iaso_profile
             queryset = FormAttachment.objects.filter(form__projects__account=profile.account)
+            if app_id is not None:
+                queryset = queryset.filter(form__projects__app_id=app_id)
 
         orders = self.request.query_params.get("order", "updated_at").split(",")
         # We don't send attachments for deleted forms
@@ -147,7 +151,7 @@ class FormAttachmentsViewSet(ModelViewSet):
                 Form.objects.get(id=form_id)
                 queryset = queryset.filter(form__id=form_id)
             except Form.DoesNotExist:
-                raise NotFound(f"Form not found for {form_id}")
+                raise NotFound(f"Form not found for {form_id}") from None
 
         queryset = queryset.order_by(*orders)
         return queryset.distinct()

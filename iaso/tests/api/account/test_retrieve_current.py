@@ -83,6 +83,19 @@ class TestAccountRetrieveCurrent(SwaggerTestCaseMixin, APITestCase):
                 "data_source": {"id": self.data_source.pk, "url": self.data_source.credentials.url},
             },
         )
-        self.assertEqual(res_data["other_accounts"], [{"id": self.account.pk, "name": self.account.name}])
+        self.assertEqual(
+            res_data["organization"],
+            {"id": self.other_account.organization_id, "name": self.other_account.organization.name},
+        )
+        self.assertEqual(
+            res_data["other_accounts"],
+            [
+                {
+                    "id": self.account.pk,
+                    "name": self.account.name,
+                    "organization": {"id": self.account.organization_id, "name": self.account.organization.name},
+                }
+            ],
+        )
         self.assertEqual(res_data["modules"], [MODULE_VALIDATION_WORKFLOW.codename])
         self.assertEqual(res_data["feature_flags"], [{"name": self.aff.name, "code": self.aff.code}])

@@ -27,9 +27,7 @@ class MobileBulkUploadsPermission(permissions.BasePermission):
         """
         Access is public unless `FeatureFlag.REQUIRE_AUTHENTICATION` is enabled for the current project.
         """
-        if obj.has_feature(FeatureFlag.REQUIRE_AUTHENTICATION) and not request.user.is_authenticated:
-            return False
-        return True
+        return not obj.has_feature(FeatureFlag.REQUIRE_AUTHENTICATION) or request.user.is_authenticated
 
 
 class ZipFileSerializer(serializers.Serializer):

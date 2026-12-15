@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 
 import responses
 
+from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import UploadedFile
 from django.test import TestCase
 
@@ -32,11 +33,12 @@ from iaso.models import (
     Project,
     SourceVersion,
     Task,
-    User,
 )
 
 
 logger = logging.getLogger(__name__)
+
+User = get_user_model()
 
 
 def load_dhis2_fixture(mapping_file):
@@ -84,10 +86,11 @@ class DataValueExporterTests(TestCase):
             instance.period = "2018Q1"
             instance.json = {"question1_quality": "1", "version": self.form_quality_version.version_id}
 
-        instance.file = UploadedFile(open("iaso/tests/fixtures/hydroponics_test_upload.xml"))
-        instance.form = form
-        instance.project = self.project
-        instance.save()
+        with open("iaso/tests/fixtures/hydroponics_test_upload.xml") as f:
+            instance.file = UploadedFile(f)
+            instance.form = form
+            instance.project = self.project
+            instance.save()
         # force to past creation date
         # looks the first save don't take it
         instance.source_created_at = datetime.strptime("2018-02-16 11:00 AM", "%Y-%m-%d %I:%M %p").replace(

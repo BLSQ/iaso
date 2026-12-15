@@ -10,10 +10,14 @@ from django.contrib.gis.geos import MultiPolygon, Point, Polygon
 from django.core import management
 from django.test import TestCase
 
-from iaso.models import DataSource, Group, OrgUnit, SourceVersion
+from iaso.models import DataSource, Group, Organization, OrgUnit, SourceVersion
 
 
 class CommandTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.organization = Organization.objects.create(name="Sierra Leone")
+
     def fixture_json(self, name):
         with open("./iaso/tests/fixtures/dhis2/" + name + ".json") as json_file:
             return json.load(json_file)
@@ -54,6 +58,7 @@ class CommandTests(TestCase):
             source_name="play",
             version_number=1,
             org_unit_type_csv_file="./iaso/tests/fixtures/empty_unit_types.csv",
+            organization_id=self.organization.id,
         )
 
         management.call_command(
@@ -65,6 +70,7 @@ class CommandTests(TestCase):
             source_name="reference",
             version_number=1,
             org_unit_type_csv_file="./iaso/tests/fixtures/empty_unit_types.csv",
+            organization_id=self.organization.id,
         )
         if environ.get("DEBUG_TEST") is not None:
             print(out.getvalue())
@@ -95,7 +101,7 @@ class CommandTests(TestCase):
 
         # add new health center
 
-        org_unit = OrgUnit.objects.create(
+        OrgUnit.objects.create(
             name="new children",
             sub_source=source_ref,
             version=version_ref,

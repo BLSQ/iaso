@@ -7,8 +7,7 @@ from iaso.management.commands.clean_up_duplicate_submissions import DRY_RUN_ARG
 from iaso.models.base import ExternalCredentials
 from plugins.wfp.aggregator import Aggregator
 from plugins.wfp.common import ETL
-
-from .models import *
+from plugins.wfp.models import Beneficiary
 
 
 logger = logging.getLogger(__name__)
@@ -74,13 +73,12 @@ def etl_ng(all_data=None):
     task_name = "plugins.wfp.tasks.etl_ng"
     last_success_task = TaskResult.objects.filter(task_name=task_name, status="SUCCESS").order_by("-id").first()
 
-    if last_success_task:
-        # A task was found, use its creation date
-        last_success_task_date = last_success_task.date_created.strftime("%Y-%m-%d")
-    else:
-        # No successful task was found (first run case)
-        # Define a safe default date
-        last_success_task_date = None  # Example default: Unix Epoch start date
+    # A task was found, use its creation date
+    # No successful task was found (first run case)
+    # Define a safe default date
+    last_success_task_date = (
+        last_success_task.date_created.strftime("%Y-%m-%d") if last_success_task else None
+    )  # Example default: Unix Epoch start date
 
     # Allow to re-run on the whole data
     if all_data is not None:
@@ -126,10 +124,7 @@ def ssd_aggregate_and_push_data_to_dhis2(all_data=None):
         .order_by("-id")
         .first()
     )
-    if last_success_task:
-        last_success_task_date = last_success_task.date_created.strftime("%Y-%m-%d")
-    else:
-        last_success_task_date = None
+    last_success_task_date = last_success_task.date_created.strftime("%Y-%m-%d") if last_success_task else None
 
     # Allow to re-run on the whole data
     if all_data is not None:
@@ -174,10 +169,7 @@ def etl_ssd(all_data=None):
     task_name = "plugins.wfp.tasks.etl_ssd"
     last_success_task = TaskResult.objects.filter(task_name=task_name, status="SUCCESS").order_by("-id").first()
 
-    if last_success_task:
-        last_success_task_date = last_success_task.date_created.strftime("%Y-%m-%d")
-    else:
-        last_success_task_date = None
+    last_success_task_date = last_success_task.date_created.strftime("%Y-%m-%d") if last_success_task else None
 
     if all_data is not None:
         last_success_task_date = None
@@ -225,13 +217,12 @@ def etl_ethiopia(all_data=None):
     task_name = "plugins.wfp.tasks.etl_ethiopia"
     last_success_task = TaskResult.objects.filter(task_name=task_name, status="SUCCESS").order_by("-id").first()
 
-    if last_success_task:
-        # A task was found, use its creation date
-        last_success_task_date = last_success_task.date_created.strftime("%Y-%m-%d")
-    else:
-        # No successful task was found (first run case)
-        # Define a safe default date
-        last_success_task_date = None  # Example default: Unix Epoch start date
+    # A task was found, use its creation date
+    # No successful task was found (first run case)
+    # Define a safe default date
+    last_success_task_date = (
+        last_success_task.date_created.strftime("%Y-%m-%d") if last_success_task else None
+    )  # Example default: Unix Epoch start date
 
     # Allow to re-run on the whole data
     if all_data is not None:
@@ -278,13 +269,12 @@ def etl_bangladesh(all_data=None):
     task_name = "plugins.wfp.tasks.etl_bangladesh"
     last_success_task = TaskResult.objects.filter(task_name=task_name, status="SUCCESS").order_by("-id").first()
 
-    if last_success_task:
-        # A task was found, use its creation date
-        last_success_task_date = last_success_task.date_created.strftime("%Y-%m-%d")
-    else:
-        # No successful task was found (first run case)
-        # Define a safe default date
-        last_success_task_date = None  # Example default: Unix Epoch start date
+    # A task was found, use its creation date
+    # No successful task was found (first run case)
+    # Define a safe default date
+    last_success_task_date = (
+        last_success_task.date_created.strftime("%Y-%m-%d") if last_success_task else None
+    )  # Example default: Unix Epoch start date
 
     # Allow to re-run on the whole data
     if all_data is not None:

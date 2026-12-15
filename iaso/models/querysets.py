@@ -182,12 +182,12 @@ class RelatedPolymorphicQuerySet(PolymorphicQuerySet):
                     real_object = transmogrify(real_class, real_object)
 
                 if self.query.annotations:
-                    for anno_field_name in self.query.annotations.keys():
+                    for anno_field_name in self.query.annotations:
                         attr = getattr(base_object, anno_field_name)
                         setattr(real_object, anno_field_name, attr)
 
                 if self.query.extra_select:
-                    for select_field_name in self.query.extra_select.keys():
+                    for select_field_name in self.query.extra_select:
                         attr = getattr(base_object, select_field_name)
                         setattr(real_object, select_field_name, attr)
 

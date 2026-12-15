@@ -21,8 +21,8 @@ class Command(BaseCommand):
 
         Instance.objects.filter(name="Test form 1 (ssf)").delete()
         Instance.objects.filter(name="Test form 2 (ssf)").delete()
-        Form.objects.filter(name="Test form 1 (ssf)").delete()
-        Form.objects.filter(name="Test form 2 (ssf)").delete()
+        Form.objects.filter(name="Test form 1 (ssf)").delete_hard()
+        Form.objects.filter(name="Test form 2 (ssf)").delete_hard()
         Device.objects.filter(installation_id="ssf123456").delete()
         OrgUnit.objects.filter(name="Test org unit (ssf)").delete()
         OrgUnitType.objects.filter(name="Test org unit type (ssf)").delete()
@@ -35,7 +35,9 @@ class Command(BaseCommand):
         device = Device.objects.create(installation_id="ssf123456")
         device.projects.add(project)
 
-        org_unit_type = OrgUnitType.objects.create(name="Test org unit type (ssf)", short_name="Ou")
+        org_unit_type = OrgUnitType.objects.create(
+            name="Test org unit type (ssf)", short_name="Ou", organization=project.account.organization
+        )
         org_unit_type.projects.add(project)
 
         org_unit = OrgUnit.objects.create(name="Test org unit (ssf)", org_unit_type=org_unit_type)

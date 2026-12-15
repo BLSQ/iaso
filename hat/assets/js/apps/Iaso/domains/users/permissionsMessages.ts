@@ -34,6 +34,15 @@ const PERMISSIONS_MESSAGES: PermissionsMessages = defineMessages({
         defaultMessage:
             'Allows to manage things related to your account (not to be confused with user management)',
     },
+    iaso_accounts_create: {
+        id: 'iaso.permissions.iaso_accounts_create',
+        defaultMessage: 'Create accounts',
+    },
+    iaso_accounts_create_tooltip: {
+        id: 'iaso.permissions.iaso_accounts_create_tooltip',
+        defaultMessage:
+            'Allows to create new accounts in the organization of your account',
+    },
     iaso_completeness: {
         id: 'iaso.permissions.completeness',
         defaultMessage: 'Export completeness',

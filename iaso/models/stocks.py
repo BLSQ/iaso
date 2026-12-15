@@ -6,10 +6,19 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import QuerySet
 from numpy import emath
+from typing_extensions import Self
 
-from iaso.models import Project
+from iaso.models import OrgUnit, Project
 from iaso.models.entity import UserNotAuthError
-from iaso.utils.models.soft_deletable import SoftDeletableModel
+from iaso.utils.models.soft_deletable import (
+    DefaultSoftDeletableManager,
+    DefaultSoftDeletableQuerySet,
+    IncludeDeletedSoftDeletableManager,
+    IncludeDeletedSoftDeletableQuerySet,
+    OnlyDeletedSoftDeletableManager,
+    OnlyDeletedSoftDeletableQuerySet,
+    SoftDeletableModel,
+)
 
 
 class StockImpacts(models.TextChoices):
@@ -21,22 +30,39 @@ class StockImpacts(models.TextChoices):
 
 
 class StockKeepingUnitQuerySet(QuerySet):
-    def filter_for_user(self, user: typing.Optional[typing.Union[User, AnonymousUser]]):
+    def filter_for_user(self, user: typing.Optional[typing.Union[User, AnonymousUser]]) -> Self:
         if not user or not user.is_authenticated:
             raise UserNotAuthError("User not Authenticated")
 
-        profile = user.iaso_profile
-        return self.filter(account=profile.account).filter(deleted_at=None)
+        account = getattr(getattr(user, "iaso_profile", None), "account", None)
+        if not account:
+            return self.none()
+        return self.filter(account=account)
 
-    def filter_for_user_and_app_id(self, user: typing.Optional[typing.Union[User, AnonymousUser]], app_id: str):
+    def filter_for_user_and_app_id(self, user: typing.Optional[typing.Union[User, AnonymousUser]], app_id: str) -> Self:
         project = Project.objects.get_for_user_and_app_id(user, app_id)
         return self.filter_for_project(project)
 
-    def filter_for_project(self, project: Project):
+    def filter_for_project(self, project: Project) -> Self:
+        if not project.account:
+            return self.none()
+
         return self.filter(
             account=project.account,
             projects__in=[project],
-        ).filter(deleted_at=None)
+        )
+
+
+class DefaultStockKeepingUnitQuerySet(StockKeepingUnitQuerySet, DefaultSoftDeletableQuerySet):
+    pass
+
+
+class IncludeDeletedStockKeepingUnitQuerySet(StockKeepingUnitQuerySet, IncludeDeletedSoftDeletableQuerySet):
+    pass
+
+
+class OnlyDeletedStockKeepingUnitQuerySet(StockKeepingUnitQuerySet, OnlyDeletedSoftDeletableQuerySet):
+    pass
 
 
 def validate_precision(value):
@@ -73,7 +99,9 @@ class StockKeepingUnit(SoftDeletableModel):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
-    objects = models.Manager.from_queryset(StockKeepingUnitQuerySet)()
+    objects = DefaultSoftDeletableManager.from_queryset(DefaultStockKeepingUnitQuerySet)()
+    objects_only_deleted = OnlyDeletedSoftDeletableManager.from_queryset(OnlyDeletedStockKeepingUnitQuerySet)()
+    objects_include_deleted = IncludeDeletedSoftDeletableManager.from_queryset(IncludeDeletedStockKeepingUnitQuerySet)()
 
     def __str__(self):
         return f"{self.name} ({self.short_name})"
@@ -99,6 +127,9 @@ class StockKeepingUnitChildren(models.Model):
     class Meta:
         ordering = ["id"]
 
+    def __str__(self) -> str:
+        return f"{self.parent} - {self.child}"
+
 
 class StockItemQuerySet(QuerySet):
     def filter_for_user(self, user: typing.Optional[typing.Union[User, AnonymousUser]]):
@@ -114,11 +145,6 @@ class StockItem(models.Model):
     The number of items in a stock for a particular SKU and OrgUnit.
     """
 
-    class Meta:
-        constraints = [
-            models.UniqueConstraint(fields=["org_unit", "sku"], name="unique_stock_item_per_org_unit_sku"),
-        ]
-
     org_unit = models.ForeignKey(
         "OrgUnit", related_name="stock_items", null=False, blank=False, on_delete=models.CASCADE
     )
@@ -131,6 +157,14 @@ class StockItem(models.Model):
 
     objects = models.Manager.from_queryset(StockItemQuerySet)()
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["org_unit", "sku"], name="unique_stock_item_per_org_unit_sku"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.sku} - {self.org_unit}"
+
 
 class StockLedgerItemQuerySet(QuerySet):
     def filter_for_user(self, user: typing.Optional[typing.Union[User, AnonymousUser]]):
@@ -141,8 +175,19 @@ class StockLedgerItemQuerySet(QuerySet):
         return self.filter(sku__account=profile.account)
 
     def filter_for_user_and_app_id(self, user: typing.Optional[typing.Union[User, AnonymousUser]], app_id: str):
+        """
+        The ledger items of the project, limited to the user's org units and their descendants (a user without org
+        units isn't restricted, as for the entities).
+        """
         project = Project.objects.get_for_user_and_app_id(user, app_id)
-        return self.filter_for_project(project)
+        queryset = self.filter_for_project(project)
+        profile = getattr(user, "iaso_profile", None)
+        org_units = list(profile.org_units.only("path")) if profile else []
+        if org_units:
+            # A list, not a QuerySet: `hierarchy` then builds one GiST-indexable `path <@ ...` condition per org unit
+            # instead of a `path <@ ARRAY(...)` one (see `EntityQuerySet._org_units_qs_for_user`)
+            queryset = queryset.filter(org_unit__in=OrgUnit.objects.hierarchy(org_units))
+        return queryset
 
     def filter_for_project(self, project: Project):
         return self.filter(
@@ -155,13 +200,6 @@ class StockLedgerItem(models.Model):
     """
     An action that changed the stock item value based on a StockItemRule.
     """
-
-    class Meta:
-        constraints = [
-            models.UniqueConstraint(
-                fields=["sku", "submission", "question"], name="unique_stock_ledger_item_per_sku_submission_question"
-            ),
-        ]
 
     id = models.UUIDField(primary_key=True, auto_created=True, default=uuid.uuid4, editable=False)
     sku = models.ForeignKey(
@@ -184,6 +222,16 @@ class StockLedgerItem(models.Model):
     received_at = models.DateTimeField(auto_now_add=True)
 
     objects = models.Manager.from_queryset(StockLedgerItemQuerySet)()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["sku", "submission", "question"], name="unique_stock_ledger_item_per_sku_submission_question"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.sku} - {self.org_unit} ({self.created_at:%Y-%m-%d %H:%M:%S})"
 
     def save(self, *args, **kwargs):
         if StockLedgerItem.objects.filter(id=self.id).exists():
@@ -236,24 +284,43 @@ class StockItemRule(models.Model):
 
     objects = models.Manager.from_queryset(StockItemRuleQuerySet)()
 
+    def __str__(self) -> str:
+        return f"{self.sku} - {self.form} - {self.question}"
+
 
 class StockRulesVersionQuerySet(QuerySet):
-    def filter_for_user(self, user: typing.Optional[typing.Union[User, AnonymousUser]]):
+    def filter_for_user(self, user: typing.Optional[typing.Union[User, AnonymousUser]]) -> Self:
         if not user or not user.is_authenticated:
             raise UserNotAuthError("User not Authenticated")
 
-        profile = user.iaso_profile
-        return self.filter(account=profile.account).filter(deleted_at=None)
+        account = getattr(getattr(user, "iaso_profile", None), "account", None)
+        if not account:
+            return self.none()
+        return self.filter(account=account)
 
-    def filter_for_user_and_app_id(self, user: typing.Optional[typing.Union[User, AnonymousUser]], app_id: str):
+    def filter_for_user_and_app_id(self, user: typing.Optional[typing.Union[User, AnonymousUser]], app_id: str) -> Self:
         project = Project.objects.get_for_user_and_app_id(user, app_id)
         return self.filter_for_project(project)
 
-    def filter_for_project(self, project: Project):
+    def filter_for_project(self, project: Project) -> Self:
+        if not project.account:
+            return self.none()
         return self.filter(account=project.account)
 
     def filter_published(self):
         return self.filter(status=StockRulesVersionsStatus.PUBLISHED)
+
+
+class DefaultStockRulesVersionQuerySet(StockRulesVersionQuerySet, DefaultSoftDeletableQuerySet):
+    pass
+
+
+class IncludeDeletedStockRulesVersionQuerySet(StockRulesVersionQuerySet, IncludeDeletedSoftDeletableQuerySet):
+    pass
+
+
+class OnlyDeletedStockRulesVersionQuerySet(StockRulesVersionQuerySet, OnlyDeletedSoftDeletableQuerySet):
+    pass
 
 
 class StockRulesVersionsStatus(models.TextChoices):
@@ -301,7 +368,11 @@ class StockRulesVersion(SoftDeletableModel):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
-    objects = models.Manager.from_queryset(StockRulesVersionQuerySet)()
+    objects = DefaultSoftDeletableManager.from_queryset(DefaultStockRulesVersionQuerySet)()
+    objects_only_deleted = OnlyDeletedSoftDeletableManager.from_queryset(OnlyDeletedStockRulesVersionQuerySet)()
+    objects_include_deleted = IncludeDeletedSoftDeletableManager.from_queryset(
+        IncludeDeletedStockRulesVersionQuerySet
+    )()
 
     def transition_to_status(self, new_status_str: str, do_save=True):
         old_status_str = self.status

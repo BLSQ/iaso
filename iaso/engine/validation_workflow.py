@@ -276,27 +276,29 @@ class ValidationWorkflowEngine:
         validation_node.save()
 
         # todo : optimize this
-        if validation_node.node.can_skip_previous_nodes:
-            # there, it might be that previous nodes have been skipped and hence must be reverted
-            if instance.validationnode_set.filter(
+        # there, it might be that previous nodes have been skipped and hence must be reverted
+        if (
+            validation_node.node.can_skip_previous_nodes
+            and instance.validationnode_set.filter(
                 node__workflow=workflow, status=ValidationNodeStatus.SKIPPED
-            ).exists():
-                validation_node.status = ValidationNodeStatus.ACCEPTED
-                validation_node.save()
-                for skipped_validation_node in validation_node.node.get_all_previous_nodes_with_validation_status(
-                    instance
-                ).filter(validationnode__status=ValidationNodeStatus.SKIPPED):
-                    for skipped_validation_status in skipped_validation_node.validationnode_set.all():
-                        skipped_validation_status.delete()
+            ).exists()
+        ):
+            validation_node.status = ValidationNodeStatus.ACCEPTED
+            validation_node.save()
+            for skipped_validation_node in validation_node.node.get_all_previous_nodes_with_validation_status(
+                instance
+            ).filter(validationnode__status=ValidationNodeStatus.SKIPPED):
+                for skipped_validation_status in skipped_validation_node.validationnode_set.all():
+                    skipped_validation_status.delete()
 
-                # it might happen after that there is no next pending state
-                # e.g APPROVED => SKIPPED => APPROVED WITH PASS could become APPROVED
-                if not instance.get_next_pending_nodes(workflow).exists():
-                    next_validation = instance.validationnode_set.filter(
-                        status=ValidationNodeStatus.ACCEPTED, node__workflow=workflow
-                    ).last()
-                    if next_validation:
-                        for node in next_validation.node.next_node_templates.all():
-                            ValidationWorkflowEngine._activate_node(node, validation_node.instance, user)
+            # it might happen after that there is no next pending state
+            # e.g APPROVED => SKIPPED => APPROVED WITH PASS could become APPROVED
+            if not instance.get_next_pending_nodes(workflow).exists():
+                next_validation = instance.validationnode_set.filter(
+                    status=ValidationNodeStatus.ACCEPTED, node__workflow=workflow
+                ).last()
+                if next_validation:
+                    for node in next_validation.node.next_node_templates.all():
+                        ValidationWorkflowEngine._activate_node(node, validation_node.instance, user)
 
-                validation_node.delete()
+            validation_node.delete()

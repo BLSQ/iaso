@@ -25,6 +25,7 @@ from iaso.permissions.core_permissions import (
 
 from ..dhis2.url_helper import clean_url
 from ..tasks.dhis2_ou_importer import get_api
+from ..utils.doc import format_doc
 from .common import ModelViewSet
 
 
@@ -83,7 +84,7 @@ class DataSourceSerializer(serializers.ModelSerializer):
         # TO-DO use credentials serializer as https://github.com/BLSQ/iaso/blob/development/iaso/api/forms.py
         credentials = self.context["request"].data.get("credentials", None)
         account = self.context["request"].user.iaso_profile.account
-        ds = DataSource(**validated_data)
+        ds = DataSource(**validated_data, organization=account.organization)
         if credentials:
             new_credentials = ExternalCredentials()
             new_credentials.account = account
@@ -162,7 +163,9 @@ class DataSourceSerializer(serializers.ModelSerializer):
         if project_ids:
             projects = account.project_set.filter(id__in=project_ids)
             if projects:
-                data_source.projects.set(projects, clear=True)
+                # Only the caller's account links change: other accounts' projects using the source keep their link.
+                data_source.projects.remove(*data_source.projects.filter(account=account).exclude(id__in=projects))
+                data_source.projects.add(*projects)
 
         return data_source
 
@@ -209,7 +212,7 @@ class TestCredentialSerializer(serializers.Serializer):
             if err.code == 401:
                 self.raise_exception("dhis2_password")
             self.raise_exception("dhis2_url", err.description)
-        except requests.exceptions.ConnectionError as err2:
+        except requests.exceptions.ConnectionError:
             self.raise_exception("dhis2_url")
         except Exception as err:
             logging.exception(err)
@@ -264,8 +267,15 @@ class DataSourceDropdownSerializer(serializers.ModelSerializer):
 
 
 @extend_schema(tags=["Data sources"])
+@format_doc(
+    CORE_SOURCE_PERMISSION=CORE_SOURCE_PERMISSION,
+    CORE_MAPPINGS_PERMISSION=CORE_MAPPINGS_PERMISSION,
+    CORE_ORG_UNITS_PERMISSION=CORE_ORG_UNITS_PERMISSION,
+    CORE_ORG_UNITS_READ_PERMISSION=CORE_ORG_UNITS_READ_PERMISSION,
+    CORE_LINKS_PERMISSION=CORE_LINKS_PERMISSION,
+)
 class DataSourceViewSet(ModelViewSet):
-    f"""Data source API
+    """Data source API
 
     This API is restricted to authenticated users:
     Read permission are restricted to user with at least one of the "{CORE_SOURCE_PERMISSION}",

@@ -1,8 +1,13 @@
 import datetime
 
+from django.contrib.auth import get_user_model
+
 from iaso import models as m
 from iaso.api.stocks.use_cases import compute_new_stock_item_value
 from iaso.test import TestCase
+
+
+User = get_user_model()
 
 
 class StockUseCaseUtilsTestCase(TestCase):
@@ -11,7 +16,7 @@ class StockUseCaseUtilsTestCase(TestCase):
         cls.account_1 = account_1 = m.Account.objects.create(name="Test Account")
         cls.org_unit = org_unit = m.OrgUnit.objects.create(name="Org unit 1")
 
-        cls.user = user = m.User.objects.create(username="User 1")
+        cls.user = user = User.objects.create(username="User 1")
         m.Profile.objects.create(user=user, account=account_1)
         cls.sku = sku = m.StockKeepingUnit.objects.create(
             name="SKU 1",

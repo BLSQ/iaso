@@ -68,6 +68,8 @@ SECRET_KEY = env.str("SECRET_KEY", default=None)
 # sessions, password reset tokens and other signed data stay valid during the rollover.
 # Comma separated list of keys, e.g. SECRET_KEY_FALLBACKS=old_key_1,old_key_2
 SECRET_KEY_FALLBACKS = env.list("SECRET_KEY_FALLBACKS", default=[], delimiter=",")
+# Old keys still accepted to verify JWTs (new JWTs are always signed with SECRET_KEY), see iaso/auth/tokens.py.
+JWT_SECRET_KEY_FALLBACKS = SECRET_KEY_FALLBACKS
 
 # SECURITY WARNING: keep the encryption key used in production secret!
 ENCRYPTED_TEXT_FIELD_KEY = env.str("ENCRYPTED_TEXT_FIELD_KEY", default=None)
@@ -96,10 +98,7 @@ elif USE_AZURE_STORAGE:
 # it. So we parse out the hostname, and then set that as the
 # CDN_URL, so that Django knows where to fetch them from.
 static_url = env.str("STATIC_URL", default=None)
-if static_url:
-    CDN_URL = urlparse(static_url).hostname
-else:
-    CDN_URL = None
+CDN_URL = urlparse(static_url).hostname if static_url else None
 
 # deployment info for /health/
 DEPLOYED_BY = env.str("DEPLOYED_BY", default="unknown")
@@ -111,7 +110,7 @@ try:
     with open(os.path.join(BASE_DIR, "pyproject.toml")) as opened_file:
         pyproject_toml = rtoml.load(opened_file)
     version = pyproject_toml["project"]["version"]
-except Exception as e:
+except Exception:
     version = "error - unknown version"
 IASO_VERSION = version
 
@@ -253,7 +252,6 @@ INSTALLED_APPS += [
     "rest_framework",
     "rest_framework_api_key",
     "rest_framework_gis",
-    "webpack_loader",
     "django_ltree",
     "hat",
     "hat.sync",
@@ -542,7 +540,7 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "Iaso Swagger",
     "VERSION": "v1",
     "SERVE_PERMISSIONS": [
-        "iaso.drf_spectacular_utils.permissions.HasAccountAndProfile",
+        "iaso.api.common.permissions.HasAccountAndProfile",
     ],
     "TAGS": [
         {"name": "Mobile", "description": "Endpoints used by the mobile application"},
@@ -568,6 +566,9 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=3651),
     "TOKEN_OBTAIN_SERIALIZER": "iaso.serializers.CustomTokenObtainPairSerializer",
     "ROTATE_REFRESH_TOKENS": True,
+    # Accept tokens signed with JWT_SECRET_KEY_FALLBACKS and refuse blacklisted access tokens.
+    "AUTH_TOKEN_CLASSES": ("iaso.auth.tokens.IasoAccessToken",),
+    "TOKEN_REFRESH_SERIALIZER": "iaso.auth.tokens.IasoTokenRefreshSerializer",
 }
 
 AWS_S3_REGION_NAME = env.str("AWS_S3_REGION_NAME", default="eu-central-1")
@@ -668,7 +669,7 @@ else:
 
 STATICFILES_DIRS = [
     os.path.join(BASE_DIR, "iaso/static"),
-    os.path.join(BASE_DIR, "hat/assets/webpack"),
+    os.path.join(BASE_DIR, "hat/assets/frontend"),
 ]
 for plugin_name in PLUGINS:
     plugin_name = (plugin_name or "").strip()
@@ -678,17 +679,17 @@ for plugin_name in PLUGINS:
     if os.path.isdir(plugin_static):
         STATICFILES_DIRS.append(plugin_static)
 
-# Javascript/CSS Files:
-WEBPACK_LOADER = {
+# Vite writes bundle-stats*.json; iaso.frontend_bundles renders script/link tags in templates.
+FRONTEND_BUNDLE_LOADER = {
     "DEFAULT": {
         "BUNDLE_DIR_NAME": "",  # used in prod
         "STATS_FILE": os.path.join(
             PROJECT_ROOT,
-            "assets/webpack",
+            "assets/frontend",
             (
-                "webpack-stats.json"
+                "bundle-stats.json"
                 if (DEBUG and not env.bool("TEST_PROD", default=False) and not USE_S3)
-                else "webpack-stats-prod.json"
+                else "bundle-stats-prod.json"
             ),
         ),
     },
@@ -831,7 +832,14 @@ AUTHENTICATION_BACKENDS = [
 #  Sets the duration of the lockout period
 AUTH_RATE_LIMIT_MAX_FAILURES = env.int("AUTH_RATE_LIMIT_MAX_FAILURES", default=10)
 AUTH_RATE_LIMIT_COOLOFF_SECONDS = env.float("AUTH_RATE_LIMIT_COOLOFF_SECONDS", default=30.0)
-AXES_COOLOFF_TIME = lambda request: timedelta(seconds=AUTH_RATE_LIMIT_COOLOFF_SECONDS)
+
+
+def axes_cooloff_time(request):
+    return timedelta(seconds=AUTH_RATE_LIMIT_COOLOFF_SECONDS)
+
+
+AXES_COOLOFF_TIME = axes_cooloff_time
+
 AXES_FAILURE_LIMIT = AUTH_RATE_LIMIT_MAX_FAILURES
 AXES_LOCKOUT_PARAMETERS = ["username"]
 AXES_COOLOFF_MESSAGE = "Too many login attempts. Please try again later."
@@ -885,8 +893,8 @@ if SSO_WHO_CLIENT_ID:
         raise ImproperlyConfigured("need SSO_WHO_TENANT_ID when SSO_WHO_CLIENT_ID is set")
     try:
         sso_who_account = env.int("SSO_WHO_ACCOUNT")
-    except EnvError:
-        raise ImproperlyConfigured("need SSO_WHO_ACCOUNT to associate a tenant to the WHO auth server")
+    except EnvError as exc:
+        raise ImproperlyConfigured("need SSO_WHO_ACCOUNT to associate a tenant to the WHO auth server") from exc
 
     SSO_PROVIDERS["who"] = {
         "name": "WHO",
@@ -972,8 +980,8 @@ for plugin_name in PLUGINS:
         if hasattr(plugin_settings, "STATICFILES_DIRS"):
             STATICFILES_DIRS.extend(plugin_settings.STATICFILES_DIRS)
 
-        if hasattr(plugin_settings, "WEBPACK_LOADER"):
-            WEBPACK_LOADER |= plugin_settings.WEBPACK_LOADER
+        if hasattr(plugin_settings, "FRONTEND_BUNDLE_LOADER"):
+            FRONTEND_BUNDLE_LOADER |= plugin_settings.FRONTEND_BUNDLE_LOADER
 
         if hasattr(plugin_settings, "DEFAULT_THROTTLE_RATES"):
             REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"].update(plugin_settings.DEFAULT_THROTTLE_RATES)
@@ -1022,3 +1030,4 @@ FORM_AI_MAX_TOKENS = env.int("FORM_AI_MAX_TOKENS", default=32000)
 
 # TEST MODE
 TEST_MODE = env.bool("TEST_MODE", default=False)
+RUN_BENCHMARK_TESTS = env.bool("RUN_BENCHMARK_TESTS", default=False)

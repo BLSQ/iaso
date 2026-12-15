@@ -43,14 +43,14 @@ const server = setupServer(
 const respondWith = (response: () => Response | Promise<Response>) =>
     server.use(http.get(DATA_ELEMENTS_URL, response));
 
-const searchOn = (dataSourceId: number) => (
+const searchOn = (dataSourceId: number, onChange = vi.fn()) => (
     <MemoryRouter>
         <Dhis2Search
             dataSourceId={dataSourceId}
             resourceName="dataElements"
             label="Search data element"
             name="dataElement"
-            onChange={vi.fn()}
+            onChange={onChange}
         />
     </MemoryRouter>
 );
@@ -90,6 +90,9 @@ const typeInSearch = (text: string) =>
         target: { value: text },
     });
 
+const pressEnterInSearch = () =>
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+
 describe('Dhis2Search', () => {
     beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
     afterEach(() => server.resetHandlers());
@@ -99,6 +102,49 @@ describe('Dhis2Search', () => {
         vi.mocked(useCurrentUser).mockReturnValue({
             permissions: ['iaso_sources'],
         } as any);
+    });
+
+    it('selects nothing when Enter is pressed on a search DHIS2 found nothing for', async () => {
+        let searched = false;
+        respondWith(() => {
+            searched = true;
+            return HttpResponse.json({
+                pager: { page: 1, total: 0, pageSize: 10, pageCount: 0 },
+                dataElements: [],
+            });
+        });
+        const onChange = vi.fn();
+        renderWithThemeAndIntlProvider(searchOn(DATA_SOURCE_ID, onChange));
+        typeInSearch('FTRrcoaog83');
+        await waitFor(() => expect(searched).toBe(true));
+
+        pressEnterInSearch();
+
+        // the typed text is no data element: taken as the proposed mapping,
+        // it was shown one letter per line
+        expect(onChange).toHaveBeenCalledTimes(1);
+        expect(onChange).toHaveBeenCalledWith(
+            'dataElement',
+            null,
+            'dataElements',
+        );
+    });
+
+    it('passes the data element picked in the suggestions', async () => {
+        const malaria = { id: 'deMalaria', name: 'Malaria cases' };
+        respondWith(() => HttpResponse.json({ dataElements: [malaria] }));
+        const onChange = vi.fn();
+        renderWithThemeAndIntlProvider(searchOn(DATA_SOURCE_ID, onChange));
+        typeInSearch('malaria');
+
+        // the name, code and id searches all answer the same data element
+        fireEvent.click((await screen.findAllByText(malaria.name))[0]);
+
+        expect(onChange).toHaveBeenCalledWith(
+            'dataElement',
+            malaria,
+            'dataElements',
+        );
     });
 
     it('explains DHIS2 rejected the credentials and links to the data source', async () => {

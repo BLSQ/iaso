@@ -40,3 +40,4 @@ class MultiTenantAuthBackend(ModelBackend):
                 return tenant_user
 
             return user
+        return None

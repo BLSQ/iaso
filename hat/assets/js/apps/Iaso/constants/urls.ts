@@ -379,7 +379,7 @@ export const baseRouteConfigs: Record<string, RouteConfig> = {
     },
     projects: {
         url: 'settings/projects',
-        params: ['accountId', ...paginationPathParams],
+        params: ['accountId', 'search', ...paginationPathParams],
     },
     sources: {
         url: 'settings/sources/list',

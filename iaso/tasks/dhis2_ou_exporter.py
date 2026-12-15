@@ -13,6 +13,7 @@ def get_api_from_credential(credentials: ExternalCredentials):
                 "dhis2_user": credentials.login,
             }
         )
+    return None
 
 
 @task_decorator(task_name="dhis2_ou_exporter")

@@ -8,12 +8,14 @@ from iaso.models import Instance, MappingVersion
 from iaso.models.org_unit import OrgUnit
 from iaso.permissions.core_permissions import CORE_COMPLETENESS_PERMISSION
 
+from ..utils.doc import format_doc
 from .common import HasPermission
 
 
 @extend_schema(tags=["Completeness statistics"])
+@format_doc(CORE_COMPLETENESS_PERMISSION=CORE_COMPLETENESS_PERMISSION)
 class CompletenessViewSet(viewsets.ViewSet):
-    f"""Completeness API
+    """Completeness API
 
     This API is restricted to authenticated users having the "{CORE_COMPLETENESS_PERMISSION}" permission
 

@@ -23,6 +23,9 @@ from iaso.models.microplanning.planning_configs import PlanningConfig
 from iaso.test import FastFlushTransactionTestCase
 
 
+User = get_user_model()
+
+
 class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
     """
     Builds two fully-populated accounts (one to keep, one to delete) covering the
@@ -40,10 +43,24 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
             self.create_account_datasource_version_project("source deleted", "account deleted", "project deleted")
         )
 
+        # AccountFeatureFlags are a global catalog shared across accounts: deleting an account
+        # must only remove its M2M link, not the flag itself, which other accounts still rely on.
+        self.shared_account_feature_flag = m.AccountFeatureFlag.objects.create(name="aff_shared", code="aff_shared")
+        self.account_to_keep.feature_flags.add(self.shared_account_feature_flag)
+        self.account_to_delete.feature_flags.add(self.shared_account_feature_flag)
+
     def _populate_account(self, account, source_version, project, suffix):
         data_source = source_version.data_source
 
+        organization = m.Organization.objects.create(name=f"organization_{suffix}")
+        account.organization = organization
+        account.save()
+        data_source.organization = organization
+        data_source.save()
+
         org_unit_type = self.create_org_unit_type(suffix, [project])
+        org_unit_type.organization = organization
+        org_unit_type.save()
         org_unit_parent = self.create_valid_org_unit(f"ou_parent_{suffix}", org_unit_type, source_version)
         org_unit_child = m.OrgUnit.objects.create(
             org_unit_type=org_unit_type,
@@ -113,6 +130,9 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         feature_flag = m.FeatureFlag.objects.create(name=f"ff_{suffix}", code=f"ff_{suffix}")
         project_feature_flags = m.ProjectFeatureFlags.objects.create(featureflag=feature_flag, project=project)
         config = Config.objects.create(slug=f"config-{suffix}", content={})
+        # No FK to account or user at all (only the raw `user_id` claim of the token): blacklisted tokens must
+        # survive any account deletion, a deleted user's leaked token must stay refused.
+        blacklisted_access_token = m.BlacklistedAccessToken.objects.create(jti=f"jti-{suffix}", user_id=user.id)
         # django_sql_dashboard is a third-party app with no FK to Account at all — its FK
         # to User must still be cleared before that user is deleted (IA-5268 regression:
         # Postgres raised an IntegrityError on commit because that FK wasn't nulled first).
@@ -207,7 +227,7 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         org_unit_reference_instance = m.OrgUnitReferenceInstance.objects.create(
             org_unit=org_unit_child, form=form, instance=instances[0]
         )
-        org_unit_change_request = m.OrgUnitChangeRequest.objects.create(org_unit=org_unit_child)
+        org_unit_change_request = m.OrgUnitChangeRequest.objects_include_deleted.create(org_unit=org_unit_child)
         org_unit_change_request_configuration = m.OrgUnitChangeRequestConfiguration.objects.create(
             project=project, org_unit_type=org_unit_type, type="creation"
         )
@@ -337,7 +357,9 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
             "feature_flag": feature_flag,
             "project_feature_flags": project_feature_flags,
             "config": config,
+            "blacklisted_access_token": blacklisted_access_token,
             "openhexa_instance": openhexa_instance,
+            "organization": organization,
             "openhexa_workspace": openhexa_workspace,
             "sql_dashboard": sql_dashboard,
             "device": device,
@@ -464,10 +486,18 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         post_deletion_only_orphans=None,
     ):
         self.assertFalse(m.Account.objects.filter(pk=account.pk).exists())
-        self.assertFalse(m.AccountFeatureFlag.objects.filter(pk=other_models["account_feature_flag"].pk).exists())
+        # AccountFeatureFlags are a global catalog shared across accounts: only the M2M link
+        # disappears with the account, the flag itself is never deleted.
+        self.assertTrue(m.AccountFeatureFlag.objects.filter(pk=other_models["account_feature_flag"].pk).exists())
+        self.assertTrue(m.AccountFeatureFlag.objects.filter(pk=self.shared_account_feature_flag.pk).exists())
+        self.assertFalse(m.Account.feature_flags.through.objects.filter(account_id=account.pk).exists())
         self.assertFalse(m.AlgorithmRun.objects.filter(pk=other_models["algorithm_run"].pk).exists())
         self.assertFalse(APIImport.objects.filter(pk=other_models["api_import"].pk).exists())
-        self.assertFalse(Assignment.objects.filter(pk=other_models["assignment"].pk).exists())
+        self.assertFalse(Assignment.objects_include_deleted.filter(pk=other_models["assignment"].pk).exists())
+        # Blacklisted access tokens are global and never deleted
+        self.assertTrue(
+            m.BlacklistedAccessToken.objects.filter(pk=other_models["blacklisted_access_token"].pk).exists()
+        )
         self.assertFalse(m.BulkCreateUserFile.objects.filter(pk=other_models["bulk_create_user_file"].pk).exists())
         self.assertFalse(m.CommentIaso.objects.filter(pk=other_models["comment_iaso"].pk).exists())
         self.assertFalse(m.DataSource.objects.filter(pk=data_source.pk).exists())
@@ -510,13 +540,19 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         self.assertFalse(m.MetricType.objects.filter(pk=other_models["metric_type"].pk).exists())
         self.assertFalse(m.MetricValue.objects.filter(pk=other_models["metric_value"].pk).exists())
         self.assertFalse(Modification.objects.filter(pk=other_models["modification"].pk).exists())
-        self.assertFalse(m.OpenHEXAWorkspace.objects.filter(pk=other_models["openhexa_workspace"].pk).exists())
+        self.assertFalse(
+            m.OpenHEXAWorkspace.objects_include_deleted.filter(pk=other_models["openhexa_workspace"].pk).exists()
+        )
         self.assertFalse(
             m.OrgUnit.objects.filter(
                 pk__in=[other_models["org_unit_parent"].pk, other_models["org_unit_child"].pk]
             ).exists()
         )
-        self.assertFalse(m.OrgUnitChangeRequest.objects.filter(pk=other_models["org_unit_change_request"].pk).exists())
+        self.assertFalse(
+            m.OrgUnitChangeRequest.objects_include_deleted.filter(
+                pk=other_models["org_unit_change_request"].pk
+            ).exists()
+        )
         self.assertFalse(
             m.OrgUnitChangeRequestConfiguration.objects.filter(
                 pk=other_models["org_unit_change_request_configuration"].pk
@@ -529,7 +565,7 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         self.assertFalse(m.Page.objects.filter(pk=other_models["page"].pk).exists())
         self.assertFalse(m.Payment.objects.filter(pk=other_models["payment"].pk).exists())
         self.assertFalse(m.PaymentLot.objects.filter(pk=other_models["payment_lot"].pk).exists())
-        self.assertFalse(m.Planning.objects.filter(pk=other_models["planning"].pk).exists())
+        self.assertFalse(m.Planning.objects_include_deleted.filter(pk=other_models["planning"].pk).exists())
         self.assertFalse(m.PlanningConfig.objects.filter(pk=other_models["planning_config"].pk).exists())
         self.assertFalse(PlanningSamplingResult.objects.filter(pk=other_models["sampling_result"].pk).exists())
         self.assertFalse(m.PotentialPayment.objects.filter(pk=other_models["potential_payment"].pk).exists())
@@ -538,27 +574,31 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         self.assertFalse(m.ProjectFeatureFlags.objects.filter(pk=other_models["project_feature_flags"].pk).exists())
         self.assertFalse(m.Record.objects.filter(pk=other_models["record"].pk).exists())
         self.assertFalse(m.RecordType.objects.filter(pk=other_models["record_type"].pk).exists())
-        self.assertFalse(m.Report.objects.filter(pk=other_models["report"].pk).exists())
-        self.assertFalse(m.ReportVersion.objects.filter(pk=other_models["report_version"].pk).exists())
+        self.assertFalse(m.Report.objects_include_deleted.filter(pk=other_models["report"].pk).exists())
+        self.assertFalse(m.ReportVersion.objects_include_deleted.filter(pk=other_models["report_version"].pk).exists())
         self.assertFalse(
             m.ReportVersion.objects_include_deleted.filter(pk=other_models["older_report_version"].pk).exists()
         )
         self.assertFalse(m.SourceVersion.objects.filter(pk=source_version.pk).exists())
         self.assertFalse(m.StockItem.objects.filter(pk=other_models["stock_item"].pk).exists())
         self.assertFalse(m.StockItemRule.objects.filter(pk=other_models["stock_item_rule"].pk).exists())
-        self.assertFalse(m.StockKeepingUnit.objects.filter(pk=other_models["stock_keeping_unit"].pk).exists())
+        self.assertFalse(
+            m.StockKeepingUnit.objects_include_deleted.filter(pk=other_models["stock_keeping_unit"].pk).exists()
+        )
         self.assertFalse(
             m.StockKeepingUnitChildren.objects.filter(pk=other_models["stock_keeping_unit_children"].pk).exists()
         )
         self.assertFalse(m.StockLedgerItem.objects.filter(pk=other_models["stock_ledger_item"].pk).exists())
-        self.assertFalse(m.StockRulesVersion.objects.filter(pk=other_models["stock_rules_version"].pk).exists())
+        self.assertFalse(
+            m.StockRulesVersion.objects_include_deleted.filter(pk=other_models["stock_rules_version"].pk).exists()
+        )
         self.assertFalse(m.StorageDevice.objects.filter(pk=other_models["storage_device"].pk).exists())
         self.assertFalse(m.StorageLogEntry.objects.filter(pk=other_models["storage_log_entry"].pk).exists())
         self.assertFalse(m.StoragePassword.objects.filter(pk=other_models["storage_password"].pk).exists())
         self.assertFalse(m.Task.objects.filter(pk=other_models["task"].pk).exists())
         self.assertFalse(m.TaskLog.objects.filter(pk=other_models["task_log"].pk).exists())
         self.assertFalse(
-            m.Team.objects.filter(
+            m.Team.objects_include_deleted.filter(
                 pk__in=[
                     other_models["team"].pk,
                     other_models["team_parent"].pk,
@@ -568,31 +608,42 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         )
         self.assertFalse(m.TemporaryForm.objects.filter(pk=other_models["temporary_form"].pk).exists())
         self.assertFalse(m.TenantUser.objects.filter(pk=other_models["tenant_user"].pk).exists())
-        self.assertFalse(m.User.objects.filter(pk=other_models["user"].pk).exists())
+        self.assertFalse(User.objects.filter(pk=other_models["user"].pk).exists())
         self.assertFalse(m.UserRole.objects.filter(pk=other_models["user_role"].pk).exists())
         self.assertFalse(m.ValidationNode.objects.filter(pk=other_models["validation_node"].pk).exists())
         self.assertFalse(
             m.ValidationNodeTemplate.objects.filter(pk=other_models["validation_node_template"].pk).exists()
         )
-        self.assertFalse(m.ValidationWorkflow.objects.filter(pk=other_models["validation_workflow"].pk).exists())
-        self.assertFalse(m.Workflow.objects.filter(pk=other_models["workflow"].pk).exists())
+        self.assertFalse(
+            m.ValidationWorkflow.objects_include_deleted.filter(pk=other_models["validation_workflow"].pk).exists()
+        )
+        self.assertFalse(m.Workflow.objects_include_deleted.filter(pk=other_models["workflow"].pk).exists())
         self.assertFalse(m.WorkflowChange.objects.filter(pk=other_models["workflow_change"].pk).exists())
         self.assertFalse(m.WorkflowFollowup.objects.filter(pk=other_models["workflow_followup"].pk).exists())
-        self.assertFalse(m.WorkflowVersion.objects.filter(pk=other_models["workflow_version"].pk).exists())
+        self.assertFalse(
+            m.WorkflowVersion.objects_include_deleted.filter(pk=other_models["workflow_version"].pk).exists()
+        )
 
-        self.assertFalse(m.MissionEntityType.objects.filter(pk=other_models["mission_entity_type"].pk).exists())
-        self.assertFalse(m.MissionForm.objects.filter(pk=other_models["mission_form"].pk).exists())
+        self.assertFalse(
+            m.MissionEntityType.objects_include_deleted.filter(pk=other_models["mission_entity_type"].pk).exists()
+        )
+        self.assertFalse(m.MissionForm.objects_include_deleted.filter(pk=other_models["mission_form"].pk).exists())
         self.assertFalse(
             m.MissionFormThroughForm.objects.filter(
                 pk__in=[x.pk for x in other_models["mission_form_through_forms"]]
             ).exists()
         )
-        self.assertFalse(m.MissionOrgUnitType.objects.filter(pk=other_models["mission_org_unit_type"].pk).exists())
+        self.assertFalse(
+            m.MissionOrgUnitType.objects_include_deleted.filter(pk=other_models["mission_org_unit_type"].pk).exists()
+        )
 
         # Everything below depends on whether `_post_deletion_clean_up` ran, which is
         # exclusive to --account-to-keep mode.
         post_deletion_cleanup_ran = mode == MODE_KEEP_SINGLE_ACCOUNT
         assertion = self.assertFalse if post_deletion_cleanup_ran else self.assertTrue
+
+        # Organizations sit above accounts: only the --account-to-keep cleanup removes the ones left without account.
+        assertion(m.Organization.objects.filter(pk=other_models["organization"].pk).exists())
 
         if post_deletion_cleanup_ran:
             # `_post_deletion_clean_up` wipes every Dashboard row (no FK to Account at all).
@@ -637,10 +688,14 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         post_deletion_only_orphans=None,
     ):
         self.assertTrue(m.Account.objects.filter(pk=account.pk).exists())
-        self.assertTrue(m.AccountFeatureFlag.objects.filter(pk=other_models["account_feature_flag"].pk).exists())
+        self.assertTrue(account.feature_flags.filter(pk=other_models["account_feature_flag"].pk).exists())
+        self.assertTrue(account.feature_flags.filter(pk=self.shared_account_feature_flag.pk).exists())
         self.assertTrue(m.AlgorithmRun.objects.filter(pk=other_models["algorithm_run"].pk).exists())
         self.assertTrue(APIImport.objects.filter(pk=other_models["api_import"].pk).exists())
-        self.assertTrue(Assignment.objects.filter(pk=other_models["assignment"].pk).exists())
+        self.assertTrue(Assignment.objects_include_deleted.filter(pk=other_models["assignment"].pk).exists())
+        self.assertTrue(
+            m.BlacklistedAccessToken.objects.filter(pk=other_models["blacklisted_access_token"].pk).exists()
+        )
         self.assertTrue(m.BulkCreateUserFile.objects.filter(pk=other_models["bulk_create_user_file"].pk).exists())
         self.assertTrue(m.CommentIaso.objects.filter(pk=other_models["comment_iaso"].pk).exists())
         self.assertTrue(m.DataSource.objects.filter(pk=data_source.pk).exists())
@@ -686,12 +741,20 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         self.assertTrue(m.MetricValue.objects.filter(pk=other_models["metric_value"].pk).exists())
         self.assertTrue(Modification.objects.filter(pk=other_models["modification"].pk).exists())
         self.assertTrue(m.OpenHEXAInstance.objects.filter(pk=other_models["openhexa_instance"].pk).exists())
+        self.assertTrue(
+            m.OpenHEXAWorkspace.objects_include_deleted.filter(pk=other_models["openhexa_workspace"].pk).exists()
+        )
+        self.assertTrue(m.Organization.objects.filter(pk=other_models["organization"].pk).exists())
         self.assertTrue(m.OpenHEXAWorkspace.objects.filter(pk=other_models["openhexa_workspace"].pk).exists())
         self.assertTrue(m.OrgUnit.objects.filter(pk=other_models["org_unit_parent"].pk).exists())
         self.assertTrue(m.OrgUnit.objects.filter(pk=other_models["org_unit_child"].pk).exists())
-        self.assertTrue(m.OrgUnitChangeRequest.objects.filter(pk=other_models["org_unit_change_request"].pk).exists())
         self.assertTrue(
-            m.OrgUnitChangeRequestConfiguration.objects.filter(
+            m.OrgUnitChangeRequest.objects_include_deleted.filter(
+                pk=other_models["org_unit_change_request"].pk
+            ).exists()
+        )
+        self.assertTrue(
+            m.OrgUnitChangeRequestConfiguration.objects_include_deleted.filter(
                 pk=other_models["org_unit_change_request_configuration"].pk
             ).exists()
         )
@@ -702,7 +765,7 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         self.assertTrue(m.Page.objects.filter(pk=other_models["page"].pk).exists())
         self.assertTrue(m.Payment.objects.filter(pk=other_models["payment"].pk).exists())
         self.assertTrue(m.PaymentLot.objects.filter(pk=other_models["payment_lot"].pk).exists())
-        self.assertTrue(m.Planning.objects.filter(pk=other_models["planning"].pk).exists())
+        self.assertTrue(m.Planning.objects_include_deleted.filter(pk=other_models["planning"].pk).exists())
         self.assertTrue(m.PlanningConfig.objects.filter(pk=other_models["planning_config"].pk).exists())
         self.assertTrue(PlanningSamplingResult.objects.filter(pk=other_models["sampling_result"].pk).exists())
         self.assertTrue(m.PotentialPayment.objects.filter(pk=other_models["potential_payment"].pk).exists())
@@ -711,25 +774,31 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         self.assertTrue(m.ProjectFeatureFlags.objects.filter(pk=other_models["project_feature_flags"].pk).exists())
         self.assertTrue(m.Record.objects.filter(pk=other_models["record"].pk).exists())
         self.assertTrue(m.RecordType.objects.filter(pk=other_models["record_type"].pk).exists())
-        self.assertTrue(m.Report.objects.filter(pk=other_models["report"].pk).exists())
-        self.assertTrue(m.ReportVersion.objects.filter(pk=other_models["report_version"].pk).exists())
-        self.assertTrue(m.ReportVersion.objects.filter(pk=other_models["older_report_version"].pk).exists())
+        self.assertTrue(m.Report.objects_include_deleted.filter(pk=other_models["report"].pk).exists())
+        self.assertTrue(m.ReportVersion.objects_include_deleted.filter(pk=other_models["report_version"].pk).exists())
+        self.assertTrue(
+            m.ReportVersion.objects_include_deleted.filter(pk=other_models["older_report_version"].pk).exists()
+        )
         self.assertTrue(m.SourceVersion.objects.filter(pk=source_version.pk).exists())
         self.assertTrue(m.StockItem.objects.filter(pk=other_models["stock_item"].pk).exists())
         self.assertTrue(m.StockItemRule.objects.filter(pk=other_models["stock_item_rule"].pk).exists())
-        self.assertTrue(m.StockKeepingUnit.objects.filter(pk=other_models["stock_keeping_unit"].pk).exists())
+        self.assertTrue(
+            m.StockKeepingUnit.objects_include_deleted.filter(pk=other_models["stock_keeping_unit"].pk).exists()
+        )
         self.assertTrue(
             m.StockKeepingUnitChildren.objects.filter(pk=other_models["stock_keeping_unit_children"].pk).exists()
         )
         self.assertTrue(m.StockLedgerItem.objects.filter(pk=other_models["stock_ledger_item"].pk).exists())
-        self.assertTrue(m.StockRulesVersion.objects.filter(pk=other_models["stock_rules_version"].pk).exists())
+        self.assertTrue(
+            m.StockRulesVersion.objects_include_deleted.filter(pk=other_models["stock_rules_version"].pk).exists()
+        )
         self.assertTrue(m.StorageDevice.objects.filter(pk=other_models["storage_device"].pk).exists())
         self.assertTrue(m.StorageLogEntry.objects.filter(pk=other_models["storage_log_entry"].pk).exists())
         self.assertTrue(m.StoragePassword.objects.filter(pk=other_models["storage_password"].pk).exists())
         self.assertTrue(m.Task.objects.filter(pk=other_models["task"].pk).exists())
         self.assertTrue(m.TaskLog.objects.filter(pk=other_models["task_log"].pk).exists())
         self.assertEqual(
-            m.Team.objects.filter(
+            m.Team.objects_include_deleted.filter(
                 pk__in=[
                     other_models["team"].pk,
                     other_models["team_parent"].pk,
@@ -740,27 +809,35 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         )
         self.assertTrue(m.TemporaryForm.objects.filter(pk=other_models["temporary_form"].pk).exists())
         self.assertTrue(m.TenantUser.objects.filter(pk=other_models["tenant_user"].pk).exists())
-        self.assertTrue(m.User.objects.filter(pk=other_models["user"].pk).exists())
+        self.assertTrue(User.objects.filter(pk=other_models["user"].pk).exists())
         self.assertTrue(m.UserRole.objects.filter(pk=other_models["user_role"].pk).exists())
         self.assertTrue(m.ValidationNode.objects.filter(pk=other_models["validation_node"].pk).exists())
         self.assertTrue(
             m.ValidationNodeTemplate.objects.filter(pk=other_models["validation_node_template"].pk).exists()
         )
-        self.assertTrue(m.ValidationWorkflow.objects.filter(pk=other_models["validation_workflow"].pk).exists())
-        self.assertTrue(m.Workflow.objects.filter(pk=other_models["workflow"].pk).exists())
+        self.assertTrue(
+            m.ValidationWorkflow.objects_include_deleted.filter(pk=other_models["validation_workflow"].pk).exists()
+        )
+        self.assertTrue(m.Workflow.objects_include_deleted.filter(pk=other_models["workflow"].pk).exists())
         self.assertTrue(m.WorkflowChange.objects.filter(pk=other_models["workflow_change"].pk).exists())
         self.assertTrue(m.WorkflowFollowup.objects.filter(pk=other_models["workflow_followup"].pk).exists())
-        self.assertTrue(m.WorkflowVersion.objects.filter(pk=other_models["workflow_version"].pk).exists())
+        self.assertTrue(
+            m.WorkflowVersion.objects_include_deleted.filter(pk=other_models["workflow_version"].pk).exists()
+        )
 
-        self.assertTrue(m.Mission.objects.filter(pk=other_models["mission_entity_type"].pk).exists())
-        self.assertTrue(m.MissionEntityType.objects.filter(pk=other_models["mission_entity_type"].pk).exists())
-        self.assertTrue(m.MissionForm.objects.filter(pk=other_models["mission_form"].pk).exists())
+        self.assertTrue(m.Mission.objects_include_deleted.filter(pk=other_models["mission_entity_type"].pk).exists())
+        self.assertTrue(
+            m.MissionEntityType.objects_include_deleted.filter(pk=other_models["mission_entity_type"].pk).exists()
+        )
+        self.assertTrue(m.MissionForm.objects_include_deleted.filter(pk=other_models["mission_form"].pk).exists())
         self.assertTrue(
             m.MissionFormThroughForm.objects.filter(
                 pk__in=[x.pk for x in other_models["mission_form_through_forms"]]
             ).exists()
         )
-        self.assertTrue(m.MissionOrgUnitType.objects.filter(pk=other_models["mission_org_unit_type"].pk).exists())
+        self.assertTrue(
+            m.MissionOrgUnitType.objects_include_deleted.filter(pk=other_models["mission_org_unit_type"].pk).exists()
+        )
 
         # some models have no FK to Account at all — `_post_deletion_clean_up`
         # wipes them in full whenever it runs, regardless of which account "owns" them in this
@@ -801,6 +878,84 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
             self.assertTrue(
                 Modification.objects.filter(pk=post_deletion_only_orphans["modification_orphan"].pk).exists()
             )
+
+    def test_delete_account_keeps_sources_and_types_shared_in_its_organization(self):
+        organization = self.account_to_keep.organization
+        self.account_to_delete.organization = organization
+        self.account_to_delete.save()
+
+        # Source and type linked to both accounts' projects.
+        self.data_source_to_keep.organization = organization
+        self.data_source_to_keep.save()
+        self.data_source_to_keep.projects.add(self.project_to_delete)
+        shared_type = self.create_org_unit_type("shared", [self.project_to_keep, self.project_to_delete])
+        shared_org_unit = self.create_valid_org_unit("shared ou", shared_type, self.version_to_keep)
+        form = m.Form.objects.create(name="form deleted", form_id="form_deleted")
+        self.project_to_delete.forms.set([form])
+        instance_to_delete = self.create_form_instance(
+            project=self.project_to_delete, form=form, org_unit=shared_org_unit
+        )
+
+        # Source and type only linked to the deleted account, but owned by the shared organization.
+        self.data_source_to_delete.organization = organization
+        self.data_source_to_delete.save()
+        organization_type = self.create_org_unit_type("org", [self.project_to_delete])
+        organization_type.organization = organization
+        organization_type.save()
+
+        management.call_command("delete_accounts", accounts_to_delete=[self.account_to_delete.pk], verbosity=0)
+
+        self.assertDeleted(self.account_to_delete, instance_to_delete)
+        self.assertExists(self.data_source_to_keep, self.version_to_keep, shared_org_unit, shared_type)
+        self.assertEqual(list(shared_type.projects.all()), [self.project_to_keep])
+        self.assertExists(self.data_source_to_delete, self.version_to_delete, organization_type)
+
+    def test_delete_account_keeps_sources_and_types_linked_to_another_account_project(self):
+        # No organization: only the project of the other account, in another organization, keeps them.
+        self.data_source_to_keep.projects.add(self.project_to_delete)
+        shared_type = self.create_org_unit_type("shared", [self.project_to_keep, self.project_to_delete])
+        self.assertIsNone(self.data_source_to_keep.organization_id)
+        self.assertNotEqual(self.account_to_keep.organization_id, self.account_to_delete.organization_id)
+
+        management.call_command("delete_accounts", accounts_to_delete=[self.account_to_delete.pk], verbosity=0)
+
+        self.assertDeleted(self.account_to_delete, self.data_source_to_delete)
+        self.assertExists(self.data_source_to_keep, self.version_to_keep, shared_type)
+        self.assertEqual(list(shared_type.projects.all()), [self.project_to_keep])
+
+    def test_delete_last_account_of_its_organization_deletes_the_organization_sources_and_types(self):
+        organization = self.account_to_delete.organization
+        self.data_source_to_delete.organization = organization
+        self.data_source_to_delete.save()
+        # Owned by the organization, linked to no project.
+        unlinked_source = m.DataSource.objects.create(name="unlinked source", organization=organization)
+        unlinked_type = m.OrgUnitType.objects.create(name="unlinked", organization=organization)
+
+        management.call_command("delete_accounts", accounts_to_delete=[self.account_to_delete.pk], verbosity=0)
+
+        self.assertDeleted(self.data_source_to_delete, unlinked_source, unlinked_type)
+        self.assertExists(self.data_source_to_keep)
+
+    def test_delete_account_keeps_its_types_used_by_org_units_of_a_kept_source(self):
+        self.data_source_to_keep.organization = self.account_to_keep.organization
+        self.data_source_to_keep.save()
+        # OrgUnit.org_unit_type is CASCADE: deleting the type would delete the other account's org units.
+        type_to_delete = self.create_org_unit_type("deleted", [self.project_to_delete])
+        type_used_elsewhere = self.create_org_unit_type("elsewher", [self.project_to_delete])
+        org_unit_to_keep = self.create_valid_org_unit("kept ou", type_used_elsewhere, self.version_to_keep)
+
+        management.call_command("delete_accounts", accounts_to_delete=[self.account_to_delete.pk], verbosity=0)
+
+        self.assertDeleted(type_to_delete)
+        self.assertExists(type_used_elsewhere, org_unit_to_keep)
+        # It lost its only project link: it takes the organization of the source using it, so that
+        # deleting the last account of that organization deletes it too.
+        type_used_elsewhere.refresh_from_db()
+        self.assertEqual(type_used_elsewhere.organization, self.data_source_to_keep.organization)
+
+        management.call_command("delete_accounts", accounts_to_delete=[self.account_to_keep.pk], verbosity=0)
+
+        self.assertDeleted(type_used_elsewhere)
 
     def test_list_accounts_mode(self):
         management.call_command("delete_accounts", list_accounts=True, verbosity=0)
@@ -951,6 +1106,7 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         extra_models_to_delete_2 = self._populate_account(
             account_to_delete_2, version_to_delete_2, project_to_delete_2, suffix="deleted2"
         )
+        account_to_delete_2.feature_flags.add(self.shared_account_feature_flag)
 
         # call_command's list-kwarg support for action="append" only works for a single
         # value — passing multiple repeats the flag as separate argv-style args instead.
@@ -1083,6 +1239,7 @@ class DeleteAccountsModelCoverageTestCase(TestCase):
             "iaso.AccountFeatureFlag",
             "iaso.AlgorithmRun",
             "iaso.Assignment",
+            "iaso.BlacklistedAccessToken",
             "iaso.BulkCreateUserFile",
             "iaso.CommentIaso",
             "iaso.Config",
@@ -1131,6 +1288,7 @@ class DeleteAccountsModelCoverageTestCase(TestCase):
             "iaso.OrgUnitChangeRequestConfiguration",
             "iaso.OrgUnitReferenceInstance",
             "iaso.OrgUnitType",
+            "iaso.Organization",
             "iaso.Page",
             "iaso.Payment",
             "iaso.PaymentLot",

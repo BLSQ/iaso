@@ -3,6 +3,7 @@ from rest_framework import status
 
 from iaso import models as m
 from iaso.permissions.core_permissions import (
+    CORE_ACCOUNTS_CREATE_PERMISSION,
     CORE_USERS_ADMIN_PERMISSION,
     CORE_USERS_ROLES_PERMISSION,
     PERMISSION_GROUP_ADMIN,
@@ -74,3 +75,12 @@ class PermissionsAPITestCase(APITestCase):
         self.assertEqual(len(response_admin), expected_admin_len)
 
         # TODO: checking the result instead of length would be better
+
+    def test_accounts_create_is_an_admin_permission_of_the_default_module(self):
+        self.client.force_authenticate(self.yoda)
+
+        response = self.client.get("/api/permissions/grouped_permissions/")
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+
+        admin_codenames = [permission["codename"] for permission in response.json()["permissions"]["admin"]]
+        self.assertIn(CORE_ACCOUNTS_CREATE_PERMISSION.codename, admin_codenames)

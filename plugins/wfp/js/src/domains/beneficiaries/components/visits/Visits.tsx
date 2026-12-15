@@ -41,6 +41,8 @@ export const Visits: FunctionComponent<{
     const headers = [
         '#',
         formatMessage(MESSAGES.date),
+        formatMessage(MESSAGES.nextVisitDate),
+        formatMessage(MESSAGES.visitStatus),
         formatMessage(MESSAGES.orgUnit),
         formatMessage(MESSAGES.muac),
         formatMessage(MESSAGES.whz),
@@ -62,7 +64,10 @@ export const Visits: FunctionComponent<{
                 <TableBody>
                     {visits.length === 0 && (
                         <TableRow>
-                            <TableCell colSpan={9} sx={styles.emptyCell}>
+                            <TableCell
+                                colSpan={headers.length}
+                                sx={styles.emptyCell}
+                            >
                                 {formatMessage(MESSAGES.noVisits)}
                             </TableCell>
                         </TableRow>

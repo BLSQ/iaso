@@ -10,6 +10,13 @@ import * as zod from 'zod';
 export const OtherAccount = zod.strictObject({
     id: zod.int(),
     name: zod.string(),
+    organization: zod.union([
+        zod.strictObject({
+            id: zod.int(),
+            name: zod.string(),
+        }),
+        zod.null(),
+    ]),
 });
 
 export type OtherAccount = zod.input<typeof OtherAccount>;

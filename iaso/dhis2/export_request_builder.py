@@ -75,7 +75,7 @@ class ExportRequestBuilder:
         instances = instances.order_by("id")
         paginator = Paginator(instances, 200)
 
-        for page in range(1, paginator.num_pages + 1):
+        for _page in range(1, paginator.num_pages + 1):
             export_statuses = []
             # always fetch the first page since the don't export instances already referenced by another running or queued export request
             # changes the number of records as the loop inserts records in it

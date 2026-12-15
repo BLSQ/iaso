@@ -14,7 +14,7 @@ def is_unrestricted_queryset(qs):
         return False
     try:
         return not qs.query.where  # no WHERE clause = unrestricted
-    except:
+    except Exception:
         print("failed to review", qs)
         return False
 

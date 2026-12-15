@@ -107,7 +107,7 @@ class OrgUnitImportSerializer(ModelSerializer):
                 except OrgUnit.DoesNotExist:
                     raise serializers.ValidationError(
                         {"parent_id": f"Parent OrgUnit with uuid {parent_lookup} not found."}
-                    )
+                    ) from None
 
         org_unit_type_id = data.pop("org_unit_type_id_lookup", None)
         if org_unit_type_id is not None:
@@ -117,24 +117,30 @@ class OrgUnitImportSerializer(ModelSerializer):
         if timestamp:
             try:
                 data["source_created_at"] = timestamp_to_utc_datetime(int(timestamp))
-            except (ValueError, TypeError):
-                raise serializers.ValidationError({"created_at": "Invalid timestamp."})
+            except (ValueError, TypeError) as e:
+                raise serializers.ValidationError({"created_at": "Invalid timestamp."}) from e
 
         mission = data.get("mission")
         user = self.context.get("user", None)
 
-        if mission and user:
-            if mission.id not in MissionOrgUnitType.objects_include_deleted.filter_for_user(user=user).values_list(
-                "id", flat=True
-            ):
-                logger.warning(
-                    "Unexpected mission type",
-                    extra={
-                        "model": "OrgUnit",
-                        "mission_id": mission.id,
-                        "mission_type": mission.MISSION_TYPE,
-                        "from": "org_unit_creation",
-                        "org_unit_uuid": data.get("uuid"),
-                    },
+        if (
+            mission
+            and user
+            and (
+                mission.id
+                not in MissionOrgUnitType.objects_include_deleted.filter_for_user(user=user).values_list(
+                    "id", flat=True
                 )
+            )
+        ):
+            logger.warning(
+                "Unexpected mission type",
+                extra={
+                    "model": "OrgUnit",
+                    "mission_id": mission.id,
+                    "mission_type": mission.MISSION_TYPE,
+                    "from": "org_unit_creation",
+                    "org_unit_uuid": data.get("uuid"),
+                },
+            )
         return data

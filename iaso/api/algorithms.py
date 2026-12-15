@@ -5,6 +5,7 @@ from rest_framework import permissions, serializers, viewsets
 from iaso.api.common import HasPermission
 from iaso.models import MatchingAlgorithm, Project
 from iaso.permissions.core_permissions import CORE_LINKS_PERMISSION
+from iaso.utils.doc import format_doc
 
 
 class AlgorithmsSerializer(serializers.ModelSerializer):
@@ -15,8 +16,9 @@ class AlgorithmsSerializer(serializers.ModelSerializer):
 
 
 @extend_schema(tags=["Algorithms"])
+@format_doc(CORE_LINKS_PERMISSION=CORE_LINKS_PERMISSION)
 class AlgorithmsViewSet(viewsets.ModelViewSet):
-    f"""Algorithms API
+    """Algorithms API
 
     This API is restricted to authenticated users having the "{CORE_LINKS_PERMISSION}" permission
 

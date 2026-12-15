@@ -17,7 +17,7 @@ class JSONSchemaFieldValidator:
             self.schema_validator.check_schema(schema)
             self.schema_validator = self.schema_validator(schema)
         except jsonschema.exceptions.SchemaError as e:
-            raise ValueError(f"Invalid JSON Schema: {e.message}")
+            raise ValueError(f"Invalid JSON Schema: {e.message}") from e
 
         if message:
             self.message = message
@@ -31,7 +31,7 @@ class JSONSchemaFieldValidator:
         try:
             self.schema_validator.validate(value)
         except jsonschema.exceptions.ValidationError as e:
-            raise ValidationError(self.message, code=self.code, params={"error": e.message})
+            raise ValidationError(self.message, code=self.code, params={"error": e.message}) from e
 
 
 # Partial reads mis-detect OOXML (.xlsx) on macOS (often application/octet-stream).

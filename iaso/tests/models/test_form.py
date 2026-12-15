@@ -1,5 +1,10 @@
+from django.contrib.auth import get_user_model
+
 from iaso import models as m
 from iaso.test import TestCase
+
+
+User = get_user_model()
 
 
 class FormModelTestCase(TestCase):
@@ -30,7 +35,7 @@ class FormModelTestCase(TestCase):
 
         cls.user_3 = cls.create_user_with_profile(username="user_3", account=cls.health_account)
 
-        cls.user_without_profile = m.User.objects.create(username="No profile")
+        cls.user_without_profile = User.objects.create(username="No profile")
 
     def test_filter_on_user_projects(self):
         total_forms = m.Form.objects.count()

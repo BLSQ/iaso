@@ -52,6 +52,11 @@ export type SourceVersion = {
     version?: DataSource;
 };
 
+export type Organization = {
+    id: number;
+    name: string;
+};
+
 export type Account = {
     name: string;
     id: number;
@@ -62,6 +67,7 @@ export type Account = {
     modules: string[];
     user_manual_path?: string;
     forum_path?: string;
+    organization?: Organization | null;
 };
 
 export type User = {

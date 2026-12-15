@@ -1,9 +1,10 @@
 import datetime
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import time_machine
 
+from django.conf import settings
 from django.utils import timezone
 from rest_framework import status
 
@@ -228,6 +229,42 @@ class IasoTasksTestCase(APITestCase):
         response = self.client.patch(f"/api/tasks/{task_by_miguel.id}/relaunch/")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(response.json()["status"], "You cannot relaunch a task with status QUEUED.")
+
+    def create_user_of_another_account(self):
+        other_account = m.Account.objects.create(name="Belgium", default_version=self.new_version)
+        return self.create_user_with_profile(
+            username="belgium_tasks", account=other_account, permissions=[CORE_DATA_TASKS_PERMISSION]
+        )
+
+    def test_relaunch_task_of_another_account(self):
+        task = m.Task.objects.create(
+            account=self.account,
+            created_by=self.johnny,
+            launcher=self.johnny,
+            status=ERRORED,
+            params={"args": [], "kwargs": {}, "method": "export", "module": "iaso.tasks.export"},
+        )
+
+        self.client.force_authenticate(self.create_user_of_another_account())
+        response = self.client.patch(f"/api/tasks/{task.id}/relaunch/")
+
+        self.assertJSONResponse(response, status.HTTP_404_NOT_FOUND)
+        task.refresh_from_db()
+        self.assertEqual(task.status, ERRORED)
+        self.assertEqual(task.launcher, self.johnny)
+
+    def test_types_of_the_user_account_only(self):
+        m.Task.objects.create(account=self.account, created_by=self.johnny, name="import_gpkg_task")
+        m.Task.objects.create(account=self.account, created_by=self.johnny, name="export_mobile_app_setup_for_user")
+        m.Task.objects.create(account=self.account, created_by=self.johnny, name="import_gpkg_task")
+        other_user = self.create_user_of_another_account()
+        m.Task.objects.create(account=other_user.iaso_profile.account, created_by=other_user, name="lqas-belgium")
+
+        self.client.force_authenticate(self.johnny)
+        response = self.client.get("/api/tasks/types/")
+
+        data = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual(data, ["export_mobile_app_setup_for_user", "import_gpkg_task"])
 
     def test_tasks_filtering(self):
         """
@@ -552,6 +589,39 @@ class IasoTasksTestCase(APITestCase):
         self.assertEqual(response.json()["logs"][1]["message"], "Simply the best task.")
         self.assertEqual(response.json()["logs"][2]["message"], "You can't believe how good this task is.")
 
+    def create_task_with_logs(self, *messages):
+        task = m.Task.objects.create(account=self.account, created_by=self.johnny, status=SUCCESS, name="Export")
+        for message in messages:
+            m.TaskLog.objects.create(task=task, message=message)
+        return task
+
+    def test_logs_of_another_account(self):
+        task = self.create_task_with_logs("Exported Belgium")
+
+        self.client.force_authenticate(self.create_user_of_another_account())
+        response = self.client.get(f"/api/tasks/{task.id}/logs/")
+
+        data = self.assertJSONResponse(response, status.HTTP_404_NOT_FOUND)
+        self.assertNotIn("logs", data)
+
+    def test_logs_ordered_by_most_recent(self):
+        task = self.create_task_with_logs("Started", "Finished")
+
+        self.client.force_authenticate(self.johnny)
+        response = self.client.get(f"/api/tasks/{task.id}/logs/?order=-id")
+
+        data = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual([log["message"] for log in data["logs"]], ["Finished", "Started"])
+
+    def test_logs_with_unknown_order(self):
+        task = self.create_task_with_logs("Started")
+
+        self.client.force_authenticate(self.johnny)
+        response = self.client.get(f"/api/tasks/{task.id}/logs/?order=task__account__name")
+
+        data = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(data, {"order": ['"task__account__name" is not a valid choice.']})
+
     def create_task_with_file(self, account=None, expires_at=None):
         task = m.Task.objects.create(
             account=account or self.account, created_by=self.johnny, name="Export", status=RUNNING
@@ -559,8 +629,16 @@ class IasoTasksTestCase(APITestCase):
         task.report_success_with_file(message="Exported", file_name="export-files/export.zip", expires_at=expires_at)
         return task
 
-    @patch("iaso.api.tasks.views.generate_presigned_url_from_s3", return_value="https://s3/export.zip?signed")
-    def test_presigned_url_without_expiry(self, mock_presign):
+    def mock_storage(self, **url_kwargs):
+        storage = MagicMock()
+        storage.url.configure_mock(**url_kwargs)
+        patcher = patch("iaso.api.tasks.views.default_storage", storage)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return storage
+
+    def test_presigned_url_without_expiry(self):
+        storage = self.mock_storage(return_value="https://s3/export.zip?signed")
         task = self.create_task_with_file()
 
         self.client.force_authenticate(self.johnny)
@@ -568,10 +646,10 @@ class IasoTasksTestCase(APITestCase):
 
         data = self.assertJSONResponse(response, status.HTTP_200_OK)
         self.assertEqual(data, {"presigned_url": "https://s3/export.zip?signed", "expires_at": None})
-        mock_presign.assert_called_once_with("export-files/export.zip")
+        storage.url.assert_called_once_with("export-files/export.zip")
 
-    @patch("iaso.api.tasks.views.generate_presigned_url_from_s3", return_value="https://s3/export.zip?signed")
-    def test_presigned_url_before_expiry(self, mock_presign):
+    def test_presigned_url_before_expiry(self):
+        storage = self.mock_storage(return_value="https://s3/export.zip?signed")
         expires_at = CREATED_AT + datetime.timedelta(days=7)
         task = self.create_task_with_file(expires_at=expires_at)
 
@@ -581,10 +659,20 @@ class IasoTasksTestCase(APITestCase):
 
         data = self.assertJSONResponse(response, status.HTTP_200_OK)
         self.assertEqual(data, {"presigned_url": "https://s3/export.zip?signed", "expires_at": "2023-12-27T15:00:00Z"})
-        mock_presign.assert_called_once_with("export-files/export.zip")
+        storage.url.assert_called_once_with("export-files/export.zip")
 
-    @patch("iaso.api.tasks.views.generate_presigned_url_from_s3")
-    def test_presigned_url_after_expiry(self, mock_presign):
+    def test_presigned_url_on_storage_that_cannot_sign(self):
+        # Tests use an in-memory storage which, like the local file system storage, can't sign URLs.
+        task = self.create_task_with_file()
+
+        self.client.force_authenticate(self.johnny)
+        response = self.client.get(f"/api/tasks/{task.id}/presigned-url/")
+
+        data = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual(data, {"presigned_url": f"{settings.MEDIA_URL}export-files/export.zip", "expires_at": None})
+
+    def test_presigned_url_after_expiry(self):
+        storage = self.mock_storage()
         expires_at = CREATED_AT + datetime.timedelta(days=7)
         task = self.create_task_with_file(expires_at=expires_at)
 
@@ -594,10 +682,10 @@ class IasoTasksTestCase(APITestCase):
 
         data = self.assertJSONResponse(response, status.HTTP_410_GONE)
         self.assertEqual(data, {"presigned_url": None, "expires_at": "2023-12-27T15:00:00Z"})
-        mock_presign.assert_not_called()
+        storage.url.assert_not_called()
 
-    @patch("iaso.api.tasks.views.generate_presigned_url_from_s3")
-    def test_presigned_url_of_another_account(self, mock_presign):
+    def test_presigned_url_of_another_account(self):
+        storage = self.mock_storage()
         other_account = m.Account.objects.create(name="Other-Account")
         task = self.create_task_with_file(account=other_account)
 
@@ -605,22 +693,22 @@ class IasoTasksTestCase(APITestCase):
         response = self.client.get(f"/api/tasks/{task.id}/presigned-url/")
 
         self.assertJSONResponse(response, status.HTTP_404_NOT_FOUND)
-        mock_presign.assert_not_called()
+        storage.url.assert_not_called()
 
-    @patch("iaso.api.tasks.views.generate_presigned_url_from_s3", side_effect=Exception("S3 is down"))
-    def test_presigned_url_s3_error(self, mock_presign):
+    def test_presigned_url_storage_error(self):
+        storage = self.mock_storage(side_effect=Exception("S3 is down"))
         task = self.create_task_with_file()
 
         self.client.force_authenticate(self.johnny)
         response = self.client.get(f"/api/tasks/{task.id}/presigned-url/")
 
-        data = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        data = self.assertJSONResponse(response, status.HTTP_503_SERVICE_UNAVAILABLE)
 
         self.assertEqual(data, {"error": "Could not generate a presigned URL at this time."})
-        mock_presign.assert_called_once_with("export-files/export.zip")
+        storage.url.assert_called_once_with("export-files/export.zip")
 
-    @patch("iaso.api.tasks.views.generate_presigned_url_from_s3")
-    def test_presigned_url_without_file(self, mock_presign):
+    def test_presigned_url_without_file(self):
+        storage = self.mock_storage()
         task = m.Task.objects.create(account=self.account, created_by=self.johnny, name="Export", status=RUNNING)
         task.report_success_with_result(message="Done", result_data={"rows": 12})
 
@@ -631,4 +719,4 @@ class IasoTasksTestCase(APITestCase):
         self.assertEqual(
             data, {"presigned_url": "Could not create a presigned URL, are you sure the task generated a file?"}
         )
-        mock_presign.assert_not_called()
+        storage.url.assert_not_called()

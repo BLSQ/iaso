@@ -171,6 +171,48 @@ class ProjectsAPITestCase(APITestCase):
         self.assertJSONResponse(response, status.HTTP_200_OK)
         self.assertValidProjectListData(response.json(), 0)
 
+    def test_projects_list_search_by_name(self):
+        """GET /projects/?search= returns the projects whose name contains the text, case-insensitively."""
+        account = self.jane.iaso_profile.account
+        belgium = m.Project.objects.create(name="Belgium vaccination", app_id="org.ghi.be", account=account)
+        france = m.Project.objects.create(name="France VACCINATION", app_id="org.ghi.fr", account=account)
+        self.client.force_authenticate(self.jane)
+
+        response = self.client.get("/api/projects/?search=vaccin")
+        res = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertValidProjectListData(res, 2)
+        self.assertCountEqual([p["id"] for p in res["projects"]], [belgium.id, france.id])
+
+        response = self.client.get("/api/projects/?search=belgium")
+        res = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual([p["id"] for p in res["projects"]], [belgium.id])
+
+    def test_projects_list_search_by_app_id(self):
+        """GET /projects/?search= also returns the projects whose app ID contains the text, case-insensitively."""
+        self.client.force_authenticate(self.jane)
+        response = self.client.get("/api/projects/?search=GHI.P1")
+        res = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual([p["id"] for p in res["projects"]], [self.project_1.id])
+
+    def test_projects_list_search_other_account(self):
+        """GET /projects/?search= never returns a project of another account."""
+        other_account = self.john.iaso_profile.account
+        m.Project.objects.create(name="Project of another account", app_id="org.wha.p1", account=other_account)
+        self.client.force_authenticate(self.jane)
+
+        response = self.client.get("/api/projects/?search=another account")
+        res = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertValidProjectListData(res, 0)
+
+    def test_projects_list_search_respects_user_projects(self):
+        """GET /projects/?search= respects the user's project restrictions."""
+        self.jane.iaso_profile.projects.set([self.project_2])
+        self.client.force_authenticate(self.jane)
+
+        response = self.client.get("/api/projects/?search=project")
+        res = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual([p["id"] for p in res["projects"]], [self.project_2.id])
+
     def test_projects_list_paginated(self):
         """GET /projects/ paginated happy path"""
 

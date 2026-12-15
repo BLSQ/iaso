@@ -41,9 +41,11 @@ def create_forms_and_entities(iaso_client):
 
     reg_test_file = "data/entity-child_registration_2022090701.xlsx"
     reg_form_version_data = {"form_id": reg_form_id, "xls_file": reg_test_file}
-    reg_form_files = {"xls_file": open(reg_test_file, "rb")}
 
-    iaso_client.post("/api/formversions/", files=reg_form_files, data=reg_form_version_data)
+    with open(reg_test_file, "rb") as f:
+        reg_form_files = {"xls_file": f}
+
+        iaso_client.post("/api/formversions/", files=reg_form_files, data=reg_form_version_data)
 
     # create followup form
     followUp_form_data = {
@@ -66,9 +68,9 @@ def create_forms_and_entities(iaso_client):
     # associate it's form version and upload xlsform
     follow_test_file = "data/entity-child_followup.xlsx"
     follow_form_version_data = {"form_id": follow_form_id, "xls_file": follow_test_file}
-    follow_form_files = {"xls_file": open(follow_test_file, "rb")}
-
-    iaso_client.post("/api/formversions/", files=follow_form_files, data=follow_form_version_data)
+    with open(follow_test_file, "rb") as f:
+        follow_form_files = {"xls_file": f}
+        iaso_client.post("/api/formversions/", files=follow_form_files, data=follow_form_version_data)
 
 
 def create_additional_entities(account_name, iaso_client, orgunit, entity_type):
@@ -243,7 +245,6 @@ def setup_entities(account_name, iaso_client, entity_type, new_entity_type):
 def create_entity_types(iaso_client):
     current_user = iaso_client.get("/api/profiles/me/")
     account_name = current_user["account"]["name"]
-    account = current_user["account"]["id"]
     existing_forms = iaso_client.get("/api/forms/")["forms"]
     entity_types = [
         {
@@ -259,7 +260,6 @@ def create_entity_types(iaso_client):
                 "caretaker_rs",
             ],
             "fields_list_view": ["name", "father_name", "age", "gender"],
-            "account": account,
             "reference_form": "Child/Enfant - Registration/Enregistrement",
             "followup_form": "Child/Enfant - Follow-up/Suivi",
             "condition": True,
@@ -274,7 +274,6 @@ def create_entity_types(iaso_client):
             ],
             "fields_list_view": ["nom_prenoms", "code_barre"],
             "fields_duplicate_search": ["code_barre"],
-            "account": account,
             "reference_form": "Dénombrement / Enumeration",
             "followup_form": "Dénombrement / Enumeration",
             "condition": {"and": [{"==": [{"var": "a_recu_ses_mildas"}, "0"]}]},
@@ -288,7 +287,6 @@ def create_entity_types(iaso_client):
             ],
             "fields_list_view": ["first_name", "last_name", "gender"],
             "fields_duplicate_search": ["first_name", "last_name"],
-            "account": account,
             "reference_form": "Registration Vaccination Pregnant Women",
             "followup_form": "Registration Vaccination Pregnant Women",
             "condition": True,

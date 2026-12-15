@@ -5,11 +5,16 @@ from iaso.api.data_store.permissions import DataStorePermission
 from iaso.api.data_store.serializers import DataStoreSerializer
 from iaso.models.data_store import JsonDataStore
 from iaso.permissions.core_permissions import CORE_DATASTORE_READ_PERMISSION, CORE_DATASTORE_WRITE_PERMISSION
+from iaso.utils.doc import format_doc
 
 
 @extend_schema(tags=["Data store"])
+@format_doc(
+    CORE_DATASTORE_READ_PERMISSION=CORE_DATASTORE_READ_PERMISSION,
+    CORE_DATASTORE_WRITE_PERMISSION=CORE_DATASTORE_WRITE_PERMISSION,
+)
 class DataStoreViewSet(ModelViewSet):
-    f"""Data store API
+    """Data store API
 
     This API is restricted to authenticated users having the "{CORE_DATASTORE_READ_PERMISSION}" permission
     for read operations and the "{CORE_DATASTORE_WRITE_PERMISSION}" permission for write operations.

@@ -5,12 +5,14 @@ from rest_framework.response import Response
 from iaso.models import Instance
 from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION, CORE_SUBMISSIONS_PERMISSION
 
+from ..utils.doc import format_doc
 from .common import HasPermission
 
 
 @extend_schema(tags=["Periods"])
+@format_doc(CORE_FORMS_PERMISSION=CORE_FORMS_PERMISSION, CORE_SUBMISSIONS_PERMISSION=CORE_SUBMISSIONS_PERMISSION)
 class PeriodsViewSet(viewsets.ViewSet):
-    f"""Periods API
+    """Periods API
 
     Note: only used to list periods for a specific form (the form_id query param is mandatory).
 

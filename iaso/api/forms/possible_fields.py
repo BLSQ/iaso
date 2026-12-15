@@ -71,10 +71,8 @@ def field_type_allowed(field_type: Any, allowed_types: Sequence[Any]) -> bool:
         return True
     if not isinstance(field_type, str):
         return False
-    for prefix in _SELECT_TYPE_PREFIXES:
-        if field_type.startswith(prefix) and prefix.rstrip() in allowed_types:
-            return True
-    return False
+
+    return any(field_type.startswith(prefix) and prefix.rstrip() in allowed_types for prefix in _SELECT_TYPE_PREFIXES)
 
 
 def filter_possible_fields_by_usage(

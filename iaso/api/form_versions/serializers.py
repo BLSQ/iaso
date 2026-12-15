@@ -142,7 +142,7 @@ class FormVersionSerializer(DynamicFieldsModelSerializerBackwardCompatible):
                 previous_version=previous_form_version.version_id if previous_form_version is not None else None,
             )
         except parsing.ParsingError as e:
-            raise serializers.ValidationError({"xls_file": "Invalid XLS form content: " + str(e)})
+            raise serializers.ValidationError({"xls_file": "Invalid XLS form content: " + str(e)}) from e
 
         # validate that form_id stays constant across versions
         if form.form_id is not None and survey.form_id != form.form_id:
@@ -166,7 +166,7 @@ class FormVersionSerializer(DynamicFieldsModelSerializerBackwardCompatible):
             return FormVersion.objects.create_for_form_and_survey(form=form, survey=survey, **validated_data)
         except Exception as e:
             # putting the error in an array to prevent front-end crash
-            raise exceptions.ValidationError({"xls_file": [e]})
+            raise exceptions.ValidationError({"xls_file": [e]}) from e
 
     def update(self, form_version, validated_data):
         form_version.start_period = validated_data.pop("start_period", None)
@@ -219,7 +219,7 @@ class FormVersionPreviewSerializer(serializers.Serializer):
             )
         except parsing.ParsingError as e:
             logger.warning("Failed to parse XLS form during preview validation: %s", e)
-            raise serializers.ValidationError({"xls_file": "Invalid XLS form content: " + str(e)})
+            raise serializers.ValidationError({"xls_file": "Invalid XLS form content: " + str(e)}) from e
 
         data["survey"] = survey
         data["previous_form_version"] = previous_form_version

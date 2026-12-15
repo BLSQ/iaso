@@ -1,3 +1,4 @@
+import { UrlParams } from 'bluesquare-components';
 import { FeatureFlag } from '../types/featureFlag';
 
 export type Project = {
@@ -15,3 +16,7 @@ export type Project = {
 
 /** Create omits `id`; update includes it. */
 export type ProjectSavePayload = Omit<Project, 'id'> & { id?: number };
+
+export type ProjectsParams = UrlParams & {
+    accountId?: string;
+};

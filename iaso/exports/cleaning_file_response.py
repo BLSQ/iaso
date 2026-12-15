@@ -1,3 +1,4 @@
+import contextlib
 import os
 
 from django.http import FileResponse
@@ -8,18 +9,14 @@ from django.http import FileResponse
 class CleaningFileResponse(FileResponse):
     def __init__(self, path, *args, **kwargs):
         self._path = path
-        self._file = open(path, "rb")
+        self._file = open(path, "rb")  # noqa: SIM115
         super().__init__(self._file, *args, **kwargs)
 
     def close(self):
         try:
             super().close()
         finally:
-            try:
+            with contextlib.suppress(Exception):
                 self._file.close()
-            except Exception:
-                pass
-            try:
+            with contextlib.suppress(FileNotFoundError):
                 os.remove(self._path)
-            except FileNotFoundError:
-                pass

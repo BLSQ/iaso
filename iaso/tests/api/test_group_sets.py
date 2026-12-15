@@ -222,7 +222,7 @@ class GroupSetsAPITestCase(APITestCase):
         if with_groups:
             valid_payload["group_ids"] = [self.src_1_group_1.id, self.src_1_group_2.id]
 
-        response = self.client.post("/api/group_sets/", valid_payload, format="json")
+        self.client.post("/api/group_sets/", valid_payload, format="json")
 
         groupset = GroupSet.objects.all()[0]
 

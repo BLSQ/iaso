@@ -21,7 +21,7 @@ class Command(BaseCommand):
         try:
             project = Project.objects.get(id=options["project_id"])
         except Project.DoesNotExist:
-            raise CommandError(f"Project with id {options['project_id']} does not exist")
+            raise CommandError(f"Project with id {options['project_id']} does not exist") from None
 
         self.stdout.write(f"Deleting all instances from the {project.name} project")
 

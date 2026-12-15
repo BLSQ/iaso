@@ -111,9 +111,6 @@ class TaskUpdateSerializerTestCase(TestCase, IasoTestCaseMixin):
 
     def test_serializer_with_task_instance_and_data_update(self):
         """Test updating a Task instance using serializer data."""
-        # Start with a task instance
-        serializer = TaskUpdateSerializer(self.task)
-        original_data = serializer.data
 
         # Update the task with new data
         update_data = {

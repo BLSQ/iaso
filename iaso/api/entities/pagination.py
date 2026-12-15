@@ -150,10 +150,7 @@ class EntityCursorPagination(CursorPagination):
                     if attr is None:
                         break
 
-                    if isinstance(attr, dict):
-                        attr = attr.get(part)
-                    else:
-                        attr = getattr(attr, part, None)
+                    attr = attr.get(part) if isinstance(attr, dict) else getattr(attr, part, None)
 
             fields.append(str(attr) if attr is not None else None)
 
@@ -261,14 +258,13 @@ class EntityCursorPagination(CursorPagination):
                 # The cursor landed on a null value.
                 q_equals = Q(**{f"{order_attr}__isnull": True})
 
-                if is_less_than:
-                    # Transitioning out of nulls.
-                    q_compare = Q(**{f"{order_attr}__isnull": False})
-                else:
-                    # Transitioning in/beyond nulls.
-                    # Nothing is greater than null so return nothing for this comparison,
-                    # this evaluates to false and leaves the next field as the tie-breaker.
-                    q_compare = Q(pk__in=[])
+                # Transitioning out of nulls. if less_than
+                # else
+                # Transitioning in/beyond nulls.
+                # Nothing is greater than null so return nothing for this comparison,
+                # this evaluates to false and leaves the next field as the tie-breaker.
+                q_compare = Q(**{f"{order_attr}__isnull": False}) if is_less_than else Q(pk__in=[])
+
             else:
                 # The cursor landed on a non-null value.
                 q_equals = Q(**{order_attr: position})

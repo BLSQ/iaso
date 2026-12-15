@@ -1,6 +1,22 @@
 import { defineMessages } from 'react-intl';
 
 const MESSAGES = defineMessages({
+    parquetBasic: {
+        defaultMessage: 'Basic',
+        id: 'iaso.orgUnits.parquetBasic',
+    },
+    parquetWithGroups: {
+        defaultMessage: 'With groups',
+        id: 'iaso.orgUnits.parquetWithGroups',
+    },
+    parquetWithSimplifiedGeom: {
+        defaultMessage: 'With simplified geometry',
+        id: 'iaso.orgUnits.parquetWithSimplifiedGeom',
+    },
+    parquetWithGroupsAndSimplifiedGeom: {
+        defaultMessage: 'With groups and simplified geometry',
+        id: 'iaso.orgUnits.parquetWithGroupsAndSimplifiedGeom',
+    },
     images: {
         defaultMessage: 'Images',
         id: 'iaso.label.images',
@@ -66,7 +82,7 @@ const MESSAGES = defineMessages({
         id: 'iaso.label.validate',
     },
     valid: {
-        defaultMessage: 'Valid',
+        defaultMessage: 'Validated',
         id: 'iaso.label.valid',
     },
     validated: {
@@ -654,14 +670,6 @@ const MESSAGES = defineMessages({
     orgUnitRejected: {
         id: 'iaso.orgUnits.orgUnitRejected',
         defaultMessage: 'Org Unit rejected successfully',
-    },
-    yes: {
-        id: 'iaso.label.yes',
-        defaultMessage: 'Yes',
-    },
-    no: {
-        id: 'iaso.label.no',
-        defaultMessage: 'No',
     },
 });
 

@@ -47,6 +47,26 @@ class SourceVersionAPITestCase(APITestCase):
         cls.data_source2.save()
         cls.user2 = cls.create_user_with_profile(username="GDHF", account=cls.account2)
 
+    def test_create_version_of_own_account_source(self):
+        self.client.force_authenticate(self.user_with_perms)
+
+        response = self.client.post(
+            self.BASE_URL, data={"data_source_id": self.data_source.id, "description": "v2"}, format="json"
+        )
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertTrue(self.data_source.versions.filter(number=2, description="v2").exists())
+
+    def test_create_version_of_another_account_source_is_refused(self):
+        self.client.force_authenticate(self.user_with_perms)
+
+        response = self.client.post(
+            self.BASE_URL, data={"data_source_id": self.data_source2.id, "description": "v2"}, format="json"
+        )
+
+        self.assertJSONResponse(response, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.data_source2.versions.count(), 1)
+
     def test_list_unauthorized_without_auth(self):
         response = self.client.get(self.BASE_URL)
         self.assertJSONResponse(response, status.HTTP_401_UNAUTHORIZED)

@@ -58,13 +58,13 @@ class CheckVersionViewSet(ViewSet):
             if app_id is None or app_id == "":
                 raise ValidationError(f"parameters '{APP_ID}' is required")
         except MultiValueDictKeyError:
-            raise ValidationError(f"parameters '{APP_ID}' is required")
+            raise ValidationError(f"parameters '{APP_ID}' is required") from None
         try:
             app_version = int(request.GET[APP_VERSION])
         except MultiValueDictKeyError:
-            raise ValidationError(f"parameters '{APP_VERSION}' is required")
-        except ValueError:
-            raise ValidationError(f"parameters '{APP_VERSION}' must be an integer")
+            raise ValidationError(f"parameters '{APP_VERSION}' is required") from None
+        except ValueError as e:
+            raise ValidationError(f"parameters '{APP_VERSION}' must be an integer") from e
         # endregion
 
         project = get_object_or_404(Project, app_id=app_id)

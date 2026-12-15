@@ -278,7 +278,7 @@ def health(request):
     try:
         # mostly to check we can connect to the db
         res["account_count"] = Account.objects.count()
-    except:
+    except Exception:
         res["error"] = "db_fail"
 
     return JsonResponse(res)

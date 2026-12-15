@@ -4,11 +4,15 @@ import jwt
 
 from allauth.socialaccount.models import SocialAccount
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.urls import reverse
 
 from iaso import models as m
 from iaso.test import APITestCase
 from plugins.wfp_auth.views import ExtraData
+
+
+User = get_user_model()
 
 
 class WFPAuthTestCase(APITestCase):
@@ -20,7 +24,7 @@ class WFPAuthTestCase(APITestCase):
 
     @patch("requests.get")
     def test_complete_login_ok(self, mock_get):
-        self.assertEqual(m.User.objects.count(), 0)
+        self.assertEqual(User.objects.count(), 0)
         self.assertEqual(m.Profile.objects.count(), 0)
         self.assertEqual(SocialAccount.objects.count(), 0)
 
@@ -44,8 +48,8 @@ class WFPAuthTestCase(APITestCase):
             )
         self.assertEqual(response.status_code, 200)
 
-        self.assertEqual(m.User.objects.count(), 1)
-        new_user = m.User.objects.get(email="john@doe.com")
+        self.assertEqual(User.objects.count(), 1)
+        new_user = User.objects.get(email="john@doe.com")
         self.assertEqual(new_user.username, "john@doe.com")
         self.assertEqual(new_user.first_name, "John")
         self.assertEqual(new_user.last_name, "Doe")
@@ -88,10 +92,10 @@ class WFPAuthTestCase(APITestCase):
         self.assertEqual(response.status_code, 200)
 
         # Users.
-        self.assertEqual(m.User.objects.count(), 3)
-        main_user = m.User.objects.get(username="john@doe.com")
-        account_user_1 = m.User.objects.get(username="john@doe.com_other_account")
-        account_user_2 = m.User.objects.get(username="john@doe.com_account")
+        self.assertEqual(User.objects.count(), 3)
+        main_user = User.objects.get(username="john@doe.com")
+        account_user_1 = User.objects.get(username="john@doe.com_other_account")
+        account_user_2 = User.objects.get(username="john@doe.com_account")
 
         # Iaso Profiles.
         self.assertFalse(hasattr(main_user, "iaso_profile"))
@@ -141,7 +145,7 @@ class WFPAuthTestCase(APITestCase):
         """
         When a multi-tenant user authenticates via WFP, the token should be for the tenant-specific user, not the main user.
         """
-        main_user = m.User.objects.create(username="main_user", email="main_user@example.com")
+        main_user = User.objects.create(username="main_user", email="main_user@example.com")
         main_user.save()
 
         tenant_user = self.create_user_with_profile(

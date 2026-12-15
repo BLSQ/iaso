@@ -125,6 +125,8 @@ VISIT_COLUMNS = [
     "whz_color",
     "oedema",
     "entry_point",
+    "status",
+    "next_visit_date",
 ]
 STEP_COLUMNS = [
     "step_id",
@@ -313,6 +315,8 @@ def build_raw_xlsx(beneficiaries, user, path: str, org_units=None) -> None:
                 v.whz_color,
                 v.oedema,
                 v.entry_point,
+                v.status,
+                v.next_visit_date,
             ]
         )
 

@@ -17,6 +17,25 @@ import {
 
 const server = setupServer(getApiAccountsListMockHandler());
 
+// Explicit results: the generated mock picks `results` or undefined at random, so a seeded
+// faker would make these tests depend on how many random values the mock draws.
+const accounts = [
+    {
+        id: 1,
+        name: 'Niger',
+        created_at: '2026-01-02T10:00:00Z',
+        updated_at: '2026-01-02T10:00:00Z',
+        organization: { id: 1, name: 'Niger' },
+    },
+    {
+        id: 2,
+        name: 'Burkina Faso',
+        created_at: '2026-02-03T10:00:00Z',
+        updated_at: '2026-02-03T10:00:00Z',
+        organization: null,
+    },
+];
+
 const previousDefaults = TestingQueryClient.getDefaultOptions();
 
 describe('Accounts list tests', () => {
@@ -89,6 +108,7 @@ describe('Accounts list tests', () => {
             limit: 10,
             pages: 1,
             page: 1,
+            results: accounts,
         });
         server.use(getApiAccountsListMockHandler(data));
 
@@ -125,6 +145,7 @@ describe('Accounts list tests', () => {
             limit: 10,
             pages: 1,
             page: 1,
+            results: accounts,
         });
         server.use(getApiAccountsListMockHandler(data));
 

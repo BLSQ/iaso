@@ -2187,7 +2187,7 @@ class InstancesAPITestCase(TaskAPITestCase):
 
         # Check that once the FormVersion is created and instance.json updated with a "_version" instance.form_version_id is properly updated
 
-        form_version = FormVersion.objects.create(version_id="2022112301", form_id=instance.form.id)
+        FormVersion.objects.create(version_id="2022112301", form_id=instance.form.id)
 
         instance.json = {
             "end": "2022-11-23T12:12:45.803+01:00",
@@ -2782,12 +2782,12 @@ class InstancesAPITestCase(TaskAPITestCase):
         response_json = response.json()
         self.assertListEqual(response_json["change_requests"], [])
 
-        m.OrgUnitChangeRequest.objects.create(org_unit=org_unit, new_name="Modified org unit")
+        m.OrgUnitChangeRequest.objects_include_deleted.create(org_unit=org_unit, new_name="Modified org unit")
         response = self.client.get(f"/api/instances/{instance_reference.id}/")
         response_json = response.json()
         self.assertListEqual(response_json["change_requests"], [])
         # Test instance with change request linked to it
-        change_request_instance_reference = m.OrgUnitChangeRequest.objects.create(org_unit=org_unit)
+        change_request_instance_reference = m.OrgUnitChangeRequest.objects_include_deleted.create(org_unit=org_unit)
         change_request_instance_reference.new_reference_instances.add(instance_reference)
         response = self.client.get(f"/api/instances/{instance_reference.id}/")
         response_json = response.json()

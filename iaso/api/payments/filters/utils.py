@@ -51,6 +51,6 @@ def filter_by_parent(request, queryset, key=None):
             filter_params = {filter_key: descendants_qs}
             queryset = queryset.filter(**filter_params)
         except OrgUnit.DoesNotExist:
-            raise ValidationError({"parent_id": [f"OrgUnit with id {parent_id} does not exist."]})
+            raise ValidationError({"parent_id": [f"OrgUnit with id {parent_id} does not exist."]}) from None
 
     return queryset

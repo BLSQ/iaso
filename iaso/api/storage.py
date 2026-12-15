@@ -656,8 +656,8 @@ class StorageBlacklistedViewSet(ListModelMixin, viewsets.GenericViewSet):
                 queryset = queryset.filter(account=project.account)
             except Project.DoesNotExist:
                 if self.request.user.is_anonymous:
-                    raise exceptions.NotAuthenticated
-                raise exceptions.NotFound(f"Project not found for {app_id}")
+                    raise exceptions.NotAuthenticated from None
+                raise exceptions.NotFound(f"Project not found for {app_id}") from None
 
         serializer = self.get_serializer(queryset, many=True)
         return Response({"storages": serializer.data})

@@ -145,7 +145,7 @@ class Command(BaseCommand):
                 )
             )
             self.iaso_logger.error(message)
-            raise Exception(message)
+            raise Exception(message) from None
 
         try:
             version = SourceVersion.objects.get(number=version_number, data_source=source)
@@ -166,5 +166,5 @@ class Command(BaseCommand):
                 )
             )
             self.iaso_logger.error(message)
-            raise Exception(message)
+            raise Exception(message) from None
         return source, version

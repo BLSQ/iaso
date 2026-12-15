@@ -13,6 +13,11 @@ const MESSAGES = defineMessages({
         id: 'iaso.wfp.beneficiaries.programme',
         defaultMessage: 'Programme',
     },
+    programmeTooltip: {
+        id: 'iaso.wfp.beneficiaries.programmeTooltip',
+        defaultMessage:
+            'The programme of the journeys: it gives the referrals to choose from',
+    },
     cooperationPartner: {
         id: 'iaso.wfp.beneficiaries.cooperationPartner',
         defaultMessage: 'Cooperation partner',
@@ -31,9 +36,35 @@ const MESSAGES = defineMessages({
         defaultMessage:
             'One facility of the selected cooperation partner — pick a partner first',
     },
+    homeVisit: {
+        id: 'iaso.wfp.beneficiaries.homeVisit',
+        defaultMessage: 'Home visit',
+    },
+    homeVisitTooltip: {
+        id: 'iaso.wfp.beneficiaries.homeVisitTooltip',
+        defaultMessage:
+            'Beneficiaries to follow up at home, as found in the visit period',
+    },
+    referralTooltip: {
+        id: 'iaso.wfp.beneficiaries.referralTooltip',
+        defaultMessage:
+            'The referrals from the selected programme — pick a programme first',
+    },
+    referral: {
+        id: 'iaso.wfp.beneficiaries.referral',
+        defaultMessage: 'Referral',
+    },
     beneficiaryExport: {
         id: 'iaso.wfp.beneficiaries.beneficiaryExport',
         defaultMessage: 'Beneficiary Export',
+    },
+    beneficiaryManagement: {
+        id: 'iaso.wfp.beneficiaries.beneficiaryManagement',
+        defaultMessage: 'Beneficiary management',
+    },
+    category: {
+        id: 'iaso.wfp.beneficiaries.category',
+        defaultMessage: 'Category',
     },
     search: {
         id: 'iaso.wfp.beneficiaries.search',
@@ -54,6 +85,11 @@ const MESSAGES = defineMessages({
     visitDateTo: {
         id: 'iaso.wfp.beneficiaries.visitDateTo',
         defaultMessage: 'Visited until',
+    },
+    periodRequired: {
+        id: 'iaso.wfp.beneficiaries.periodRequired',
+        defaultMessage:
+            'Select the visit period (visited from and visited until) and search to download',
     },
     visitDateTooltip: {
         id: 'iaso.wfp.beneficiaries.visitDateTooltip',
@@ -120,6 +156,26 @@ const MESSAGES = defineMessages({
         id: 'iaso.label.date',
         defaultMessage: 'Date',
     },
+    visitStatus: {
+        id: 'iaso.wfp.beneficiaries.visitStatus',
+        defaultMessage: 'Status',
+    },
+    referralToSc: {
+        id: 'iaso.wfp.beneficiaries.referralToSc',
+        defaultMessage: 'Referral To SC',
+    },
+    referralToPhc: {
+        id: 'iaso.wfp.beneficiaries.referralToPhc',
+        defaultMessage: 'Referral To PHC',
+    },
+    noWeightGain: {
+        id: 'iaso.wfp.beneficiaries.noWeightGain',
+        defaultMessage: 'No Weight Gain',
+    },
+    nextVisitDate: {
+        id: 'iaso.wfp.beneficiaries.nextVisitDate',
+        defaultMessage: 'Next visit date',
+    },
     orgUnit: {
         id: 'iaso.label.orgUnitSingle',
         defaultMessage: 'Org unit',
@@ -156,13 +212,13 @@ const MESSAGES = defineMessages({
         id: 'iaso.label.no',
         defaultMessage: 'No',
     },
-    coda: {
-        id: 'iaso.wfp.beneficiaries.coda',
-        defaultMessage: 'CODA 2.0',
-    },
     rawData: {
         id: 'iaso.wfp.beneficiaries.rawData',
         defaultMessage: 'raw data',
+    },
+    register: {
+        id: 'iaso.wfp.beneficiaries.register',
+        defaultMessage: 'beneficiary register',
     },
     eligibleBeneficiaries: {
         id: 'iaso.wfp.beneficiaries.eligibleBeneficiaries',

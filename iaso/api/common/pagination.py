@@ -1,6 +1,8 @@
 from rest_framework import pagination
 from rest_framework.response import Response
 
+from iaso.api.query_params import CURSOR
+
 
 class Paginator(pagination.PageNumberPagination):
     page_size_query_param = "limit"
@@ -60,6 +62,33 @@ class Paginator(pagination.PageNumberPagination):
                 self.get_results_key(): schema,
             },
         }
+
+
+class CursorPaginatorSchemaMixin:
+    """OpenAPI of a Paginator that also pages by `cursor` (keyset pagination, see `encode_cursor`)."""
+
+    def get_schema_operation_parameters(self, view):
+        return [
+            *super().get_schema_operation_parameters(view),
+            {
+                "name": CURSOR,
+                "required": False,
+                "in": "query",
+                "description": "Should be the value of `next_cursor` received from the previous page. It returns the rows after it. When a value is passed, the values of `count `and `pages` are always null.",
+                "schema": {"type": "string"},
+            },
+        ]
+
+    def get_paginated_response_schema(self, schema):
+        response_schema = super().get_paginated_response_schema(schema)
+        for key in ("count", "pages"):
+            response_schema["properties"][key]["nullable"] = True
+        response_schema["properties"]["next_cursor"] = {
+            "type": "string",
+            "nullable": True,
+            "description": "Pass it as `cursor` to get the next page, null on the last page.",
+        }
+        return response_schema
 
 
 class EtlPaginator(Paginator):

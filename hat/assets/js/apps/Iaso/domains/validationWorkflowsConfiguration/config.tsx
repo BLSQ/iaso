@@ -1,108 +1,103 @@
-import { useMemo } from 'react';
-import React from 'react';
-import {
-    Column,
-    IconButton,
-    Setting,
-    textPlaceholder,
-    useSafeIntl,
-} from 'bluesquare-components';
-import { useApiValidationWorkflowsDestroy } from 'Iaso/api/validationWorkflows/endpoints/validation-workflows/validation-workflows';
-import { PaginatedValidationWorkflowListList } from 'Iaso/api/validationWorkflows/models/paginatedValidationWorkflowListList.zod';
+import React, { useCallback, useMemo } from 'react';
+import { Column, Setting, useSafeIntl } from 'bluesquare-components';
 
-import { DateCell } from 'Iaso/components/Cells/DateTimeCell';
-import { NumberCell } from 'Iaso/components/Cells/NumberCell';
-import { DeleteModal } from 'Iaso/components/DeleteRestoreModals/DeleteModal';
+import { useApiValidationWorkflowsDestroy } from 'Iaso/api/validationWorkflows/endpoints/validation-workflows/validation-workflows';
+
+import { useDeleteTableRow } from 'Iaso/components/tables/TableWithDeepLink';
 import { baseUrls } from 'Iaso/constants/urls';
 import { userHasOneOfPermissions } from 'Iaso/domains/users/utils';
 import { VALIDATION_WORKFLOWS } from 'Iaso/utils/permissions';
 import { useCurrentUser } from 'Iaso/utils/usersUtils';
+import { ValidationWorkflowList } from '../../api/validationWorkflows/models/validationWorkflowList.zod';
+import { WorkflowActions } from './components/WorkflowActions';
+import {
+    WorkflowLastUpdatedCell,
+    WorkflowNameCell,
+    WorkflowStepsCell,
+} from './components/WorkflowListCells';
 import MESSAGES from './messages';
 
-export const useWorkflowsTableColumns = (): Column[] => {
+type WorkflowRow = Setting<ValidationWorkflowList>;
+
+type WorkflowsTableColumnsArgs = {
+    // Url params with the defaults applied: used to go back one page when the last row of a page is deleted
+    params: Record<string, any>;
+    count: number;
+};
+
+export const useWorkflowsTableColumns = ({
+    params,
+    count,
+}: WorkflowsTableColumnsArgs): Column[] => {
     const { formatMessage } = useSafeIntl();
     const user = useCurrentUser();
-    const { mutateAsync: deleteWorkflow } = useApiValidationWorkflowsDestroy();
+    // A boolean rather than the user object, so the columns are not rebuilt when the user is refetched
+    const canEdit = userHasOneOfPermissions([VALIDATION_WORKFLOWS], user);
+    const onDeleteSuccess = useDeleteTableRow({
+        params,
+        count,
+        baseUrl: baseUrls.validationWorkflowsConfiguration,
+    });
+    const { mutate: deleteWorkflow } = useApiValidationWorkflowsDestroy({
+        mutation: {
+            onSuccess: onDeleteSuccess,
+            // Without it, the default "Saved successfully" message is shown
+            meta: { snackSuccessMessage: MESSAGES.deleteSuccess },
+        },
+    });
+    const handleDelete = useCallback(
+        (slug: string) => deleteWorkflow({ slug }),
+        [deleteWorkflow],
+    );
 
     return useMemo(() => {
         const cols: Column[] = [
             {
-                Header: formatMessage(MESSAGES.name),
+                Header: formatMessage(MESSAGES.workflow),
                 id: 'name',
                 accessor: 'name',
+                align: 'left',
                 sortable: true,
+                Cell: ({ row }: WorkflowRow) => (
+                    <WorkflowNameCell workflow={row.original} />
+                ),
             },
             {
-                Header: formatMessage(MESSAGES.created_at),
-                id: 'createdAt',
-                accessor: 'created_at',
-                sortable: true,
-                Cell: DateCell,
+                Header: formatMessage(MESSAGES.stepsColumn),
+                id: 'steps',
+                accessor: 'steps',
+                align: 'left',
+                sortable: false,
+                Cell: ({ row }: WorkflowRow) => (
+                    <WorkflowStepsCell workflow={row.original} />
+                ),
             },
             {
-                Header: formatMessage(MESSAGES.forms),
-                id: 'formCount',
-                accessor: 'form_count',
-                Cell: ({ value }) => <NumberCell value={value} />,
-            },
-            {
-                Header: formatMessage(MESSAGES.updated_at),
-                id: 'updatedAt',
+                Header: formatMessage(MESSAGES.lastUpdated),
+                id: 'updated_at',
                 accessor: 'updated_at',
+                align: 'left',
                 sortable: true,
-                Cell: DateCell,
-            },
-            {
-                Header: formatMessage(MESSAGES.created_by),
-                id: 'createdBy',
-                accessor: 'created_by',
-                sortable: true,
-            },
-            {
-                Header: formatMessage(MESSAGES.updated_by),
-                id: 'updatedBy',
-                accessor: 'updated_by',
-                sortable: true,
-                Cell: ({ value }: { value?: string }) =>
-                    value ?? textPlaceholder,
+                Cell: ({ row }: WorkflowRow) => (
+                    <WorkflowLastUpdatedCell workflow={row.original} />
+                ),
             },
         ];
-        if (userHasOneOfPermissions([VALIDATION_WORKFLOWS], user)) {
+        if (canEdit) {
             cols.push({
                 Header: formatMessage(MESSAGES.actions),
                 id: 'actions',
                 accessor: 'actions',
+                align: 'center',
                 sortable: false,
-                Cell: (
-                    settings: Setting<
-                        NonNullable<
-                            PaginatedValidationWorkflowListList['results']
-                        >[number]
-                    >,
-                ) => {
-                    return (
-                        <>
-                            <IconButton
-                                tooltipMessage={MESSAGES.edit}
-                                icon="edit"
-                                url={`/${baseUrls.validationWorkflowsConfigurationDetail}/slug/${settings.row.original.slug}`}
-                            />
-                            <DeleteModal
-                                key={settings.row.original.slug}
-                                type="icon"
-                                titleMessage={MESSAGES.deleteWorkflow}
-                                onConfirm={() =>
-                                    deleteWorkflow({
-                                        slug: settings.row.original.slug,
-                                    })
-                                }
-                                backdropClick
-                            />
-                        </>
-                    );
-                },
+                Cell: ({ row }: WorkflowRow) => (
+                    <WorkflowActions
+                        workflow={row.original}
+                        onDelete={handleDelete}
+                    />
+                ),
             });
         }
         return cols;
-    }, [formatMessage, user, deleteWorkflow]);
+    }, [formatMessage, canEdit, handleDelete]);
 };

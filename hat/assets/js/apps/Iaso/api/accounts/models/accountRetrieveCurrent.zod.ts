@@ -14,6 +14,13 @@ export const accountRetrieveCurrentFeatureFlagsItemCodeMax = 255;
 export const AccountRetrieveCurrent = zod.strictObject({
     id: zod.int(),
     name: zod.string(),
+    organization: zod.union([
+        zod.strictObject({
+            id: zod.int(),
+            name: zod.string(),
+        }),
+        zod.null(),
+    ]),
     default_version: zod
         .union([
             zod.strictObject({
@@ -31,6 +38,13 @@ export const AccountRetrieveCurrent = zod.strictObject({
             zod.strictObject({
                 id: zod.int(),
                 name: zod.string(),
+                organization: zod.union([
+                    zod.strictObject({
+                        id: zod.int(),
+                        name: zod.string(),
+                    }),
+                    zod.null(),
+                ]),
             }),
         )
         .nullable(),

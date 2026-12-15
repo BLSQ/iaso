@@ -559,10 +559,7 @@ def _upsert_org_unit_type(
             op = "reuse"
     else:
         created = _write(client, "POST", "v2/orgunittypes/", body, dry_run=dry_run)
-        if dry_run:
-            type_id = -(abs(hash(spec["name"])) % 10_000) - 1
-        else:
-            type_id = int(created["id"])
+        type_id = -(abs(hash(spec["name"])) % 10000) - 1 if dry_run else int(created["id"])
         op = "create"
         existing[(spec["name"], spec["depth"])] = {
             "id": type_id,
@@ -769,10 +766,7 @@ def ensure_org_units(
             )
             continue
 
-        if dry_run:
-            org_unit_id = -(created + 1)
-        else:
-            org_unit_id = int(created_ou["id"])
+        org_unit_id = -(created + 1) if dry_run else int(created_ou["id"])
         created_ids[(path, item["name"])] = org_unit_id
         created += 1
         actions.append(

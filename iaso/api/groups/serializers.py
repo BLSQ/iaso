@@ -80,6 +80,9 @@ class GroupSerializer(serializers.ModelSerializer):
         if attrs.get("source_ref"):
             # Check if the source_ref is already used by another group
             potential_group = Group.objects.filter(source_ref=attrs["source_ref"], source_version=default_version)
+            if self.instance is not None:
+                # On update, the group being edited shouldn't count as a duplicate of itself
+                potential_group = potential_group.exclude(pk=self.instance.pk)
             if potential_group.exists():
                 raise serializers.ValidationError(
                     {"source_ref": "This source ref is already used by another group in your default version"}

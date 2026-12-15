@@ -127,13 +127,12 @@ class GroupSetSerializer(DynamicFieldsModelSerializerBackwardCompatible):
                     detail={"group_ids": f"Groups do not all belong to the same SourceVersion : {source_ids}."}
                 )
 
-            if len(source_ids) == 1:
-                if str(source_ids[0]) != str(source_version_id):
-                    raise serializers.ValidationError(
-                        detail={
-                            "group_ids": f"Groups do not all belong to the same as the groupset : {source_ids} vs {source_version_id}."
-                        }
-                    )
+            if len(source_ids) == 1 and str(source_ids[0]) != str(source_version_id):
+                raise serializers.ValidationError(
+                    detail={
+                        "group_ids": f"Groups do not all belong to the same as the groupset : {source_ids} vs {source_version_id}."
+                    }
+                )
 
         return attrs
 

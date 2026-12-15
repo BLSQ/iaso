@@ -153,7 +153,6 @@ def ensure_entity_types(
     client: IasoClient,
     entity_types: list[dict[str, Any]],
     form_ids: dict[str, int],
-    account_id: int | None,
     *,
     dry_run: bool,
 ) -> tuple[dict[str, int], list[dict[str, Any]]]:
@@ -177,7 +176,6 @@ def ensure_entity_types(
             continue
         body = {
             "name": name,
-            "account": account_id,
             "reference_form": form_ids.get(item["reference_form"]),
             "fields_list_view": item.get("list_fields") or [],
             "fields_detail_info_view": item.get("detail_fields") or item.get("list_fields") or [],

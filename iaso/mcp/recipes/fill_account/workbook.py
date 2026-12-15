@@ -1073,7 +1073,6 @@ def write_workbook(path: Path, data: dict[str, Any] | None = None) -> Path:
             swatch.font = Font(name="Calibri", size=11, color="FFFFFF", bold=True)
         except ValueError:
             pass
-    last_settings = settings_sheet.max_row
     _dropdown(
         settings_sheet,
         '"true,false"',

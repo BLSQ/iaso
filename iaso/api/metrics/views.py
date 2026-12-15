@@ -1,3 +1,4 @@
+import contextlib
 import csv
 
 from django.db import transaction
@@ -128,10 +129,9 @@ class MetricValueViewSet(viewsets.ModelViewSet):
         qs = MetricValue.objects.filter(metric_type__account=self.request.user.iaso_profile.account)
         reference_year = self.request.query_params.get("reference_year")
         if reference_year is not None:
-            try:
+            with contextlib.suppress(ValueError):
                 qs = qs.filter(Q(year=int(reference_year)) | Q(year__isnull=True))
-            except ValueError:
-                pass
+
         return qs
 
     @action(detail=False, methods=["get"])
@@ -154,7 +154,7 @@ class MetricValueViewSet(viewsets.ModelViewSet):
         writer.writerow(headers)
         for ou in org_units:
             row = get_org_unit_row(ou)
-            for mt in metric_types:
+            for _mt in metric_types:
                 row.append("")  # Empty value for the metric
             writer.writerow(row)
 

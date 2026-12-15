@@ -179,23 +179,21 @@ class Test0419DirectMigration(IasoMigratorTestCase):
         self.assertEqual(StockItem.objects.get(org_unit_id=self.ou_1.id, sku_id=self.sku_2.id).value, 7)
 
         # UniqueConstraint on StockItem(org_unit, sku) is enforced
-        with self.assertRaises(IntegrityError):
-            with transaction.atomic():
-                StockItem.objects.create(org_unit_id=self.ou_1.id, sku_id=self.sku_1.id, value=0)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            StockItem.objects.create(org_unit_id=self.ou_1.id, sku_id=self.sku_1.id, value=0)
 
         # UniqueConstraint on StockLedgerItem(sku, submission, question) is enforced
-        with self.assertRaises(IntegrityError):
-            with transaction.atomic():
-                StockLedgerItem.objects.create(
-                    sku_id=self.sku_1.id,
-                    org_unit_id=self.ou_1.id,
-                    submission_id=self.submission_id,
-                    question="qty_received",
-                    value=1,
-                    impact="ADD",
-                    created_by_id=self.user.id,
-                    created_at=datetime(2025, 2, 1, 8, 0, tzinfo=timezone.utc),
-                )
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            StockLedgerItem.objects.create(
+                sku_id=self.sku_1.id,
+                org_unit_id=self.ou_1.id,
+                submission_id=self.submission_id,
+                question="qty_received",
+                value=1,
+                impact="ADD",
+                created_by_id=self.user.id,
+                created_at=datetime(2025, 2, 1, 8, 0, tzinfo=timezone.utc),
+            )
 
         # Manual entries with submission=None remain allowed
         StockLedgerItem.objects.create(

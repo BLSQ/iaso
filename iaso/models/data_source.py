@@ -20,6 +20,9 @@ class DataSource(models.Model):
     """DataSources allow linking multiple things imported from the same source (DHIS2, CSV, ...)"""
 
     name = models.CharField(max_length=255, unique=True)
+    organization = models.ForeignKey(
+        "Organization", null=True, blank=True, on_delete=models.PROTECT, related_name="data_sources"
+    )
     read_only = models.BooleanField(default=False)
     projects = models.ManyToManyField("Project", related_name="data_sources", blank=True)
     credentials = models.ForeignKey(

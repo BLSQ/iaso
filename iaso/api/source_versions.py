@@ -1,3 +1,4 @@
+from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, serializers
 from rest_framework.decorators import action
@@ -13,6 +14,7 @@ from iaso.permissions.core_permissions import (
     CORE_SOURCE_PERMISSION,
 )
 
+from ..utils.doc import format_doc
 from .common import HasPermission, ModelViewSet
 from .source_versions_serializers import DiffSerializer, ExportSerializer
 from .tasks.serializers import TaskSerializer
@@ -84,8 +86,14 @@ class SourceVersionsDropdownSerializer(serializers.ModelSerializer):
 
 
 @extend_schema(tags=["Source versions"])
+@format_doc(
+    CORE_MAPPINGS_PERMISSION=CORE_MAPPINGS_PERMISSION,
+    CORE_ORG_UNITS_PERMISSION=CORE_ORG_UNITS_PERMISSION,
+    CORE_ORG_UNITS_READ_PERMISSION=CORE_ORG_UNITS_READ_PERMISSION,
+    CORE_LINKS_PERMISSION=CORE_LINKS_PERMISSION,
+)
 class SourceVersionViewSet(ModelViewSet):
-    f"""Data source API
+    """Data source API
 
     This API is restricted to authenticated users having at least one of the "{CORE_MAPPINGS_PERMISSION}",
     "{CORE_ORG_UNITS_PERMISSION}","{CORE_ORG_UNITS_READ_PERMISSION}", and "{CORE_LINKS_PERMISSION}" permissions
@@ -149,7 +157,10 @@ class SourceVersionViewSet(ModelViewSet):
         description = version_data["description"]
         data_source_id = version_data["data_source_id"]
 
-        data_source = DataSource.objects.get(id=data_source_id)
+        account = request.user.iaso_profile.account
+        data_source = get_object_or_404(
+            DataSource.objects.filter(projects__account=account).distinct(), id=data_source_id
+        )
         try:
             latest_version_number = SourceVersion.objects.filter(data_source_id=data_source).latest("number").number
         except SourceVersion.DoesNotExist:

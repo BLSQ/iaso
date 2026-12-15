@@ -4,22 +4,28 @@ import copy
 import csv
 import importlib
 import io
+import statistics
+import time
 import typing
 
 from cgi import parse_header
+from collections.abc import Iterator
+from contextlib import contextmanager
 from unittest import mock
 
 import jsonschema
+import jwt
 import numpy as np
 import pandas as pd
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import AnonymousUser, Permission, User
+from django.contrib.auth.models import AnonymousUser, Permission
 from django.contrib.contenttypes.models import ContentType
+from django.core.cache import cache
 from django.core.files import File
 from django.core.files.storage import default_storage
 from django.core.management.sql import emit_post_migrate_signal
-from django.db import connections, transaction
+from django.db import connection, connections, models, transaction
 from django.http import FileResponse, HttpResponse, StreamingHttpResponse
 from django.test import TestCase as BaseTestCase, TransactionTestCase as BaseTransactionTestCase
 from django.urls import clear_url_caches, reverse
@@ -37,21 +43,24 @@ from iaso.permissions.base import PERMISSION_CLASSES, IasoPermission
 from iaso.utils.models.soft_deletable import SoftDeletableModel
 
 
+T = typing.TypeVar("T")
+
+User = get_user_model()
+
+
 class IasoTestCaseMixin:
     @staticmethod
     def create_user_with_profile(
         *,
         username: str,
         account: m.Account,
-        permissions: list[IasoPermission] = [],
+        permissions: list[IasoPermission] | None = None,
         org_units: typing.Sequence[m.OrgUnit] | None = None,
         language: str | None = None,
         projects: typing.Sequence[m.Project] | None = None,
         user_roles: typing.Sequence[m.UserRole] | None = None,
         **kwargs,
     ):
-        User = get_user_model()
-
         user = User.objects.create(username=username, **kwargs)
         m.Profile.objects.create(user=user, account=account)
 
@@ -187,11 +196,68 @@ class IasoTestCaseMixin:
         )
         return org_unit
 
-    def load_fixture_with_jinja_template(self, path_to_fixtures: str, fixture_name: str, context: dict = {}) -> str:
+    def load_fixture_with_jinja_template(
+        self, path_to_fixtures: str, fixture_name: str, context: dict | None = None
+    ) -> str:
+        if context is None:
+            context = {}
         # Loads a fixture with Jinja2 templating support - context contains all variables
         env = Environment(loader=FileSystemLoader(path_to_fixtures))
         template = env.get_template(fixture_name)
         return template.render(context)
+
+    def assertExists(self, *instances: models.Model) -> None:
+        """Each instance's row is still there and not soft-deleted."""
+        for instance in instances:
+            row = self._database_row(instance)
+            self.assertIsNotNone(row, f"{self._label(instance)} was deleted, it should have been kept")
+            self.assertFalse(
+                self._is_soft_deleted(row), f"{self._label(instance)} was soft-deleted, it should have been kept"
+            )
+
+    def assertSoftDeleted(self, *instances: models.Model) -> None:
+        """Each instance's row is still there but soft-deleted. Refreshes the instances from the database."""
+        for instance in instances:
+            self.assertTrue(
+                self._can_be_soft_deleted(instance), f"{type(instance).__name__} rows can't be soft-deleted"
+            )
+            row = self._database_row(instance)
+            self.assertIsNotNone(row, f"{self._label(instance)} was deleted, it should have been soft-deleted")
+            self.assertTrue(
+                self._is_soft_deleted(row), f"{self._label(instance)} was kept, it should have been soft-deleted"
+            )
+            instance.refresh_from_db()
+
+    def assertDeleted(self, *instances: models.Model) -> None:
+        """Each instance's row is gone: soft-deleting it is not enough."""
+        for instance in instances:
+            row = self._database_row(instance)
+            if row is not None and self._is_soft_deleted(row):
+                self.fail(f"{self._label(instance)} was soft-deleted, it should have been deleted")
+            self.assertIsNone(row, f"{self._label(instance)} was kept, it should have been deleted")
+
+    @staticmethod
+    def _database_row(instance: models.Model) -> models.Model | None:
+        # The base manager ignores the soft deletion of the default managers.
+        return type(instance)._base_manager.filter(pk=instance.pk).first()
+
+    @staticmethod
+    def _can_be_soft_deleted(instance: models.Model) -> bool:
+        # SoftDeletableModel sets `deleted_at`, older models like Instance set `deleted`.
+        return isinstance(instance, (SoftDeletableModel, m.Instance))
+
+    @staticmethod
+    def _is_soft_deleted(row: models.Model) -> bool:
+        if isinstance(row, SoftDeletableModel):
+            return row.deleted_at is not None
+        if isinstance(row, m.Instance):
+            return row.deleted
+        return False
+
+    @staticmethod
+    def _label(instance: models.Model) -> str:
+        # Not str(instance): __str__ can follow foreign keys to rows already deleted.
+        return f"{type(instance).__name__}[{instance.pk}]"
 
 
 class SwaggerTestCaseMixin(BaseAPITestCase):
@@ -319,7 +385,7 @@ class FastFlushTransactionTestCase(BaseTransactionTestCase, IasoTestCaseMixin):
 def try_json(response):
     try:
         return response.json()
-    except:
+    except Exception:
         return response.content
 
 
@@ -338,14 +404,84 @@ class APIAssertionsMixin:
         if response.content:
             return response.json()
 
-
-class IasoModelTestMixin(BaseTestCase):
-    def assertSoftDeleted(self, obj: SoftDeletableModel) -> None:
-        obj.refresh_from_db()
-        self.assertIsNotNone(obj.deleted_at)
+        return None
 
 
-class APITestCase(IasoModelTestMixin, IasoTestCaseMixin, APIAssertionsMixin, BaseAPITestCase):
+class PerfTestCaseMixin(BaseTestCase):
+    @staticmethod
+    def analyze_touched_tables() -> list[str]:
+        """
+        ANALYZE every table modified in the current transaction (e.g. by test fixtures).
+        Cause when you insert a lot of data in the test case, postgres won't have time to do it itself.
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT schemaname, relname
+                FROM pg_stat_xact_user_tables
+                WHERE n_tup_ins + n_tup_upd + n_tup_del > 0
+                """
+            )
+            tables = cursor.fetchall()
+            for schema, table in tables:
+                cursor.execute(f'ANALYZE "{schema}"."{table}"')
+        return [table for _, table in tables]
+
+    @contextmanager
+    def assertDurationTakesLessEqual(self, max_duration: float, verbose: bool = False) -> Iterator[None]:
+        start = time.perf_counter()
+
+        yield
+
+        duration = time.perf_counter() - start
+
+        if verbose:
+            print(f"Execution took {duration:.3f}s")
+
+        self.assertLessEqual(
+            duration,
+            max_duration,
+            f"Execution took {duration:.3f}s (max: {max_duration:.3f}s)",
+        )
+
+    def assertDurationTakesLessEqualForNIterations(
+        self,
+        func: typing.Callable[[], T],
+        max_duration: float,
+        assert_func: typing.Callable[[T], T] | None = None,
+        iterations: int = 5,
+        verbose: bool = False,
+    ) -> T:
+        if iterations < 1:
+            raise ValueError("iterations must be greater than 0")
+
+        durations = []
+
+        rtn = None
+        for _ in range(iterations):
+            cache.clear()
+
+            start = time.perf_counter()
+            rtn = func()
+            durations.append(time.perf_counter() - start)
+
+            if assert_func:
+                assert_func(rtn)
+
+        average = statistics.mean(durations)
+
+        if verbose:
+            print(f"Average: {average:.3f}s (min: {min(durations):.3f}s, max: {max(durations):.3f}s)")
+
+        self.assertLessEqual(
+            average,
+            max_duration,
+            f"Average execution took {average:.3f}s (max: {max_duration:.3f}s, iterations: {iterations})",
+        )
+        return rtn
+
+
+class APITestCase(IasoTestCaseMixin, APIAssertionsMixin, PerfTestCaseMixin, BaseAPITestCase):
     client: APIClient
 
     def setUp(self):
@@ -591,3 +727,14 @@ class IasoMigratorTestCase(MigratorTestCase):
                 self.new_state = self._migrator.apply_tested_migration(self.migrate_to)
         else:
             self.new_state = self._migrator.apply_tested_migration(self.migrate_to)
+
+
+class AuthTokenTestCaseMixin:
+    """Sign and decode JWTs with any key, e.g. to build tokens signed with an old `SECRET_KEY`."""
+
+    def sign(self, token, key: str) -> str:
+        raw = jwt.encode(token.payload, key, algorithm="HS256")
+        return raw.decode() if isinstance(raw, bytes) else raw  # PyJWT < 2 returns bytes
+
+    def decode_with(self, raw_token: str, key: str) -> dict:
+        return jwt.decode(raw_token, key, algorithms=["HS256"])

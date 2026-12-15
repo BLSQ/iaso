@@ -15,6 +15,7 @@ from hat.audit.models import MAPPING_VERSION_API, log_modification, serialize_in
 from iaso.models import MappingVersion
 from iaso.permissions.core_permissions import CORE_MAPPINGS_PERMISSION
 
+from ..utils.doc import format_doc
 from .common import HasPermission, ModelViewSet, TimestampField
 
 
@@ -200,7 +201,7 @@ class MappingVersionSerializer(DynamicFieldsModelSerializerBackwardCompatible):
                 .get(pk=data["form_version"]["id"])
             )
         except ObjectDoesNotExist:
-            raise serializers.ValidationError({"form_version": "object doesn't exist"})
+            raise serializers.ValidationError({"form_version": "object doesn't exist"}) from None
 
         try:
             datasource = (
@@ -209,7 +210,7 @@ class MappingVersionSerializer(DynamicFieldsModelSerializerBackwardCompatible):
                 .get(pk=data["mapping"]["datasource"]["id"])
             )
         except ObjectDoesNotExist:
-            raise serializers.ValidationError({"mapping.datasource": "object doesn't exist"})
+            raise serializers.ValidationError({"mapping.datasource": "object doesn't exist"}) from None
 
         mapping_type = data["mapping"]["type"]
 
@@ -277,8 +278,9 @@ class MappingVersionSerializer(DynamicFieldsModelSerializerBackwardCompatible):
 
 
 @extend_schema(tags=["Mapping versions"])
+@format_doc(CORE_MAPPINGS_PERMISSION=CORE_MAPPINGS_PERMISSION)
 class MappingVersionsViewSet(ModelViewSet):
-    f"""Mapping versions API
+    """Mapping versions API
 
     This API is restricted to authenticated users having the "{CORE_MAPPINGS_PERMISSION}" permission
 

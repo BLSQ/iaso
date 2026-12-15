@@ -29,6 +29,7 @@ Usage:
 """
 
 import argparse
+import contextlib
 import io
 import json
 import sys
@@ -156,7 +157,7 @@ def build_batch_zip(
     now = datetime.now(timezone.utc)
 
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
-        for i in range(batch_size):
+        for _i in range(batch_size):
             entity_uuid = str(uuid4())
             org_unit = org_units[randint(0, len(org_units) - 1)]
 
@@ -335,12 +336,10 @@ if __name__ == "__main__":
     password = args.password or args.account
 
     if server_url is None:
-        from credentials import *
+        from credentials import SERVER
 
-        try:
+        with contextlib.suppress(ModuleNotFoundError):
             server_url = SERVER
-        except ModuleNotFoundError:
-            pass
 
     if not server_url:
         sys.exit("ERROR: Value for server url is required (pass -s or set it in credentials.py)")

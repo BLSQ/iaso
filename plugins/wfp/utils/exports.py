@@ -29,7 +29,7 @@ def export_response(user, kind: str, beneficiaries, org_units=None, **options) -
     beneficiaries). The temporary file is deleted once sent.
     """
     build, prefix = BUILDERS[kind]
-    tmp = tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False)
+    tmp = tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False)  # noqa: SIM115
     tmp.close()
     build(beneficiaries, user, tmp.name, org_units, **options)
     filename = f"{prefix}-{timezone.now():%Y-%m-%d-%H-%M}.xlsx"

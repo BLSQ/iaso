@@ -31,8 +31,11 @@ from iaso.models.deduplication import ValidationStatus
 from iaso.utils.jsonlogic import annotate_suffixed_json_fields, jsonlogic_to_q
 from iaso.utils.models.soft_deletable import (
     DefaultSoftDeletableManager,
+    DefaultSoftDeletableQuerySet,
     IncludeDeletedSoftDeletableManager,
+    IncludeDeletedSoftDeletableQuerySet,
     OnlyDeletedSoftDeletableManager,
+    OnlyDeletedSoftDeletableQuerySet,
     SoftDeletableModel,
 )
 
@@ -176,8 +179,8 @@ class EntityQuerySet(models.QuerySet):
         if limit_date:
             try:
                 queryset = queryset.filter(Exists(instances.filter(updated_at__gte=limit_date)))
-            except ValidationError:
-                raise InvalidLimitDateError(f"Invalid limit date {limit_date}")
+            except ValidationError as e:
+                raise InvalidLimitDateError(f"Invalid limit date {limit_date}") from e
 
         return queryset
 
@@ -222,11 +225,9 @@ class EntityQuerySet(models.QuerySet):
         json_content: typing.Optional[str] = None,
     ):
         """Entities queryset for the mobile app's "online search" action (IA-3021): a user can find
-        an entity that isn't scoped to their org units / synced to their device yet. This mode does
-        not scope by account either (matching pre-existing behaviour of that action, which relies on
-        the caller's own app_id/project scoping instead -- that scoping does not itself guarantee the
-        account matches the requesting user's when the project has needs_authentication=False,
-        tracked separately, not addressed by this method)."""
+        an entity that isn't scoped to their org units / synced to their device yet, still only in
+        their account: the app_id scoping alone lets anyone through a project with
+        needs_authentication=False."""
         return self._filter_for_mobile_entity(user, limit_date, json_content, restrict_to_user_org_units=False)
 
     def _filter_for_mobile_entity(
@@ -241,11 +242,9 @@ class EntityQuerySet(models.QuerySet):
         if not user or not user.is_authenticated:
             raise UserNotAuthError("User not Authenticated")
 
-        queryset = self
+        queryset = self.filter(account=user.iaso_profile.account)
         org_units_qs = None
         if restrict_to_user_org_units:
-            profile = user.iaso_profile
-            queryset = queryset.filter(account=profile.account)
             org_units_qs = self._org_units_qs_for_user(user)
 
         # See _filter_entities_with_instances' docstring: org-unit scope and limit_date are applied
@@ -263,8 +262,8 @@ class EntityQuerySet(models.QuerySet):
                 q, _ = jsonlogic_to_q(jsonlogic=json_logic, field_prefix="attributes__json__")  # type: ignore
                 queryset, _ = annotate_suffixed_json_fields(queryset, json_logic, "attributes__json")
                 queryset = queryset.filter(q)
-            except ValidationError:
-                raise InvalidJsonContentError(f"Invalid Json Content {json_content}")
+            except ValidationError as e:
+                raise InvalidJsonContentError(f"Invalid Json Content {json_content}") from e
 
         p = Prefetch(
             "instances",
@@ -314,7 +313,7 @@ class EntityQuerySet(models.QuerySet):
             )
             return self.filter(entity_type_id__in=entity_type_ids)
         except Project.DoesNotExist:
-            raise ProjectNotFoundError(f"Project Not Found for app_id {app_id}")
+            raise ProjectNotFoundError(f"Project Not Found for app_id {app_id}") from None
 
     def filter_for_user_and_app_id(
         self,
@@ -322,6 +321,18 @@ class EntityQuerySet(models.QuerySet):
         app_id: typing.Optional[str],
     ):
         return self.filter_for_user(user).filter_for_app_id(user, app_id)
+
+
+class DefaultEntityQuerySet(EntityQuerySet, DefaultSoftDeletableQuerySet):
+    pass
+
+
+class IncludeDeletedEntityQuerySet(EntityQuerySet, IncludeDeletedSoftDeletableQuerySet):
+    pass
+
+
+class OnlyDeletedEntityQuerySet(EntityQuerySet, OnlyDeletedSoftDeletableQuerySet):
+    pass
 
 
 class Entity(SoftDeletableModel):
@@ -343,11 +354,9 @@ class Entity(SoftDeletableModel):
     account = models.ForeignKey(Account, on_delete=models.PROTECT)
     merged_to = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT)
 
-    objects = DefaultSoftDeletableManager.from_queryset(EntityQuerySet)()
-
-    objects_only_deleted = OnlyDeletedSoftDeletableManager.from_queryset(EntityQuerySet)()
-
-    objects_include_deleted = IncludeDeletedSoftDeletableManager.from_queryset(EntityQuerySet)()
+    objects = DefaultSoftDeletableManager.from_queryset(DefaultEntityQuerySet)()
+    objects_only_deleted = OnlyDeletedSoftDeletableManager.from_queryset(OnlyDeletedEntityQuerySet)()
+    objects_include_deleted = IncludeDeletedSoftDeletableManager.from_queryset(IncludeDeletedEntityQuerySet)()
 
     class Meta:
         verbose_name_plural = "Entities"
@@ -383,7 +392,7 @@ class Entity(SoftDeletableModel):
 
         for i in self.instances.all():
             instances["uuid"] = i.uuid
-            instances["file_name"]: i.file_name
+            instances["file_name"] = i.file_name
             instances[str(i.name)] = i.name
 
         return {

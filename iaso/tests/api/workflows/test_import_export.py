@@ -223,7 +223,7 @@ class WorkflowsImportExportAPITestCase(BaseWorkflowsAPITestCase):
         )
 
         orig_wf = self.workflow_et_adults_blue_with_followups_and_changes
-        orig_versions_count = orig_wf.workflow_versions.count()
+        orig_wf.workflow_versions.count()
 
         self.assertJSONResponse(r, status.HTTP_200_OK)
 

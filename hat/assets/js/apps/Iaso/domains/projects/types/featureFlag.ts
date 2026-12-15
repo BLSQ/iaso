@@ -3,7 +3,7 @@ export type FeatureFlag = {
     code: string;
     description: string;
     name: string;
-    configuration_schema: Record<string, any>;
+    configuration_schema: Record<string, any> | null;
     created_at?: number;
     updated_at?: number;
     category: string;

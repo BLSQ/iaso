@@ -4,8 +4,10 @@ import os.path
 from random import randint
 
 
-reader = csv.DictReader(open(os.path.join(os.path.dirname(__file__), "data", "persons.csv")))
-persons = [line for line in reader]
+with open(os.path.join(os.path.dirname(__file__), "data", "persons.csv")) as csv_file:
+    reader = csv.DictReader(csv_file)
+    persons = list(reader)
+
 persons_max = len(persons) - 1
 
 

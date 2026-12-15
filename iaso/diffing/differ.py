@@ -184,11 +184,7 @@ class Differ:
             ref_value = field.access(orgunit_ref)
 
             same = field.is_same(origin_value, ref_value)
-            if same:
-                status = self.STATUS_SAME
-            else:
-                status = self.STATUS_MODIFIED
-
+            status = self.STATUS_SAME if same else self.STATUS_MODIFIED
             if not origin_value and ref_value:
                 status = self.STATUS_NEW
             if not same and origin_value is not None and (ref_value is None or ref_value == []):

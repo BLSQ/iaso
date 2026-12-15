@@ -7,15 +7,14 @@ from rest_framework.response import Response
 from iaso.models import OrgUnitType, Project, UserRole
 from iaso.permissions.core_permissions import CORE_USERS_ROLES_PERMISSION
 
+from ..utils.doc import format_doc
 from .common import ModelViewSet, TimestampField
 from .common.serializer_fields import UserRoleNameField
 
 
 class HasUserRolePermission(permissions.BasePermission):
     def has_permission(self, request, view):
-        if (not request.user.has_perm(CORE_USERS_ROLES_PERMISSION.full_name())) and request.method != "GET":
-            return False
-        return True
+        return request.user.has_perm(CORE_USERS_ROLES_PERMISSION.full_name()) or request.method == "GET"
 
 
 class PermissionSerializer(serializers.ModelSerializer):
@@ -110,10 +109,11 @@ class UserRoleSerializer(serializers.ModelSerializer):
 
 
 @extend_schema(tags=["User roles"])
+@format_doc(permission=CORE_USERS_ROLES_PERMISSION)
 class UserRolesViewSet(ModelViewSet):
-    f"""Roles API
+    """Roles API
 
-    This API is restricted to authenticated users having the "{CORE_USERS_ROLES_PERMISSION}" permission for write permission
+    This API is restricted to authenticated users having the "{permission}" permission for write permission
     Read access is accessible to any authenticated users as it necessary to list roles or display a particular one in
     the interface.
 

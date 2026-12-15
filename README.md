@@ -420,7 +420,7 @@ The following are some examples:
 The list of the main containers:
 
 - iaso The python backend in [Django](https://www.djangoproject.com/)
-- webpack The JS frontend in react
+- frontend The React frontend (Vite dev server)
 - db [PostgreSQL](https://www.postgresql.org/) database
 
 All the container definitions for development can be found in the
@@ -619,19 +619,36 @@ To start scanning files, you'll need to set two environment variables in Iaso:
 Iaso and ClamAV will communicate over the default ClamAV port, `3310`, through a TCP socket.
 If you need to use another port, you'll need to edit the `docker/docker-compose-clamav.yml` file and provide the new port to Iaso through the `CLAMAV_PORT` environment variable.
 
-## Test and serving forms from Iaso mobile application
+## Ngrok
 
-To test your forms on the mobile app follow those steps:
+Install from [ngrok.com](https://ngrok.com/), then tunnel Django:
 
-### 1 - Setup Ngrok
+```shell
+ngrok http 8081
+```
 
-Download and setup Ngrok on https://ngrok.com/. Start it with `ngrok http 8081`.
+Run Iaso on 8081 as you usually do (`python manage.py runserver 8081` or docker compose).
 
-### 2 - Set up the mobile app
+**Mobile app:** developer mode (tap the Iaso icon 10 times at start) → ⋮ → **Change server URL** → the ngrok `https://…` URL → refresh data. You can keep `npm run dev` for the web UI on localhost.
 
-Once Ngrok installed and running you have to run the app in developer mode (tap 10 times on the Iaso icon at start ) and connect the mobile app to your server
-by selecting the 3 dots in the top right corner and select "change server url". When connected to your server, refresh
-all data and your app will be ready and connected to your development server.
+**Why not `npm run dev` for the web UI on ngrok?** In dev, Django serves the page on 8081 but Vite serves the JavaScript on 3000. A tunnel on 8081 does not expose Vite, and a browser on your ngrok URL cannot load `localhost:3000`. That split already existed with Webpack. Vite’s dev setup is harder to fold behind Django (lots of small requests, different dev-only URLs), so we do not support “full dev + one ngrok URL” today—use `TEST_PROD` below instead.
+
+**Web UI on the ngrok URL:** serve the built frontend from Django:
+
+Docker:
+
+```shell
+TEST_PROD=true docker compose up
+```
+
+Host:
+
+```shell
+npm run build:prod
+TEST_PROD=true python manage.py runserver 8081
+```
+
+Then open the ngrok URL. After frontend changes: `npm run build:prod` (host), or `TEST_PROD=true docker compose run --rm frontend` (Docker).
 
 ## Testing and service forms from Iaso App In Android Studio Emulator
 
@@ -694,18 +711,17 @@ sequenceDiagram
 ## Old browsers support
 
 You can launch frontend dev server with `OLD_BROWSER=true npm run dev`
-Webpack will compile the frontend for old browsers as it is in prod
+Vite will compile the frontend for old browsers as in prod when `OLD_BROWSER=true`.
 
-## Webpack dev and env variables
+## Vite dev and env variables
 
-You can add your variables in your `.env` file to customise webpack build in development
+You can add your variables in your `.env` file to customise the Vite dev server and build output
 
 ```bash
-cd ..
-WEBPACK_HOST="IP_OR_DOMAIN"
-WEBPACK_PORT="PORT_USED"
-WEBPACK_PROTOCOL="http_OR_https"
-WEBPACK_PATH="PATH_TO_WRITE_BUILD"
+VITE_HOST="IP_OR_DOMAIN"
+VITE_PORT="3000"
+VITE_PROTOCOL="http_OR_https"
+VITE_OUT_DIR="hat/assets/frontend"
 ```
 
 ## Live Bluesquare components
@@ -730,7 +746,7 @@ LIVE_COMPONENTS=true docker compose up
 
 This way the page will reload automatically if you make a change to the bluesquare-components code.
 
-This functionality also works if you launch webpack outside of docker.
+This functionality also works if you launch the Vite dev server outside of Docker.
 
 If you encounter any problem, first check that your repo is on the correct branch and the deps are up-to-date
 
@@ -866,7 +882,7 @@ docker compose up
 ## SASS & SCSS
 
 Scss files are only used to generate the style of the DJango Templates.
-It is not longer part of the webpack app.
+It is no longer part of the main IASO frontend app.
 While editing scss files you have to compile it manually with the command:
 
 - Inside docker: `docker compose exec iaso ./manage.py compile_index_scss`
@@ -1031,21 +1047,19 @@ These are actually exactly the same steps we use on AWS.
 ### Testing prod js assets in development
 
 During local development, by default, the Javascript and CSS will be loaded from
-a webpack server with live reloading of the code. To locally test the compiled
-version as it is in production ( minified and with the same compilation option).
-You can launch docker compose with the `TEST_PROD=true` environment variable
-set.
+a Vite dev server with live reloading of the code. To locally test the compiled
+version as it is in production (minified with the same build options),
+launch docker compose with `TEST_PROD=true` set.
 
-e.g `TEST_PROD=true docker compose up`
+e.g. `TEST_PROD=true docker compose up`
 
-This can be useful to reproduce production only bugs. Please also test with this
-configuration whenever you modify webpack.prod.js to validate your changes.
+This can be useful to reproduce production-only bugs. Also test with this
+configuration when you change `hat/vite.config.ts`.
 
-Alternatively this can be done outside of docker by running:
+Alternatively outside Docker:
 
-1. `npm run webpack-prod` to do the build
-2. Launching the django server with `TEST_PROD`
-   e.g. `TEST_PROD=true python manage.py runserver`.
+1. `npm run build:prod`
+2. Django with `TEST_PROD=true`, e.g. `TEST_PROD=true python manage.py runserver`
 
 # Background tasks & worker
 

@@ -8,10 +8,7 @@ class HasStockManagementReadPermission(permissions.BasePermission):
         return request.user.is_authenticated
 
     def has_object_permission(self, request, view, obj):
-        if hasattr(obj, "account"):
-            account = obj.account
-        else:
-            account = obj.sku.account
+        account = obj.account if hasattr(obj, "account") else obj.sku.account
         return account == request.user.iaso_profile.account
 
 
@@ -22,8 +19,5 @@ class HasStockManagementFullPermission(permissions.BasePermission):
         return request.user.is_authenticated and request.user.has_perm(CORE_STOCK_MANAGEMENT_PERMISSION.full_name())
 
     def has_object_permission(self, request, view, obj):
-        if hasattr(obj, "account"):
-            account = obj.account
-        else:
-            account = obj.sku.account
+        account = obj.account if hasattr(obj, "account") else obj.sku.account
         return account == request.user.iaso_profile.account

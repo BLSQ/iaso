@@ -6,6 +6,7 @@ from drf_spectacular.utils import extend_schema_field
 from phonenumbers.phonenumberutil import region_code_for_number
 from rest_framework import serializers
 
+from iaso.api.accounts.serializers.organization import NestedOrganizationSerializer
 from iaso.api.common import ModelSerializer, TimestampField
 from iaso.api.common.serializer_fields import UserRoleNameField
 from iaso.models import Account, DataSource, OrgUnit, OrgUnitType, Profile, Project, SourceVersion, UserRole
@@ -70,6 +71,7 @@ class NestedAccountSerializer(ModelSerializer):
     user_manual_path = serializers.SerializerMethodField()
     forum_path = serializers.SerializerMethodField()
     default_version = NestedDefaultVersionSerializer(read_only=True)
+    organization = NestedOrganizationSerializer(read_only=True, allow_null=True)
 
     @extend_schema_field(OpenApiTypes.STR)
     def get_user_manual_path(self, obj):
@@ -91,6 +93,7 @@ class NestedAccountSerializer(ModelSerializer):
             "user_manual_path",
             "forum_path",
             "analytics_script",
+            "organization",
         ]
 
 

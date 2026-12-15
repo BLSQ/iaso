@@ -1,8 +1,16 @@
+import os
+import sqlite3
+import tempfile
+
+import fiona
+
 from django.contrib.gis.geos import Point
+from fiona.crs import CRS
+from fiona.errors import DriverError
 
 from hat.audit.models import Modification
-from iaso.gpkg.import_gpkg import import_gpkg_file
-from iaso.models import Account, DataSource, Group, OrgUnit, OrgUnitType, Project, SourceVersion
+from iaso.gpkg.import_gpkg import get_import_account, import_gpkg_file, import_gpkg_file2
+from iaso.models import Account, DataSource, Group, OrgUnit, OrgUnitType, Project, SourceVersion, Task
 from iaso.test import TestCase
 
 
@@ -33,6 +41,7 @@ class GPKGImport(TestCase):
 
         self.assertEqual(3, Modification.objects.filter(content_type__model="orgunit").count())
         self.assertEqual(2, Modification.objects.filter(content_type__model="group").count())
+        self.assertFalse(OrgUnitType.objects.exclude(organization=self.account.organization).exists())
 
         root = OrgUnit.objects.get(parent=None)
         self.assertEqual(root.name, "District Betare Oya")
@@ -435,6 +444,34 @@ class GPKGImport(TestCase):
                         description="",
                     )
 
+    def test_layers_are_only_read_as_geopackage(self):
+        """A file that is not a GeoPackage is refused, even when it has the tables the import expects
+        (here a plain SQLite database with a `groups` table and a `level-1-region` layer).
+        Not named *.gpkg: with that extension GDAL already picks its GeoPackage driver (the upload task names its
+        temporary file so), other names (e.g. with the import_geopackage command) let it pick another driver."""
+        source = DataSource.objects.create(name="test_not_a_geopackage")
+        source.projects.add(self.project)
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            path = os.path.join(tmp_dir, "not_a_geopackage.sqlite")
+            schema = {"geometry": "Point", "properties": {"ref": "str", "name": "str"}}
+            # LAUNDER=NO keeps the layer name as is (the SQLite driver would turn "-" into "_")
+            with fiona.open(
+                path, "w", driver="SQLite", schema=schema, crs=CRS.from_epsg(4326), layer="level-1-region", LAUNDER="NO"
+            ) as layer:
+                layer.write(
+                    {"geometry": {"type": "Point", "coordinates": (1, 2)}, "properties": {"ref": "r", "name": "n"}}
+                )
+            with sqlite3.connect(path) as conn:
+                conn.execute("CREATE TABLE groups (ref TEXT, name TEXT)")
+
+            with self.assertRaises(DriverError):
+                import_gpkg_file(
+                    path, source_name="test_not_a_geopackage", version_number=1, validation_status="new", description=""
+                )
+
+        self.assertFalse(OrgUnit.objects.exists(), "no org unit may be imported from a file that is not a GeoPackage")
+
     def test_import_without_projects_raises_error(self):
         """Test that importing a GPKG with a DataSource that has no projects raises an error"""
         # Create a DataSource without any projects
@@ -622,6 +659,39 @@ class GPKGImportInternalRefs(TestCase):
         )
         cls.hf_new_ref.groups.set([cls.group_1, cls.group_old_ref, cls.group_new_ref])
 
+    HF_GROUPS = ["Public hospitals/Hôpitaux publics", "group - new internal ref", "group - old internal ref"]
+    EXPECTED_PYRAMID = {
+        "Burkina Faso": (None, "Burkina Faso", []),
+        "Boucle du Mouhoun": ("Burkina Faso", "Burkina Faso / Boucle du Mouhoun", []),
+        "DS Nouna": ("Boucle du Mouhoun", "Burkina Faso / Boucle du Mouhoun / DS Nouna", []),
+        "Madouba": ("DS Nouna", "Burkina Faso / Boucle du Mouhoun / DS Nouna / Madouba", []),
+        "CSPS Madouba": ("Madouba", "Burkina Faso / Boucle du Mouhoun / DS Nouna / Madouba / CSPS Madouba", []),
+        "org unit - old internal ref": (
+            "Madouba",
+            "Burkina Faso / Boucle du Mouhoun / DS Nouna / Madouba / org unit - old internal ref",
+            HF_GROUPS,
+        ),
+        "org unit - new internal ref": (
+            "Madouba",
+            "Burkina Faso / Boucle du Mouhoun / DS Nouna / Madouba / org unit - new internal ref",
+            HF_GROUPS,
+        ),
+    }
+
+    @staticmethod
+    def pyramid(version: SourceVersion) -> dict[str, tuple]:
+        """name: (parent name, path as names, group names) of the org units of the version"""
+        org_units = OrgUnit.objects.filter(version=version).select_related("parent").prefetch_related("groups")
+        names_by_id = {org_unit.id: org_unit.name for org_unit in org_units}
+        return {
+            org_unit.name: (
+                org_unit.parent.name if org_unit.parent else None,
+                " / ".join(names_by_id[int(i)] for i in org_unit.path),
+                sorted(group.name for group in org_unit.groups.all()),
+            )
+            for org_unit in org_units
+        }
+
     def test_import_in_new_source_version(self):
         count_groups_before = Group.objects.count()
         count_org_unit_types_before = OrgUnitType.objects.count()
@@ -653,7 +723,8 @@ class GPKGImportInternalRefs(TestCase):
         for group in new_groups:
             self.assertNotIn("iaso#", group.source_ref)  # there was 1 old ref, but it was replaced
 
-        # TODO: check pyramid structure?
+        self.assertEqual(self.pyramid(new_version), self.EXPECTED_PYRAMID)
+        self.assertEqual(self.pyramid(self.version), self.EXPECTED_PYRAMID)  # the existing version is unchanged
 
     def test_import_update_existing_source_version(self):
         count_groups_before = Group.objects.count()
@@ -685,4 +756,59 @@ class GPKGImportInternalRefs(TestCase):
         for group in groups:
             self.assertNotIn("iaso#", group.source_ref)  # there was 1 old ref, but it was replaced
 
-        # TODO: check pyramid structure?
+        self.assertEqual(self.pyramid(self.version), self.EXPECTED_PYRAMID)
+        self.assertEqual(OrgUnit.objects.get(name="org unit - old internal ref").id, self.hf_old_ref.id)
+
+
+class GPKGImportAccount(TestCase):
+    """A data source can be used by several accounts of an organization: the import is made for one of them."""
+
+    FILE = "./iaso/tests/fixtures/gpkg/minimal.gpkg"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.account_a = Account.objects.create(name="a")
+        cls.account_b = Account.objects.create(name="b", organization=cls.account_a.organization)
+        cls.project_a = Project.objects.create(name="Project a", account=cls.account_a, app_id="a")
+        cls.project_b = Project.objects.create(name="Project b", account=cls.account_b, app_id="b")
+        cls.user_b = cls.create_user_with_profile(username="user_b", account=cls.account_b)
+        cls.source = DataSource.objects.create(name="shared", organization=cls.account_a.organization)
+        cls.source.projects.set([cls.project_a, cls.project_b])
+
+    def import_file(self, **kwargs):
+        return import_gpkg_file2(
+            self.FILE, self.source, version_number=1, validation_status="new", description="", **kwargs
+        )
+
+    def test_explicit_account_gets_the_default_version_and_types(self):
+        self.import_file(user=None, task=None, account=self.account_b)
+
+        self.account_a.refresh_from_db()
+        self.account_b.refresh_from_db()
+        self.assertEqual(self.account_b.default_version, self.source.versions.get(number=1))
+        self.assertIsNone(self.account_a.default_version)
+        for org_unit_type in OrgUnitType.objects.all():
+            self.assertCountEqual(org_unit_type.projects.all(), [self.project_a, self.project_b])
+
+    def test_account_from_task_then_user(self):
+        task = Task.objects.create(name="import_gpkg_task", account=self.account_b)
+        self.assertEqual(get_import_account(self.source, None, None, task), self.account_b)
+        self.assertEqual(get_import_account(self.source, None, self.user_b, None), self.account_b)
+        self.assertEqual(get_import_account(self.source, self.account_a, self.user_b, task), self.account_a)
+
+    def test_account_from_the_only_account_using_the_source(self):
+        self.source.projects.set([self.project_b])
+
+        self.assertEqual(get_import_account(self.source, None, None, None), self.account_b)
+
+    def test_shared_source_without_account_is_refused(self):
+        with self.assertRaisesMessage(ValueError, "is used by 2 accounts"):
+            self.import_file(user=None, task=None)
+
+        self.assertFalse(OrgUnit.objects.exists())
+
+    def test_account_not_using_the_source_is_refused(self):
+        other_account = Account.objects.create(name="other")
+
+        with self.assertRaisesMessage(ValueError, f"isn't used by any project of account {other_account.id}"):
+            self.import_file(user=None, task=None, account=other_account)

@@ -1,3 +1,4 @@
+from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point
 from django.core.files.uploadedfile import UploadedFile
 from rest_framework import status
@@ -6,6 +7,9 @@ from iaso import models as m
 from iaso.dhis2.export_request_builder import ExportRequestBuilder
 from iaso.models.common import ValidationWorkflowArtefactStatus
 from iaso.test import APITestCase
+
+
+User = get_user_model()
 
 
 class ExportRequestsAPITestCase(APITestCase):
@@ -29,7 +33,7 @@ class ExportRequestsAPITestCase(APITestCase):
         cls.project.unit_types.add(unit_type)
         cls.village_unit_type = unit_type
 
-        user = m.User.objects.create(username="link")
+        user = User.objects.create(username="link")
         user.set_password("tiredofplayingthesameagain")
         user.save()
         p = m.Profile(user=user, account=account)
@@ -51,18 +55,19 @@ class ExportRequestsAPITestCase(APITestCase):
         m.MappingVersion.objects.create(name="aggregate", form_version=form_version, mapping=mapping, json={})
 
     def build_instance(self, org_unit, instance_uuid, period):
-        instance = m.Instance()
-        instance.uuid = instance_uuid
-        instance.export_id = "EVENT_DHIS2_UID"
-        instance.org_unit = org_unit
-        instance.json = {"question1": "1"}
-        instance.location = Point(1.5, 7.3, 0)
-        instance.period = period
-        instance.form = self.form
-        instance.project = self.project
-        instance.file = UploadedFile(open("iaso/tests/fixtures/hydroponics_test_upload.xml"))
-        instance.json = {"question_1": "answer1", "_version": 1}
-        instance.save()
+        with open("iaso/tests/fixtures/hydroponics_test_upload.xml") as f:
+            instance = m.Instance()
+            instance.uuid = instance_uuid
+            instance.export_id = "EVENT_DHIS2_UID"
+            instance.org_unit = org_unit
+            instance.json = {"question1": "1"}
+            instance.location = Point(1.5, 7.3, 0)
+            instance.period = period
+            instance.form = self.form
+            instance.project = self.project
+            instance.file = UploadedFile(f)
+            instance.json = {"question_1": "answer1", "_version": 1}
+            instance.save()
         return instance
 
     def uuid(self, number):

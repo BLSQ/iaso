@@ -66,7 +66,7 @@ class DevicesAPITestCase(SwaggerTestCaseMixin, APITestCase):
             # 2. SELECT FROM "auth_permission"
             # 3. SELECT FROM "iaso_device"
             res = self.client.get(f"{self.url}{self.device_1.installation_id}/")
-        res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
+        self.assertJSONResponse(res, status.HTTP_200_OK)
 
     def test_content(self):
         self.client.force_authenticate(self.user_with_perm)

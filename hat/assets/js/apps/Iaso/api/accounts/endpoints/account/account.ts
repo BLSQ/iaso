@@ -28,6 +28,7 @@ import type {
     AccountRetrieveCurrent,
     AccountSetDefaultVersionRequest,
     AccountSwitchRequest,
+    AccountSwitchResponse,
     AccountUpdateAIApiKeyRequest,
     AccountUpdateRequest,
     ApiAccountsAiApiKeyDestroyParams,
@@ -1683,7 +1684,7 @@ export const apiAccountsSwitchCreate = async (
     accountSwitchRequest: AccountSwitchRequest,
     params?: ApiAccountsSwitchCreateParams,
     options?: Parameters<typeof customFetchInstance>[1],
-): Promise<void> => {
+): Promise<AccountSwitchResponse> => {
     const getHeaders = (
         h?: NonNullable<RequestInit['headers']>,
     ): Record<string, string | readonly string[]> => {
@@ -1705,16 +1706,19 @@ export const apiAccountsSwitchCreate = async (
         }
         return headers;
     };
-    return customFetchInstance<void>(getApiAccountsSwitchCreateUrl(params), {
-        credentials: 'same-origin',
-        ...options,
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            ...getHeaders(options?.headers),
+    return customFetchInstance<AccountSwitchResponse>(
+        getApiAccountsSwitchCreateUrl(params),
+        {
+            credentials: 'same-origin',
+            ...options,
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                ...getHeaders(options?.headers),
+            },
+            body: JSON.stringify(accountSwitchRequest),
         },
-        body: JSON.stringify(accountSwitchRequest),
-    });
+    );
 };
 
 export const getApiAccountsSwitchCreateMutationKey = () =>

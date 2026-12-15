@@ -44,7 +44,9 @@ class MobileValidationWorkflowAPITestCase(APITestCase):
         self.second_node = ValidationNodeTemplate.objects.create(name="Second node", workflow=self.validation_workflow)
         self.second_node.previous_node_templates.add(self.first_node)
 
-        self.third_node = ValidationNodeTemplate.objects.create(name="Third node", workflow=self.validation_workflow)
+        self.third_node = ValidationNodeTemplate.objects.create(
+            name="Third node", workflow=self.validation_workflow, can_skip_previous_nodes=True
+        )
         self.third_node.previous_node_templates.add(self.second_node)
         self.form = Form.objects.create(name="Form", label_keys=["A", "C", "E"])
         self.other_form = Form.objects.create(name="Form 2")
@@ -142,6 +144,22 @@ class MobileValidationWorkflowAPITestCase(APITestCase):
                 comment=f"LGTM {i}",
             )
             i += 1
+
+    def setup_approve_bypass(self):
+        ValidationWorkflowEngine.start(self.validation_workflow, self.john_wick, self.instance)
+        ValidationWorkflowEngine.start(self.validation_workflow, self.john_wick, self.instance2)
+        ValidationWorkflowEngine.start(self.validation_workflow, self.john_wick, self.instance3)
+        ValidationWorkflowEngine.start(self.validation_workflow, self.jane_doe, self.other_instance)
+        ValidationWorkflowEngine.start(self.validation_workflow, self.john_doe, self.john_doe_instance)
+
+        ValidationWorkflowEngine.complete_node_by_passing(
+            self.third_node,
+            self.john_wick,
+            artifact=self.instance,
+            workflow=self.validation_workflow,
+            approved=True,
+            comment="LGTM - skipping you all",
+        )
 
     def setup_reject(self):
         ValidationWorkflowEngine.start(self.validation_workflow, self.john_wick, self.instance)
@@ -631,6 +649,68 @@ class MobileValidationWorkflowAPITestCase(APITestCase):
         self.assertEqual(third_item["level"], "First node")
         self.assertEqual(third_item["color"], MOBILE_STATUS_TO_COLOR[ValidationNodeStatus.ACCEPTED])
         self.assertEqual(third_item["comment"], "LGTM 0")
+        self.assertEqual(third_item["created_by"], self.john_wick.username)
+        self.assertEqual(third_item["updated_by"], self.john_wick.username)
+
+        last_item = instance_data["history"][-1]
+        self.assertEqual(last_item["status"], ValidationNodeStatus.SUBMISSION)
+        self.assertEqual(last_item["level"], "First node")
+        self.assertEqual(last_item["color"], DEFAULT_COLOR)
+        self.assertEqual(last_item["comment"], "")
+        self.assertEqual(last_item["created_by"], self.john_wick.username)
+
+    def test_data_approved_with_bypass(self):
+        self.client.force_authenticate(self.john_wick)
+        self.setup_approve_bypass()
+        res = self.client.get(reverse("mobile_validation_workflows-list"))
+
+        res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
+        self.assertValidListData(list_data=res_data, results_key="results", expected_length=3, paginated=True)
+
+        instance_data = res_data["results"][0]
+
+        self.assertEqual(instance_data["instance_id"], self.instance.uuid)
+        self.assertEqual(instance_data["validation_status"], ValidationWorkflowArtefactStatus.APPROVED)
+        self.assertIsNone(instance_data["rejection_comment"])
+        self.assertEqual(instance_data["name"], self.form.name)
+        self.assertEqual(instance_data["display_name"], "Item A Item C")
+
+        self.assertHasField(instance_data, "created_at", float)
+        self.assertHasField(instance_data, "updated_at", float)
+
+        self.assertHasField(instance_data, "history", list)
+
+        self.assertEqual(len(instance_data["history"]), 4)
+
+        for history_item in instance_data["history"]:
+            for f in ["level", "color", "status", "comment", "updated_by", "created_by"]:
+                self.assertIn(f, history_item)
+
+            self.assertHasField(history_item, "created_at", float)
+            self.assertHasField(history_item, "updated_at", float)
+
+        # checking order, should be from leaves to root (graph wise)
+        first_item = instance_data["history"][0]
+        self.assertEqual(first_item["status"], ValidationNodeStatus.ACCEPTED)
+        self.assertEqual(first_item["level"], "Third node")
+        self.assertEqual(first_item["color"], MOBILE_STATUS_TO_COLOR[ValidationNodeStatus.ACCEPTED])
+        self.assertEqual(first_item["comment"], "LGTM - skipping you all")
+        self.assertIsNone(first_item["created_by"])
+        self.assertEqual(first_item["updated_by"], self.john_wick.username)
+
+        second_item = instance_data["history"][1]
+        self.assertEqual(second_item["status"], ValidationNodeStatus.SKIPPED)
+        self.assertEqual(second_item["level"], "Second node")
+        self.assertEqual(second_item["color"], DEFAULT_COLOR)
+        self.assertEqual(second_item["comment"], "")
+        self.assertEqual(second_item["created_by"], self.john_wick.username)
+        self.assertEqual(second_item["updated_by"], self.john_wick.username)
+
+        third_item = instance_data["history"][2]
+        self.assertEqual(third_item["status"], ValidationNodeStatus.SKIPPED)
+        self.assertEqual(third_item["level"], "First node")
+        self.assertEqual(third_item["color"], DEFAULT_COLOR)
+        self.assertEqual(third_item["comment"], "")
         self.assertEqual(third_item["created_by"], self.john_wick.username)
         self.assertEqual(third_item["updated_by"], self.john_wick.username)
 

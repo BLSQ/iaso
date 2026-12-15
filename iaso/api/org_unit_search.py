@@ -4,10 +4,10 @@ from datetime import datetime, timezone
 
 from django.contrib.gis.db.models import MultiPolygonField, PointField
 from django.contrib.gis.geos import GEOSGeometry
-from django.db.models import Case, Count, IntegerField, Q, QuerySet, Sum, When
+from django.db.models import Case, Count, Exists, IntegerField, OuterRef, Q, QuerySet, Sum, When
 from django.db.models.functions import Cast
 
-from iaso.models import DataSource, Instance, OrgUnit
+from iaso.models import DataSource, Group, Instance, OrgUnit
 from iaso.utils import search_by_ids_refs
 
 
@@ -41,7 +41,7 @@ def apply_org_unit_search(queryset: QuerySet, value: str, prefix: str = "") -> Q
             refs = re.findall("[A-Za-z0-9_-]+", s)
             external_refs_filter = Q(**{f"{prefix}source_ref__in": refs})
             queryset = queryset.filter(external_refs_filter | internal_refs_filter)
-        except:
+        except Exception:
             queryset = queryset.filter(**{f"{prefix}source_ref__in": []})
             print("Failed parsing refs in search", value)
     elif value.startswith("codes:"):
@@ -73,7 +73,7 @@ def build_org_units_queryset(queryset, params, profile):
     version = params.get("version", None)
     default_version = params.get("defaultVersion", None)
     direct_children = params.get("onlyDirectChildren", None)
-    direct_children = False if direct_children == "false" else True
+    direct_children = direct_children != "false"
 
     org_unit_parent_id = params.get("orgUnitParentId", None)
     org_unit_parent_ids = params.get("orgUnitParentIds", None)
@@ -101,7 +101,9 @@ def build_org_units_queryset(queryset, params, profile):
         queryset = apply_org_unit_search(queryset, search)
 
     if group:
-        queryset = queryset.filter(groups__in=_split_ids(group)).distinct()
+        # EXISTS rather than a join: one row per org unit even when it is in several of the groups.
+        in_groups = Group.org_units.through.objects.filter(orgunit_id=OuterRef("pk"), group_id__in=_split_ids(group))
+        queryset = queryset.filter(Exists(in_groups))
 
     if source:
         source = DataSource.objects.get(id=source)
@@ -119,36 +121,36 @@ def build_org_units_queryset(queryset, params, profile):
     if default_version == "true" and profile is not None:
         queryset = queryset.filter(version=profile.account.default_version)
 
-    if date_from is not None and date_to is None:
-        queryset = queryset.filter(instance__created_at__gte=date_from)
-
-    if date_from is None and date_to is not None:
-        queryset = queryset.filter(instance__created_at__lte=date_to)
-
-    if date_from is not None and date_to is not None:
-        queryset = queryset.filter(instance__created_at__range=[date_from, date_to]).distinct()
+    if date_from is not None or date_to is not None:
+        # EXISTS rather than a join on the submissions: one row per org unit, whatever its number of submissions.
+        # Same submissions as instances_count: with a file, not deleted, not from a test device, of the account.
+        submissions_in_range = (
+            Instance.objects.filter(org_unit=OuterRef("pk"), deleted=False)
+            .exclude(file="")
+            .exclude(device__test_device=True)
+        )
+        if profile is not None:
+            submissions_in_range = submissions_in_range.filter(project__account=profile.account)
+        if date_from is not None:
+            submissions_in_range = submissions_in_range.filter(created_at__gte=date_from)
+        if date_to is not None:
+            submissions_in_range = submissions_in_range.filter(created_at__lte=date_to)
+        queryset = queryset.filter(Exists(submissions_in_range))
 
     if has_instances is not None:
+        instances = Instance.objects.filter(org_unit__isnull=False)
+        if profile is not None:
+            instances = instances.filter(project__account=profile.account)
         if has_instances == "true":
-            ids_with_instances = (
-                Instance.objects.filter(org_unit__isnull=False)
-                .exclude(file="")
-                .exclude(deleted=True)
-                .values_list("org_unit_id", flat=True)
-            )
+            ids_with_instances = instances.exclude(file="").exclude(deleted=True).values_list("org_unit_id", flat=True)
             queryset = queryset.filter(id__in=ids_with_instances)
         if has_instances == "false":
-            ids_with_instances = (
-                Instance.objects.filter(org_unit__isnull=False)
-                .exclude(file="")
-                .exclude(deleted=True)
-                .values_list("org_unit_id", flat=True)
-            )
+            ids_with_instances = instances.exclude(file="").exclude(deleted=True).values_list("org_unit_id", flat=True)
             queryset = queryset.exclude(id__in=ids_with_instances)
         if has_instances == "duplicates":
             ids_with_duplicate_instances = (
-                Instance.objects.with_status()
-                .filter(org_unit__isnull=False, status=Instance.STATUS_DUPLICATED)
+                instances.with_status()
+                .filter(status=Instance.STATUS_DUPLICATED)
                 .exclude(file="")
                 .exclude(deleted=True)
                 .values_list("org_unit_id", flat=True)
@@ -194,10 +196,7 @@ def build_org_units_queryset(queryset, params, profile):
         queryset = queryset.filter(~has_location)
 
     if parent_id:
-        if parent_id == "0":
-            queryset = queryset.filter(parent__isnull=True)
-        else:
-            queryset = queryset.filter(parent__id=parent_id)
+        queryset = queryset.filter(parent__isnull=True) if parent_id == "0" else queryset.filter(parent__id=parent_id)
 
     if roots_for_user:
         if profile.org_units.all():
@@ -272,12 +271,18 @@ def build_org_units_queryset(queryset, params, profile):
     return queryset
 
 
-def annotate_query(queryset, count_instances, count_per_form, forms):
+def annotate_query(queryset, count_instances, count_per_form, forms, account=None):
+    account_instances = Q(instance__project__account=account) if account is not None else Q()
     if count_instances:
         queryset = queryset.annotate(
             instances_count=Count(
                 "instance",
-                filter=(~Q(instance__file="") & ~Q(instance__device__test_device=True) & ~Q(instance__deleted=True)),
+                filter=(
+                    ~Q(instance__file="")
+                    & ~Q(instance__device__test_device=True)
+                    & ~Q(instance__deleted=True)
+                    & account_instances
+                ),
                 distinct=True,
             )
         )
@@ -290,7 +295,8 @@ def annotate_query(queryset, count_instances, count_per_form, forms):
                         Q(instance__form_id=frm.id)
                         & ~Q(instance__file="")
                         & ~Q(instance__device__test_device=True)
-                        & ~Q(instance__deleted=True),
+                        & ~Q(instance__deleted=True)
+                        & account_instances,
                         then=1,
                     ),
                     default=0,

@@ -20,11 +20,7 @@ def model_and_fields_with_files(account_id_to_keep, model_to_copy, offset):
         m = ct.model_class()
         skip = False
         if m:
-            if (model_to_copy and m.__name__ == model_to_copy) or model_to_copy is None:
-                skip = False
-            else:
-                skip = True
-
+            skip = not ((model_to_copy and m.__name__ == model_to_copy) or model_to_copy is None)
         if m and not skip:
             file_fields = []
             for field in m._meta.get_fields():

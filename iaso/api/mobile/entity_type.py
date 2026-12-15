@@ -19,6 +19,42 @@ from iaso.api.query_params import WITH_COUNT
 from iaso.models import Entity, EntityType, Project
 
 
+class MobileEntityByTypeSerializer(MobileEntitySerializer):
+    """MobileEntitySerializer under its own OpenAPI name: its paginated response (`PaginatedMobileEntityByTypeList`,
+    see MobileEntitiesByTypePagination) differs from /api/mobile/entities/'s `PaginatedMobileEntityList`."""
+
+
+class MobileEntitiesByTypePagination(MobileEntitiesSetPagination):
+    """With `with_count` (true or false), the pagination of /api/mobile/entities/, ordered by id.
+
+    Without it, LargeResultsSetPagination's response (`count`, `next`, `previous`, `results`) that every app version
+    parses: apps before 3.0.9 parse `count` as non-null.
+    """
+
+    def paginate_queryset(self, queryset, request, view=None):
+        self.legacy_paginator = None if WITH_COUNT in request.query_params else LargeResultsSetPagination()
+        if self.legacy_paginator:
+            return self.legacy_paginator.paginate_queryset(queryset, request, view)
+        return super().paginate_queryset(queryset.order_by("id"), request, view)
+
+    def get_paginated_response(self, data):
+        if self.legacy_paginator:
+            return self.legacy_paginator.get_paginated_response(data)
+        return super().get_paginated_response(data)
+
+    def get_results_key(self):
+        # `results` in both responses, not the viewset's `entitytypes`
+        return "results"
+
+    def get_paginated_response_schema(self, schema):
+        legacy_schema = LargeResultsSetPagination().get_paginated_response_schema(schema)
+        with_count_schema = super().get_paginated_response_schema(schema)
+        # required keys tell the two apart (oneOf)
+        for response_schema in (legacy_schema, with_count_schema):
+            response_schema["required"] = list(response_schema["properties"])
+        return {"oneOf": [legacy_schema, with_count_schema]}
+
+
 class MobileEntityTypeSerializer(serializers.ModelSerializer):
     class Meta:
         model = EntityType
@@ -111,12 +147,12 @@ class MobileEntityTypesViewSet(ReadOnlyModelViewSet):
 
         return queryset
 
-    @extend_schema(responses=MobileEntitySerializer(many=True))
+    @extend_schema(responses=MobileEntityByTypeSerializer(many=True))
     @action(
         detail=False,
         methods=["get"],
         url_path=r"(?P<type_pk>\d+)/entities",
-        results_key="results",
+        pagination_class=MobileEntitiesByTypePagination,
     )
     def get_entities_by_types(self, *args, **kwargs):
         user = self.request.user
@@ -143,14 +179,9 @@ class MobileEntityTypesViewSet(ReadOnlyModelViewSet):
             queryset = filter_for_mobile_entity(queryset, user, self.request)
 
         queryset = queryset.select_related("entity_type", "attributes")
-        if WITH_COUNT in self.request.query_params:
-            # Opt-in: the pagination of /api/mobile/entities/ (count and page in one query, or no count), ordered by
-            # id. Without it the response stays as every app version parses it: count, next, previous, results.
-            self.pagination_class = MobileEntitiesSetPagination
-            queryset = queryset.order_by("id")
 
         page = self.paginate_queryset(queryset)
-        serializer = MobileEntitySerializer(
+        serializer = MobileEntityByTypeSerializer(
             page, many=True, context={"possible_form_versions": get_possible_form_versions(user.iaso_profile.account)}
         )
         return self.get_paginated_response(serializer.data)

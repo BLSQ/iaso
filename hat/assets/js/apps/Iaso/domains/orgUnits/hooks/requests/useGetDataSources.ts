@@ -11,8 +11,9 @@ import { DataSource, DataSourcesApi } from '../../types/dataSources';
 const getDataSources = (
     filterEmptyVersions = false,
 ): Promise<DataSourcesApi> => {
+    // Only the fields the dropdowns use: no org units counts, credentials or projects.
     return getRequest(
-        `/api/datasources/?filter_empty_versions=${filterEmptyVersions}`,
+        `/api/datasources/?filter_empty_versions=${filterEmptyVersions}&fields=id,name,versions,default_version`,
     );
 };
 

@@ -185,3 +185,9 @@ class TaskLogSerializer(serializers.Serializer):
         model = TaskLog
         fields = ["created_at", "message"]
         read_only_fields = ["created_at", "message"]
+
+
+class TaskLogsQueryParamsSerializer(serializers.Serializer):
+    order = serializers.ChoiceField(
+        choices=["created_at", "-created_at", "id", "-id"], default="created_at", required=False
+    )

@@ -32,6 +32,7 @@ from .serializers import (
     ExternalTaskPostSerializer,
     ExternalTaskSerializer,
     TaskLogSerializer,
+    TaskLogsQueryParamsSerializer,
     TaskPresignedUrlSerializer,
     TaskSerializer,
 )
@@ -40,7 +41,6 @@ from .serializers import (
 task_service = LazyService("BACKGROUND_TASK_SERVICE")
 logger = logging.getLogger(__name__)
 DEPLOYMENT_BLOCKING_STATUSES = [QUEUED, RUNNING]
-TASK_LOGS_ORDERS = ("created_at", "-created_at", "id", "-id")
 
 
 @extend_schema(tags=["Tasks"])
@@ -143,13 +143,13 @@ class TaskSourceViewSet(ModelViewSet):
             {"presigned_url": "Could not create a presigned URL, are you sure the task generated a file?"}
         )
 
+    @extend_schema(parameters=[TaskLogsQueryParamsSerializer])
     @action(detail=True, methods=["get"], url_path="logs")
     def get_logs(self, request, pk=None):
         task = self.get_object()
-        order = request.query_params.get("order", "created_at")
-        if order not in TASK_LOGS_ORDERS:
-            raise serializers.ValidationError({"order": f"Must be one of {', '.join(TASK_LOGS_ORDERS)}."})
-        logs = TaskLog.objects.filter(task=task).order_by(order)
+        query_params = TaskLogsQueryParamsSerializer(data=request.query_params)
+        query_params.is_valid(raise_exception=True)
+        logs = TaskLog.objects.filter(task=task).order_by(query_params.validated_data["order"])
         serializer = TaskLogSerializer(logs, many=True, context=self.get_serializer_context())
         response = {
             "status": task.status,

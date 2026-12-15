@@ -607,7 +607,7 @@ class IasoTasksTestCase(APITestCase):
         response = self.client.get(f"/api/tasks/{task.id}/logs/?order=task__account__name")
 
         data = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
-        self.assertEqual(data, {"order": "Must be one of created_at, -created_at, id, -id."})
+        self.assertEqual(data, {"order": ['"task__account__name" is not a valid choice.']})
 
     def create_task_with_file(self, account=None, expires_at=None):
         task = m.Task.objects.create(

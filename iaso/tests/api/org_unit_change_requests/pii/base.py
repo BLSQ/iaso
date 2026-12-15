@@ -7,7 +7,8 @@ Every check runs on the full matrix of:
   whitelisted question (`non_pii_fields=[]`), or being marked with some whitelisted questions.
 
 An answer must be visible if and only if the user has the PII permission, the form is not marked, or the question is
-whitelisted (see `is_visible`).
+whitelisted (see `is_visible`). The submissions hold a group of questions (`GROUP`) besides the flat ones, so that
+the filtering is also checked inside a nested object, where a group left without any visible question is dropped.
 
 A change request shows submissions in three places, all serialized by `InstanceForChangeRequestSerializer`: the
 reference instances of the org unit as it is now, the `old_reference_instances` and the `new_reference_instances`.
@@ -38,7 +39,7 @@ MARKED_WITH_WHITELIST = "marked_with_whitelist"
 FORM_CONFIGS = {
     NOT_MARKED: None,
     MARKED_NO_WHITELIST: [],
-    MARKED_WITH_WHITELIST: ["muac", "district"],
+    MARKED_WITH_WHITELIST: ["muac", "district", "beds"],
 }
 
 POSSIBLE_FIELDS = [
@@ -46,8 +47,16 @@ POSSIBLE_FIELDS = [
     {"name": "phone", "label": "Phone", "type": "text"},
     {"name": "muac", "label": "MUAC", "type": "decimal"},
     {"name": "district", "label": "District", "type": "text"},
+    {"name": "facility/owner_name", "label": "Name of the owner", "type": "text"},
+    {"name": "facility/beds", "label": "Number of beds", "type": "integer"},
 ]
-QUESTIONS = [field["name"] for field in POSSIBLE_FIELDS]
+QUESTIONS = ["name", "phone", "muac", "district"]
+
+# A group of questions, stored as a nested object in the submission. `non_pii_fields` lists question names, not
+# paths, so `beds` is whitelisted above while `owner_name` stays personal data.
+GROUP = "facility"
+GROUP_QUESTIONS = ["owner_name", "beds"]
+ALL_QUESTIONS = QUESTIONS + GROUP_QUESTIONS
 
 REFERENCE = "reference"
 OLD = "old"
@@ -55,13 +64,20 @@ NEW = "new"
 SLOTS = (REFERENCE, OLD, NEW)
 
 
+def answer_value(question, slot):
+    """Each answer is unique, so that it can be searched for in a payload."""
+    return f"{question}_{slot}_value"
+
+
 def answers(slot):
-    """Answers of the submission of one slot. Each value is unique, so that it can be searched for in a payload."""
-    return {question: f"{question}_{slot}_value" for question in QUESTIONS}
+    """The submission of one slot, as stored: the questions of the form, plus a group holding two more."""
+    values = {question: answer_value(question, slot) for question in QUESTIONS}
+    values[GROUP] = {question: answer_value(question, slot) for question in GROUP_QUESTIONS}
+    return values
 
 
 # Every answer of every submission of a scenario, to check that none of them leaks where no answer is expected
-ALL_ANSWER_VALUES = [value for slot in SLOTS for value in answers(slot).values()]
+ALL_ANSWER_VALUES = [answer_value(question, slot) for slot in SLOTS for question in ALL_QUESTIONS]
 
 
 class ChangeRequestPiiTestCase(APITestCase):
@@ -186,17 +202,31 @@ class ChangeRequestPiiTestCase(APITestCase):
     def assert_answers(self, values, slot, scenario, has_perm):
         """Check the answers of the submission of one slot, as returned in the `values` of a change request."""
         self.assertEqual(values["_version"], "1")  # technical keys are always kept
-        for question, value in answers(slot).items():
+        for question in QUESTIONS:
             if self.is_visible(question, scenario, has_perm):
-                self.assertEqual(values.get(question), value, question)
+                self.assertEqual(values.get(question), answer_value(question, slot), question)
             else:
                 self.assertNotIn(question, values)
+        self.assert_group_answers(values, slot, scenario, has_perm)
+
+    def assert_group_answers(self, values, slot, scenario, has_perm):
+        """The questions of a group are filtered like the others, and a group left empty is dropped entirely."""
+        visible = [question for question in GROUP_QUESTIONS if self.is_visible(question, scenario, has_perm)]
+        if not visible:
+            self.assertNotIn(GROUP, values)
+            return
+        group = values[GROUP]
+        for question in GROUP_QUESTIONS:
+            if question in visible:
+                self.assertEqual(group.get(question), answer_value(question, slot), question)
+            else:
+                self.assertNotIn(question, group)
 
     def hidden_values(self, scenario, has_perm):
         """Every answer this user must not see in this scenario, whichever submission it comes from."""
         return [
-            answers(slot)[question]
+            answer_value(question, slot)
             for slot in SLOTS
-            for question in QUESTIONS
+            for question in ALL_QUESTIONS
             if not self.is_visible(question, scenario, has_perm)
         ]

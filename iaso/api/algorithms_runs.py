@@ -27,11 +27,8 @@ class AlgorithmsRunsViewSet(viewsets.ViewSet):
 
     permission_classes = [permissions.IsAuthenticated, HasPermission(CORE_LINKS_PERMISSION)]
 
-    def get_account_sources(self):
-        return DataSource.objects.filter(projects__account=self.request.user.iaso_profile.account).distinct()
-
     def get_queryset(self):
-        sources = self.get_account_sources()
+        sources = DataSource.objects.filter_for_user(self.request.user)
         return AlgorithmRun.objects.filter(version_1__data_source__in=sources, version_2__data_source__in=sources)
 
     def list(self, request):
@@ -86,7 +83,7 @@ class AlgorithmsRunsViewSet(viewsets.ViewSet):
         version_1 = request.data.get("destination")
         version_2 = request.data.get("source")
         launcher = self.request.user
-        sources = self.get_account_sources()
+        sources = DataSource.objects.filter_for_user(self.request.user)
 
         v1 = SourceVersion.objects.get(id=version_1)
         v2 = SourceVersion.objects.get(id=version_2)
@@ -115,7 +112,7 @@ class AlgorithmsRunsViewSet(viewsets.ViewSet):
         version_destination = request.data.get("versionDestination", -1)
 
         algorithm = MatchingAlgorithm.objects.get(id=algo_id)
-        sources = self.get_account_sources()
+        sources = DataSource.objects.filter_for_user(self.request.user)
         source_1 = get_object_or_404(sources, id=source_origin_id)
         version_1 = SourceVersion.objects.get(number=version_origin, data_source=source_1)
         source_2 = get_object_or_404(sources, id=source_destination_id)

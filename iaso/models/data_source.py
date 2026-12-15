@@ -16,6 +16,17 @@ if typing.TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+class DataSourceQuerySet(models.QuerySet):
+    def filter_for_user(self, user: User | AnonymousUser):
+        """Data sources of the projects of the user's account."""
+        if user.is_anonymous:
+            return self.none()
+        return self.filter(projects__account=user.iaso_profile.account).distinct()
+
+
+DataSourceManager = models.Manager.from_queryset(DataSourceQuerySet)
+
+
 class DataSource(models.Model):
     """DataSources allow linking multiple things imported from the same source (DHIS2, CSV, ...)"""
 
@@ -44,6 +55,8 @@ class DataSource(models.Model):
         help_text="List of statuses used for display configuration of the OrgUnit tree.",
     )
     public = models.BooleanField(default=False)
+
+    objects = DataSourceManager()
 
     def __str__(self):
         return f"#{self.pk} {self.name}"

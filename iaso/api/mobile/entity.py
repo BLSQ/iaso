@@ -17,8 +17,9 @@ from iaso.api.common import (
     ModelViewSet,
     Paginator,
     TimestampField,
+    WithCountPaginatorMixin,
 )
-from iaso.api.query_params import CURSOR, LIMIT, PAGE, WITH_COUNT, encode_cursor, get_cursor_id
+from iaso.api.query_params import CURSOR, LIMIT, PAGE, encode_cursor, get_cursor_id
 from iaso.api.serializers import AppIdSerializer
 from iaso.models import Entity, FormVersion, Instance
 from iaso.models.entity import InvalidJsonContentError, InvalidLimitDateError, ProjectNotFoundError, UserNotAuthError
@@ -177,7 +178,7 @@ class MobileEntitySerializer(serializers.ModelSerializer):
         return obj.entity_type.name if obj.entity_type else None
 
 
-class MobileEntitiesSetPagination(CursorPaginatorSchemaMixin, Paginator):
+class MobileEntitiesSetPagination(WithCountPaginatorMixin, CursorPaginatorSchemaMixin, Paginator):
     """
     DRF's default pagination issues two separate queries: one for `.count()`, one for the page
     slice. Both re-run the same (expensive, for this endpoint) entity filtering. `Window` lets
@@ -201,34 +202,11 @@ class MobileEntitiesSetPagination(CursorPaginatorSchemaMixin, Paginator):
     max_page_size = 1000
     cursor_model = "entities"
 
-    def get_schema_operation_parameters(self, view):
-        return [
-            *super().get_schema_operation_parameters(view),
-            {
-                "name": WITH_COUNT,
-                "required": False,
-                "in": "query",
-                "description": "`false` skips the count: `count` and `pages` are then null.",
-                "schema": {"type": "boolean", "default": True},
-            },
-        ]
-
     def get_iaso_page_number(self, request):
         try:
             return int(request.query_params.get(self.page_query_param, 1))
         except (TypeError, ValueError) as e:
             raise ParseError(f"Invalid {self.page_query_param}") from e
-
-    def get_with_count(self, request):
-        value = request.query_params.get(WITH_COUNT)
-        if value is None:
-            return True
-        try:
-            return serializers.BooleanField().to_internal_value(value)
-        except serializers.ValidationError as e:
-            raise serializers.ValidationError(
-                {WITH_COUNT: f"Invalid {WITH_COUNT} '{value}', expected true or false."}
-            ) from e
 
     def paginate_queryset(self, queryset, request, view=None):
         page_size = self.get_page_size(request)

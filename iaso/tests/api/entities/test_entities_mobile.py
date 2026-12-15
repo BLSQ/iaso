@@ -1239,8 +1239,5 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
             {"app_id": self.project.app_id, "with_count": "maybe"},
         )
 
-        self.assertHasError(
-            self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST),
-            "with_count",
-            "Invalid with_count 'maybe', expected true or false.",
-        )
+        response_json = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertHasError(response_json, "with_count", "Must be a valid boolean.")

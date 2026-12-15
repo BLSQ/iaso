@@ -260,7 +260,7 @@ describe('OrgUnitDetail - breadcrumbs', () => {
         'forms',
         'images',
         'comments',
-    ])('does not render breadcrumbs when the %s tab is active', tab => {
+    ])('renders breadcrumbs when the %s tab is active', tab => {
         mockUseParamsObject.mockReturnValue({
             accountId: '1',
             orgUnitId: '1',
@@ -268,7 +268,12 @@ describe('OrgUnitDetail - breadcrumbs', () => {
         });
         renderWithThemeAndIntlProvider(<OrgUnitDetail />);
 
-        expect(screen.queryByTestId('breadcrumbs')).not.toBeInTheDocument();
+        const breadcrumbs = screen.getByTestId('breadcrumbs');
+        expect(breadcrumbs).toHaveAttribute('data-org-unit-id', '1');
+        expect(breadcrumbs).toHaveAttribute(
+            'data-params',
+            JSON.stringify({ tab }),
+        );
     });
 
     it('does not render breadcrumbs when creating a new org unit', () => {

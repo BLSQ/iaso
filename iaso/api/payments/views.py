@@ -250,7 +250,9 @@ class PaymentLotsViewSet(ModelViewSet):
         if not potential_payment_ids:
             raise ValidationError("At least one potential payment required.")
 
-        potential_payments = PotentialPayment.objects.filter(id__in=potential_payment_ids)
+        potential_payments = PotentialPayment.objects.filter(
+            id__in=potential_payment_ids, user__iaso_profile__account=user.iaso_profile.account
+        )
         task = create_payment_lot(user=user, name=name, potential_payment_ids=potential_payment_ids, comment=comment)
         # Assign task to potential payments to avoid racing condition when calling potential payments API
         for potential_payment in potential_payments:

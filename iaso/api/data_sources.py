@@ -4,7 +4,7 @@ import logging
 import dhis2
 import requests
 
-from django.db.models import Count, IntegerField, OuterRef, Prefetch, Subquery
+from django.db.models import Count, Exists, IntegerField, OuterRef, Prefetch, Subquery
 from django.db.models.functions import Coalesce
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, serializers
@@ -301,44 +301,46 @@ class DataSourceViewSet(ModelViewSet):
         project_ids = self.request.GET.get("project_ids")
         name = self.request.GET.get("name", None)
 
+        # Each source and version is counted once: no join on projects or versions in these queries.
         version_org_units_subquery = (
             OrgUnit.objects.filter(version=OuterRef("pk")).values("version").annotate(c=Count("id")).values("c")
         )
-
         versions_prefetch = Prefetch(
             "versions",
-            queryset=SourceVersion.objects.filter(data_source__projects__account=profile.account)
-            .distinct()
-            .annotate(
+            queryset=SourceVersion.objects.annotate(
                 annotated_org_units_count=Coalesce(Subquery(version_org_units_subquery, output_field=IntegerField()), 0)
             ),
         )
-
         default_version_org_units_subquery = (
             OrgUnit.objects.filter(version=OuterRef("default_version"))
             .values("version")
             .annotate(c=Count("id"))
             .values("c")
         )
+        account_projects = DataSource.projects.through.objects.filter(
+            datasource=OuterRef("pk"), project__account=profile.account
+        )
 
         sources = (
             DataSource.objects.select_related("default_version", "credentials")
             .prefetch_related("projects", versions_prefetch)
-            .filter(projects__account=profile.account)
+            .filter(Exists(account_projects))
             .annotate(
                 annotated_org_units_count=Coalesce(
                     Subquery(default_version_org_units_subquery, output_field=IntegerField()), 0
                 )
             )
-            .distinct()
         )
 
         if filter_empty_versions:
-            sources = sources.annotate(version_count=Count("versions", distinct=True)).filter(version_count__gt=0)
+            sources = sources.filter(Exists(SourceVersion.objects.filter(data_source=OuterRef("pk"))))
         if name:
             sources = sources.filter(name__icontains=name)
         if project_ids:
-            sources = sources.filter(projects__in=project_ids.split(","))
+            linked_projects = DataSource.projects.through.objects.filter(
+                datasource=OuterRef("pk"), project__in=project_ids.split(",")
+            )
+            sources = sources.filter(Exists(linked_projects))
         if linked_to:
             org_unit = OrgUnit.objects.get(pk=linked_to)
             useful_sources = org_unit.source_set.values_list("algorithm_run__version_2__data_source_id", flat=True)

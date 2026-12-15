@@ -58,7 +58,7 @@ class DataSourcesAPITestCase(APITestCase):
         # if the user has one perms
         self.client.force_authenticate(self.jane)
 
-        with self.assertNumQueries(7):
+        with self.assertNumQueries(5):
             response = self.client.get("/api/datasources/")
         self.assertJSONResponse(response, status.HTTP_200_OK)
 
@@ -76,7 +76,7 @@ class DataSourcesAPITestCase(APITestCase):
 
         self.client.force_authenticate(self.jane)
 
-        with self.assertNumQueries(6):
+        with self.assertNumQueries(5):
             response = self.client.get("/api/datasources/")
 
         data = self.assertJSONResponse(response, status.HTTP_200_OK)
@@ -569,7 +569,6 @@ class DataSourcesListAPITestCase(APITestCase):
         # 3. sources, with the default version org units count
         # 4. projects prefetch
         # 5. versions prefetch, with their org units count
-        # 6. org units count again for each version without org units ("draft" v1)
-        with self.assertNumQueries(6):
+        with self.assertNumQueries(5):
             response = self.client.get("/api/datasources/?filter_empty_versions=true")
         self.assertJSONResponse(response, status.HTTP_200_OK)

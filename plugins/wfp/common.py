@@ -247,7 +247,9 @@ def extract_exit_type(data):
 
     return _convert_exit_type(exit_type)
 
+
 PBWG_EXITED_CHILD_DEATH = "exited_child_death"
+
 
 def extract_bangladesh_exit_type(form_id, data):
     """Extract exit type from a Bangladesh anthropometric form.

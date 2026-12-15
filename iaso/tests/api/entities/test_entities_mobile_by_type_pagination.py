@@ -88,16 +88,29 @@ class MobileEntitiesByTypePaginationAPITestCase(SwaggerTestCaseMixin, EntityAPIT
         )
         self.assertResultsEqual(response_json, [self.belgium, self.belarus, self.france], "ordered by id")
 
-        response_json = self.get_entities_of_type(
-            limit=3, page=2, cursor=response_json["next_cursor"], with_count="true"
-        )
+        # project of the app_id, entity type ids of the project, user's org units exist, page after the cursor,
+        # instances prefetch, form versions
+        with self.assertNumQueries(6), CaptureQueriesContext(connection) as ctx:
+            response_json = self.get_entities_of_type(
+                limit=3, page=2, cursor=response_json["next_cursor"], with_count="true"
+            )
 
+        entity_queries = [query["sql"] for query in ctx.captured_queries if 'FROM "iaso_entity"' in query["sql"]]
+        self.assertEqual(len(entity_queries), 1, entity_queries)
+        self.assertNotIn("COUNT(", entity_queries[0], "a page served by the cursor isn't counted")
         self.assertResultsEqual(response_json, [self.luxembourg])
         self.assertIsNone(response_json["count"], "a page served by the cursor isn't counted")
         self.assertFalse(response_json["has_next"])
 
     def test_with_count_true_counts_every_page(self):
-        response_json = self.get_entities_of_type(limit=3, page=2, with_count="true")
+        # project of the app_id, entity type ids of the project, user's org units exist, count and page (window),
+        # instances prefetch, form versions
+        with self.assertNumQueries(6), CaptureQueriesContext(connection) as ctx:
+            response_json = self.get_entities_of_type(limit=3, page=2, with_count="true")
+
+        entity_queries = [query["sql"] for query in ctx.captured_queries if 'FROM "iaso_entity"' in query["sql"]]
+        self.assertEqual(len(entity_queries), 1, entity_queries)
+        self.assertIn("COUNT(", entity_queries[0], "the count comes with the page")
 
         self.assertResultsEqual(response_json, [self.luxembourg])
         self.assertEqual(response_json["count"], 4)

@@ -3,8 +3,6 @@ import CalendarTodayOutlined from '@mui/icons-material/CalendarTodayOutlined';
 import NorthEast from '@mui/icons-material/NorthEast';
 import Box from '@mui/material/Box/Box';
 import Link from '@mui/material/Link/Link';
-import type { Theme } from '@mui/material/styles';
-import useTheme from '@mui/material/styles/useTheme';
 import { useSafeIntl } from 'bluesquare-components';
 import InputComponent from '../../../components/forms/InputComponent';
 import {
@@ -21,42 +19,14 @@ const iconStyle = {
     pointerEvents: 'none',
 } as const;
 
-// The input styles need the theme colours: the label background is a gradient
-const getInputStyle = (theme: Theme) =>
-    ({
-        '& .MuiOutlinedInput-root': {
-            backgroundColor: theme.palette.grey[100],
-        },
-        // Room for the icons on both sides of the value
+const styles = {
+    // Default disabled input, with room for the calendar icon before the value
+    input: {
         '& .MuiOutlinedInput-input': {
             paddingLeft: 5.5,
-            paddingRight: 5.5,
         },
-        // Readable value: it is displayed here, edited elsewhere
-        '& .MuiOutlinedInput-input.Mui-disabled': {
-            color: 'text.primary',
-            WebkitTextFillColor: 'currentColor',
-        },
-        // The border has no gap for the label: bluesquare hides it behind an opaque label.
-        // The border line crosses the middle of the label, so its top half has the colour
-        // of the card and its bottom half the colour of the input
-        '& .MuiInputLabel-root': {
-            background: `linear-gradient(to bottom, ${theme.palette.background.paper} 50%, ${theme.palette.grey[100]} 50%)`,
-        },
-        '& .MuiInputLabel-root.Mui-disabled': {
-            color: 'text.secondary',
-        },
-        // Dashed border: the value can't be edited here
-        '& .MuiOutlinedInput-root .MuiOutlinedInput-notchedOutline, & .MuiOutlinedInput-root.Mui-disabled .MuiOutlinedInput-notchedOutline':
-            {
-                borderStyle: 'dashed',
-                borderColor: 'divider',
-            },
-    }) as const;
-
-const styles = {
+    },
     calendarIcon: { ...iconStyle, left: 14, color: 'text.secondary' },
-    lockIcon: { ...iconStyle, right: 14 },
     editLink: {
         mt: 0.5,
         display: 'inline-flex',
@@ -78,8 +48,6 @@ export const FormPeriodTypeField: FunctionComponent<Props> = ({
     onEditPeriodType,
 }) => {
     const { formatMessage } = useSafeIntl();
-    const theme = useTheme();
-    const inputStyle = useMemo(() => getInputStyle(theme), [theme]);
     const periodTypeLabel = useMemo(() => {
         const option = periodTypeOptionsWithNoPeriod.find(
             periodOption => periodOption.value === (periodType || NO_PERIOD),
@@ -97,7 +65,7 @@ export const FormPeriodTypeField: FunctionComponent<Props> = ({
                     label={MESSAGES.periodType}
                     disabled
                     withMarginTop={false}
-                    wrapperSx={inputStyle}
+                    wrapperSx={styles.input}
                 />
                 <CalendarTodayOutlined
                     fontSize="small"

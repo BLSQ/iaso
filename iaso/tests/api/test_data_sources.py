@@ -557,6 +557,18 @@ class DataSourcesListAPITestCase(APITestCase):
             ],
         )
 
+    def test_dropdown_query_count(self):
+        # 1-2. user and group permissions
+        # 3. sources, no org units count
+        # 4. projects prefetch
+        with CaptureQueriesContext(connection) as queries, self.assertNumQueries(4):
+            response = self.client.get("/api/datasources/dropdown/?order=name")
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertFalse(
+            [query["sql"] for query in queries.captured_queries if '"iaso_orgunit"' in query["sql"]],
+            "org units counted for the dropdown",
+        )
+
     def test_list_without_filter_includes_sources_without_versions(self):
         response = self.client.get("/api/datasources/")
         data = self.assertJSONResponse(response, status.HTTP_200_OK)

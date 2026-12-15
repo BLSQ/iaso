@@ -304,6 +304,8 @@ class DataSourceViewSet(ModelViewSet):
     http_method_names = ["get", "post", "put", "head", "options", "trace"]
 
     def get_requested_fields(self):
+        if self.action == "dropdown":
+            return ",".join(DataSourceDropdownSerializer.Meta.fields)
         return self.request.GET.get("fields")
 
     def is_field_requested(self, field_name):

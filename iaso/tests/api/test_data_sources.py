@@ -1,4 +1,6 @@
 from django.contrib.auth.models import Permission
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework import status
 
 from iaso import models as m
@@ -572,3 +574,73 @@ class DataSourcesListAPITestCase(APITestCase):
         with self.assertNumQueries(5):
             response = self.client.get("/api/datasources/?filter_empty_versions=true")
         self.assertJSONResponse(response, status.HTTP_200_OK)
+
+    def test_list_with_fields_skips_org_units_count(self):
+        response = self.client.get(
+            "/api/datasources/?filter_empty_versions=true&fields=id,name,versions,default_version"
+        )
+        data = self.assertJSONResponse(response, status.HTTP_200_OK)
+
+        self.assertEqual(
+            [sorted(source.keys()) for source in data["sources"]],
+            [["default_version", "id", "name", "versions"]] * 2,
+        )
+        self.assertEqual(
+            [
+                {
+                    "id": source["id"],
+                    "name": source["name"],
+                    "default_version": self.version_state(source["default_version"]),
+                    "versions": sorted((self.version_state(v) for v in source["versions"]), key=lambda v: v["number"]),
+                }
+                for source in data["sources"]
+            ],
+            [
+                {
+                    "id": self.draft.id,
+                    "name": "Belgium draft",
+                    "default_version": None,
+                    "versions": [{"id": self.draft_v1.id, "number": 1, "org_units_count": None}],
+                },
+                {
+                    "id": self.pyramid.id,
+                    "name": "Belgium pyramid",
+                    "default_version": {"id": self.pyramid_v2.id, "number": 2, "org_units_count": None},
+                    "versions": [
+                        {"id": self.pyramid_v1.id, "number": 1, "org_units_count": None},
+                        {"id": self.pyramid_v2.id, "number": 2, "org_units_count": None},
+                    ],
+                },
+            ],
+        )
+
+    def test_list_with_fields_and_org_units_count(self):
+        response = self.client.get(
+            "/api/datasources/?filter_empty_versions=true&fields=id,versions,default_version,org_units_count"
+        )
+        data = self.assertJSONResponse(response, status.HTTP_200_OK)
+
+        pyramid = next(source for source in data["sources"] if source["id"] == self.pyramid.id)
+        self.assertEqual(sorted(pyramid.keys()), ["default_version", "id", "versions"])
+        self.assertEqual(self.version_state(pyramid["default_version"])["org_units_count"], 3)
+        self.assertEqual(
+            sorted((v["number"], v["org_units_count"]) for v in pyramid["versions"]),
+            [(1, 2), (2, 3)],
+        )
+
+    def test_list_with_fields_query_count(self):
+        # 1-2. user and group permissions
+        # 3. sources, with the default version
+        # 4. versions prefetch
+        with CaptureQueriesContext(connection) as queries, self.assertNumQueries(4):
+            response = self.client.get(
+                "/api/datasources/?filter_empty_versions=true&fields=id,name,versions,default_version"
+            )
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+
+        # The account filter reads iaso_project, the projects prefetch would be a 5th query.
+        for table in ["iaso_orgunit", "iaso_externalcredentials"]:
+            self.assertFalse(
+                [query["sql"] for query in queries.captured_queries if f'"{table}"' in query["sql"]],
+                f"{table} queried although its fields were not requested",
+            )

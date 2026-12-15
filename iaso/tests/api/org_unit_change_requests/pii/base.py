@@ -90,6 +90,13 @@ class ChangeRequestPiiTestCase(APITestCase):
                 permissions=[CORE_ORG_UNITS_CHANGE_REQUEST_REVIEW_PERMISSION, CORE_SUBMISSIONS_PII_PERMISSION],
             ),
         }
+        # Same two users without the review permission: reading a change request only needs to be authenticated.
+        cls.non_reviewers = {
+            False: cls.create_user_with_profile(username="reader", account=cls.account),
+            True: cls.create_user_with_profile(
+                username="pii_reader", account=cls.account, permissions=[CORE_SUBMISSIONS_PII_PERMISSION]
+            ),
+        }
         cls.scenarios = {key: cls.create_scenario(key, non_pii_fields) for key, non_pii_fields in FORM_CONFIGS.items()}
 
     @classmethod
@@ -148,6 +155,14 @@ class ChangeRequestPiiTestCase(APITestCase):
         """Every (scenario, has_pii_permission, user) combination."""
         return [
             (scenario, has_perm, self.users[has_perm])
+            for scenario in self.scenarios.values()
+            for has_perm in (False, True)
+        ]
+
+    def non_reviewer_cases(self):
+        """The same combinations, with the users who cannot review."""
+        return [
+            (scenario, has_perm, self.non_reviewers[has_perm])
             for scenario in self.scenarios.values()
             for has_perm in (False, True)
         ]

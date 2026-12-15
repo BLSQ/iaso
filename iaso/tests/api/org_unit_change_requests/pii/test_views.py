@@ -108,6 +108,24 @@ class ChangeRequestPiiViewsTestCase(ChangeRequestPiiTestCase):
                 hidden = set(retrieved_values) - set(reviewed_values)
                 self.assertTrue(hidden, "the review response should drop the answers the retrieve response shows")
 
+    def test_review_without_the_review_permission(self):
+        """The two permissions are independent: `iaso_submissions_pii` does not allow reviewing."""
+        for scenario, has_perm, user in self.non_reviewer_cases():
+            with self.subTest(form=scenario.key, pii_permission=has_perm):
+                data = self.get_json(user, f"/api/orgunits/changes/{scenario.change_request.pk}/")
+                self.assert_answers(data["new_reference_instances"][0]["values"], NEW, scenario, has_perm)
+
+                self.client.force_authenticate(user)
+                response = self.client.patch(
+                    f"/api/orgunits/changes/{scenario.change_request.pk}/",
+                    data={"status": OrgUnitChangeRequest.Statuses.APPROVED, "approved_fields": ["new_name"]},
+                    format="json",
+                )
+                self.assertJSONResponse(response, status.HTTP_403_FORBIDDEN)
+
+                scenario.change_request.refresh_from_db()
+                self.assertEqual(scenario.change_request.status, OrgUnitChangeRequest.Statuses.NEW)
+
     def test_filter_on_forms(self):
         """Filtering on a form marked as having PII stays allowed without the permission.
 

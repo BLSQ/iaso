@@ -27,6 +27,10 @@ msgid "Existing followups"
 msgstr "Suivis existants"
 
 #: plugins/wfp/api/beneficiaries/filters.py
+msgid "Exited"
+msgstr "Sortis"
+
+#: plugins/wfp/api/beneficiaries/filters.py
 msgid "Not an option of the account for this programme."
 msgstr "Pas d'option disponible pour ce compte à ce programme."
 

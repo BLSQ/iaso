@@ -27,6 +27,12 @@ class ExpectedPage:
 class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
     BASE_URL = "/api/mobile/entities/"
 
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        # the mobile serializer only returns instances of a form version it knows
+        cls.form_1_version_1 = m.FormVersion.objects.create(form=cls.form_1, version_id="1")
+
     def test_list_entities_empty_does_not_issue_extra_query_for_queryset_truthiness(self):
         self.client.force_authenticate(self.yoda)
 
@@ -509,7 +515,6 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
     def test_list_entities_builds_the_instance_serializer_once_per_response(self):
         """Building a serializer (its fields) costs far more than serializing an instance: it must not be built
         again for every entity of the page."""
-        m.FormVersion.objects.create(form=self.form_1, version_id="1")
         created_at = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
         for name in ("Belgium", "France", "Luxembourg"):
             registration = self.create_instance_for_serialization(None, {"_version": "1"}, created_at)
@@ -537,7 +542,7 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
         type). Deleted instances, instances without json and instances of a form version unknown to the account are
         left out of `instances`; `form_version_id` matches each instance's version."""
         self.maxDiff = None
-        version_1 = m.FormVersion.objects.create(form=self.form_1, version_id="1")
+        version_1 = self.form_1_version_1
         version_2 = m.FormVersion.objects.create(form=self.form_1, version_id="2")
         created_at = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
 
@@ -608,9 +613,6 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
     def test_list_entities_filter_by_limit_date_ignores_soft_deleted_instances(self):
         self.client.force_authenticate(self.yoda)
 
-        # context for the serializer
-        m.FormVersion.objects.create(form=self.form_1, version_id="1")
-
         now = timezone.now()
         older_date = now - datetime.timedelta(days=10)
         newer_date = now - datetime.timedelta(days=2)
@@ -655,7 +657,6 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
 
     def test_entity_deleted_then_restored_from_web_is_synced(self):
         """Check that restored entities are brought back in an incremental sync (`limit_date`)"""
-        m.FormVersion.objects.create(form=self.form_1, version_id="1")
         now = timezone.now()
         old_date = now - datetime.timedelta(days=10)
         limit_date_str = (now - datetime.timedelta(days=1)).strftime("%Y-%m-%d")
@@ -698,9 +699,6 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
 
     def test_get_entities_by_type_ignores_soft_deleted_instances(self):
         self.client.force_authenticate(self.yoda)
-
-        # context for the serializer
-        m.FormVersion.objects.create(form=self.form_1, version_id="1")
 
         now = timezone.now()
         older_date = now - datetime.timedelta(days=10)
@@ -747,9 +745,6 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
 
     def test_get_entities_by_type_filtered_by_json_content(self):
         self.client.force_authenticate(self.yoda)
-
-        # context for the serializer
-        m.FormVersion.objects.create(form=self.form_1, version_id="1")
 
         inst_a = self.create_form_instance(
             project=self.project,
@@ -801,6 +796,60 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
         response = self.client.get(url, {"app_id": self.project.app_id, "json_content": json_content_filter_1})
         response_json = self.assertJSONResponse(response, status.HTTP_200_OK)
         self.assertEqual(response_json["count"], 0)
+
+    def create_person(self, name):
+        registration = self.create_form_instance(
+            project=self.project, org_unit=self.ou_country, form=self.form_1, json={"_version": "1", "name": name}
+        )
+        entity = m.Entity.objects.create(
+            name=name, entity_type=self.entity_type, attributes=registration, account=self.account
+        )
+        registration.entity = entity
+        registration.save()
+        return entity
+
+    def get_entities_of_type(self, **params):
+        response = self.client.get(
+            f"/api/mobile/entitytypes/{self.entity_type.pk}/entities/", {"app_id": self.project.app_id, **params}
+        )
+        return self.assertJSONResponse(response, status.HTTP_200_OK)
+
+    def test_search_entities_by_type_ignores_another_account(self):
+        """Online search through another account's project that doesn't need authentication: nothing found.
+
+        The project, its form and its entity type all belong to `self.account`, not to the caller's account.
+        """
+        bertrand, bernadette = self.create_person("Bertrand"), self.create_person("Bernadette")
+        self.assertFalse(self.project.needs_authentication)
+        self.assertEqual(self.entity_type.account, self.account)
+        self.assertEqual({project.account for project in self.form_1.projects.all()}, {self.account})
+        self.assertNotEqual(self.yop_solo.iaso_profile.account, self.account)
+        json_content = json.dumps({"in": ["Ber", {"var": "name"}]})
+        self.client.force_authenticate(self.yoda)
+        own_account_results = self.get_entities_of_type(json_content=json_content)["results"]
+        own_account_ids = [result["id"] for result in own_account_results]
+        self.assertCountEqual(
+            own_account_ids,
+            [str(bertrand.uuid), str(bernadette.uuid)],
+            "the search matches both entities for a user of their account",
+        )
+        self.client.force_authenticate(self.yop_solo)
+
+        response_json = self.get_entities_of_type(json_content=json_content)
+
+        self.assertEqual(response_json["count"], 0)
+        self.assertEqual(response_json["results"], [], "the search only returns entities of the user's account")
+
+    def test_entities_by_type_ignores_another_account(self):
+        """Same call without json_content (the sync path): filtered on the caller's account."""
+        self.create_person("Bertrand")
+        self.create_person("Bernadette")
+        self.client.force_authenticate(self.yop_solo)
+
+        response_json = self.get_entities_of_type()
+
+        self.assertEqual(response_json["count"], 0)
+        self.assertEqual(response_json["results"], [])
 
     def test_list_entities_no_duplicates_when_reference_form_shared_across_projects(self):
         """A reference form linked to several projects must not duplicate entities in the response

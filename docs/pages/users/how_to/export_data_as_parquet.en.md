@@ -11,7 +11,7 @@ Download two files from the web interface:
 
 - on the **Submissions** page, select **one** form, then **Download** > **Parquet**: `submissions.parquet`;
 - on the **Org units** page, search with the status **All** in your data source version, then **Download** >
-  **Parquet**: `pyramid.parquet`.
+  **Export Parquet** > **Basic**: `pyramid.parquet`.
 
 Each org unit row already contains its whole hierarchy (`level_1_name`, `level_2_name`, `level_3_name`...), so a
 single join gives every level of the pyramid to each submission. With DuckDB:
@@ -124,7 +124,12 @@ Then join each `form_<id>.parquet` to `pyramid.parquet` as above.
 
 ### Shapes and groups of the org units
 
-The pyramid can also include the shapes and the groups of the org units, with `extra_fields`:
+The pyramid can also include the shapes and the groups of the org units. In the web interface, choose the variant in
+**Download** > **Export Parquet**:
+
+![Download button of the org units page, with the variants of the parquet export](../reference/user_guide_attachments/orgunits_download_parquet.en.png)
+
+With the API, add `extra_fields`:
 
 ```python
 iaso.download_parquet(
@@ -149,7 +154,21 @@ WHERE group_7_urban = 1;
 ```
 
 With `groups_exploded_code` instead, the columns don't contain the id (`group_urban`), but the export is refused when
-two group names give the same column. All the options are in the [reference](#reference).
+two group names give the same column.
+
+With `groups_json`, a single column `org_unit_groups` lists the groups of the org unit as JSON text
+(`[{"id": 7, "name": "Urban"}, {"id": 9, "name": "Capital city"}]`, `[]` without group): the columns don't change when
+groups are added. One row per org unit and group:
+
+```sql
+SELECT org_unit_name, item.id AS group_id, item.name AS group_name
+FROM 'pyramid.parquet',
+     unnest(from_json(org_unit_groups, '[{"id": "INTEGER", "name": "VARCHAR"}]')) AS groups(item);
+```
+
+To export only the org units of some groups, filter the search with `group` (comma separated ids):
+`searches=[{"defaultVersion": "true", "validation_status": "all", "group": "7,9"}]`. All the options are in the
+[reference](#reference).
 
 ## One file per form: pyramid, answers and labels
 
@@ -294,6 +313,11 @@ questions marked as not personal, even when asked in `only_question_names`.
 The filters go in `searches`, a JSON list with **one** search using the keys of the **Org units** page: `version`,
 `defaultVersion`, `validation_status` (`VALID` by default, `NEW`, `REJECTED`, `all`), `orgUnitTypeId`,
 `orgUnitParentId`, `group`... Only `parquet`, `searches`, `order` and `extra_fields` are accepted.
+
+The **Form submissions** filter of the page: `hasInstances` (`true`: org units with submissions, `false`: without,
+`duplicates`: with duplicate submissions), `dateFrom` and `dateTo` (org units with at least one submission created in
+this period, `2026-01-01` or `2026-01-01 00:00`; deleted submissions and the ones of test devices don't count). Each
+org unit appears once, whatever its number of submissions.
 
 Columns:
 

@@ -100,6 +100,20 @@ class ProfileCreateAPITestCase(BaseProfileAPITestCase):
         response_data = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(response_data["user_name"], ["Username already exists for this account."])
 
+    def test_create_profile_with_org_unit_of_another_account(self):
+        org_unit = self.create_org_unit_of_another_account()
+        self.client.force_authenticate(self.jim)
+        data = {
+            "user_name": "unittest_user_name",
+            "password": "unittest_password",
+            "org_units": [org_unit.id],
+        }
+        response = self.client.post(reverse("profiles-list"), data=data, format="json")
+
+        response_data = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response_data, {"org_units": [f'Invalid pk "{org_unit.id}" - object does not exist.']})
+        self.assertFalse(get_user_model().objects.filter(username="unittest_user_name").exists())
+
     def test_create_profile_with_org_units_and_perms(self):
         self.client.force_authenticate(self.jim)
         data = {

@@ -33,7 +33,7 @@ class ProfileCreateSerializer(ModelSerializer):
         allow_empty=True, queryset=Project.objects.none(), required=False, many=True
     )
     org_units = serializers.PrimaryKeyRelatedField(
-        allow_empty=True, many=True, queryset=OrgUnit.objects.all(), required=False
+        allow_empty=True, many=True, queryset=OrgUnit.objects.none(), required=False
     )
     editable_org_unit_type_ids = serializers.PrimaryKeyRelatedField(
         source="editable_org_unit_types",
@@ -80,6 +80,7 @@ class ProfileCreateSerializer(ModelSerializer):
         if account:
             self.fields["projects"].child_relation.queryset = Project.objects.filter(account=account)
             self.fields["user_roles"].child_relation.queryset = UserRole.objects.filter(account=account)
+            self.fields["org_units"].child_relation.queryset = OrgUnit.objects.filter_for_account(account)
 
             module_permission_codenames = {perm.codename for perm in account.permissions_from_active_modules}
             self.fields["user_permissions"].child_relation.queryset = Permission.objects.filter(

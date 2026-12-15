@@ -217,7 +217,7 @@ def to_json_logic(values):
 
 
 def search_entities_online(server, headers, app_id, entities, searches, search_fields=None, with_count=None):
-    """FindEntitiesOnline.kt for `searches` synced entities spread over the list: returns (searches, misses, s).
+    """FindEntitiesOnline.kt for `searches` synced entities spread over the list: returns (searches, misses, seconds).
 
     `search_fields`: the fields the user filled in, instead of all the type's duplicate search fields.
     `with_count`: sent as is when given, like a future app (today's app doesn't send it)."""
@@ -237,7 +237,7 @@ def search_entities_online(server, headers, app_id, entities, searches, search_f
             candidates.append((entity, values))
     if not candidates:
         print("[search] no synced entity has a value for its type's duplicate search / list view fields\n")
-        return 0, 0, 0.0, {}
+        return 0, 0, 0.0
     step = max(1, len(candidates) // searches)
     sample = candidates[::step][:searches]
 
@@ -271,7 +271,7 @@ def search_entities_online(server, headers, app_id, entities, searches, search_f
         )
     elapsed = time.perf_counter() - t0
     print(f"[search] done: {len(sample)} searches, {misses} without their entity, in {elapsed:.2f}s\n")
-    return len(sample), misses, elapsed, {}
+    return len(sample), misses, elapsed
 
 
 def main():
@@ -416,9 +416,10 @@ def main():
                 use_cursor=args.cursor,
             )
 
+    search = None
     if args.search:
         print(f"\n=== Online search emulation: app_id={args.app_id} ({args.search} synced entities) ===")
-        timings["search"] = search_entities_online(
+        search = search_entities_online(
             args.server,
             headers,
             args.app_id,
@@ -449,13 +450,15 @@ def main():
 
     print("=== Summary ===")
     for stage, (rows, pages, seconds, page_times) in timings.items():
-        if stage == "search":
-            print(f"{stage + ':':10} {rows} searches / {pages} without their entity / {seconds:.2f}s")
-            continue
         print(f"{stage + ':':10} {rows} rows / {pages} page(s) / {seconds:.2f}s")
         if pages > 1:
             print("\n".join(depth_summary(page_times)))
-    print(f"total wall time: {sum(timing[2] for timing in timings.values()):.2f}s")
+    total_seconds = sum(timing[2] for timing in timings.values())
+    if search:
+        searches, misses, search_seconds = search
+        print(f"{'search:':10} {searches} searches / {misses} without their entity / {search_seconds:.2f}s")
+        total_seconds += search_seconds
+    print(f"total wall time: {total_seconds:.2f}s")
 
 
 if __name__ == "__main__":

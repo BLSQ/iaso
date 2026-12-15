@@ -3,6 +3,8 @@ import datetime
 import time_machine
 
 from django.contrib.contenttypes.models import ContentType
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework import status
 
@@ -117,6 +119,21 @@ class DevicesAPITestCase(SwaggerTestCaseMixin, APITestCase):
         self.assertEqual(None, second["last_app_version_id"])
         self.assertEqual("user_with_perm", second["current_owner"]["username"])
         self.assertEqual(0, second["instance_count"])
+
+    def test_list_is_ordered_by_id(self):
+        # The list query must carry an explicit ORDER BY on the primary key: without it the row
+        # order is undefined (it happens to match insertion order locally but not on CI).
+        self.client.force_authenticate(self.user_with_perm)
+
+        with CaptureQueriesContext(connection) as queries:
+            res = self.client.get(self.url)
+        self.assertJSONResponse(res, status.HTTP_200_OK)
+
+        device_selects = [q["sql"] for q in queries.captured_queries if 'FROM "iaso_device"' in q["sql"]]
+        self.assertTrue(
+            any('ORDER BY "iaso_device"."id"' in sql for sql in device_selects),
+            f"the device list query must be ordered by id, got: {device_selects}",
+        )
 
     def test_has_synced_filter(self):
         self.client.force_authenticate(self.user_with_perm)

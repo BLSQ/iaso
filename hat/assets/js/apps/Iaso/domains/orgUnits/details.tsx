@@ -407,7 +407,7 @@ const OrgUnitDetail: FunctionComponent = () => {
     return (
         <section className={classes.root}>
             <TopBar title={title} displayBackButton goBack={goBack}>
-                {originalOrgUnit && !isNewOrgunit && params.tab === 'infos' && (
+                {originalOrgUnit && !isNewOrgunit && (
                     <Box sx={{ mx: 4 }}>
                         <OrgUnitBreadcrumbs
                             orgUnit={originalOrgUnit}

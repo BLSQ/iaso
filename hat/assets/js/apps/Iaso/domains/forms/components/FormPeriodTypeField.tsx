@@ -11,7 +11,6 @@ import {
 } from '../../periods/constants';
 import MESSAGES from '../messages';
 
-// InputComponent has no adornments: the icons are placed over the input
 const iconStyle = {
     position: 'absolute',
     top: '50%',
@@ -20,7 +19,6 @@ const iconStyle = {
 } as const;
 
 const styles = {
-    // Default disabled input, with room for the calendar icon before the value
     input: {
         '& .MuiOutlinedInput-input': {
             paddingLeft: 5.5,
@@ -38,11 +36,9 @@ const styles = {
 
 type Props = {
     periodType?: string | null;
-    // Opens the place where the period type is edited. Not wired yet: the Period & Deadline tab doesn't exist
     onEditPeriodType?: () => void;
 };
 
-// Read-only display of the period type in the details tab: it is edited elsewhere
 export const FormPeriodTypeField: FunctionComponent<Props> = ({
     periodType,
     onEditPeriodType,

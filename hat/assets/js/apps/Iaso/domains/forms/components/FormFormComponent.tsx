@@ -24,9 +24,7 @@ import { FormSectionCard, FormSubsection } from './FormSectionCard';
 
 type FormFormProps = {
     values: FormValues;
-    // Sets the value and marks the field as touched
     setFieldValue: (key: string, value: any) => void;
-    // Translated validation errors of a field, from useTranslatedErrors
     getErrors: (key: string) => string[];
 };
 
@@ -67,13 +65,11 @@ const FormForm: FunctionComponent<FormFormProps> = ({
     const { data: allOrgUnitTypes, isFetching: isOuTypeLoading } =
         useGetOrgUnitTypesDropdownOptions({
             projectIds: values.project_ids,
-            // we only want to fetch the org unit types if the project ids are set, project ids is a required field
             enabled: values.project_ids && values.project_ids.length > 0,
         });
     const { data: allOrgUnitGroups, isFetching: isOuGroupLoading } =
         useGetGroupDropdown(
             { projectIds: values.project_ids.join(',') },
-            // we only want to fetch the groups if the project ids are set, project ids is a required field
             Boolean(values.project_ids?.length),
         );
 

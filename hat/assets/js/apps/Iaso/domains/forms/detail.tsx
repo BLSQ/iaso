@@ -32,13 +32,11 @@ import { useGetForm } from './requests';
 import { Form, FormParams, FormValues } from './types/forms';
 import { useFormDetailValidation } from './validation';
 
-// Heights of the top bar, with and without its tabs row
 const TOP_BAR_HEIGHT = 64;
 const TOP_BAR_WITH_TABS_HEIGHT = 112;
 const DETAILS_MAX_WIDTH = 860;
 
 const useStyles = makeStyles(theme => ({
-    // The page scrolls inside this box so that the header can stick to its top
     page: {
         height: `calc(100vh - ${TOP_BAR_WITH_TABS_HEIGHT}px)`,
         overflow: 'auto',
@@ -85,7 +83,6 @@ const defaultForm = {
     validation_workflow: null,
 };
 
-// Detail API payload is wider than `Form` (short_name, nested relations, etc.).
 const formatFormData = (value?: Record<string, any> | null): FormValues => {
     let form = value;
     if (!form) form = defaultForm;
@@ -185,14 +182,12 @@ const FormDetail: FunctionComponent = () => {
         validationSchema,
         onSubmit: async (submittedValues, helpers) => {
             const savedForm = await mutation(submittedValues, helpers);
-            // Nothing returned: the API errors are displayed on the fields
             if (!savedForm) return;
             if (isNew) {
                 redirectToReplace(baseUrls.formDetail, {
                     formId: String(savedForm.id),
                 });
             } else {
-                // The saved values become the new reference for "Unsaved changes"
                 helpers.resetForm({ values: submittedValues });
             }
         },

@@ -166,7 +166,7 @@ class StorageLogEntryManager(models.Manager):
                 )
 
         # Blacklist old devices with OK status and the same entity
-        if operation_type == StorageLogEntry.WRITE_PROFILE:
+        if operation_type == StorageLogEntry.WRITE_PROFILE and concerned_entity:
             other_devices = (
                 StorageDevice.objects.filter(entity=concerned_entity, status=StorageDevice.OK)
                 .exclude(id=device.id)

@@ -196,7 +196,7 @@ class TestPaymentsBulkUpdate(TaskAPITestCase):
         self.assertEqual(PaymentStatuses.PAID, modification_payment.new_value[0]["fields"]["status"])
 
         self.assertPaymentLotTask(None)
-        # TODO assert PaymentLot Status
+        self.assertEqual(self.payment_lot.status, m.PaymentLot.Statuses.PARTIALLY_PAID)
 
     def test_payment_bulkupdate_select_all(self):
         """POST /api/tasks/create/paymentsbulkupdate/ happy path (select all)"""
@@ -223,6 +223,7 @@ class TestPaymentsBulkUpdate(TaskAPITestCase):
 
         self.assertEqual(3, am.Modification.objects.count())
         self.assertPaymentLotTask(None)
+        self.assertEqual(self.payment_lot.status, m.PaymentLot.Statuses.PAID)
 
     def test_payment_bulkupdate_task_select_all_but_some(self):
         """POST /orgunits/bulkupdate/ happy path (select all except some)"""
@@ -253,6 +254,7 @@ class TestPaymentsBulkUpdate(TaskAPITestCase):
 
         self.assertEqual(2, am.Modification.objects.count())
         self.assertPaymentLotTask(None)
+        self.assertEqual(self.payment_lot.status, m.PaymentLot.Statuses.PARTIALLY_PAID)
 
     def test_payment_update_task_kill(self):
         """Launch the task and then kill it

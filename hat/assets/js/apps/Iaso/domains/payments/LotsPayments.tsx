@@ -13,9 +13,10 @@ import { usePaymentLotsColumns } from './hooks/config/usePaymentLotsColumns';
 import { useGetPaymentLots } from './hooks/requests/useGetPaymentLots';
 import MESSAGES from './messages';
 import { PotentialPaymentParams } from './types';
+import { isPaymentLotLocked } from './utils';
 
 const getRowProps = row => {
-    if (row.original.task) {
+    if (isPaymentLotLocked(row.original)) {
         return {
             'data-test': 'paymentLotRow',
             sx: {

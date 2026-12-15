@@ -51,8 +51,7 @@ Then, with --search N, the online duplicate search (FindEntitiesOnline.kt) for N
   - the jsonlogic is built like FiltersToJsonLogic.kt: one `==` on a field, `and` of several. The fields are the
     entity type's `fields_duplicate_search` (from GET /api/mobile/entitytypes/), else its `fields_list_view`, and
     the values come from the synced entity's defining instance
-  - each search must return the entity it was built from; `count` must not be null (apps before 3.0.9 parse it as
-    non-null)
+  - each search must return the entity it was built from; `count` must not be null (see MobileEntitiesSetPagination)
 
 Usage:
     uv run setuper/emulate_mobile_sync.py --app-id myaccount
@@ -265,7 +264,7 @@ def search_entities_online(server, headers, app_id, entities, searches, search_f
         if not found:
             problems.append("entity NOT in results")
         if data.get("count") is None and with_count != "false":
-            problems.append("count is null: apps before 3.0.9 can't parse it")
+            problems.append("count is null")
         print(
             f"  [search] {values}: {len(data['results'])} results (count={data.get('count')}) "
             f"in {search_elapsed:.2f}s{' -- ' + ', '.join(problems) if problems else ''}"

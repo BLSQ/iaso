@@ -28,7 +28,7 @@ class MobileEntitiesByTypePagination(MobileEntitiesSetPagination):
     """With `with_count` (true or false), the pagination of /api/mobile/entities/, ordered by id.
 
     Without it, LargeResultsSetPagination's response (`count`, `next`, `previous`, `results`) that every app version
-    parses: apps before 3.0.9 parse `count` as non-null.
+    parses.
     """
 
     def paginate_queryset(self, queryset, request, view=None):

@@ -7,7 +7,10 @@ from django.contrib.auth.models import AnonymousUser, User
 from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import Exists, OuterRef
 from django.utils.translation import gettext_lazy as _
+
+from iaso.models.project import Project
 
 
 if typing.TYPE_CHECKING:
@@ -21,7 +24,8 @@ class DataSourceQuerySet(models.QuerySet):
         """Data sources of the projects of the user's account."""
         if user.is_anonymous:
             return self.none()
-        return self.filter(projects__account=user.iaso_profile.account).distinct()
+        account_projects = Project.objects.filter(account=user.iaso_profile.account, data_sources=OuterRef("pk"))
+        return self.filter(Exists(account_projects))
 
 
 DataSourceManager = models.Manager.from_queryset(DataSourceQuerySet)

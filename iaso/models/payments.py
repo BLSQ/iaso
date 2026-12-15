@@ -52,6 +52,11 @@ class PotentialPayment(models.Model):
         return f"{self.pk}"
 
 
+class PaymentLotQuerySet(models.QuerySet):
+    def filter_for_user(self, user: User) -> "PaymentLotQuerySet":
+        return self.filter(created_by__iaso_profile__account=user.iaso_profile.account)
+
+
 class PaymentLot(models.Model):
     """
     Model to store lots / batches of payments. Each payment can belong to only one lot.
@@ -77,6 +82,8 @@ class PaymentLot(models.Model):
     )
     status = models.CharField(choices=Statuses.choices, default=Statuses.NEW, max_length=40)
     task = models.ForeignKey("Task", on_delete=models.SET_NULL, null=True, blank=True, related_name="payment_lots")
+
+    objects = PaymentLotQuerySet.as_manager()
 
     def __str__(self) -> str:
         return "{} - {}".format(self.name, self.created_at.strftime("%Y-%m-%d %H:%M:%S"))

@@ -78,6 +78,10 @@ class TestPaymentsBulkUpdate(TaskAPITestCase):
             payment=cls.second_payment,
         )
 
+    def assertPaymentLotTask(self, task):
+        self.payment_lot.refresh_from_db()
+        self.assertEqual(self.payment_lot.task, task)
+
     def test_user_not_authenticated(self):
         """POST /api/tasks/create/paymentsbulkupdate/, no auth -> 401"""
 
@@ -91,7 +95,7 @@ class TestPaymentsBulkUpdate(TaskAPITestCase):
         self.assertEqual(Task.objects.filter(status=QUEUED).count(), 0)
 
     def test_user_wrong_account(self):
-        """POST /api/tasks/create/paymentsbulkupdate/ (authenticated user, but no access account of specified payment ids)"""
+        """POST /api/tasks/create/paymentsbulkupdate/ with a payment lot of another account: 404, no task"""
 
         self.client.force_authenticate(self.other_user)
         response = self.client.post(
@@ -104,14 +108,40 @@ class TestPaymentsBulkUpdate(TaskAPITestCase):
             },
             format="json",
         )
-        self.assertJSONResponse(response, status.HTTP_201_CREATED)
-        data = response.json()
-        task = self.assertValidTaskAndInDB(data["task"], status="QUEUED", name="payments_bulk_update")
-        self.assertEqual(task.launcher, self.other_user)
 
-        # Run the task
+        self.assertJSONResponse(response, status.HTTP_404_NOT_FOUND)
+        self.assertFalse(Task.objects.exists())
+        self.payment_lot.refresh_from_db()
+        self.assertIsNone(self.payment_lot.task)
+        self.payment.refresh_from_db()
+        self.assertEqual(self.payment.status, PaymentStatuses.PENDING)
+
+    def test_unknown_payment_lot(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.post(
+            self.url,
+            data={"select_all": True, "status": PaymentStatuses.PAID, "payment_lot_id": 999999999},
+            format="json",
+        )
+
+        self.assertJSONResponse(response, status.HTTP_404_NOT_FOUND)
+        self.assertFalse(Task.objects.exists())
+
+    def test_payment_lot_deleted_before_the_task_runs(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.post(
+            self.url,
+            data={"select_all": True, "status": PaymentStatuses.PAID, "payment_lot_id": self.payment_lot.pk},
+            format="json",
+        )
+        data = self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        task = self.assertValidTaskAndInDB(data["task"], status="QUEUED", name="payments_bulk_update")
+        self.payment_lot.delete()
+
         task = self.runAndValidateTask(task, "ERRORED")
-        self.assertEqual(task.result["message"], "No matching payment found")
+
+        self.assertEqual(task.result, {"result": "ERRORED", "message": "Payment Lot not found"})
+        self.payment.refresh_from_db()
         self.assertEqual(self.payment.status, PaymentStatuses.PENDING)
 
     def test_user_wrong_permission(self):
@@ -145,6 +175,7 @@ class TestPaymentsBulkUpdate(TaskAPITestCase):
         data = response.json()
         task = self.assertValidTaskAndInDB(data["task"], status="QUEUED", name="payments_bulk_update")
         self.assertEqual(task.launcher, self.user)
+        self.assertPaymentLotTask(task)
 
         # Run the task
         self.runAndValidateTask(task, "SUCCESS")
@@ -164,7 +195,7 @@ class TestPaymentsBulkUpdate(TaskAPITestCase):
         self.assertEqual(PaymentStatuses.PENDING, modification_payment.past_value[0]["fields"]["status"])
         self.assertEqual(PaymentStatuses.PAID, modification_payment.new_value[0]["fields"]["status"])
 
-        self.assertIsNone(self.payment_lot.task)
+        self.assertPaymentLotTask(None)
         # TODO assert PaymentLot Status
 
     def test_payment_bulkupdate_select_all(self):
@@ -191,7 +222,7 @@ class TestPaymentsBulkUpdate(TaskAPITestCase):
         self.assertEqual(self.second_payment.status, PaymentStatuses.PAID)
 
         self.assertEqual(3, am.Modification.objects.count())
-        self.assertIsNone(self.payment_lot.task)
+        self.assertPaymentLotTask(None)
 
     def test_payment_bulkupdate_task_select_all_but_some(self):
         """POST /orgunits/bulkupdate/ happy path (select all except some)"""
@@ -221,7 +252,7 @@ class TestPaymentsBulkUpdate(TaskAPITestCase):
         self.assertEqual(self.second_payment.status, PaymentStatuses.PENDING)
 
         self.assertEqual(2, am.Modification.objects.count())
-        self.assertIsNone(self.payment_lot.task)
+        self.assertPaymentLotTask(None)
 
     def test_payment_update_task_kill(self):
         """Launch the task and then kill it
@@ -246,5 +277,5 @@ class TestPaymentsBulkUpdate(TaskAPITestCase):
         task = Task.objects.get(id=data["task"]["id"])
         task.should_be_killed = True
         task.save()
-        self.assertIsNone(self.payment_lot.task)
+        self.assertPaymentLotTask(task)
         self.runAndValidateTask(task, "KILLED")

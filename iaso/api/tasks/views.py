@@ -40,6 +40,7 @@ from .serializers import (
 task_service = LazyService("BACKGROUND_TASK_SERVICE")
 logger = logging.getLogger(__name__)
 DEPLOYMENT_BLOCKING_STATUSES = [QUEUED, RUNNING]
+TASK_LOGS_ORDERS = ("created_at", "-created_at", "id", "-id")
 
 
 @extend_schema(tags=["Tasks"])
@@ -144,8 +145,10 @@ class TaskSourceViewSet(ModelViewSet):
 
     @action(detail=True, methods=["get"], url_path="logs")
     def get_logs(self, request, pk=None):
-        task = get_object_or_404(Task, pk=pk)
+        task = self.get_object()
         order = request.query_params.get("order", "created_at")
+        if order not in TASK_LOGS_ORDERS:
+            raise serializers.ValidationError({"order": f"Must be one of {', '.join(TASK_LOGS_ORDERS)}."})
         logs = TaskLog.objects.filter(task=task).order_by(order)
         serializer = TaskLogSerializer(logs, many=True, context=self.get_serializer_context())
         response = {
@@ -158,7 +161,7 @@ class TaskSourceViewSet(ModelViewSet):
 
     @action(detail=True, methods=["patch"], url_path="relaunch")
     def relaunch(self, request, pk):
-        task = get_object_or_404(Task, pk=pk)
+        task = self.get_object()
         current_user = request.user
 
         if current_user.has_perm(CORE_DATA_TASKS_PERMISSION.full_name()) or task.created_by == request.user:

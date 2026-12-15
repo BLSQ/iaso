@@ -230,6 +230,29 @@ class IasoTasksTestCase(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(response.json()["status"], "You cannot relaunch a task with status QUEUED.")
 
+    def create_user_of_another_account(self):
+        other_account = m.Account.objects.create(name="Belgium", default_version=self.new_version)
+        return self.create_user_with_profile(
+            username="belgium_tasks", account=other_account, permissions=[CORE_DATA_TASKS_PERMISSION]
+        )
+
+    def test_relaunch_task_of_another_account(self):
+        task = m.Task.objects.create(
+            account=self.account,
+            created_by=self.johnny,
+            launcher=self.johnny,
+            status=ERRORED,
+            params={"args": [], "kwargs": {}, "method": "export", "module": "iaso.tasks.export"},
+        )
+
+        self.client.force_authenticate(self.create_user_of_another_account())
+        response = self.client.patch(f"/api/tasks/{task.id}/relaunch/")
+
+        self.assertJSONResponse(response, status.HTTP_404_NOT_FOUND)
+        task.refresh_from_db()
+        self.assertEqual(task.status, ERRORED)
+        self.assertEqual(task.launcher, self.johnny)
+
     def test_tasks_filtering(self):
         """
         Filtering tasks on: users, start_date, end_date, task_type, status
@@ -552,6 +575,39 @@ class IasoTasksTestCase(APITestCase):
         self.assertEqual(response.json()["logs"][0]["message"], "We have the best task.")
         self.assertEqual(response.json()["logs"][1]["message"], "Simply the best task.")
         self.assertEqual(response.json()["logs"][2]["message"], "You can't believe how good this task is.")
+
+    def create_task_with_logs(self, *messages):
+        task = m.Task.objects.create(account=self.account, created_by=self.johnny, status=SUCCESS, name="Export")
+        for message in messages:
+            m.TaskLog.objects.create(task=task, message=message)
+        return task
+
+    def test_logs_of_another_account(self):
+        task = self.create_task_with_logs("Exported Belgium")
+
+        self.client.force_authenticate(self.create_user_of_another_account())
+        response = self.client.get(f"/api/tasks/{task.id}/logs/")
+
+        data = self.assertJSONResponse(response, status.HTTP_404_NOT_FOUND)
+        self.assertNotIn("logs", data)
+
+    def test_logs_ordered_by_most_recent(self):
+        task = self.create_task_with_logs("Started", "Finished")
+
+        self.client.force_authenticate(self.johnny)
+        response = self.client.get(f"/api/tasks/{task.id}/logs/?order=-id")
+
+        data = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual([log["message"] for log in data["logs"]], ["Finished", "Started"])
+
+    def test_logs_with_unknown_order(self):
+        task = self.create_task_with_logs("Started")
+
+        self.client.force_authenticate(self.johnny)
+        response = self.client.get(f"/api/tasks/{task.id}/logs/?order=task__account__name")
+
+        data = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(data, {"order": "Must be one of created_at, -created_at, id, -id."})
 
     def create_task_with_file(self, account=None, expires_at=None):
         task = m.Task.objects.create(

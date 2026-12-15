@@ -40,6 +40,20 @@ export type DataSource = {
     credentials?: Credentials;
     color?: string;
 };
+// `/api/datasources/?fields=id,name,versions,default_version`, for the source / version dropdowns.
+export type VersionLight = Pick<Version, 'id' | 'number'>;
+
+export type DataSourceLight = {
+    id: number;
+    name: string;
+    versions: VersionLight[];
+    default_version: VersionLight | null;
+};
+
+export type DataSourcesLightApi = {
+    sources: DataSourceLight[];
+};
+
 export interface PaginatedDataSources extends PaginationType {
     sources: DataSources;
 }

@@ -226,15 +226,6 @@ const FormDetail: FunctionComponent = () => {
         redirectToReplace(baseUrls.formDetail, newParams);
     };
 
-    // const originalSinglePerPeriod = useMemo(() => {
-    //     let singlePerPeriodValue = false;
-    //     if (form) {
-    //         singlePerPeriodValue = form.period_type
-    //             ? form.single_per_period
-    //             : false;
-    //     }
-    //     return singlePerPeriodValue;
-    // }, [form]);
     const topBarTabs = useMemo(
         () =>
             isNew
@@ -244,22 +235,6 @@ const FormDetail: FunctionComponent = () => {
                           value: 'details' as const,
                           label: formatMessage(MESSAGES.details),
                       },
-                      //   {
-                      //       value: 'period-deadline' as const,
-                      //       label: formatMessage(MESSAGES.periodDeadlineTab),
-                      //   },
-                      //   {
-                      //       value: 'versions' as const,
-                      //       label: formatMessage(MESSAGES.formVersions),
-                      //   },
-                      //   {
-                      //       value: 'attachments' as const,
-                      //       label: formatMessage(MESSAGES.attachments),
-                      //   },
-                      //   {
-                      //       value: 'filters' as const,
-                      //       label: formatMessage(MESSAGES.predefinedFilters),
-                      //   },
                   ],
         [formatMessage, isNew],
     );
@@ -298,7 +273,6 @@ const FormDetail: FunctionComponent = () => {
                             values={values}
                             setFieldValue={onChange}
                             getErrors={getErrors}
-                            // originalSinglePerPeriod={originalSinglePerPeriod}
                         />
                     )}
                     {!isNew && (

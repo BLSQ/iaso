@@ -313,8 +313,8 @@ def health_clamav(request):
 
 
 def robots_txt(request):
-    content = """User-agent: *
-Disallow: /"""
+    # Allow the crawl so engines can read X-Robots-Tag: noindex and drop the URL.
+    content = "User-agent: *\nAllow: /"
     return HttpResponse(content, content_type="text/plain")
 
 

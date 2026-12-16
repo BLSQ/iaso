@@ -34,9 +34,14 @@ logger = logging.getLogger(__name__)
 
 
 def assignable_org_units(user):
-    """Org units the user can assign to the new users: only those of the account's default version."""
-    return OrgUnit.objects.filter_for_user_and_app_id(user).filter(
-        version_id=user.iaso_profile.account.default_version_id
+    """Org units the user can assign to the new users: only those of the account's default version.
+
+    Only id (for the m2m) and name (for str() when debugging): no geometries.
+    """
+    return (
+        OrgUnit.objects.filter_for_user_and_app_id(user)
+        .filter(version_id=user.iaso_profile.account.default_version_id)
+        .only("id", "name")
     )
 
 

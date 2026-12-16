@@ -1,7 +1,7 @@
 from django.contrib.auth.models import Permission
 from django.test import RequestFactory
 
-from iaso.api.bulk_create_users.serializers import BulkCreateItemSerializer
+from iaso.api.bulk_create_users.serializers import BulkCreateItemSerializer, assignable_org_units
 from iaso.models import Account, OrgUnit, OrgUnitType, Project, Team, UserRole
 from iaso.test import PasswordValidationTestMixin, TestCase
 
@@ -67,6 +67,22 @@ class TestBulkCreateItemSerializer(TestCase):
 
         for field_name, queryset in qs_cache.items():
             self.assertIs(serializer.fields[field_name].child_relation.queryset, queryset, field_name)
+
+
+class AssignableOrgUnitsTestCase(TestCase):
+    def test_only_id_and_name_are_loaded(self):
+        account, _source, version, _project = self.create_account_datasource_version_project(
+            "source", "Belgium", "project"
+        )
+        account.default_version = version
+        account.save()
+        belgium = OrgUnit.objects.create(name="Belgium", version=version)
+        user = self.create_user_with_profile(username="admin", account=account)
+
+        sql = str(assignable_org_units(user).query)
+
+        self.assertEqual(sql.split(" FROM ")[0], 'SELECT "iaso_orgunit"."id", "iaso_orgunit"."name"')
+        self.assertQuerySetEqual(assignable_org_units(user), [belgium])
 
 
 class BulkCreateItemSerializerPasswordValidationTestCase(TestCase, PasswordValidationTestMixin):

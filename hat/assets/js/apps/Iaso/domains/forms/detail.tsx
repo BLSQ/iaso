@@ -24,6 +24,7 @@ import { useParamsObject } from '../../routing/hooks/useParamsObject';
 import { FormAttachments } from './components/FormAttachments';
 import { FormDetailHeader } from './components/FormDetailHeader';
 import FormForm from './components/FormFormComponent';
+import { FormPeriodDeadline } from './components/FormPeriodDeadline';
 import FormVersions from './components/FormVersionsComponent';
 import { CR_MODE_NONE } from './constants';
 import { useSaveForm } from './hooks/useSaveForm';
@@ -53,10 +54,18 @@ const useStyles = makeStyles(theme => ({
 
 type Tab =
     | 'details'
-    | 'period-deadline'
+    | 'period_deadline'
     | 'versions'
     | 'attachments'
     | 'filters';
+
+const TAB_TITLES: Record<Tab, (typeof MESSAGES)[keyof typeof MESSAGES]> = {
+    details: MESSAGES.details,
+    period_deadline: MESSAGES.periodSubmissionDeadline,
+    versions: MESSAGES.formVersions,
+    attachments: MESSAGES.attachments,
+    filters: MESSAGES.predefinedFilters,
+};
 
 const defaultForm = {
     id: null,
@@ -107,6 +116,7 @@ const formatFormData = (value?: Record<string, any> | null): FormValues => {
         periods_before_allowed: form.periods_before_allowed,
         periods_after_allowed: form.periods_after_allowed,
         promptness_grace_period_days: form.promptness_grace_period_days ?? null,
+        track_promptness: form.promptness_grace_period_days != null,
         device_field: form.device_field,
         location_field: form.location_field,
         possible_fields: form.possible_fields ?? defaultForm.possible_fields,
@@ -176,6 +186,7 @@ const FormDetail: FunctionComponent = () => {
         setFieldTouched,
         handleSubmit,
         resetForm,
+        initialValues: savedValues,
     } = useFormik<FormValues>({
         initialValues,
         enableReinitialize: true,
@@ -230,6 +241,10 @@ const FormDetail: FunctionComponent = () => {
                           value: 'details' as const,
                           label: formatMessage(MESSAGES.details),
                       },
+                      {
+                          value: 'period_deadline' as const,
+                          label: formatMessage(MESSAGES.periodDeadlineTab),
+                      },
                   ],
         [formatMessage, isNew],
     );
@@ -251,9 +266,8 @@ const FormDetail: FunctionComponent = () => {
                 }`}
             >
                 <FormDetailHeader
-                    title={formatMessage(MESSAGES.details)}
+                    title={formatMessage(TAB_TITLES[tab])}
                     formId={isNew ? undefined : formId}
-                    periodType={values.period_type}
                     isModified={dirty}
                     showCancel
                     cancelDisabled={!isNew && !dirty}
@@ -268,10 +282,31 @@ const FormDetail: FunctionComponent = () => {
                             values={values}
                             setFieldValue={onChange}
                             getErrors={getErrors}
+                            onEditPeriodType={
+                                isNew
+                                    ? undefined
+                                    : () => handleChangeTab('period_deadline')
+                            }
                         />
                     )}
                     {!isNew && (
                         <>
+                            {tab === 'period_deadline' && (
+                                <FormPeriodDeadline
+                                    values={values}
+                                    setFieldValue={onChange}
+                                    getErrors={getErrors}
+                                    originalSinglePerPeriod={Boolean(
+                                        initialValues.single_per_period,
+                                    )}
+                                    formId={formId}
+                                    savedPromptnessPeriodType={
+                                        savedValues.track_promptness
+                                            ? savedValues.period_type
+                                            : undefined
+                                    }
+                                />
+                            )}
                             {tab === 'versions' && (
                                 <FormVersions
                                     periodType={values.period_type || undefined}

@@ -91,6 +91,47 @@ describe('useFormDetailValidation', () => {
         });
     });
 
+    it.each([null, -1])(
+        'requires 0 or more grace days when tracking promptness, not %s',
+        async days => {
+            expect(
+                await getValidationErrors({
+                    ...validValues,
+                    period_type: PERIOD_TYPE_MONTH,
+                    track_promptness: true,
+                    promptness_grace_period_days: days,
+                }),
+            ).toEqual({
+                promptness_grace_period_days: 'gracePeriodDaysInvalid',
+            });
+        },
+    );
+
+    it.each([0, 1000])(
+        'accepts %s grace days when tracking promptness',
+        async days => {
+            expect(
+                await getValidationErrors({
+                    ...validValues,
+                    period_type: PERIOD_TYPE_MONTH,
+                    track_promptness: true,
+                    promptness_grace_period_days: days,
+                }),
+            ).toEqual({});
+        },
+    );
+
+    it('does not require grace days when not tracking promptness', async () => {
+        expect(
+            await getValidationErrors({
+                ...validValues,
+                period_type: PERIOD_TYPE_MONTH,
+                track_promptness: false,
+                promptness_grace_period_days: null,
+            }),
+        ).toEqual({});
+    });
+
     it('displays the API error while the field keeps the value sent to the API', async () => {
         const apiError = 'Form with this name already exists.';
         const payload = { name: 'Duplicate' };

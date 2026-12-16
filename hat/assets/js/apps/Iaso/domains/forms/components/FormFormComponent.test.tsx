@@ -106,6 +106,7 @@ const makeForm = (overrides: Record<string, any> = {}): FormValues =>
         periods_before_allowed: 0,
         periods_after_allowed: 0,
         promptness_grace_period_days: null,
+        track_promptness: false,
         device_field: 'deviceid',
         location_field: '',
         possible_fields: [],

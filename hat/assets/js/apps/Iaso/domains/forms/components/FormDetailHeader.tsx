@@ -1,34 +1,78 @@
 import React, { FunctionComponent } from 'react';
 import AutoAwesome from '@mui/icons-material/AutoAwesome';
+import FiberManualRecord from '@mui/icons-material/FiberManualRecord';
 import History from '@mui/icons-material/History';
-import QueryStats from '@mui/icons-material/QueryStats';
 import Save from '@mui/icons-material/Save';
 import TableChartOutlined from '@mui/icons-material/TableChartOutlined';
 import Box from '@mui/material/Box/Box';
 import Button from '@mui/material/Button/Button';
+import Chip from '@mui/material/Chip/Chip';
 import Divider from '@mui/material/Divider/Divider';
+import { alpha } from '@mui/material/styles';
 import Typography from '@mui/material/Typography/Typography';
 import { makeRedirectionUrl, useSafeIntl } from 'bluesquare-components';
 import { DisplayIfUserHasPerm } from '../../../components/DisplayIfUserHasPerm';
 import { LinkWithLocationForwardRef } from '../../../components/nav/LinkWithLocationForwardRef';
 import GLOBAL_MESSAGES from '../../../constants/messages';
 import { baseUrls } from '../../../constants/urls';
+import { SxStyles } from '../../../types/general';
 import {
-    COMPLETENESS_STATS,
     FORMS,
     SUBMISSIONS,
     SUBMISSIONS_UPDATE,
 } from '../../../utils/permissions';
 import { useCurrentUser } from '../../../utils/usersUtils';
-import { getCurrentPeriodString } from '../../periods/utils';
 import { userHasAccessToModule } from '../../users/utils';
-import { useGetPromptnessDefaultParentId } from '../hooks/useGetPromptnessDefaultParentId';
 import MESSAGES from '../messages';
+
+const styles: SxStyles = {
+    mainRow: {
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 2,
+    },
+    titleBox: {
+        display: 'flex',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 1.5,
+        minWidth: 0,
+    },
+    unsavedChip: {
+        color: 'warning.dark',
+        borderColor: theme => alpha(theme.palette.warning.main, 0.4),
+        backgroundColor: theme => alpha(theme.palette.warning.main, 0.08),
+        '& .MuiChip-icon': {
+            color: 'warning.main',
+            fontSize: 8,
+            ml: 1,
+        },
+    },
+    actions: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 1,
+        flexShrink: 0,
+    },
+    button: { textTransform: 'none' },
+    links: {
+        display: 'flex',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 1.5,
+        mt: 1,
+    },
+    link: {
+        color: 'text.primary',
+        minWidth: 0,
+        px: 0.5,
+    },
+};
 
 type Props = {
     title: string;
     formId?: number | string;
-    periodType?: string | null;
     isModified: boolean;
     showCancel: boolean;
     cancelDisabled: boolean;
@@ -41,7 +85,6 @@ type Props = {
 export const FormDetailHeader: FunctionComponent<Props> = ({
     title,
     formId,
-    periodType,
     isModified,
     showCancel,
     cancelDisabled,
@@ -53,10 +96,6 @@ export const FormDetailHeader: FunctionComponent<Props> = ({
     const { formatMessage } = useSafeIntl();
     const currentUser = useCurrentUser();
     const hasFormAIModule = userHasAccessToModule('FORM_AI', currentUser);
-    // Promptness is only computed for forms which have a period type
-    const defaultPromptnessParentId = useGetPromptnessDefaultParentId(
-        Boolean(formId && periodType),
-    );
     const logsUrl = `/${baseUrls.apiLogs}/?objectId=${formId}&contentType=iaso.form`;
     const hasLinks = Boolean(formId);
 
@@ -70,34 +109,57 @@ export const FormDetailHeader: FunctionComponent<Props> = ({
             }}
             data-testid="form-detail-header"
         >
-            <Box
-                maxWidth={maxWidth}
-                mx="auto"
-                py={2}
-                display="flex"
-                alignItems="center"
-                justifyContent="space-between"
-                flexWrap="wrap"
-                gap={1}
-            >
-                <Box>
-                    <Typography variant="h6" component="h1">
-                        {title}
-                    </Typography>
-                    <Typography
-                        variant="caption"
-                        component="div"
-                        color="warning.main"
-                        data-testid="form-detail-unsaved"
-                        aria-hidden={!isModified}
-                        sx={{ visibility: isModified ? 'visible' : 'hidden' }}
-                    >
-                        {formatMessage(MESSAGES.unsavedChanges)}
-                    </Typography>
+            <Box maxWidth={maxWidth} mx="auto" py={2}>
+                <Box sx={styles.mainRow}>
+                    <Box sx={styles.titleBox}>
+                        <Typography
+                            variant="h6"
+                            component="h1"
+                            fontSize="1.1rem"
+                            lineHeight={1.4}
+                        >
+                            {title}
+                        </Typography>
+                        {isModified && (
+                            <Chip
+                                size="small"
+                                variant="outlined"
+                                icon={<FiberManualRecord />}
+                                label={formatMessage(MESSAGES.unsavedChanges)}
+                                data-testid="form-detail-unsaved"
+                                sx={styles.unsavedChip}
+                            />
+                        )}
+                    </Box>
+                    <Box sx={styles.actions}>
+                        {showCancel && (
+                            <Button
+                                data-id="form-detail-cancel"
+                                variant="outlined"
+                                disabled={cancelDisabled}
+                                onClick={onCancel}
+                                sx={styles.button}
+                            >
+                                {formatMessage(MESSAGES.cancel)}
+                            </Button>
+                        )}
+                        <Button
+                            data-id="form-detail-confirm"
+                            variant="contained"
+                            color="primary"
+                            startIcon={<Save />}
+                            disabled={saveDisabled}
+                            onClick={onSave}
+                            sx={styles.button}
+                        >
+                            {formatMessage(MESSAGES.save)}
+                        </Button>
+                    </Box>
                 </Box>
-                <Box display="flex" alignItems="center" gap={1}>
-                    {hasLinks && (
-                        <>
+                {hasLinks && (
+                    <>
+                        <Divider sx={{ mt: 1.5 }} />
+                        <Box sx={styles.links}>
                             {hasFormAIModule && (
                                 <DisplayIfUserHasPerm permissions={[FORMS]}>
                                     <Button
@@ -108,6 +170,7 @@ export const FormDetailHeader: FunctionComponent<Props> = ({
                                             baseUrls.formAI,
                                             { formId },
                                         )}
+                                        sx={styles.link}
                                     >
                                         {formatMessage(GLOBAL_MESSAGES.formAI)}
                                     </Button>
@@ -121,73 +184,24 @@ export const FormDetailHeader: FunctionComponent<Props> = ({
                                     startIcon={<TableChartOutlined />}
                                     component={LinkWithLocationForwardRef}
                                     to={`/${baseUrls.instances}/formIds/${formId}/tab/list/isSearchActive/true`}
+                                    sx={styles.link}
                                 >
                                     {formatMessage(MESSAGES.submissions)}
                                 </Button>
                             </DisplayIfUserHasPerm>
-                            {periodType && (
-                                <DisplayIfUserHasPerm
-                                    permissions={[COMPLETENESS_STATS]}
-                                >
-                                    <Button
-                                        size="small"
-                                        startIcon={<QueryStats />}
-                                        component={LinkWithLocationForwardRef}
-                                        to={makeRedirectionUrl(
-                                            baseUrls.promptness,
-                                            {
-                                                formId,
-                                                period: getCurrentPeriodString(
-                                                    periodType,
-                                                ),
-                                                parentId:
-                                                    defaultPromptnessParentId,
-                                            },
-                                        )}
-                                    >
-                                        {formatMessage(MESSAGES.promptness)}
-                                    </Button>
-                                </DisplayIfUserHasPerm>
-                            )}
                             <Button
                                 size="small"
                                 startIcon={<History />}
                                 href={logsUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
+                                sx={styles.link}
                             >
                                 {formatMessage(MESSAGES.history)}
                             </Button>
-                        </>
-                    )}
-                    {hasLinks && (
-                        <Divider
-                            orientation="vertical"
-                            flexItem
-                            sx={{ mx: 1 }}
-                        />
-                    )}
-                    {showCancel && (
-                        <Button
-                            data-id="form-detail-cancel"
-                            variant="outlined"
-                            disabled={cancelDisabled}
-                            onClick={onCancel}
-                        >
-                            {formatMessage(MESSAGES.cancel)}
-                        </Button>
-                    )}
-                    <Button
-                        data-id="form-detail-confirm"
-                        variant="contained"
-                        color="primary"
-                        startIcon={<Save />}
-                        disabled={saveDisabled}
-                        onClick={onSave}
-                    >
-                        {formatMessage(MESSAGES.save)}
-                    </Button>
-                </Box>
+                        </Box>
+                    </>
+                )}
             </Box>
         </Box>
     );

@@ -12,6 +12,7 @@ type Props = {
     subtitle?: string;
     collapsible?: boolean;
     defaultExpanded?: boolean;
+    action?: ReactNode;
     children: ReactNode;
 };
 
@@ -61,6 +62,7 @@ export const FormSectionCard: FunctionComponent<Props> = ({
     subtitle,
     collapsible = false,
     defaultExpanded = false,
+    action,
     children,
 }) => {
     const [expanded, setExpanded] = useState(
@@ -85,8 +87,17 @@ export const FormSectionCard: FunctionComponent<Props> = ({
                     {expanded ? <ExpandLess /> : <ExpandMore />}
                 </ButtonBase>
             ) : (
-                <Box sx={headerSx}>
+                <Box
+                    sx={{
+                        ...headerSx,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 1,
+                    }}
+                >
                     <SectionTitle title={title} subtitle={subtitle} />
+                    {action}
                 </Box>
             )}
             <Collapse in={expanded} unmountOnExit>

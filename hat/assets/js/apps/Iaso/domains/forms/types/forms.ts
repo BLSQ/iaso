@@ -204,11 +204,11 @@ export type FormValues = {
     periods_before_allowed: number;
     periods_after_allowed: number;
     promptness_grace_period_days?: number | null;
+    track_promptness: boolean;
     device_field: string;
     location_field: string;
     possible_fields: PossibleField[];
     label_keys: string[];
-    // null: the form has no PII configuration, nothing is filtered
     non_pii_fields: string[] | null;
     summary_fields: string[];
     legend_threshold?: ScaleThreshold | null;
@@ -216,7 +216,10 @@ export type FormValues = {
     validation_workflow?: number | null;
 };
 
-export type FormWritePayload = Omit<FormValues, 'possible_fields'>;
+export type FormWritePayload = Omit<
+    FormValues,
+    'possible_fields' | 'track_promptness'
+>;
 export type FormsParams = {
     pageSize: string;
     order: string;

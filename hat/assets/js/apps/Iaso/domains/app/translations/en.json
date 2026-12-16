@@ -2518,5 +2518,21 @@
     "iaso.forms.fieldsSectionInfo": "Which questions the platform uses and shows",
     "iaso.forms.personalDataAndWorkflow": "Personal data (PII) and workflow",
     "iaso.forms.personalDataAndWorkflowInfo": "Who can see personal data and how submissions are processed",
-    "iaso.forms.editPeriodType": "Edit the Period type"
+    "iaso.forms.editPeriodType": "Edit the Period type",
+    "iaso.forms.periodSubmissionDeadline": "Period & submission deadline",
+    "iaso.forms.periodInfo": "How often this form is collected.",
+    "iaso.forms.singlePerPeriodInfo": "Only one submission allowed per org unit and period",
+    "iaso.forms.submissionDeadline": "Submission deadline",
+    "iaso.forms.submissionDeadlineInfo": "Used by promptness statistics.",
+    "iaso.forms.viewPromptness": "View promptness",
+    "iaso.forms.trackPromptness": "Track submission promptness",
+    "iaso.forms.trackPromptnessInfo": "Submissions are expected on the server within a number of days after the end of their collection period.",
+    "iaso.forms.trackPromptnessOffInfo": "When off, this form is excluded from promptness statistics.",
+    "iaso.forms.gracePeriodDaysInvalid": "Enter a number of days, 0 or more",
+    "iaso.forms.daysAfterPeriodEnd": "Days after period end",
+    "iaso.forms.deadlineExample": "A submission for {period} is on time until {onTimeUntil} and late from {lateFrom}.",
+    "iaso.forms.resultingDeadlines": "Resulting deadlines",
+    "iaso.forms.periodEnd": "Period end",
+    "iaso.forms.onTimeUntil": "On time until",
+    "iaso.forms.lateFrom": "Late from"
 }

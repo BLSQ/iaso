@@ -1005,6 +1005,77 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
         id: 'iaso.forms.editPeriodType',
         defaultMessage: 'Edit the Period type',
     },
+    periodSubmissionDeadline: {
+        id: 'iaso.forms.periodSubmissionDeadline',
+        defaultMessage: 'Period & submission deadline',
+    },
+    period: {
+        id: 'iaso.label.period',
+        defaultMessage: 'Period',
+    },
+    periodInfo: {
+        id: 'iaso.forms.periodInfo',
+        defaultMessage: 'How often this form is collected.',
+    },
+    singlePerPeriodInfo: {
+        id: 'iaso.forms.singlePerPeriodInfo',
+        defaultMessage: 'Only one submission allowed per org unit and period',
+    },
+    submissionDeadline: {
+        id: 'iaso.forms.submissionDeadline',
+        defaultMessage: 'Submission deadline',
+    },
+    submissionDeadlineInfo: {
+        id: 'iaso.forms.submissionDeadlineInfo',
+        defaultMessage: 'Used by promptness statistics.',
+    },
+    viewPromptness: {
+        id: 'iaso.forms.viewPromptness',
+        defaultMessage: 'View promptness',
+    },
+    trackPromptness: {
+        id: 'iaso.forms.trackPromptness',
+        defaultMessage: 'Track submission promptness',
+    },
+    trackPromptnessInfo: {
+        id: 'iaso.forms.trackPromptnessInfo',
+        defaultMessage:
+            'Submissions are expected on the server within a number of days after the end of their collection period.',
+    },
+    trackPromptnessOffInfo: {
+        id: 'iaso.forms.trackPromptnessOffInfo',
+        defaultMessage:
+            'When off, this form is excluded from promptness statistics.',
+    },
+    gracePeriodDaysInvalid: {
+        id: 'iaso.forms.gracePeriodDaysInvalid',
+        defaultMessage: 'Enter a number of days, 0 or more',
+    },
+    daysAfterPeriodEnd: {
+        id: 'iaso.forms.daysAfterPeriodEnd',
+        defaultMessage: 'Days after period end',
+    },
+    deadlineExample: {
+        id: 'iaso.forms.deadlineExample',
+        defaultMessage:
+            'A submission for {period} is on time until {onTimeUntil} and late from {lateFrom}.',
+    },
+    resultingDeadlines: {
+        id: 'iaso.forms.resultingDeadlines',
+        defaultMessage: 'Resulting deadlines',
+    },
+    periodEnd: {
+        id: 'iaso.forms.periodEnd',
+        defaultMessage: 'Period end',
+    },
+    onTimeUntil: {
+        id: 'iaso.forms.onTimeUntil',
+        defaultMessage: 'On time until',
+    },
+    lateFrom: {
+        id: 'iaso.forms.lateFrom',
+        defaultMessage: 'Late from',
+    },
 });
 
 export default MESSAGES;

@@ -344,7 +344,8 @@ class SSOAuthTestCase(APITestCase):
                 first_name="Jane",
                 last_name="Doe",
                 account=other_account,
-            )
+            ),
+            allow_link=True,
         )
         m.Profile.objects.create(account=other_account, user=account_user_other)
 
@@ -366,6 +367,35 @@ class SSOAuthTestCase(APITestCase):
         # The social account links to the tenant main_user, not one of the account users.
         social_account = SocialAccount.objects.get(uid="abc-123-def")
         self.assertEqual(social_account.user, main_user)
+
+    @patch("requests.get")
+    def test_complete_login_links_user_of_another_account(self, mock_get):
+        """A user of another account logging in through SSO is linked to this account (multi-account)."""
+        other_account, _, _, _ = self.create_account_datasource_version_project(
+            source_name="France source", account_name="France", project_name="France project", app_id="france_app"
+        )
+        self.create_user_with_profile(username="jane@who.int", email="jane@who.int", account=other_account)
+
+        extra_data: ExtraData = {
+            "email": "jane@who.int",
+            "sub": "abc-123-def",
+            "given_name": "Jane",
+            "family_name": "Doe",
+        }
+        mock_get.return_value.json.return_value = extra_data
+
+        response = self.client.post(
+            f"/polio/token/?app_id={self.project.app_id}&app_version=2501",
+            format="json",
+            data={"token": make_test_token()},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        main_user = User.objects.get(username="jane@who.int")
+        self.assertCountEqual(
+            main_user.tenant_users.values_list("account_user__iaso_profile__account", flat=True),
+            [other_account.pk, self.account.pk],
+        )
 
     def test_web_callback_cancelled_login_does_not_crash(self):
         """The provider's own 'user cancelled' error (?error=access_denied) must redirect

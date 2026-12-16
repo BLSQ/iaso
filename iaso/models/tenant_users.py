@@ -32,7 +32,7 @@ def get_unique_username(username: str, account_name: str) -> str:
 
 class TenantUserManager(models.Manager):
     def create_user_or_tenant_user(
-        self, data: UserCreationData
+        self, data: UserCreationData, allow_link: bool = False
     ) -> tuple[Optional[User], Optional[User], Optional[User]]:
         """
         Creates a user or a tenant user.
@@ -41,6 +41,10 @@ class TenantUserManager(models.Manager):
 
         - (new_user, None, None) when a user was created
         - (None, main_user, account_user) when a tenant user was created
+
+        An existing username is linked to the new account only with `allow_link=True`,
+        i.e. when the caller has authenticated the person owning that username (SSO).
+        Otherwise `UsernameAlreadyExistsError` is raised.
         """
         existing_user = User.objects.filter(username__iexact=data.username).first()
 
@@ -56,6 +60,9 @@ class TenantUserManager(models.Manager):
 
         if hasattr(existing_user, "iaso_profile") and existing_user.iaso_profile.account == data.account:
             raise UsernameAlreadyExistsError("Username already exists for this account.")
+
+        if not allow_link:
+            raise UsernameAlreadyExistsError("Username already exists.")
 
         existing_tenant_user = self.filter(Q(main_user=existing_user) | Q(account_user=existing_user)).first()
 

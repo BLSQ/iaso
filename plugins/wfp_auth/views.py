@@ -152,7 +152,8 @@ class WFP2Adapter(Auth0OAuth2Adapter):
                         first_name=extra_data.get("given_name"),
                         last_name=extra_data.get("family_name"),
                         account=account,
-                    )
+                    ),
+                    allow_link=True,
                 )
                 user = new_user or tenant_account_user
                 user.set_unusable_password()

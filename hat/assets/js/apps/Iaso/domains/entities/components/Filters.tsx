@@ -2,6 +2,7 @@ import React, {
     FunctionComponent,
     useCallback,
     useEffect,
+    useMemo,
     useState,
 } from 'react';
 
@@ -33,6 +34,7 @@ import { LocationLimit } from 'Iaso/utils/map/LocationLimit';
 import { useCurrentUser } from 'Iaso/utils/usersUtils';
 import DownloadButtonsComponent from '../../../components/DownloadButtonsComponent';
 import InputComponent from '../../../components/forms/InputComponent';
+import { useFindCustomComponent } from '../../../plugins/hooks/customComponents';
 
 import { OrgUnitTreeviewModal } from '../../orgUnits/components/TreeView/OrgUnitTreeviewModal';
 import { useGetOrgUnit } from '../../orgUnits/components/TreeView/requests';
@@ -79,6 +81,7 @@ const Filters: FunctionComponent<Props> = ({
         groups: params.groups,
         fieldsSearch: params.fieldsSearch,
         showDeleted: params.showDeleted,
+        location_type: params.location_type || 'registration',
     });
 
     useEffect(() => {
@@ -94,6 +97,7 @@ const Filters: FunctionComponent<Props> = ({
             groups: params.groups,
             fieldsSearch: params.fieldsSearch,
             showDeleted: params.showDeleted,
+            location_type: params.location_type || 'registration',
         });
     }, [params]);
     const [filtersUpdated, setFiltersUpdated] = useState(false);
@@ -104,11 +108,16 @@ const Filters: FunctionComponent<Props> = ({
     const { data: types, isFetching: isFetchingTypes } =
         useGetEntityTypesDropdown();
     const { data: teamOptions } = useApiTeamsDropdownList();
+    const TeamsFilterOverride = useFindCustomComponent(
+        'iaso.entities.label.submitterTeam',
+    );
     const { data: selectedTeam } = useApiTeamsRetrieve(
-        filters?.submitterTeamId ? parseInt(filters.submitterTeamId, 10) : 0,
+        !TeamsFilterOverride && filters?.submitterTeamId
+            ? parseInt(filters.submitterTeamId, 10)
+            : 0,
         {
             query: {
-                enabled: !!filters?.submitterTeamId,
+                enabled: !TeamsFilterOverride && !!filters?.submitterTeamId,
             },
         },
     );
@@ -118,6 +127,20 @@ const Filters: FunctionComponent<Props> = ({
         dataSourceId,
         sourceVersionId,
     });
+
+    const locationTypeOptions = useMemo(
+        () => [
+            {
+                label: formatMessage(MESSAGES.registration),
+                value: 'registration',
+            },
+            {
+                label: formatMessage(MESSAGES.residence),
+                value: 'residence',
+            },
+        ],
+        [formatMessage],
+    );
 
     const fieldsSearchJson = filters.fieldsSearch
         ? JSON.parse(filters.fieldsSearch)
@@ -133,30 +156,24 @@ const Filters: FunctionComponent<Props> = ({
         }
     }, [searchEnabled, getParams, params, filters, redirectTo]);
 
-    const handleChange = useCallback(
-        (key: string, value: any) => {
-            setFiltersUpdated(true);
-            if (key === 'location') {
-                setInitialOrgUnitId(value);
-            }
-            setFilters({
-                ...filters,
-                [key]: value,
-            });
-        },
-        [filters],
-    );
-    const handleTeamChange = useCallback(
-        (key: string, value: any) => {
-            setFiltersUpdated(true);
-            setFilters({
-                ...filters,
-                [key]: value,
-                submitterId: undefined,
-            });
-        },
-        [filters],
-    );
+    const handleChange = useCallback((key, value) => {
+        setFiltersUpdated(true);
+        if (key === 'location') {
+            setInitialOrgUnitId(value);
+        }
+        setFilters(prevFilters => ({
+            ...prevFilters,
+            [key]: value,
+        }));
+    }, []);
+    const handleTeamChange = useCallback((key, value) => {
+        setFiltersUpdated(true);
+        setFilters(prevFilters => ({
+            ...prevFilters,
+            [key]: value,
+            submitterId: undefined,
+        }));
+    }, []);
 
     const { url: apiUrl } = useGetEntitiesApiParams(params);
     return (
@@ -239,6 +256,17 @@ const Filters: FunctionComponent<Props> = ({
                         dateFrom={filters.dateFrom}
                         dateTo={filters.dateTo}
                     />
+                    {filters.location && (
+                        <InputComponent
+                            keyValue="location_type"
+                            onChange={handleChange}
+                            value={filters.location_type}
+                            type="select"
+                            options={locationTypeOptions}
+                            label={MESSAGES.locationType}
+                            clearable={false}
+                        />
+                    )}
                     {!hasFeatureFlag(
                         currentUser,
                         SHOW_BENEFICIARY_TYPES_IN_LIST_MENU,
@@ -257,14 +285,6 @@ const Filters: FunctionComponent<Props> = ({
                     )}
                 </Grid>
                 <Grid item xs={12} sm={6} md={3}>
-                    <InputComponent
-                        keyValue="submitterTeamId"
-                        onChange={handleTeamChange}
-                        value={filters.submitterTeamId}
-                        type="select"
-                        label={MESSAGES.submitterTeam}
-                        options={teamOptions}
-                    />
                     <Box mt={2}>
                         <UserAsyncSelect
                             keyValue="submitterId"
@@ -277,6 +297,21 @@ const Filters: FunctionComponent<Props> = ({
                             }}
                         />
                     </Box>
+                    {TeamsFilterOverride ? (
+                        <TeamsFilterOverride
+                            value={filters.submitterTeamId}
+                            onChange={handleTeamChange}
+                        />
+                    ) : (
+                        <InputComponent
+                            keyValue="submitterTeamId"
+                            onChange={handleTeamChange}
+                            value={filters.submitterTeamId}
+                            type="select"
+                            label={MESSAGES.submitterTeam}
+                            options={teamOptions}
+                        />
+                    )}
                 </Grid>
             </Grid>
 

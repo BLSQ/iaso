@@ -10,6 +10,7 @@ export type Filters = {
     showDeleted?: string;
     submitterId?: string;
     submitterTeamId?: string;
+    location_type?: 'registration' | 'residence';
 };
 
 export type Params = Filters & {

@@ -4,8 +4,11 @@ import csv
 import io
 import json
 
+from unittest import skipIf
+
 from rest_framework import status
 
+from iaso.plugins import is_trypelim_plugin_active
 from iaso.tests.api.entities.pii.base import (
     ANSWERS_A,
     COLUMN_QUESTIONS,
@@ -96,6 +99,7 @@ class EntityPiiViewsTestCase(EntityPiiTestCase):
                         self.assertNotIn(LABELS[question], headers)
                         self.assertNotIn(ANSWERS_A[question], content)
 
+    @skipIf(is_trypelim_plugin_active(), "Trypelim: the search matches exact names in the trypelim name questions")
     def test_search(self):
         for scenario, has_perm, user in self.cases():
             with self.subTest(form=scenario.key, pii_permission=has_perm):

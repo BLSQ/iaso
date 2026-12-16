@@ -32,6 +32,7 @@ from iaso.permissions.core_permissions import (
     CORE_ENTITIES_WRITE_PERMISSION,
     CORE_STORAGE_PERMISSION,
 )
+from iaso.plugins import is_trypelim_plugin_active
 from iaso.utils.pii import get_allowed_fields, is_field_allowed
 
 
@@ -139,6 +140,12 @@ class EntityViewSet(ModelViewSet):
             or self.request.query_params.get(api_settings.ORDERING_PARAM)
             or ""
         )
+
+        if is_trypelim_plugin_active():
+            # Trypelim-specific
+            # Swap last_saved_instance for entityvillagestats lastest_intance
+            order_param = order_param.replace("last_saved_instance", "entityvillagestats__latest_instance")
+
         return {field.strip().lstrip("-") for field in order_param.split(",") if field.strip()}
 
     def get_queryset(self):
@@ -160,9 +167,20 @@ class EntityViewSet(ModelViewSet):
                 .order_by("-saved_at")
                 .values("saved_at")[:1]
             )
-            queryset = queryset.annotate(
-                last_saved_instance=Coalesce(Subquery(last_saved_instance_subquery), F("created_at"))
-            )
+            if is_trypelim_plugin_active():
+                # Trypelim-specific: the latest instance date is precomputed by the plugin; the subquery
+                # only runs for entities the plugin hasn't processed yet.
+                queryset = queryset.annotate(
+                    last_saved_instance=Coalesce(
+                        F("entityvillagestats__latest_instance"),
+                        Subquery(last_saved_instance_subquery),
+                        F("created_at"),
+                    )
+                )
+            else:
+                queryset = queryset.annotate(
+                    last_saved_instance=Coalesce(Subquery(last_saved_instance_subquery), F("created_at"))
+                )
 
         queryset = queryset.select_related(
             "attributes__org_unit",

@@ -2,8 +2,11 @@ import json
 import re
 
 from datetime import datetime
+from uuid import UUID
 
 from django.db.models import Exists, OuterRef, Q
+from django.db.models.fields.json import KeyTextTransform
+from django.db.models.functions import Lower, Trim
 from django.utils import timezone
 from django_filters.rest_framework import CharFilter, FilterSet, UUIDFilter
 from rest_framework import filters
@@ -11,14 +14,26 @@ from rest_framework.exceptions import ValidationError
 
 from iaso.api.common import CharInFilter
 from iaso.models import Entity, EntityType, Instance, OrgUnit
+from iaso.plugins import is_trypelim_plugin_active
 from iaso.utils.date_and_time import date_string_to_end_of_day, date_string_to_start_of_day
 from iaso.utils.jsonlogic import entities_jsonlogic_to_q
 from iaso.utils.pii import (
     ensure_fields_allowed,
+    get_allowed_fields,
+    is_field_allowed,
     is_field_allowed_in_forms,
     jsonlogic_vars,
     restricted_forms_for_user,
 )
+
+
+# Trypelim-specific: name questions searched by exact (trimmed, case insensitive) match, by annotation name
+TRYPELIM_SEARCH_QUESTIONS = {
+    "clean_first_name": "first_name",
+    "clean_post_name": "post_name",
+    "clean_last_name": "last_name",
+    "clean_mother_name": "mother_last_name",
+}
 
 
 def restricted_reference_forms(user) -> list:
@@ -50,12 +65,20 @@ class EntityFilterSet(FilterSet):
     form_name = CharFilter(field_name="attributes__form__name", lookup_expr="icontains")
     by_uuid = UUIDFilter(field_name="uuid")
     created_by_id = CharFilter(field_name="attributes__created_by_id")
-    created_by_team_id = CharFilter(field_name="attributes__created_by__teams__id")
+    created_by_team_id = CharFilter(
+        field_name=(
+            "attributes__created_by__trypelim_profile__team_id"
+            if is_trypelim_plugin_active()
+            else "attributes__created_by__teams__id"
+        )
+    )
 
     entity_type_ids = CharInFilter(field_name="entity_type_id", lookup_expr="in")
     groups = CharInFilter(method="filter_groups")
 
     orgUnitId = CharFilter(method="filter_org_unit")
+    residentOrgUnitId = CharFilter(method="filter_org_unit_resident")
+
     fields_search = CharFilter(method="filter_fields_search")
     search = CharFilter(method="filter_search")
 
@@ -77,6 +100,14 @@ class EntityFilterSet(FilterSet):
         try:
             parent = OrgUnit.objects.get(id=value)
             return queryset.filter(attributes__org_unit__path__descendants=parent.path)
+        except OrgUnit.DoesNotExist:
+            return queryset.none()
+
+    def filter_org_unit_resident(self, queryset, name, value):
+        """Trypelim-specific search for the entity's detected residency location."""
+        try:
+            parent = OrgUnit.objects.get(id=value)
+            return queryset.filter(entityvillagestats__org_unit__path__descendants=parent.path)
         except OrgUnit.DoesNotExist:
             return queryset.none()
 
@@ -106,12 +137,48 @@ class EntityFilterSet(FilterSet):
                 raise ValidationError(f"Failed parsing uuids in search '{value}'")
             return queryset.filter(uuid__in=uuids)
 
-        user = getattr(self.request, "user", None)
-        restricted_forms = restricted_reference_forms(user)
-        q = Q()
-        for token in value.split():
-            q &= Q(name__icontains=token) | json_search_q(token, restricted_forms)
-        q |= Q(uuid__icontains=value)
+        if is_trypelim_plugin_active():
+            # Trypelim-specific: autodetect uuids in the search field
+            try:
+                if str(UUID(value, version=4)) == value:
+                    return queryset.filter(uuid=value)
+            except ValueError:
+                pass
+
+            queryset = queryset.annotate(
+                **{
+                    annotation: Lower(Trim(KeyTextTransform(question, "attributes__json")))
+                    for annotation, question in TRYPELIM_SEARCH_QUESTIONS.items()
+                }
+            )
+
+            # A name question hidden from the user (PII) is only searched in the entities whose reference form
+            # doesn't hide it, otherwise the results would reveal its value.
+            user = getattr(self.request, "user", None)
+            restricted_forms = restricted_reference_forms(user)
+            hiding_forms = {
+                annotation: [
+                    form for form in restricted_forms if not is_field_allowed(question, get_allowed_fields(form, user))
+                ]
+                for annotation, question in TRYPELIM_SEARCH_QUESTIONS.items()
+            }
+
+            q = Q()
+            for token in value.lower().split():
+                token_q = Q()
+                for annotation, forms in hiding_forms.items():
+                    question_q = Q(**{annotation: token})
+                    if forms:
+                        question_q &= ~Q(attributes__form__in=forms)
+                    token_q |= question_q
+                q &= token_q
+        else:
+            user = getattr(self.request, "user", None)
+            restricted_forms = restricted_reference_forms(user)
+            q = Q()
+            for token in value.split():
+                q &= Q(name__icontains=token) | json_search_q(token, restricted_forms)
+            q |= Q(uuid__icontains=value)
 
         return queryset.filter(q)
 
@@ -135,14 +202,19 @@ class EntityDateFilterBackend(filters.BaseFilterBackend):
                 end = timezone.make_aware(datetime.max, timezone.get_default_timezone())
 
             instance_qs = Instance.non_deleted_objects.filter(entity=OuterRef("pk"))
-            queryset = queryset.filter(
-                Exists(
-                    instance_qs.filter(
-                        Q(source_created_at__isnull=False, source_created_at__range=(start, end))
-                        | Q(source_created_at__isnull=True, created_at__range=(start, end))
+            if is_trypelim_plugin_active():
+                # Trypelim-specific: source_created_at is never null
+                # so we can simplify this part of the query
+                queryset = queryset.filter(Exists(instance_qs.filter(source_created_at__range=(start, end))))
+            else:
+                queryset = queryset.filter(
+                    Exists(
+                        instance_qs.filter(
+                            Q(source_created_at__isnull=False, source_created_at__range=(start, end))
+                            | Q(source_created_at__isnull=True, created_at__range=(start, end))
+                        )
                     )
                 )
-            )
 
         return queryset
 
@@ -156,6 +228,11 @@ class EntityOrderingFilter(filters.OrderingFilter):
 
         if not ordering:
             return super().get_ordering(request, queryset, view)
+
+        if is_trypelim_plugin_active():
+            # Trypelim-specific
+            # Swap last_saved_instance for entityvillagestats lastest_intance
+            ordering = ordering.replace("last_saved_instance", "entityvillagestats__latest_instance")
 
         # Sort between model fields and attribute fields
 

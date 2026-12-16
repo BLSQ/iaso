@@ -3,6 +3,7 @@ from rest_framework import serializers
 from iaso.api.common import EXPORTS_DATETIME_FORMAT
 from iaso.models import Entity, Group, OrgUnit
 from iaso.models.storage import StorageDevice
+from iaso.plugins import is_trypelim_plugin_active
 from iaso.utils.pii import filter_instance_payload, get_allowed_fields, is_field_allowed
 
 
@@ -203,6 +204,7 @@ class EntitySerializer(serializers.ModelSerializer):
             "duplicates",
             "nfc_cards",
             "deleted_at",
+            "migration_source",
         ]
 
     entity_type_name = serializers.SerializerMethodField()
@@ -213,6 +215,7 @@ class EntitySerializer(serializers.ModelSerializer):
         source="get_pending_duplicate_ids", child=serializers.IntegerField(), read_only=True, default=[]
     )
     nfc_cards = serializers.SerializerMethodField()
+    migration_source = serializers.SerializerMethodField()
 
     def get_attributes(self, entity: Entity):
         if entity.attributes:
@@ -242,3 +245,14 @@ class EntitySerializer(serializers.ModelSerializer):
     @staticmethod
     def get_entity_type_name(obj: Entity):
         return obj.entity_type.name if obj.entity_type else None
+
+    def get_migration_source(self, obj: Entity):
+        if not obj.attributes:
+            return None
+
+        if is_trypelim_plugin_active() and obj.attributes.patient_set.exists():
+            patient = obj.attributes.patient_set.first()
+            if patient:
+                return patient.id
+
+        return None

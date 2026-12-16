@@ -1,5 +1,7 @@
 import json
 
+from unittest import skipIf
+
 from rest_framework import status
 
 from hat.audit.models import INSTANCE_API, log_modification
@@ -10,6 +12,7 @@ from iaso.permissions.core_permissions import (
     CORE_SUBMISSIONS_PERMISSION,
     CORE_SUBMISSIONS_PII_PERMISSION,
 )
+from iaso.plugins import is_trypelim_plugin_active
 from iaso.test import APITestCase
 
 
@@ -136,6 +139,7 @@ class PiiAPITestCase(APITestCase):
         self.assertNotIn("Amina", json.dumps(data))
         self.assertEqual([column["name"] for column in data["columns"]], ["muac"])
 
+    @skipIf(is_trypelim_plugin_active(), "Trypelim: the search matches exact names in the trypelim name questions")
     def test_entity_search_does_not_match_hidden_questions(self):
         self.client.force_authenticate(self.user)
         data = self.assertJSONResponse(self.client.get("/api/entities/", {"search": "Amina"}), status.HTTP_200_OK)

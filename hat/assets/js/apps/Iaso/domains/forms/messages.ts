@@ -22,6 +22,10 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
         defaultMessage: 'Create form',
         id: 'iaso.forms.create',
     },
+    periodDeadlineTab: {
+        defaultMessage: 'Period & Deadline',
+        id: 'iaso.forms.label.period_deadline',
+    },
     createFormVersion: {
         defaultMessage: 'Create version',
         id: 'iaso.formversions.create',
@@ -326,9 +330,9 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
         id: 'iaso.label.user',
         defaultMessage: 'User',
     },
-    version: {
-        id: 'iaso.label.version',
-        defaultMessage: 'Version',
+    formVersions: {
+        id: 'iaso.instances.formVersions',
+        defaultMessage: 'Form versions',
     },
     versions: {
         id: 'iaso.label.versions',
@@ -930,6 +934,76 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
     questionNewType: {
         id: 'iaso.formversions.questionNewType',
         defaultMessage: 'New type',
+    },
+    details: {
+        id: 'iaso.label.details',
+        defaultMessage: 'Details',
+    },
+    unsavedChanges: {
+        id: 'iaso.forms.unsavedChanges',
+        defaultMessage: 'Unsaved changes',
+    },
+    generalInformation: {
+        id: 'iaso.forms.generalInformation',
+        defaultMessage: 'General information',
+    },
+    projectsAndOrgUnits: {
+        id: 'iaso.forms.projectsAndOrgUnits',
+        defaultMessage: 'Projects & org units',
+    },
+    projectsAndOrgUnitsInfo: {
+        id: 'iaso.forms.projectsAndOrgUnitsInfo',
+        defaultMessage: 'Where this form can be collected.',
+    },
+    mapLegend: {
+        id: 'iaso.forms.mapLegend',
+        defaultMessage: 'Map legend',
+    },
+    mapLegendInfo: {
+        id: 'iaso.forms.mapLegendInfo',
+        defaultMessage: 'Colours used on the submissions map.',
+    },
+    advancedSettings: {
+        id: 'iaso.forms.advancedSettings',
+        defaultMessage: 'Advanced settings',
+    },
+    advancedSettingsInfo: {
+        id: 'iaso.forms.advancedSettingsInfo',
+        defaultMessage:
+            'Technical fields, default columns, change requests and derivation.',
+    },
+    changePeriod: {
+        id: 'iaso.forms.changePeriod',
+        defaultMessage: 'Change',
+    },
+    submissions: {
+        id: 'iaso.label.submissions',
+        defaultMessage: 'Submissions',
+    },
+    history: {
+        id: 'iaso.label.history',
+        defaultMessage: 'History',
+    },
+    fieldsSection: {
+        id: 'iaso.forms.fieldsSection',
+        defaultMessage: 'Fields',
+    },
+    fieldsSectionInfo: {
+        id: 'iaso.forms.fieldsSectionInfo',
+        defaultMessage: 'Which questions the platform uses and shows',
+    },
+    personalDataAndWorkflow: {
+        id: 'iaso.forms.personalDataAndWorkflow',
+        defaultMessage: 'Personal data (PII) and workflow',
+    },
+    personalDataAndWorkflowInfo: {
+        id: 'iaso.forms.personalDataAndWorkflowInfo',
+        defaultMessage:
+            'Who can see personal data and how submissions are processed',
+    },
+    editPeriodType: {
+        id: 'iaso.forms.editPeriodType',
+        defaultMessage: 'Edit the Period type',
     },
 });
 

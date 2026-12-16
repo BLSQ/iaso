@@ -177,13 +177,6 @@ export type FormPredefinedFilterForm = {
     short_name?: string;
     json_logic?: JSONValue;
 };
-type Errors = string[];
-
-type FieldError<T> = {
-    value: T;
-    errors: Errors;
-};
-
 type PeriodType =
     | 'NO_PERIOD'
     | 'MONTH'
@@ -196,34 +189,31 @@ type PeriodType =
 
 type ChangeRequestModeType = 'CR_MODE_NONE' | 'CR_MODE_IF_REFERENCE_FORM';
 
-export type FormDataType = {
-    id: FieldError<number | null>;
-    name: FieldError<string>;
-    short_name: FieldError<string>;
-    depth: FieldError<number | null>;
-    org_unit_type_ids: FieldError<number[]>;
-    org_unit_group_ids: FieldError<number[]>;
-    project_ids: FieldError<number[]>;
-    period_type: FieldError<PeriodType>;
-    derived: FieldError<boolean>;
-    single_per_period: FieldError<boolean | null>;
-    periods_before_allowed: FieldError<number>;
-    periods_after_allowed: FieldError<number>;
-    promptness_grace_period_days?: FieldError<number | null>;
-    device_field: FieldError<string>;
-    location_field: FieldError<string>;
-    possible_fields: FieldError<PossibleField[]>;
-    label_keys: FieldError<string[]>;
-    // null: the form has no PII configuration, nothing is filtered
-    non_pii_fields: FieldError<string[] | null>;
-    summary_fields: FieldError<string[]>;
-    legend_threshold?: FieldError<ScaleThreshold>;
-    change_request_mode: FieldError<ChangeRequestModeType>;
-    validation_workflow?: FieldError<number>;
-};
-
+// Values of the form detail page, managed by formik
 export type FormValues = {
-    [K in keyof FormDataType]: NonNullable<FormDataType[K]>['value'];
+    id: number | null;
+    name: string;
+    short_name: string;
+    depth: number | null;
+    org_unit_type_ids: number[];
+    org_unit_group_ids: number[];
+    project_ids: number[];
+    period_type: PeriodType | undefined;
+    derived: boolean;
+    single_per_period: boolean | null;
+    periods_before_allowed: number;
+    periods_after_allowed: number;
+    promptness_grace_period_days?: number | null;
+    device_field: string;
+    location_field: string;
+    possible_fields: PossibleField[];
+    label_keys: string[];
+    // null: the form has no PII configuration, nothing is filtered
+    non_pii_fields: string[] | null;
+    summary_fields: string[];
+    legend_threshold?: ScaleThreshold | null;
+    change_request_mode: ChangeRequestModeType;
+    validation_workflow?: number | null;
 };
 
 export type FormWritePayload = Omit<FormValues, 'possible_fields'>;

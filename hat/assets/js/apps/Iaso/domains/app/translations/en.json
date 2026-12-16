@@ -2503,5 +2503,20 @@
     "iaso.mappings.checkDataSource": "Check the data source",
     "iaso.mappings.dhis2InvalidCredentials": "Search unavailable: DHIS2 rejected the credentials of this data source.",
     "iaso.mappings.dhis2NoCredentials": "Search unavailable: no DHIS2 credentials are configured on this data source.",
-    "iaso.mappings.dhis2Unavailable": "Search unavailable: DHIS2 could not be reached. Try again later or check its URL."
+    "iaso.mappings.dhis2Unavailable": "Search unavailable: DHIS2 could not be reached. Try again later or check its URL.",
+    "iaso.forms.label.period_deadline": "Period & Deadline",
+    "iaso.forms.unsavedChanges": "Unsaved changes",
+    "iaso.forms.generalInformation": "General information",
+    "iaso.forms.projectsAndOrgUnits": "Projects & org units",
+    "iaso.forms.projectsAndOrgUnitsInfo": "Where this form can be collected.",
+    "iaso.forms.mapLegend": "Map legend",
+    "iaso.forms.mapLegendInfo": "Colours used on the submissions map.",
+    "iaso.forms.advancedSettings": "Advanced settings",
+    "iaso.forms.advancedSettingsInfo": "Technical fields, default columns, change requests and derivation.",
+    "iaso.forms.changePeriod": "Change",
+    "iaso.forms.fieldsSection": "Fields",
+    "iaso.forms.fieldsSectionInfo": "Which questions the platform uses and shows",
+    "iaso.forms.personalDataAndWorkflow": "Personal data (PII) and workflow",
+    "iaso.forms.personalDataAndWorkflowInfo": "Who can see personal data and how submissions are processed",
+    "iaso.forms.editPeriodType": "Edit the Period type"
 }

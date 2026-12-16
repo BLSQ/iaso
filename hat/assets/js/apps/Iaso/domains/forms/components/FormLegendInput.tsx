@@ -1,9 +1,8 @@
 import React, { FunctionComponent } from 'react';
 import DeleteIcon from '@mui/icons-material/Delete';
 import Box from '@mui/material/Box/Box';
-import Grid from '@mui/material/Grid/Grid';
 import IconButton from '@mui/material/IconButton/IconButton';
-import makeStyles from '@mui/styles/makeStyles/makeStyles';
+import Typography from '@mui/material/Typography/Typography';
 import { useSafeIntl } from 'bluesquare-components';
 import { isEmpty } from 'lodash';
 
@@ -13,94 +12,52 @@ import {
     EditLegendDialog,
 } from '../../../components/LegendBuilder/LegendBuilderDialog';
 import MESSAGES from '../messages';
-import { FormDataType } from '../types/forms';
+import { FormValues } from '../types/forms';
 
 type FormFormProps = {
-    currentForm: FormDataType;
+    values: FormValues;
     setFieldValue: (key: string, value: any) => void;
 };
-const useStyles = makeStyles(theme => ({
-    fakeField: {
-        padding: theme.spacing(2),
-        border: `1px solid ${theme.palette.border.main}`,
-        borderRadius: 4,
-    },
-    label: {
-        color: 'rgba(0, 0, 0, 0.4)', // taken from inputlabel
-        display: 'block',
-        marginBottom: theme.spacing(2),
-    },
-}));
 
 export const FormLegendInput: FunctionComponent<FormFormProps> = ({
-    currentForm,
+    values,
     setFieldValue,
 }) => {
-    const classes = useStyles();
     const { formatMessage } = useSafeIntl();
+    if (values.legend_threshold === undefined) {
+        return null;
+    }
+    const threshold = values.legend_threshold;
+    const hasLegend = !isEmpty(threshold);
     return (
-        <>
-            {currentForm.legend_threshold?.value !== undefined && (
-                <>
-                    {!isEmpty(currentForm.legend_threshold?.value) && (
-                        <Box position="relative" className={classes.fakeField}>
-                            <Grid container spacing={1}>
-                                <Grid item xs={6}>
-                                    <span className={classes.label}>
-                                        {formatMessage(MESSAGES.legend)}
-                                    </span>
-                                </Grid>
-                                <Grid
-                                    item
-                                    xs={6}
-                                    container
-                                    justifyContent="flex-end"
-                                    alignContent="flex-start"
-                                >
-                                    <EditLegendDialog
-                                        iconProps={{}}
-                                        titleMessage={MESSAGES.edit}
-                                        threshold={
-                                            currentForm.legend_threshold.value
-                                        }
-                                        onConfirm={newThreshold =>
-                                            setFieldValue(
-                                                'legend_threshold',
-                                                newThreshold,
-                                            )
-                                        }
-                                    />
-                                    <IconButton
-                                        size="small"
-                                        onClick={() =>
-                                            setFieldValue(
-                                                'legend_threshold',
-                                                null,
-                                            )
-                                        }
-                                    >
-                                        <DeleteIcon />
-                                    </IconButton>
-                                </Grid>
-                                <Grid item xs={12}>
-                                    <Legend
-                                        threshold={
-                                            currentForm.legend_threshold.value
-                                        }
-                                    />
-                                </Grid>
-                            </Grid>
-                        </Box>
-                    )}
-                    {isEmpty(currentForm.legend_threshold.value) && (
-                        <Box
-                            display="flex"
-                            justifyContent="flex-end"
-                            alignContent="flex-start"
-                        >
-                            <AddLegendDialog
+        <Box
+            p={2}
+            border={1}
+            borderColor="divider"
+            borderRadius={1}
+            data-testid="form-legend-input"
+        >
+            <Box
+                display="flex"
+                alignItems="center"
+                justifyContent="space-between"
+                gap={2}
+            >
+                <Box>
+                    <Typography variant="body2">
+                        {formatMessage(MESSAGES.mapLegend)}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                        {formatMessage(MESSAGES.mapLegendInfo)}
+                    </Typography>
+                </Box>
+                <Box display="flex" alignItems="center">
+                    {hasLegend ? (
+                        <>
+                            <EditLegendDialog
                                 iconProps={{}}
-                                titleMessage={MESSAGES.createLegend}
+                                titleMessage={MESSAGES.edit}
+                                threshold={threshold}
                                 onConfirm={newThreshold =>
                                     setFieldValue(
                                         'legend_threshold',
@@ -108,10 +65,31 @@ export const FormLegendInput: FunctionComponent<FormFormProps> = ({
                                     )
                                 }
                             />
-                        </Box>
+                            <IconButton
+                                size="small"
+                                onClick={() =>
+                                    setFieldValue('legend_threshold', null)
+                                }
+                            >
+                                <DeleteIcon />
+                            </IconButton>
+                        </>
+                    ) : (
+                        <AddLegendDialog
+                            iconProps={{}}
+                            titleMessage={MESSAGES.createLegend}
+                            onConfirm={newThreshold =>
+                                setFieldValue('legend_threshold', newThreshold)
+                            }
+                        />
                     )}
-                </>
+                </Box>
+            </Box>
+            {hasLegend && (
+                <Box mt={2}>
+                    <Legend threshold={threshold} />
+                </Box>
             )}
-        </>
+        </Box>
     );
 };

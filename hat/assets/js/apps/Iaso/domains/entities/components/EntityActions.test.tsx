@@ -4,7 +4,10 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithThemeAndIntlProvider } from '../../../../../tests/helpers';
-import { ENTITIES_WRITE } from '../../../utils/permissions';
+import {
+    ENTITIES_DUPLICATE_WRITE,
+    ENTITIES_WRITE,
+} from '../../../utils/permissions';
 import { useGetEntitiesApiParams } from '../hooks/requests';
 import MESSAGES from '../messages';
 import { Entity } from '../types/entity';
@@ -13,6 +16,7 @@ import {
     EntityActionsMenu,
     EntityRestoreButton,
 } from './EntityActions';
+import { MANUAL_DUPLICATE_MESSAGES } from './ManualEntityDuplicate';
 
 const mocks = vi.hoisted(() => ({
     userHasPermission: vi.fn(),
@@ -182,6 +186,50 @@ describe('Entity details actions', () => {
             <EntityActionsMenu entity={activeEntity} />,
         );
         expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    });
+
+    it('opens the manual duplicate dialog from the card menu', async () => {
+        const user = userEvent.setup();
+        mocks.userHasPermission.mockImplementation(
+            permission => permission === ENTITIES_DUPLICATE_WRITE,
+        );
+        renderWithThemeAndIntlProvider(
+            <EntityActionsMenu entity={activeEntity} />,
+        );
+
+        await openMenu();
+        // Delete needs the entities write permission
+        expect(
+            screen.queryByRole('menuitem', {
+                name: MESSAGES.delete.defaultMessage,
+            }),
+        ).not.toBeInTheDocument();
+        await user.click(
+            screen.getByRole('menuitem', {
+                name: MANUAL_DUPLICATE_MESSAGES.addDuplicateLabel
+                    .defaultMessage,
+            }),
+        );
+        const dialog = await getDialog();
+        expect(dialog).toHaveTextContent(
+            MANUAL_DUPLICATE_MESSAGES.title.defaultMessage,
+        );
+        expect(screen.queryByRole('menuitem')).not.toBeInTheDocument();
+    });
+
+    it('lists both actions with both permissions', async () => {
+        mocks.userHasPermission.mockReturnValue(true);
+        renderWithThemeAndIntlProvider(
+            <EntityActionsMenu entity={activeEntity} />,
+        );
+
+        await openMenu();
+        expect(
+            screen.getAllByRole('menuitem').map(item => item.textContent),
+        ).toEqual([
+            MANUAL_DUPLICATE_MESSAGES.addDuplicateLabel.defaultMessage,
+            MESSAGES.delete.defaultMessage,
+        ]);
     });
 
     it('restores a deleted entity from its banner button', async () => {

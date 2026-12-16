@@ -339,6 +339,34 @@ const MESSAGES = defineMessages({
         id: 'iaso.entities.hc',
         defaultMessage: 'HC',
     },
+    locationType: {
+        id: 'iaso.entities.locationType',
+        defaultMessage: 'Location type',
+    },
+    registration: {
+        id: 'iaso.entities.registration',
+        defaultMessage: 'Registration',
+    },
+    residence: {
+        id: 'iaso.entities.residence',
+        defaultMessage: 'Residence',
+    },
+    createSubmission: {
+        id: 'iaso.entities.createSubmission',
+        defaultMessage: 'Create submission',
+    },
+    ok: {
+        id: 'iaso.label.ok',
+        defaultMessage: 'OK',
+    },
+    period: {
+        id: 'iaso.instance.period',
+        defaultMessage: 'Period',
+    },
+    selectedOrgUnit: {
+        id: 'iaso.instance.selectedOrgUnit',
+        defaultMessage: 'Selected Org Unit',
+    },
 });
 
 export default MESSAGES;

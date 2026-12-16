@@ -1,17 +1,13 @@
-import React, { FunctionComponent, useCallback } from 'react';
-import Autorenew from '@mui/icons-material/Autorenew';
+import React, { FunctionComponent } from 'react';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import Box from '@mui/material/Box/Box';
-import Button from '@mui/material/Button/Button';
 import Grid from '@mui/material/Grid/Grid';
 import Tooltip from '@mui/material/Tooltip/Tooltip';
 
 import { useSafeIntl } from 'bluesquare-components';
 import moment from 'moment';
-import { useStartAnalyse } from '../hooks/api/analyzes';
 import MESSAGES from '../messages';
-import { Analysis, Parameters } from '../types';
-import { AnalysisModal } from './AnalysisModal';
+import { Analysis } from '../types';
 import { AnalysisTooltipTitle } from './AnalysisTooltipTitle';
 
 type Props = {
@@ -27,18 +23,18 @@ export const AnalyseAction: FunctionComponent<Props> = ({
     // const { data: latestAnalysis, isFetching: isFetchingLatestAnalysis } =
     //     useGetLatestAnalysis();
 
-    const { mutateAsync: startAnalyse, isLoading: isSaving } =
-        useStartAnalyse();
-    const handleClick = useCallback(() => {
-        startAnalyse({
-            algorithm: latestAnalysis?.algorithm,
-            entity_type_id: latestAnalysis?.entity_type_id,
-            fields: latestAnalysis?.fields,
-            parameters: Object.entries(
-                latestAnalysis?.parameters as unknown as Parameters,
-            ).map(([name, value]) => ({ name, value })),
-        });
-    }, [latestAnalysis, startAnalyse]);
+    // const { mutateAsync: startAnalyse, isLoading: isSaving } =
+    //     useStartAnalyse();
+    // const handleClick = useCallback(() => {
+    //     startAnalyse({
+    //         algorithm: latestAnalysis?.algorithm,
+    //         entity_type_id: latestAnalysis?.entity_type_id,
+    //         fields: latestAnalysis?.fields,
+    //         parameters: Object.entries(
+    //             latestAnalysis?.parameters as unknown as Parameters,
+    //         ).map(([name, value]) => ({ name, value })),
+    //     });
+    // }, [latestAnalysis, startAnalyse]);
     return (
         <Box minHeight={36} display="flex" width="100%">
             {!latestAnalysis &&
@@ -74,8 +70,13 @@ export const AnalyseAction: FunctionComponent<Props> = ({
                         </Box>
                     </Box>
                 )}
+                {/* Trypelim-specific:
+                    - Disable the ability to manually start the analysis for now
+                      until the settings can be adjusted for splink.
+                */}
+
                 <Grid container spacing={1} justifyContent="flex-end">
-                    {latestAnalysis && (
+                    {/* {latestAnalysis && (
                         <Grid item>
                             <Box mb={2} mt={2}>
                                 <Button
@@ -94,12 +95,12 @@ export const AnalyseAction: FunctionComponent<Props> = ({
                                 </Button>
                             </Box>
                         </Grid>
-                    )}
-                    <Grid item>
+                    )} */}
+                    {/* <Grid item>
                         <Box mb={2} mt={2}>
                             <AnalysisModal iconProps={{}} />
                         </Box>
-                    </Grid>
+                    </Grid> */}
                 </Grid>
             </>
         </Box>

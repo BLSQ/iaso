@@ -1,4 +1,5 @@
-import React, { FunctionComponent, useMemo } from 'react';
+import React, { FunctionComponent, useMemo, useState } from 'react';
+import AddIcon from '@mui/icons-material/Add';
 import Alert from '@mui/material/Alert/Alert';
 import Box from '@mui/material/Box/Box';
 import Divider from '@mui/material/Divider/Divider';
@@ -6,6 +7,7 @@ import Grid from '@mui/material/Grid/Grid';
 import makeStyles from '@mui/styles/makeStyles/makeStyles';
 import {
     commonStyles,
+    IconButton,
     LoadingSpinner,
     useGoBack,
     useSafeIntl,
@@ -15,6 +17,7 @@ import TopBar from '../../components/nav/TopBarComponent';
 import WidgetPaper from '../../components/papers/WidgetPaperComponent';
 import { TableWithDeepLink } from '../../components/tables/TableWithDeepLink';
 import { baseUrls } from '../../constants/urls';
+import { useFindCustomComponent } from '../../plugins/hooks/customComponents';
 import { useParamsObject } from '../../routing/hooks/useParamsObject';
 import { EntityRestoreButton } from './components/EntityActions';
 import { EntityBaseInfo } from './components/EntityBaseInfo';
@@ -32,10 +35,18 @@ const useStyles = makeStyles(theme => ({
 
 export const Details: FunctionComponent = () => {
     const params = useParamsObject(baseUrls.entityDetails);
+    const CreateSubmissionDialog = useFindCustomComponent(
+        'entities.create_submission_dialog',
+    );
+    const TrypelimEntityDetails = useFindCustomComponent(
+        'entities.details.info_extra',
+    );
     const goBack = useGoBack(baseUrls.entities);
     const classes: Record<string, string> = useStyles();
     const { entityId } = params;
     const { formatMessage } = useSafeIntl();
+    const [isCreateSubmissionModalOpen, setIsCreateSubmissionModalOpen] =
+        useState(false);
 
     const {
         data: entity,
@@ -96,12 +107,24 @@ export const Details: FunctionComponent = () => {
                                 withActionsMenu
                                 onDeleted={goBack}
                             />
+                            {TrypelimEntityDetails && (
+                                <TrypelimEntityDetails
+                                    entityId={entityId as string}
+                                />
+                            )}
                         </Grid>
 
                         <Grid item xs={12} md={8}>
                             <WidgetPaper
                                 className={classes.fullWidth}
                                 title={formatMessage(MESSAGES.submissions)}
+                                IconButton={IconButton}
+                                iconButtonProps={{
+                                    overrideIcon: AddIcon,
+                                    tooltipMessage: MESSAGES.createSubmission,
+                                    onClick: () =>
+                                        setIsCreateSubmissionModalOpen(true),
+                                }}
                             >
                                 <Divider />
                                 <TableWithDeepLink
@@ -122,6 +145,20 @@ export const Details: FunctionComponent = () => {
                                 />
                                 <Divider />
                             </WidgetPaper>
+                            {isCreateSubmissionModalOpen &&
+                                CreateSubmissionDialog && (
+                                    <CreateSubmissionDialog
+                                        isOpen={isCreateSubmissionModalOpen}
+                                        closeDialog={() =>
+                                            setIsCreateSubmissionModalOpen(
+                                                false,
+                                            )
+                                        }
+                                        entityId={entityId as string}
+                                        entityTypeId={entity?.entity_type.toString()}
+                                        initialOrgUnit={entity?.org_unit}
+                                    />
+                                )}
                         </Grid>
                     </Grid>
                 </Box>

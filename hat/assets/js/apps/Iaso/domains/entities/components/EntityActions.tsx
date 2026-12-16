@@ -1,4 +1,5 @@
 import React, { FunctionComponent, useState } from 'react';
+import AddLinkIcon from '@mui/icons-material/AddLink';
 import DeleteIcon from '@mui/icons-material/Delete';
 import FileCopyIcon from '@mui/icons-material/FileCopy';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
@@ -22,6 +23,10 @@ import { userHasPermission } from '../../users/utils';
 import { useRestoreEntity, useSoftDeleteEntity } from '../hooks/requests';
 import MESSAGES from '../messages';
 import { Entity } from '../types/entity';
+import {
+    MANUAL_DUPLICATE_MESSAGES,
+    ManualDuplicateModal,
+} from './ManualEntityDuplicate';
 
 type EntityProps = {
     entity: Pick<Entity, 'id' | 'deleted_at'>;
@@ -83,13 +88,20 @@ export const EntityActionsMenu: FunctionComponent<ActionsMenuProps> = ({
     entity,
     onDeleted,
 }) => {
-    const canWrite = useCanWriteEntities();
+    const currentUser = useCurrentUser();
+    const canWrite = userHasPermission(Permission.ENTITIES_WRITE, currentUser);
+    // Trypelim: manually link the entity to a duplicate
+    const canAddDuplicate = userHasPermission(
+        Permission.ENTITIES_DUPLICATE_WRITE,
+        currentUser,
+    );
     const { formatMessage } = useSafeIntl();
     const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+    const [isDuplicateOpen, setIsDuplicateOpen] = useState(false);
     const { mutate: deleteEntity } = useSoftDeleteEntity(onDeleted);
 
-    if (!canWrite || entity.deleted_at) {
+    if (entity.deleted_at || (!canWrite && !canAddDuplicate)) {
         return null;
     }
     return (
@@ -106,20 +118,46 @@ export const EntityActionsMenu: FunctionComponent<ActionsMenuProps> = ({
                 open={Boolean(anchorEl)}
                 onClose={() => setAnchorEl(null)}
             >
-                <MenuItem
-                    onClick={() => {
-                        setAnchorEl(null);
-                        setIsDeleteOpen(true);
-                    }}
-                >
-                    <ListItemIcon>
-                        <DeleteIcon fontSize="small" />
-                    </ListItemIcon>
-                    <ListItemText>
-                        {formatMessage(MESSAGES.delete)}
-                    </ListItemText>
-                </MenuItem>
+                {canAddDuplicate && (
+                    <MenuItem
+                        onClick={() => {
+                            setAnchorEl(null);
+                            setIsDuplicateOpen(true);
+                        }}
+                    >
+                        <ListItemIcon>
+                            <AddLinkIcon fontSize="small" />
+                        </ListItemIcon>
+                        <ListItemText>
+                            {formatMessage(
+                                MANUAL_DUPLICATE_MESSAGES.addDuplicateLabel,
+                            )}
+                        </ListItemText>
+                    </MenuItem>
+                )}
+                {canWrite && (
+                    <MenuItem
+                        onClick={() => {
+                            setAnchorEl(null);
+                            setIsDeleteOpen(true);
+                        }}
+                    >
+                        <ListItemIcon>
+                            <DeleteIcon fontSize="small" />
+                        </ListItemIcon>
+                        <ListItemText>
+                            {formatMessage(MESSAGES.delete)}
+                        </ListItemText>
+                    </MenuItem>
+                )}
             </Menu>
+            {isDuplicateOpen && (
+                <ManualDuplicateModal
+                    entityId={entity.id}
+                    isOpen={isDuplicateOpen}
+                    closeDialog={() => setIsDuplicateOpen(false)}
+                />
+            )}
             <DeleteRestoreModal
                 isOpen={isDeleteOpen}
                 closeDialog={() => setIsDeleteOpen(false)}

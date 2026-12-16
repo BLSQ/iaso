@@ -43,7 +43,7 @@ def create_instance_and_entity(cls, entity_name, instance_json, form_version, or
         period="202001",
         org_unit=orgunit,
         project=cls.default_project,
-        uuid=uuid4,
+        uuid=uuid4(),
     )
 
     instance_json["_version"] = form_version
@@ -1326,3 +1326,75 @@ class EntitiesDuplicationAPITestCase(APITestCase):
         self.client.force_authenticate(self.user_with_default_ou_ro)
 
         self.assertEqual(self._detail_fields(duplicate), {"instanceID": ("Not Found", "Not Found")})
+
+    def _create_analysis(self, account, entity_type_id, fields=("Prenom", "Nom")):
+        task = m.Task.objects.create(
+            account=account, launcher=self.user_with_default_ou_rw, name="run_deduplication_algo"
+        )
+        return m.EntityDuplicateAnalyzis.objects.create(
+            algorithm="levenshtein",
+            metadata={"entity_type_id": entity_type_id, "fields": list(fields)},
+            task=task,
+        )
+
+    def _post_manual(self, entity1, entity2):
+        return self.client.post(
+            "/api/entityduplicates/manual/",
+            {"entity1_id": str(entity1), "entity2_id": str(entity2)},
+            format="json",
+        )
+
+    def test_manual_requires_write_permission(self):
+        self._create_analysis(self.default_account, self.default_entity_type.id)
+        self.client.force_authenticate(self.user_with_default_ou_ro)
+
+        response = self._post_manual(self.same_entity_1.id, self.far_entity.id)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_manual_uses_the_latest_analysis_of_the_account_and_entity_type(self):
+        self._create_analysis(self.default_account, self.default_entity_type.id)
+        expected = self._create_analysis(self.default_account, str(self.default_entity_type.id))
+        self._create_analysis(self.default_account, self.another_entity_type.id)
+        self._create_analysis(self.other_account, self.default_entity_type.id)
+        self.client.force_authenticate(self.user_with_default_ou_rw)
+
+        response = self._post_manual(self.far_entity.uuid, self.same_entity_1.id)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        duplicate = m.EntityDuplicate.objects.get(entity1=self.far_entity, entity2=self.same_entity_1)
+        self.assertEqual(duplicate.analyze, expected)
+        self.assertEqual(duplicate.validation_status, ValidationStatus.PENDING)
+        self.assertEqual(duplicate.metadata["creation_reason"], "manual")
+        self.assertEqual(response.json(), {"entity1_id": self.far_entity.id, "entity2_id": self.same_entity_1.id})
+
+    def test_manual_without_analysis_in_the_account(self):
+        self._create_analysis(self.other_account, self.default_entity_type.id)
+        self._create_analysis(self.default_account, self.another_entity_type.id)
+        self.client.force_authenticate(self.user_with_default_ou_rw)
+
+        response = self._post_manual(self.same_entity_1.id, self.far_entity.id)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(m.EntityDuplicate.objects.filter(entity1=self.far_entity, entity2=self.same_entity_1).exists())
+
+    def test_manual_existing_duplicate(self):
+        analysis = self._create_analysis(self.default_account, self.default_entity_type.id)
+        m.EntityDuplicate.objects.create(entity1=self.same_entity_1, entity2=self.far_entity, analyze=analysis)
+        self.client.force_authenticate(self.user_with_default_ou_rw)
+
+        response = self._post_manual(self.far_entity.id, self.same_entity_1.id)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json(), {"entity1_id": self.same_entity_1.id, "entity2_id": self.far_entity.id})
+        self.assertEqual(
+            m.EntityDuplicate.objects.filter(entity1=self.same_entity_1, entity2=self.far_entity).count(), 1
+        )
+
+    def test_manual_entity_of_another_account(self):
+        self._create_analysis(self.other_account, self.default_entity_type.id)
+        self.client.force_authenticate(self.user_other_account_rw)
+
+        response = self._post_manual(self.same_entity_1.id, self.far_entity.id)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)

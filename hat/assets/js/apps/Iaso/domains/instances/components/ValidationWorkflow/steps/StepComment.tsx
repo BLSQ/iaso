@@ -19,10 +19,6 @@ const styles: SxStyles = {
     comment: { fontSize: 13, whiteSpace: 'pre-wrap', wordBreak: 'break-word' },
 };
 
-/**
- * The comment left when completing a step: the reason of a rejection, which
- * the submitter and every validator can see, or the comment of an approval.
- */
 export const StepComment: FunctionComponent<{ step: ValidationStep }> = ({
     step,
 }) => {

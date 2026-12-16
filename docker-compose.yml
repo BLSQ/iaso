@@ -38,7 +38,7 @@ services:
         links: &hat_links
             - db
         env_file:
-            -   .env
+            - .env
         logging: &iaso_logging
             driver: 'json-file'
             options:
@@ -75,25 +75,3 @@ services:
     #     environment: *hat_environment
     #     logging: *iaso_logging
     #     command: start_webpack
-
-    couchdb:
-        image: couchdb:1.7
-        profiles:
-            - 'trypelim'
-        ports:
-            - '5984:5984'
-        volumes:
-            # enable cors for mobile app in-browser development:
-            - ./plugins/trypelim/couchdb/config-dev.ini:/usr/local/etc/couchdb/local.ini
-        environment:
-            COUCHDB_USER: admin
-            COUCHDB_PASSWORD: secret
-        logging: *iaso_logging
-
-    redis:
-        image: redis:3.2
-        profiles:
-            - 'trypelim'
-        ports:
-            - '6379:6379'
-        logging: *iaso_logging

@@ -7,7 +7,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("iaso", "0428_add_accounts_create_permission"),
+        ("iaso", "0429_blacklistedaccesstoken"),
     ]
 
     operations = [

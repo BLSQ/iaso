@@ -1,16 +1,12 @@
 import React, { useContext, useMemo } from 'react';
 import AccessAlarm from '@mui/icons-material/AccessAlarm';
 import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
-import AccountBoxIcon from '@mui/icons-material/AccountBox';
-import AdsClickIcon from '@mui/icons-material/AdsClick';
 import AssessmentIcon from '@mui/icons-material/Assessment';
-import AssignmentIcon from '@mui/icons-material/Assignment';
 import AssignmentRoundedIcon from '@mui/icons-material/AssignmentRounded';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import BookIcon from '@mui/icons-material/Book';
 import CategoryIcon from '@mui/icons-material/Category';
 import CompareArrows from '@mui/icons-material/CompareArrows';
-import Diversity3Icon from '@mui/icons-material/Diversity3';
 import DnsRoundedIcon from '@mui/icons-material/DnsRounded';
 import DoneAll from '@mui/icons-material/DoneAll';
 import FileCopyIcon from '@mui/icons-material/FileCopy';
@@ -32,7 +28,6 @@ import PublishedWithChangesIcon from '@mui/icons-material/PublishedWithChanges';
 import QueryStatsIcon from '@mui/icons-material/QueryStats';
 import RuleIcon from '@mui/icons-material/Rule';
 import SchemaIcon from '@mui/icons-material/Schema';
-import ScienceIcon from '@mui/icons-material/Science';
 import SearchIcon from '@mui/icons-material/Search';
 import Settings from '@mui/icons-material/Settings';
 import StorageIcon from '@mui/icons-material/Storage';
@@ -97,9 +92,7 @@ const menuItems = (
             isActive: pathname =>
                 pathname?.includes(`/entityTypeIds/${entityType.value}/`) &&
                 pathname?.includes(`entities/list/`),
-            extraPath:
-                `/entityTypeIds/${entityType.value}/locationLimit/1000/order/-id/pageSize/20/page/1` +
-                `/isSearchActive/true`,
+            extraPath: `/entityTypeIds/${entityType.value}/locationLimit/1000/order/-id/pageSize/20/page/1`,
         }));
     }
     const settingsSubMenu = [
@@ -177,12 +170,12 @@ const menuItems = (
                     permissions: paths.userRolesPath.permissions,
                     icon: props => <GroupsIcon {...props} />,
                 },
-                {
-                    label: formatMessage(MESSAGES.teams),
-                    permissions: paths.teamsPath.permissions,
-                    key: 'teams',
-                    icon: props => <Diversity3Icon {...props} />,
-                },
+                // {
+                //     label: formatMessage(MESSAGES.teams),
+                //     permissions: paths.teamsPath.permissions,
+                //     key: 'teams',
+                //     icon: props => <Diversity3Icon {...props} />,
+                // },
             ],
         },
         {
@@ -191,20 +184,22 @@ const menuItems = (
             permissions: paths.adminApiImportPath.permissions,
             icon: props => <InventoryIcon {...props} />,
         },
-        {
-            label: formatMessage(MESSAGES.pipelines),
-            key: 'pipelines',
-            permissions: paths.pipelineListPath.permissions,
-            icon: props => <ScienceIcon {...props} />,
-        },
-        {
-            label: formatMessage(MESSAGES.accounts),
-            key: 'accounts',
-            permissions: paths.accountsPath.permissions,
-            icon: props => <AccountBoxIcon {...props} />,
-        },
+        // {
+        //     label: formatMessage(MESSAGES.pipelines),
+        //     key: 'pipelines',
+        //     permissions: paths.pipelineListPath.permissions,
+        //     icon: props => <ScienceIcon {...props} />,
+        // },
+        // {
+        //     label: formatMessage(MESSAGES.accounts),
+        //     key: 'accounts',
+        //     permissions: paths.accountsPath.permissions,
+        //     icon: props => <AccountBoxIcon {...props} />,
+        // },
     ];
-    if (currentUser.is_staff || currentUser.is_superuser) {
+    // Disable multi-Account setups for Trypelim
+    // if (currentUser.is_staff || currentUser.is_superuser) {
+    if (false) {
         settingsSubMenu.push({
             label: formatMessage(MESSAGES.accountSetup),
             key: 'setupAccount',
@@ -367,25 +362,25 @@ const menuItems = (
                 },
             ],
         },
-        {
-            label: formatMessage(MESSAGES.planning),
-            key: 'planning',
-            icon: props => <AssignmentIcon {...props} />,
-            subMenu: [
-                {
-                    label: formatMessage(MESSAGES.planningList),
-                    permissions: paths.planningPath.permissions,
-                    key: 'list',
-                    icon: props => <FormatListBulleted {...props} />,
-                },
-                {
-                    label: formatMessage(MESSAGES.missions),
-                    permissions: paths.missionsPath.permissions,
-                    key: 'missions',
-                    icon: props => <AdsClickIcon {...props} />,
-                },
-            ],
-        },
+        // {
+        //     label: formatMessage(MESSAGES.planning),
+        //     key: 'planning',
+        //     icon: props => <AssignmentIcon {...props} />,
+        //     subMenu: [
+        //         {
+        //             label: formatMessage(MESSAGES.planningList),
+        //             permissions: paths.planningPath.permissions,
+        //             key: 'list',
+        //             icon: props => <FormatListBulleted {...props} />,
+        //         },
+        //         {
+        //             label: formatMessage(MESSAGES.missions),
+        //             permissions: paths.missionsPath.permissions,
+        //             key: 'missions',
+        //             icon: props => <AdsClickIcon {...props} />,
+        //         },
+        //     ],
+        // },
         {
             label: formatMessage(MESSAGES.config),
             key: 'settings',

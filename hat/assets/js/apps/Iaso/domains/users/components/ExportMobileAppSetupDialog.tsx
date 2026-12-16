@@ -26,6 +26,7 @@ import { Project } from 'Iaso/domains/projects/types/project';
 import { TaskApiResponse } from 'Iaso/domains/tasks/types';
 import { useTaskMonitor } from 'Iaso/hooks/taskMonitor';
 import { getRequest } from 'Iaso/libs/Api';
+import { useFindCustomComponent } from 'Iaso/plugins/hooks/customComponents';
 import { User } from 'Iaso/utils/usersUtils';
 import { SxStyles } from '../../../types/general';
 import MESSAGES from '../messages';
@@ -98,6 +99,11 @@ const ExportMobileAppSetupDialogComponent: FunctionComponent<DialogProps> = ({
     const [isExporting, setIsExporting] = useState<boolean>(false);
     const [taskId, setTaskId] = useState<number>();
     const [presignedUrl, setPresignedUrl] = useState<string>();
+    // Plugins can add export options, passed to their export hook (see iaso/tasks/mobile_app_setup/hooks.py)
+    const ExportOptions = useFindCustomComponent(
+        'users.export_mobile_setup.options',
+    );
+    const [options, setOptions] = useState<Record<string, unknown>>({});
     const fullUserName = useMemo(
         () =>
             [
@@ -125,6 +131,7 @@ const ExportMobileAppSetupDialogComponent: FunctionComponent<DialogProps> = ({
             userId: selectedUser.user_id,
             projectId: selectedProject.id,
             password,
+            options,
         })
             .then((task: TaskApiResponse<any>) => {
                 setIsExporting(true);
@@ -139,7 +146,7 @@ const ExportMobileAppSetupDialogComponent: FunctionComponent<DialogProps> = ({
                     });
                 }
             });
-    }, [selectedUser, selectedProject, password, onCreateExport]);
+    }, [selectedUser, selectedProject, password, options, onCreateExport]);
 
     const { data: taskData } = useTaskMonitor({
         taskId,
@@ -268,6 +275,12 @@ const ExportMobileAppSetupDialogComponent: FunctionComponent<DialogProps> = ({
                                 value={password}
                                 errors={passwordErrors}
                             />
+                            {ExportOptions && (
+                                <ExportOptions
+                                    options={options}
+                                    onChange={setOptions}
+                                />
+                            )}
                             <Typography my={2}>
                                 {formatMessage(
                                     MESSAGES.exportMobileAppBodySure,

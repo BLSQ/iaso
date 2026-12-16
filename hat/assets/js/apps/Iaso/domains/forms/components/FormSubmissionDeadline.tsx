@@ -1,8 +1,5 @@
-import React, { FunctionComponent, ReactNode, useMemo } from 'react';
-import CheckCircle from '@mui/icons-material/CheckCircle';
+import React, { FunctionComponent, useMemo } from 'react';
 import QueryStats from '@mui/icons-material/QueryStats';
-import RemoveCircle from '@mui/icons-material/RemoveCircle';
-import Schedule from '@mui/icons-material/Schedule';
 import Box from '@mui/material/Box/Box';
 import Button from '@mui/material/Button/Button';
 import FormControlLabel from '@mui/material/FormControlLabel/FormControlLabel';
@@ -75,19 +72,6 @@ const styles: SxStyles = {
         '& svg': { fontSize: 18 },
     },
 };
-
-const LegendItem: FunctionComponent<{
-    icon: ReactNode;
-    color: string;
-    label: string;
-}> = ({ icon, color, label }) => (
-    <Box sx={styles.legendItem}>
-        <Box component="span" display="flex" color={color}>
-            {icon}
-        </Box>
-        <Typography variant="body2">{label}</Typography>
-    </Box>
-);
 
 type Props = {
     values: FormValues;
@@ -245,28 +229,6 @@ export const FormSubmissionDeadline: FunctionComponent<Props> = ({
                                     rowProps={() => ({
                                         'data-testid': 'deadline-row',
                                     })}
-                                />
-                            </Box>
-                            <Box sx={styles.legend}>
-                                <LegendItem
-                                    icon={<CheckCircle />}
-                                    color="success.main"
-                                    label={formatMessage(
-                                        MESSAGES.onTimeLegend,
-                                        { days: `${previewDays}` },
-                                    )}
-                                />
-                                <LegendItem
-                                    icon={<Schedule />}
-                                    color="warning.main"
-                                    label={formatMessage(MESSAGES.lateLegend)}
-                                />
-                                <LegendItem
-                                    icon={<RemoveCircle />}
-                                    color="error.main"
-                                    label={formatMessage(
-                                        MESSAGES.missingLegend,
-                                    )}
                                 />
                             </Box>
                         </>

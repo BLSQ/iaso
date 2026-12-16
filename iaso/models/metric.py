@@ -2,6 +2,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from iaso.models import OrgUnit
+from iaso.models.organization import OrganizationFromAccountMixin
 
 
 class MetricTypeQuerySet(models.QuerySet):
@@ -20,7 +21,7 @@ class MetricValueQuerySet(models.QuerySet):
         return self.filter(metric_type__in=MetricType.objects.visible_to(account))
 
 
-class MetricType(models.Model):
+class MetricType(OrganizationFromAccountMixin, models.Model):
     class LegendType(models.TextChoices):
         THRESHOLD = "threshold", _("Threshold")
         LINEAR = "linear", _("Linear")

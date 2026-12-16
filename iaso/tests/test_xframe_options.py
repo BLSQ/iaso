@@ -1,10 +1,11 @@
-from unittest import mock
+from unittest import mock, skipIf
 
 from django.http import HttpResponse
 from rest_framework import status
 
 from iaso import models as m
 from iaso.models import Page
+from iaso.plugins import is_trypelim_plugin_active
 from iaso.test import TestCase
 
 
@@ -24,6 +25,7 @@ class XFrameOptionsTestCase(TestCase):
             account=account,
         )
 
+    @skipIf(is_trypelim_plugin_active(), "Trypelim: same-origin iframes are allowed")
     def test_regular_dashboard_home_sets_deny(self):
         # Avoid rendering iaso/index.html (needs bundle-stats.json in CI).
         with mock.patch(
@@ -34,6 +36,7 @@ class XFrameOptionsTestCase(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.get("X-Frame-Options"), "DENY")
 
+    @skipIf(is_trypelim_plugin_active(), "Trypelim: same-origin iframes are allowed")
     def test_authenticated_dashboard_sets_deny(self):
         self.client.force_login(self.user)
         with mock.patch(

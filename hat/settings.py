@@ -55,6 +55,10 @@ ENABLE_CORS = env.bool("ENABLE_CORS", default=True)
 DNS_DOMAIN = env.str("DNS_DOMAIN", default="localhost:8081")
 IN_TESTS = len(sys.argv) > 1 and sys.argv[1] == "test"
 PLUGINS = env.list("PLUGINS", default=[], delimiter=",")
+
+if "trypelim" in PLUGINS:
+    # Trypelim: Allow embedding in an iframe
+    X_FRAME_OPTIONS = "SAMEORIGIN"
 ROOT_REDIRECT_PATTERN_NAME = env.str("ROOT_REDIRECT_PATTERN_NAME", default="dashboard:home_iaso")
 DEFAULT_APP_ID = env.str("DEFAULT_APP_ID", default="")
 # Build paths inside the project like this: os.path.join(BASE_DIR, ...)
@@ -113,6 +117,10 @@ try:
 except Exception:
     version = "error - unknown version"
 IASO_VERSION = version
+# Changes with every built image, plugin-only changes included (IASO_VERSION only follows
+# pyproject.toml). Plugins use it to cache-bust assets whose name has no content hash.
+# Empty outside a deployed image.
+IASO_BUILD_ID = next((v for v in (PROD_IMAGE_DIGEST, PROD_IMAGE_CREATION) if v and v != "unknown"), "")
 
 DEV_SERVER = env.bool("DEV_SERVER", default=False)
 ENVIRONMENT = env.str("SENTRY_ENVIRONMENT", default="development").lower()
@@ -306,6 +314,7 @@ MIDDLEWARE += [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "hat.middleware.ThreadLocalMiddleware",
 ]
 if DEBUG:
     MIDDLEWARE += [
@@ -379,6 +388,9 @@ DATABASES = {
         "PASSWORD": DB_PASSWORD,
         "HOST": DB_HOST,
         "PORT": DB_PORT,
+        "OPTIONS": {
+            "options": "-c jit=off",
+        },
     },
     "task_logs": {
         "ENGINE": "django.contrib.gis.db.backends.postgis",

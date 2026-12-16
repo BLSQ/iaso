@@ -24,6 +24,7 @@ export type RouteCustom = {
     // Incomplete page: redirects to the work in progress page unless SHOW_DEV_FEATURES is active
     dev?: boolean;
     plannedRelease?: string;
+    ignoreAccountId?: boolean;
 };
 
 export type Redirection = {

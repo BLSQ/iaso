@@ -21,6 +21,7 @@
         <script type="module">
         window.STATIC_URL = "{{ STATIC_URL }}";
         window.IASO_VERSION = "{{ VERSION }}";
+        window.IASO_BUILD_ID = "{{ BUILD_ID }}";
         window.SENTRY_CONFIG = {{ sentry_config | safe }};
         const productFruitsConfig = {{ product_fruits_config | safe }};
         window.PRODUCT_FRUITS_WORKSPACE_CODE = productFruitsConfig.PRODUCT_FRUITS_WORKSPACE_CODE;

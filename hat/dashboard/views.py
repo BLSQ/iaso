@@ -31,6 +31,7 @@ def _base_iaso(request: HttpRequest, analytics_data: dict | None = None) -> Http
         "STATIC_URL": settings.STATIC_URL,
         "USER_HOME_PAGE": USER_HOME_PAGE,
         "VERSION": settings.IASO_VERSION,
+        "BUILD_ID": settings.IASO_BUILD_ID,
     }
 
     if analytics_data:

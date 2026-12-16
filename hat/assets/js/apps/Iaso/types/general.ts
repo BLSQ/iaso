@@ -57,6 +57,7 @@ declare global {
     interface Window {
         STATIC_URL?: string;
         IASO_VERSION?: string;
+        IASO_BUILD_ID?: string;
         embedDashboard?: typeof import('@superset-ui/embedded-sdk').embedDashboard;
     }
 }

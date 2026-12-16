@@ -206,7 +206,8 @@ export const formatLabel = (field: Field): string => {
         return localizeLabel(field);
     if (!field.label.trim()) return field.name;
     if (field.label.includes(':')) return field.label.split(':')[0];
-    if (field.label.includes('$')) return field.label.split('$')[0];
+    // Keep the whole label: cutting it at '$' emptied the labels that reference other answers in the entity merge screen.
+    // if (field.label.includes('$')) return field.label.split('$')[0];
     if (field.type === 'calculate') return `Σ ${field.label}`;
     return field.label;
 };

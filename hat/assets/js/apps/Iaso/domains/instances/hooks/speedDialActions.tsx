@@ -8,6 +8,7 @@ import RestoreFromTrashIcon from '@mui/icons-material/RestoreFromTrash';
 import DialogContentText from '@mui/material/DialogContentText/DialogContentText';
 import { ExportButton, useSafeIntl } from 'bluesquare-components';
 import { UseMutateAsyncFunction } from 'react-query';
+import { useFindCustomComponent } from 'Iaso/plugins/hooks/customComponents';
 import ConfirmCancelDialogComponent from '../../../components/dialogs/ConfirmCancelDialogComponent';
 import { Nullable } from '../../../types/utils';
 import { useSaveOrgUnit } from '../../orgUnits/hooks';
@@ -36,6 +37,12 @@ export const useBaseActions = (
     >,
     formDef?: FormDef,
 ): SpeedDialAction[] => {
+    const EditSourceCreatedAtDialog = useFindCustomComponent(
+        'instances.edit_source_created_at',
+    );
+    const EditCreatedByDialog = useFindCustomComponent(
+        'instances.edit_created_by',
+    );
     return useMemo(() => {
         const baseActions = [
             {
@@ -73,8 +80,42 @@ export const useBaseActions = (
                 disabled: currentInstance && currentInstance.deleted,
             });
         }
+        if (EditSourceCreatedAtDialog) {
+            baseActions.push({
+                id: 'instanceEditSourceCreatedAt',
+                icon: (
+                    <EditSourceCreatedAtDialog
+                        titleMessage={MESSAGES.instanceEditSourceCreatedAt}
+                        confirmMessage={MESSAGES.ok}
+                        currentInstance={currentInstance}
+                        onCreateOrReAssign={reassignInstance}
+                    />
+                ),
+                disabled: currentInstance && currentInstance.deleted,
+            });
+        }
+        if (EditCreatedByDialog) {
+            baseActions.push({
+                id: 'instanceEditCreatedBy',
+                icon: (
+                    <EditCreatedByDialog
+                        titleMessage={MESSAGES.instanceEditCreatedBy}
+                        confirmMessage={MESSAGES.ok}
+                        currentInstance={currentInstance}
+                        onCreateOrReAssign={reassignInstance}
+                    />
+                ),
+                disabled: currentInstance && currentInstance.deleted,
+            });
+        }
         return baseActions;
-    }, [currentInstance, formDef, reassignInstance]);
+    }, [
+        EditSourceCreatedAtDialog,
+        EditCreatedByDialog,
+        currentInstance,
+        formDef,
+        reassignInstance,
+    ]);
 };
 
 export const useEditLocationWithGpsAction = (

@@ -13,5 +13,5 @@ services:
     ports:
       - "8090:8080"
     environment:
-      # The first path segment is the issuer: /who/... for WHO and /wfp/... for WFP
+      # Show a login form to type the username and the claims (email, names, tid...) instead of logging in at once as a random user without email
       JSON_CONFIG: '{"interactiveLogin": true}'

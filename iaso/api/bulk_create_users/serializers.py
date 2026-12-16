@@ -33,6 +33,13 @@ from iaso.tasks.bulk_create_users_email import send_bulk_email_invitations
 logger = logging.getLogger(__name__)
 
 
+def assignable_org_units(user):
+    """Org units the user can assign to the new users: only those of the account's default version."""
+    return OrgUnit.objects.filter_for_user_and_app_id(user).filter(
+        version_id=user.iaso_profile.account.default_version_id
+    )
+
+
 class BulkCreateItemSerializer(serializers.ModelSerializer):
     username = serializers.CharField(
         allow_null=False,
@@ -219,14 +226,12 @@ class BulkCreateItemSerializer(serializers.ModelSerializer):
         if "orgunit" in qs_cache:
             self.fields["orgunit"].child_relation.queryset = qs_cache.get("orgunit")
         else:
-            self.fields["orgunit"].child_relation.queryset = OrgUnit.objects.filter_for_user_and_app_id(importer_user)
+            self.fields["orgunit"].child_relation.queryset = assignable_org_units(importer_user)
 
         if "orgunit__source_ref" in qs_cache:
             self.fields["orgunit__source_ref"].child_relation.queryset = qs_cache.get("orgunit__source_ref")
         else:
-            self.fields["orgunit__source_ref"].child_relation.queryset = OrgUnit.objects.filter_for_user_and_app_id(
-                importer_user
-            ).filter(version_id=importer_user.iaso_profile.account.default_version_id)
+            self.fields["orgunit__source_ref"].child_relation.queryset = assignable_org_units(importer_user)
 
     def validate_phone_number(self, data):
         if data:
@@ -359,9 +364,7 @@ class BulkCreateUserSerializer(BulkCreateUserSerializerFileMixin, ModelSerialize
         self.fields["default_user_roles"].child_relation.queryset = UserRole.objects.filter(account=importer_account)
 
         # org units
-        self.fields["default_org_units"].child_relation.queryset = OrgUnit.objects.filter_for_user_and_app_id(
-            importer_user
-        )
+        self.fields["default_org_units"].child_relation.queryset = assignable_org_units(importer_user)
 
         # teams
         self.fields["default_teams"].child_relation.queryset = Team.objects.filter_for_user(importer_user)
@@ -405,10 +408,8 @@ class BulkCreateUserSerializer(BulkCreateUserSerializerFileMixin, ModelSerialize
                 projects__account=account
             ),
             "projects": available_projects,
-            "orgunit": OrgUnit.objects.filter_for_user_and_app_id(self.context["request"].user),
-            "orgunit__source_ref": OrgUnit.objects.filter_for_user_and_app_id(self.context["request"].user).filter(
-                version_id=account.default_version_id
-            ),
+            "orgunit": assignable_org_units(self.context["request"].user),
+            "orgunit__source_ref": assignable_org_units(self.context["request"].user),
         }
 
         for idx, row in self.get_data_from_file(validated_data["file"]):

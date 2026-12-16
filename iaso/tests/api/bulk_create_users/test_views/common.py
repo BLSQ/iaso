@@ -751,6 +751,46 @@ class BulkCreateAPITestCase(BulkCreateBaseAPITestCaseMixin):
         self.assertEqual(int(validation_errors[2]["row"]), 3)
         self.assertIn("orgunit__source_ref", validation_errors[2]["details"])
 
+    def test_org_units_limited_to_the_default_version(self):
+        self.client.force_authenticate(self.john)  # no org unit restriction: sees every version of the account
+        self.source.projects.set([self.project])
+        other_version_org_unit = m.OrgUnit.objects.create(name="France", version=self.version2)
+
+        file = self.generate_file_from_fixture(
+            "test_user_bulk_create_org_unit_version", {"org_unit_id": other_version_org_unit.id}
+        )
+        response = self.client.post(f"{BASE_URL}", {"file": file}, format="multipart")
+
+        res_data = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(int(res_data["file_content"][0]["row"]), 1)
+        self.assertIn(str(other_version_org_unit.id), res_data["file_content"][0]["details"]["orgunit"][0])
+        self.assertFalse(get_user_model().objects.filter(username="belgium_user").exists())
+
+        file = self.generate_file_from_fixture("test_user_bulk_create_org_unit_version", {"org_unit_id": 1111})
+        response = self.client.post(f"{BASE_URL}", {"file": file}, format="multipart")
+
+        self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        profile = Profile.objects.get(user__username="belgium_user")
+        self.assertQuerySetEqual(profile.org_units.all(), [self.org_unit_parent])
+
+    def test_default_org_units_limited_to_the_default_version(self):
+        self.client.force_authenticate(self.john)
+        self.source.projects.set([self.project])
+        other_version_org_unit = m.OrgUnit.objects.create(name="France", version=self.version2)
+        file = self.generate_file_from_fixture("test_user_bulk_create_org_unit_version", {"org_unit_id": ""})
+
+        response = self.client.post(
+            f"{BASE_URL}",
+            {"file": file, "default_org_units": json.dumps([other_version_org_unit.id])},
+            format="multipart",
+        )
+
+        res_data = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertHasError(
+            res_data, "default_org_units", f'Invalid pk "{other_version_org_unit.id}" - object does not exist.'
+        )
+        self.assertFalse(get_user_model().objects.filter(username="belgium_user").exists())
+
     def test_upload_user_already_exists(self):
         self.client.force_authenticate(self.yoda)
         self.source.projects.set([self.project])

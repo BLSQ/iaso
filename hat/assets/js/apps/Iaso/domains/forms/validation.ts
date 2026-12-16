@@ -6,6 +6,7 @@ import { NO_PERIOD } from '../periods/constants';
 import { FormValues } from './types/forms';
 
 const REQUIRED = 'requiredField';
+const GRACE_PERIOD_DAYS_INVALID = 'gracePeriodDaysInvalid';
 
 const hasPeriod = (periodType?: string | null): boolean =>
     Boolean(periodType) && periodType !== NO_PERIOD;
@@ -64,6 +65,13 @@ export const useFormDetailValidation = (
                     .test(apiValidator('single_per_period')),
                 promptness_grace_period_days: number()
                     .nullable()
+                    .when('track_promptness', {
+                        is: true,
+                        then: schema =>
+                            schema
+                                .required(GRACE_PERIOD_DAYS_INVALID)
+                                .min(0, GRACE_PERIOD_DAYS_INVALID),
+                    })
                     .test(apiValidator('promptness_grace_period_days')),
                 device_field: string()
                     .nullable()

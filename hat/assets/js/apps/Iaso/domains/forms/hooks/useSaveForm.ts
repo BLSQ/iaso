@@ -6,11 +6,16 @@ import { Form, FormValues, FormWritePayload } from '../types/forms';
 export const getFormWritePayload = ({
     possible_fields: _possibleFields,
     promptness_grace_period_days: promptnessGracePeriodDays,
+    track_promptness: trackPromptness,
     ...values
 }: FormValues): FormWritePayload => ({
     ...values,
     ...(values.period_type
-        ? { promptness_grace_period_days: promptnessGracePeriodDays }
+        ? {
+              promptness_grace_period_days: trackPromptness
+                  ? promptnessGracePeriodDays
+                  : null,
+          }
         : {}),
 });
 

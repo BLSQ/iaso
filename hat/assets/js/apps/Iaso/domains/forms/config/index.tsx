@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import Box from '@mui/material/Box/Box';
 import {
     Column,
     formatThousand,
@@ -13,12 +14,14 @@ import { YesNoCell } from '../../../components/Cells/YesNoCell';
 import { baseUrls } from '../../../constants/urls';
 import { useCurrentUser } from '../../../utils/usersUtils';
 import { useGetOrgUnitTypeChips } from '../../orgUnits/orgUnitTypes/hooks/useGetOrgUnitTypeChips';
+import { useFormatPeriod } from '../../periods/utils';
 import { useGetProjectChips } from '../../projects/hooks/useGetProjectChips';
 import { userHasAccessToModule } from '../../users/utils';
 import { FormActions } from '../components/FormActions';
 import FormVersionsDialog from '../components/FormVersionsDialogComponent';
 import { useDeleteForm } from '../hooks/useDeleteForm';
 import MESSAGES from '../messages';
+import { DEADLINE_DATE_FORMAT, PeriodDeadline } from '../promptnessDeadlines';
 import { Form, FormsParams } from '../types/forms';
 
 export const baseUrl = baseUrls.forms;
@@ -279,3 +282,45 @@ export const requiredFields = [
         key: 'single_per_period',
     },
 ];
+
+export const useDeadlinesTableColumns = (): Column[] => {
+    const { formatMessage } = useSafeIntl();
+    const formatPeriod = useFormatPeriod();
+    return useMemo(() => {
+        const formatDate =
+            (key: 'end' | 'onTimeUntil' | 'lateFrom') =>
+            ({ row: { original } }: Setting<PeriodDeadline>) =>
+                original[key].format(DEADLINE_DATE_FORMAT);
+        return [
+            {
+                Header: formatMessage(MESSAGES.period),
+                id: 'period',
+                sortable: false,
+                Cell: ({ row: { original } }: Setting<PeriodDeadline>) =>
+                    formatPeriod(original.period),
+            },
+            {
+                Header: formatMessage(MESSAGES.periodEnd),
+                id: 'end',
+                sortable: false,
+                Cell: (settings: Setting<PeriodDeadline>) => (
+                    <Box component="span" color="text.secondary">
+                        {formatDate('end')(settings)}
+                    </Box>
+                ),
+            },
+            {
+                Header: formatMessage(MESSAGES.onTimeUntil),
+                id: 'onTimeUntil',
+                sortable: false,
+                Cell: formatDate('onTimeUntil'),
+            },
+            {
+                Header: formatMessage(MESSAGES.lateFrom),
+                id: 'lateFrom',
+                sortable: false,
+                Cell: formatDate('lateFrom'),
+            },
+        ];
+    }, [formatMessage, formatPeriod]);
+};

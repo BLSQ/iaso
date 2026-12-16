@@ -26,12 +26,14 @@ type FormFormProps = {
     values: FormValues;
     setFieldValue: (key: string, value: any) => void;
     getErrors: (key: string) => string[];
+    onEditPeriodType?: () => void;
 };
 
 const FormForm: FunctionComponent<FormFormProps> = ({
     values,
     setFieldValue,
     getErrors,
+    onEditPeriodType,
 }) => {
     const { formatMessage } = useSafeIntl();
     const { data: allProjects, isFetching: isFetchingProjects } =
@@ -89,7 +91,10 @@ const FormForm: FunctionComponent<FormFormProps> = ({
                         />
                     </Grid>
                     <Grid xs={12} md={6} item>
-                        <FormPeriodTypeField periodType={values.period_type} />
+                        <FormPeriodTypeField
+                            periodType={values.period_type}
+                            onEditPeriodType={onEditPeriodType}
+                        />
                     </Grid>
                 </Grid>
             </FormSectionCard>

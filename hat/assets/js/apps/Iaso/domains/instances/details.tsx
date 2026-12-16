@@ -15,19 +15,23 @@ import {
     ParamsWithAccountId,
     useParamsObject,
 } from 'Iaso/routing/hooks/useParamsObject';
+import { SxStyles } from 'Iaso/types/general';
 import TopBar from '../../components/nav/TopBarComponent';
 import { useGetEntityFields } from '../entities/hooks/useGetEntityFields';
 import { Descriptor } from './components/InstanceFileContentRich';
 import SpeedDialInstance from './components/SpeedDialInstance';
 import { SubmissionContent } from './components/SubmissionContent/SubmissionContent';
+import { SubmissionHeader } from './components/SubmissionHeader/SubmissionHeader';
 import { EntityCard } from './components/SubmissionRail/EntityCard';
 import { SubmissionRail } from './components/SubmissionRail/SubmissionRail';
+import { useSubmissionValidation } from './components/ValidationWorkflow/useSubmissionValidation';
 import { useGetInstance } from './hooks/requests/useGetInstance';
 import {
     ReassignInstancePayload,
     useReassignInstance,
 } from './hooks/useReassignInstance';
 import MESSAGES from './messages';
+import { Instance } from './types/instance';
 
 type Logs = {
     list: any[];
@@ -49,6 +53,33 @@ export const useGetInstanceLogs = (
             retry: false,
         },
     );
+};
+
+const styles = {
+    root: {
+        backgroundColor: theme => theme.palette.primary.background,
+        padding: 4,
+    },
+} satisfies SxStyles;
+
+/**
+ * Title of the page, e.g. "Submission: Facture · FAC-2026-0412 · CS Kimpese".
+ * The reference of the submission (values of the form's label keys) comes with
+ * the validation data, shared with the header through the query cache.
+ */
+const useSubmissionTitle = (instance?: Instance): string => {
+    const { formatMessage } = useSafeIntl();
+    const { data: validationData } = useSubmissionValidation(instance?.id);
+    if (!instance) {
+        return '';
+    }
+    return [
+        `${formatMessage(MESSAGES.submission)}: ${instance.form_name}`,
+        validationData?.display_name,
+        instance.org_unit?.name,
+    ]
+        .filter(Boolean)
+        .join(' · ');
 };
 
 const InstanceDetails: FunctionComponent = () => {
@@ -80,39 +111,30 @@ const InstanceDetails: FunctionComponent = () => {
     const { data: instanceLogsDetails } = useGetInstanceLogs(instanceId);
     const showHistoryLink = (instanceLogsDetails?.list?.length || 0) > 1;
 
+    const title = useSubmissionTitle(currentInstance);
+
     return (
         <Box component="section" sx={{ position: 'relative' }}>
-            <TopBar
-                title={
-                    currentInstance
-                        ? `${formatMessage(MESSAGES.submission)}: ${
-                              currentInstance.form_name
-                          }${
-                              currentInstance.org_unit?.name
-                                  ? ` · 📍 ${currentInstance.org_unit.name}`
-                                  : ''
-                          }`
-                        : ''
-                }
-                displayBackButton
-                goBack={goBack}
-            />
+            <TopBar title={title} displayBackButton goBack={goBack} />
             {isLoading && <LoadingSpinner />}
             {currentInstance && !isLoading && (
                 <>
                     {currentInstance.can_user_modify && showDial && (
                         <SpeedDialInstance
                             currentInstance={currentInstance}
-                            params={params}
                             reassignInstance={reassignInstance}
                         />
                     )}
-                    <MainWrapper sx={{ p: 4 }}>
+                    <MainWrapper sx={styles.root}>
                         <PiiRestrictedBanner
                             show={
                                 (currentInstance.hidden_fields ?? []).length > 0
                             }
                             sx={{ mb: 3 }}
+                        />
+                        <SubmissionHeader
+                            currentInstance={currentInstance}
+                            showHistoryLink={showHistoryLink}
                         />
                         <Grid container spacing={3}>
                             <Grid xs={12} md={8} lg={9} item>
@@ -155,7 +177,6 @@ const InstanceDetails: FunctionComponent = () => {
                                 )}
                                 <SubmissionRail
                                     currentInstance={currentInstance}
-                                    showHistoryLink={showHistoryLink}
                                     showValidation={
                                         params.isValidating === 'true'
                                     }

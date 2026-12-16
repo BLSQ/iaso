@@ -1,3 +1,5 @@
+import logging
+
 from unittest.mock import patch
 
 import jwt
@@ -5,7 +7,9 @@ import jwt
 from allauth.socialaccount.models import SocialAccount
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.urls import reverse
+from rest_framework import status
 
 from iaso import models as m
 from iaso.test import APITestCase
@@ -46,7 +50,7 @@ class WFPAuthTestCase(APITestCase):
                     "token": "f4k3-t0k3n",
                 },
             )
-        self.assertEqual(response.status_code, 200)
+        self.assertJSONResponse(response, status.HTTP_200_OK)
 
         self.assertEqual(User.objects.count(), 1)
         new_user = User.objects.get(email="john@doe.com")
@@ -89,7 +93,7 @@ class WFPAuthTestCase(APITestCase):
                     "token": "f4k3-t0k3n",
                 },
             )
-        self.assertEqual(response.status_code, 200)
+        self.assertJSONResponse(response, status.HTTP_200_OK)
 
         # Users.
         self.assertEqual(User.objects.count(), 3)
@@ -137,8 +141,8 @@ class WFPAuthTestCase(APITestCase):
                     "token": "f4k3-t0k3n",
                 },
             )
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json()["details"], "Username already exists for this account.")
+        data = self.assertJSONResponse(response, status.HTTP_409_CONFLICT)
+        self.assertEqual(data["details"], "Username already exists for this account.")
 
     @patch("requests.get")
     def test_multi_tenant_token(self, mock_get):
@@ -177,10 +181,10 @@ class WFPAuthTestCase(APITestCase):
                 format="json",
                 data={"token": "f4k3-t0k3n"},
             )
-        self.assertEqual(response.status_code, 200)
+        data = self.assertJSONResponse(response, status.HTTP_200_OK)
 
         # Extract the JWT token and decode it to check which user it belongs to.
-        access_token = response.json()["access"]
+        access_token = data["access"]
         payload = jwt.decode(access_token, settings.SECRET_KEY, algorithms=["HS256"])
         token_user_id = payload["user_id"]
         self.assertEqual(token_user_id, tenant_user.id)  # It should be the tenant user.
@@ -191,10 +195,151 @@ class WFPAuthTestCase(APITestCase):
         WFP is not in SSO_PROVIDERS; allauth still reverses socialaccount_login_cancelled.
         """
         response = self.client.get("/wfp_auth/wfp/login/callback/?error=access_denied")
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, status.HTTP_302_FOUND)
         self.assertEqual(response.url, reverse("socialaccount_login_cancelled"))
 
     def test_web_callback_error_page_renders_without_crashing(self):
         """A generic WFP SSO error on the web callback must render a page, not 500."""
         response = self.client.get("/wfp_auth/wfp/login/callback/?error=server_error")
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    @patch("requests.get")
+    def test_complete_login_existing_user_with_same_email(self, mock_get):
+        """A user of the account with the same email is linked to the social account, not duplicated."""
+        existing_user = self.create_user_with_profile(username="john", email="john@doe.com", account=self.account)
+        extra_data: ExtraData = {
+            "email": "john@doe.com",
+            "sub": "john@doe.com",
+            "given_name": "John",
+            "family_name": "Doe",
+        }
+        mock_response = mock_get.return_value
+        mock_response.json.return_value = extra_data
+
+        with patch("plugins.wfp_auth.views.WFP2Adapter.settings", new={"IASO_ACCOUNT_NAME": "Account"}):
+            response = self.client.post(
+                f"/wfp_auth/wfp/token/?app_id={self.project.app_id}&app_version=2501",
+                format="json",
+                data={"token": "f4k3-t0k3n"},
+            )
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+
+        self.assertEqual(User.objects.count(), 1)
+        social_account = SocialAccount.objects.get(provider="wfp")
+        self.assertEqual(social_account.user, existing_user)
+
+    @patch("requests.get")
+    def test_complete_login_multiple_users_with_same_email(self, mock_get):
+        """Several users of the account with the email: the first one (lowest id) is linked.
+
+        Current behaviour, unlike the WHO provider which refuses the login. To change if both providers are aligned.
+        """
+        first_user = self.create_user_with_profile(username="john1", email="john@doe.com", account=self.account)
+        self.create_user_with_profile(username="john2", email="john@doe.com", account=self.account)
+        extra_data: ExtraData = {
+            "email": "john@doe.com",
+            "sub": "john@doe.com",
+            "given_name": "John",
+            "family_name": "Doe",
+        }
+        mock_response = mock_get.return_value
+        mock_response.json.return_value = extra_data
+
+        with patch("plugins.wfp_auth.views.WFP2Adapter.settings", new={"IASO_ACCOUNT_NAME": "Account"}):
+            response = self.client.post(
+                f"/wfp_auth/wfp/token/?app_id={self.project.app_id}&app_version=2501",
+                format="json",
+                data={"token": "f4k3-t0k3n"},
+            )
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+
+        social_account = SocialAccount.objects.get(provider="wfp")
+        self.assertEqual(social_account.user, first_user)
+
+    @patch("requests.get")
+    def test_complete_login_unknown_app_id(self, mock_get):
+        """Current behaviour: an unknown app id ends in the generic error handler (500)."""
+        extra_data: ExtraData = {
+            "email": "john@doe.com",
+            "sub": "john@doe.com",
+            "given_name": "John",
+            "family_name": "Doe",
+        }
+        mock_response = mock_get.return_value
+        mock_response.json.return_value = extra_data
+
+        with patch("plugins.wfp_auth.views.WFP2Adapter.settings", new={"IASO_ACCOUNT_NAME": "Account"}):
+            response = self.client.post(
+                "/wfp_auth/wfp/token/?app_id=unknown_app_id&app_version=2501",
+                format="json",
+                data={"token": "f4k3-t0k3n"},
+            )
+        data = self.assertJSONResponse(response, status.HTTP_500_INTERNAL_SERVER_ERROR)
+        self.assertEqual(data["message"], "Error login account")
+        self.assertEqual(User.objects.count(), 0)
+        self.assertEqual(SocialAccount.objects.count(), 0)
+
+    def test_token_missing(self):
+        response = self.client.post(
+            f"/wfp_auth/wfp/token/?app_id={self.project.app_id}",
+            format="json",
+            data={},
+        )
+        data = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(data["message"], "missing token")
+
+    @patch("requests.get")
+    def test_complete_login_new_user_notifies_recipients(self, mock_get):
+        """A new user triggers one email per configured recipient."""
+        extra_data: ExtraData = {
+            "email": "john@doe.com",
+            "sub": "john@doe.com",
+            "given_name": "John",
+            "family_name": "Doe",
+        }
+        mock_response = mock_get.return_value
+        mock_response.json.return_value = extra_data
+        wfp_settings = {
+            "IASO_ACCOUNT_NAME": "Account",
+            "EMAIL_RECIPIENTS_NEW_ACCOUNT": ["admin1@example.com", " admin2@example.com "],
+        }
+
+        with patch("plugins.wfp_auth.views.WFP2Adapter.settings", new=wfp_settings):
+            response = self.client.post(
+                f"/wfp_auth/wfp/token/?app_id={self.project.app_id}&app_version=2501",
+                format="json",
+                data={"token": "f4k3-t0k3n"},
+            )
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+
+        recipients = [email.to for email in mail.outbox]
+        self.assertEqual(recipients, [["admin1@example.com"], ["admin2@example.com"]])
+        self.assertIn("john@doe.com", mail.outbox[0].subject)
+
+    @patch("requests.get")
+    def test_complete_login_new_user_without_recipients(self, mock_get):
+        """Without recipients, no email is sent and a warning is logged."""
+        logging.disable(logging.NOTSET)
+        self.addCleanup(logging.disable, logging.CRITICAL)
+        extra_data: ExtraData = {
+            "email": "john@doe.com",
+            "sub": "john@doe.com",
+            "given_name": "John",
+            "family_name": "Doe",
+        }
+        mock_response = mock_get.return_value
+        mock_response.json.return_value = extra_data
+
+        with (
+            patch("plugins.wfp_auth.views.WFP2Adapter.settings", new={"IASO_ACCOUNT_NAME": "Account"}),
+            self.assertLogs("plugins.wfp_auth.views", level="WARNING") as logs,
+        ):
+            response = self.client.post(
+                f"/wfp_auth/wfp/token/?app_id={self.project.app_id}&app_version=2501",
+                format="json",
+                data={"token": "f4k3-t0k3n"},
+            )
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+
+        self.assertEqual(mail.outbox, [])
+        self.assertIn("not sending mail", logs.output[0])

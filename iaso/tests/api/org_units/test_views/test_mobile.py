@@ -32,6 +32,7 @@ from iaso.models import (
     Team,
 )
 from iaso.permissions.core_permissions import CORE_ORG_UNITS_PERMISSION, CORE_ORG_UNITS_READ_PERMISSION
+from iaso.plugins import is_trypelim_plugin_active
 from iaso.test import APITestCase
 
 
@@ -250,7 +251,11 @@ class MobileOrgUnitAPITestCase(APITestCase):
 
         response = self.client.get(BASE_URL, data={APP_ID: BASE_APP_ID, "limit": 25000, "page": 1})
 
-        self.assertEqual(response.json()["limit"], 25000)
+        if is_trypelim_plugin_active():
+            # page limit is capped at 5k for trypelim
+            self.assertEqual(response.json()["limit"], 5000)
+        else:
+            self.assertEqual(response.json()["limit"], 25000)
 
     def test_orgunits_list_does_not_load_geometry_columns(self):
         """geo_json and coordinates are computed in SQL, so geometry columns must never be loaded into Python"""

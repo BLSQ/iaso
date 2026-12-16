@@ -23,6 +23,7 @@ from iaso.api.permission_checks import AuthenticationEnforcedPermission
 from iaso.api.query_params import APP_ID, CURSOR, IDS, LIMIT, PAGE
 from iaso.api.serializers import AppIdSerializer
 from iaso.models import FeatureFlag, Group, OrgUnit, Project
+from iaso.plugins import is_trypelim_plugin_active
 from iaso.utils.doc import format_doc
 from iaso.utils.expressions import ArraySubquery
 
@@ -169,7 +170,13 @@ class MobileOrgUnitViewSet(ModelViewSet):
         roots_key = ""
         roots = []
         if request.user.is_authenticated:
-            roots = self.request.user.iaso_profile.org_units.values_list("id", flat=True).order_by("id")
+            trypelim_profile = getattr(self.request.user, "trypelim_profile", None)
+            if is_trypelim_plugin_active() and trypelim_profile and trypelim_profile.coordination:
+                # Trypelim-specific:
+                # SLEEP-1715: Use the coordination as the root
+                roots = trypelim_profile.coordination.org_units.values_list("id", flat=True).order_by("id")
+            else:
+                roots = self.request.user.iaso_profile.org_units.values_list("id", flat=True).order_by("id")
             roots_key = "|".join([str(root) for root in roots])
 
         page_size = self.paginator.get_page_size(request)

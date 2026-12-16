@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from iaso.api.common import CursorPaginatorSchemaMixin, Paginator
 from iaso.api.query_params import CURSOR, LIMIT, PAGE, encode_cursor, get_cursor_id
 from iaso.models import OrgUnit
+from iaso.plugins import is_trypelim_plugin_active
 
 
 SHAPE_RESULTS_MAX = 1000
@@ -40,6 +41,11 @@ class MobileOrgUnitsSetPagination(CursorPaginatorSchemaMixin, Paginator):
     page_query_param = PAGE
     page_size = None  # None to disable pagination by default.
     cursor_model = "orgunits"
+
+    if is_trypelim_plugin_active():
+        # limit the sizes of the responses on Trypelim
+        # refs: SLEEP-1803
+        max_page_size = 5000
 
     def get_iaso_page_number(self, request):
         return int(request.query_params.get(self.page_query_param, 1))

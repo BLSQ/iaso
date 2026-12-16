@@ -294,6 +294,18 @@ class OrgUnitChangeRequestAPITestCase(TaskAPITestCase):
         change_request = m.OrgUnitChangeRequest.objects_include_deleted.get(org_unit=self.org_unit)
         self.assertEqual(list(change_request.new_reference_instances.all()), [own_instance])
 
+    def test_create_with_reference_instances_outside_the_user_org_units(self):
+        other_org_unit = m.OrgUnit.objects.create(org_unit_type=self.org_unit_type, version=self.version)
+        instance_elsewhere = m.Instance.objects.create(form=self.form_3, org_unit=other_org_unit, project=self.project)
+        self.client.force_authenticate(self.user)  # restricted to `self.org_unit`
+        data = {"org_unit_id": self.org_unit.id, "new_reference_instances": [instance_elsewhere.id]}
+
+        response = self.client.post("/api/orgunits/changes/", data=data, format="json")
+
+        self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        change_request = m.OrgUnitChangeRequest.objects_include_deleted.get(org_unit=self.org_unit)
+        self.assertEqual(list(change_request.new_reference_instances.all()), [instance_elsewhere])
+
     def test_create_with_reference_instances_of_another_account(self):
         france = m.Account.objects.create(name="France")
         france_project = m.Project.objects.create(name="France project", account=france, app_id="fr.app")
@@ -317,7 +329,7 @@ class OrgUnitChangeRequestAPITestCase(TaskAPITestCase):
             "new_name": "I want this new name",
             "new_org_unit_type_id": self.org_unit_type.pk,
         }
-        with self.assertNumQueries(13):
+        with self.assertNumQueries(12):
             response = self.client.post("/api/orgunits/changes/", data=data, format="json")
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         change_request = m.OrgUnitChangeRequest.objects_include_deleted.get(new_name=data["new_name"])
@@ -339,15 +351,14 @@ class OrgUnitChangeRequestAPITestCase(TaskAPITestCase):
             "org_unit_id": self.org_unit.id,
             "new_name": "Bar",
         }
-        with self.assertNumQueries(12):
-            # 1. EXISTS user org units (reference instances limited to the user's instances)
-            # 2. SELECT org unit by id
-            # 3. SELECT EXISTS change request by uuid
-            # 4. SELECT project (+ account + default_version via select_related)
-            # 5-6. Org unit in user scope (profile + path / project filters)
-            # 7. INSERT change request
-            # 8-9. Old groups: SELECT + M2M insert
-            # 10-12. Old + new reference instances: SELECTs + M2M insert
+        with self.assertNumQueries(11):
+            # 1. SELECT org unit by id
+            # 2. SELECT EXISTS change request by uuid
+            # 3. SELECT project (+ account + default_version via select_related)
+            # 4-5. Org unit in user scope (profile + path / project filters)
+            # 6. INSERT change request
+            # 7-8. Old groups: SELECT + M2M insert
+            # 9-11. Old + new reference instances: SELECTs + M2M insert
             response = self.client.post("/api/orgunits/changes/?app_id=foo.bar.baz", data=data, format="json")
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         change_request = m.OrgUnitChangeRequest.objects_include_deleted.get(uuid=data["uuid"])
@@ -369,7 +380,7 @@ class OrgUnitChangeRequestAPITestCase(TaskAPITestCase):
             "new_location_accuracy": 1.2345,
         }
 
-        with self.assertNumQueries(12):
+        with self.assertNumQueries(11):
             response = self.client.post("/api/orgunits/changes/?app_id=foo.bar.baz", data=data, format="json")
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         change_request = m.OrgUnitChangeRequest.objects_include_deleted.get(uuid=data["uuid"])

@@ -316,7 +316,9 @@ class OrgUnitChangeRequestWriteSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         user = request.user if request else self.context.get("user")
         if user and user.is_authenticated:
-            self.fields["new_reference_instances"].child_relation.queryset = Instance.objects.filter_for_user(user)
+            self.fields["new_reference_instances"].child_relation.queryset = Instance.objects.filter_for_account(
+                user.iaso_profile.account_id
+            )
 
     def validate_new_reference_instances(self, new_reference_instances):
         seen = []

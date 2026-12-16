@@ -1171,3 +1171,66 @@ class ProcessMobileBulkUploadTest(ProcessMobileBulkUploadTestCase):
         entity2 = m.Entity.objects_include_deleted.get(uuid="88888888-9999-aaaa-bbbb-cccccccccccc")
         self.assertIsNotNone(entity2.deleted_at)
         self.assertIsNone(entity2.attributes)
+
+    def test_bulk_upload_missing_file_soft_deleted_entity(self):
+        """
+        Checks that the bulk upload deletes a new instance (without file/json) whose XML is missing from
+        the zip archive, even when an already soft-deleted Entity (e.g. after a merge or a deletion) still
+        references it as `attributes`, and that it detaches that Entity first.
+        The default `Entity.objects` manager hides soft-deleted entities, but the PROTECT foreign key
+        still applies to them, so they must be detached before deleting the instance.
+        refs: SLEEP-1634
+        """
+        instance_uuid = "99999999-aaaa-bbbb-cccc-dddddddddddd"
+        entity = m.Entity.objects.create(
+            name="Soft-deleted participant",
+            uuid=instance_uuid,
+            entity_type=self.default_entity_type,
+            account=m.Account.objects.first(),
+            deleted_at=datetime.datetime.now(pytz.UTC),
+        )
+        instance = m.Instance.objects.create(
+            uuid=instance_uuid,
+            entity=entity,
+            form=self.form_registration,
+            source_created_at=DEFAULT_CREATED_AT,
+            source_updated_at=DEFAULT_CREATED_AT,
+        )
+        entity.attributes = instance
+        entity.save()
+        self.assertFalse(m.Entity.objects.filter(attributes=instance).exists())
+
+        zip_path = "/tmp/bulk_upload_missing_file_soft_deleted_entity.zip"
+        instances_data = [
+            {
+                "id": instance_uuid,
+                "created_at": int(DEFAULT_CREATED_AT.timestamp()),
+                "updated_at": int(DEFAULT_CREATED_AT.timestamp()),
+                "file": "/storage/test/missing_instance.xml",
+                "name": "Enregistrement",
+                "formId": str(self.form_registration.id),
+                "orgUnitId": "1",
+                "entityUuid": instance_uuid,
+                "entityTypeId": str(self.default_entity_type.id),
+            },
+        ]
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
+            zipf.writestr("instances.json", json.dumps(instances_data))
+
+        self.save_file_to_api_import(self.api_import, zip_path)
+
+        process_mobile_bulk_upload(
+            api_import_id=self.api_import.id,
+            project_id=self.project.id,
+            task=self.task,
+            _immediate=True,
+        )
+
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.status, m.SUCCESS)
+
+        self.assertFalse(m.Instance.objects.filter(uuid=instance_uuid).exists())
+
+        entity.refresh_from_db()
+        self.assertIsNotNone(entity.deleted_at)
+        self.assertIsNone(entity.attributes)

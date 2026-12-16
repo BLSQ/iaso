@@ -14,10 +14,12 @@ import { SxStyles } from 'Iaso/types/general';
 import { usePlanningContext } from '../../contexts/PlanningContext';
 import { useGetPlanningRootOrgUnit } from '../../hooks/requests/useGetPlanningRootOrgUnit';
 import MESSAGES from '../../messages';
+import { SamplingBanner } from '../sampling/SamplingBanner';
+import { SamplingsButton } from '../sampling/SamplingsButton';
 import { PlanningStepCard } from '../shared/PlanningStepCard';
 import { LevelMembersChips } from './LevelMembersChips';
 import { LevelRow } from './LevelRow';
-import { PlanningLevel } from './types';
+import { LevelOrgUnitType, PlanningLevel } from './types';
 import { useGetDescendantOrgUnitTypes } from './useGetDescendantOrgUnitTypes';
 import {
     EMPTY_LEVEL,
@@ -25,6 +27,8 @@ import {
     getLevelTypeOptions,
     validateLevelTypes,
 } from './utils';
+
+const NO_TYPES: LevelOrgUnitType[] = [];
 
 const styles = {
     table: {
@@ -53,7 +57,8 @@ export const OrgUnitLevelsSection: FC = () => {
     const { setFieldValue } = formik;
 
     const { data: rootOrgUnit } = useGetPlanningRootOrgUnit(selectedOrgUnit);
-    const { data: types = [] } = useGetDescendantOrgUnitTypes(selectedOrgUnit);
+    const { data: types = NO_TYPES } =
+        useGetDescendantOrgUnitTypes(selectedOrgUnit);
     const { data: teamTree } = useGetTeamTree(selectedTeam);
 
     const levelMembers = useMemo(
@@ -116,8 +121,12 @@ export const OrgUnitLevelsSection: FC = () => {
                     {formatMessage(MESSAGES.orgUnitLevelsGroupsInfos)}
                 </>
             }
+            actions={
+                <SamplingsButton levelsCount={levelsCount} types={types} />
+            }
             disableContentPadding
         >
+            <SamplingBanner levelsCount={levelsCount} types={types} />
             <Table sx={styles.table}>
                 <TableHead>
                     <TableRow>

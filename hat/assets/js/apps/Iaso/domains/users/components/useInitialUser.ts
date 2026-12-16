@@ -111,6 +111,31 @@ export const useInitialUser = (
                 value: get(data, 'color', ''),
                 errors: [],
             },
+            // Trypelim-specific fields
+            screening_type: {
+                value: get(initialData, 'screening_type', null),
+                errors: [],
+            },
+            tester_type: {
+                value: get(initialData, 'tester_type', null),
+                errors: [],
+            },
+            level: {
+                value: get(initialData, 'level', null),
+                errors: [],
+            },
+            coordination: {
+                value: get(initialData, 'coordination', null),
+                errors: [],
+            },
+            institution: {
+                value: get(initialData, 'institution', null),
+                errors: [],
+            },
+            team: {
+                value: get(initialData, 'team', null),
+                errors: [],
+            },
         };
     }, [initialData]);
     const [user, setUser] = useState<UserDialogData>(initialUser);

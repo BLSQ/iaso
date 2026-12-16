@@ -15,6 +15,7 @@ import {
 import { useApiTeamsDropdownList } from 'Iaso/api/teams/endpoints/teams/teams';
 import InputComponent from 'Iaso/components/forms/InputComponent';
 import { stringToBoolean } from 'Iaso/utils/dataManipulation';
+import { useFindCustomComponent } from '../../../plugins/hooks/customComponents';
 import { OrgUnitTreeviewModal } from '../../orgUnits/components/TreeView/OrgUnitTreeviewModal';
 import { useGetOrgUnit } from '../../orgUnits/components/TreeView/requests';
 import { useGetOrgUnitTypesDropdownOptions } from '../../orgUnits/orgUnitTypes/hooks/useGetOrgUnitTypesDropdownOptions';
@@ -70,6 +71,7 @@ const Filters = ({
         useGetProjectsDropdownOptions(true, canBypassProjectRestrictions);
     const { data: teamsDropdown, isFetching: isFetchingTeams } =
         useApiTeamsDropdownList();
+    const TeamsFilterOverride = useFindCustomComponent('user.teams_filter');
 
     const orgUnitTypeDropdown = useMemo(() => {
         if (!orgUnitTypes?.length) return orgUnitTypes;
@@ -194,18 +196,26 @@ const Filters = ({
                     onEnterPressed={handleSearchUserRoles}
                 />
 
-                <InputComponent
-                    keyValue="teamsIds"
-                    onChange={handleChange}
-                    value={filters.teamsIds}
-                    type="select"
-                    options={teamsDropdown}
-                    label={MESSAGES.teams}
-                    loading={isFetchingTeams}
-                    onEnterPressed={handleSearchPerms}
-                    clearable
-                    multi
-                />
+                {TeamsFilterOverride ? (
+                    <TeamsFilterOverride
+                        value={filters.teamsIds}
+                        onChange={handleChange}
+                        onEnterPressed={handleSearchPerms}
+                    />
+                ) : (
+                    <InputComponent
+                        keyValue="teamsIds"
+                        onChange={handleChange}
+                        value={filters.teamsIds}
+                        type="select"
+                        options={teamsDropdown}
+                        label={MESSAGES.teams}
+                        loading={isFetchingTeams}
+                        onEnterPressed={handleSearchPerms}
+                        clearable
+                        multi
+                    />
+                )}
             </Grid>
             <Grid item xs={12} md={3}>
                 <InputComponent

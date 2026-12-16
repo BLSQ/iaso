@@ -55,6 +55,7 @@ from iaso.api.profiles.serializers.update import BaseProfileUpdateSerializer, Pr
 from iaso.mail.branding import core_email_branding_context
 from iaso.models import OrgUnit, OrgUnitType, Profile, Project, Team, TenantUser, UserRole
 from iaso.permissions.core_permissions import CORE_USERS_ADMIN_PERMISSION, CORE_USERS_MANAGED_PERMISSION
+from iaso.plugins import is_trypelim_plugin_active
 from iaso.utils import is_mobile_request
 from iaso.utils.doc import format_doc
 
@@ -149,6 +150,9 @@ class ProfilesViewSet(ModelViewSet):
 
         if self.action == "retrieve":
             qs = qs.select_related("account__organization")
+
+        if is_trypelim_plugin_active():
+            qs = qs.filter(user__is_active=True)
 
         if self.action == "list":
             if self.request.query_params.get("managedUsersOnly", "").lower() in ["true", "1"]:

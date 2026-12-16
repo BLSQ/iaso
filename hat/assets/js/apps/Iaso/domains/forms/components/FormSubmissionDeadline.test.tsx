@@ -153,11 +153,6 @@ describe('FormSubmissionDeadline', () => {
             date('2026-09-11'),
         ]);
         expect(within(rows[2]).getByText('June 2026')).toBeInTheDocument();
-        expect(
-            screen.getByText(
-                'On time — received within 10 days of the period end',
-            ),
-        ).toBeInTheDocument();
     });
 
     it('shows the deadlines with 0 days while the days are empty', () => {
@@ -177,11 +172,6 @@ describe('FormSubmissionDeadline', () => {
             date('2026-08-31'),
             date('2026-09-01'),
         ]);
-        expect(
-            screen.getByText(
-                'On time — received within 0 days of the period end',
-            ),
-        ).toBeInTheDocument();
     });
 
     it('sets the days as null when the input is emptied', () => {

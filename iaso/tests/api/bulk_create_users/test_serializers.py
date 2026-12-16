@@ -1,7 +1,8 @@
+from django.contrib.auth.models import Permission
 from django.test import RequestFactory
 
 from iaso.api.bulk_create_users.serializers import BulkCreateItemSerializer
-from iaso.models import Account
+from iaso.models import Account, OrgUnit, OrgUnitType, Project, Team, UserRole
 from iaso.test import PasswordValidationTestMixin, TestCase
 
 
@@ -48,6 +49,24 @@ class TestBulkCreateItemSerializer(TestCase):
         self.assertEqual(
             serializer.errors["phone_number"][0], "Invalid phone number format: This is not a phone number"
         )
+
+    def test_qs_cache_querysets_are_used_without_being_evaluated(self):
+        # Evaluating the org unit querysets loads the whole pyramid of the account in memory (IA-5823)
+        qs_cache = {
+            "permissions": Permission.objects.all(),
+            "user_roles": UserRole.objects.all(),
+            "teams": Team.objects.all(),
+            "editable_org_unit_types": OrgUnitType.objects.all(),
+            "projects": Project.objects.all(),
+            "orgunit": OrgUnit.objects.all(),
+            "orgunit__source_ref": OrgUnit.objects.all(),
+        }
+
+        with self.assertNumQueries(0):
+            serializer = BulkCreateItemSerializer(data={}, context=self.context, qs_cache=qs_cache)
+
+        for field_name, queryset in qs_cache.items():
+            self.assertIs(serializer.fields[field_name].child_relation.queryset, queryset, field_name)
 
 
 class BulkCreateItemSerializerPasswordValidationTestCase(TestCase, PasswordValidationTestMixin):

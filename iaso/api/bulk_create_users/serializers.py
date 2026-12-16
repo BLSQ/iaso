@@ -179,33 +179,33 @@ class BulkCreateItemSerializer(serializers.ModelSerializer):
             self.fields["orgunit"].default = default_org_units
 
         # enable querysets
-        if qs_cache.get("permissions", None):
+        if "permissions" in qs_cache:
             self.fields["permissions"].child_relation.queryset = qs_cache.get("permissions")
         else:
             self.fields["permissions"].child_relation.queryset = Permission.objects.filter(
                 codename__in=importer_user.iaso_profile.account.permissions_from_active_modules
             )
 
-        if qs_cache.get("user_roles", None):
+        if "user_roles" in qs_cache:
             self.fields["user_roles"].child_relation.queryset = qs_cache.get("user_roles")
         else:
             self.fields["user_roles"].child_relation.queryset = UserRole.objects.filter(
                 account=importer_user.iaso_profile.account
             )
 
-        if qs_cache.get("teams", None):
+        if "teams" in qs_cache:
             self.fields["teams"].child_relation.queryset = qs_cache.get("teams")
         else:
             self.fields["teams"].child_relation.queryset = Team.objects.filter_for_user(importer_user)
 
-        if qs_cache.get("editable_org_unit_types", None):
+        if "editable_org_unit_types" in qs_cache:
             self.fields["editable_org_unit_types"].child_relation.queryset = qs_cache.get("editable_org_unit_types")
         else:
             self.fields["editable_org_unit_types"].child_relation.queryset = OrgUnitType.objects.prefetch_related(
                 "projects__account"
             ).filter(projects__account=importer_user.iaso_profile.account)
 
-        if qs_cache.get("projects", None):
+        if "projects" in qs_cache:
             self.fields["projects"].child_relation.queryset = qs_cache["projects"]
         else:
             if request.user.iaso_profile.projects_ids and has_only_user_managed_permission(importer_user):
@@ -216,12 +216,12 @@ class BulkCreateItemSerializer(serializers.ModelSerializer):
                 available_projects = Project.objects.filter(account=request.user.iaso_profile.account)
             self.fields["projects"].child_relation.queryset = available_projects
 
-        if qs_cache.get("orgunit", None):
+        if "orgunit" in qs_cache:
             self.fields["orgunit"].child_relation.queryset = qs_cache.get("orgunit")
         else:
             self.fields["orgunit"].child_relation.queryset = OrgUnit.objects.filter_for_user_and_app_id(importer_user)
 
-        if qs_cache.get("orgunit__source_ref", None):
+        if "orgunit__source_ref" in qs_cache:
             self.fields["orgunit__source_ref"].child_relation.queryset = qs_cache.get("orgunit__source_ref")
         else:
             self.fields["orgunit__source_ref"].child_relation.queryset = OrgUnit.objects.filter_for_user_and_app_id(

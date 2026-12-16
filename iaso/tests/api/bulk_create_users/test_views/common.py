@@ -185,7 +185,10 @@ class BulkCreateAPITestCase(BulkCreateBaseAPITestCaseMixin):
             context=context,
         )
 
-        with self.assertNumQueries(47):
+        # Per row: unique username, org unit / source_ref / project / org unit type lookups.
+        # Then the bulk inserts (users, profiles, m2m), the file and the audit log.
+        # The qs_cache querysets (whole account pyramid) must never be evaluated (IA-5823).
+        with self.assertNumQueries(39):
             response = self.client.post(f"{BASE_URL}", {"file": test_file}, format="multipart")
 
         self.assertJSONResponse(response, status.HTTP_201_CREATED)
@@ -201,7 +204,8 @@ class BulkCreateAPITestCase(BulkCreateBaseAPITestCaseMixin):
 
         file = self.generate_file_from_fixture("test_user_bulk_create_valid_with_perm", with_context=False)
 
-        with self.assertNumQueries(47):
+        # Same as test_num_queries, with permission lookups instead of org unit type / project ones
+        with self.assertNumQueries(38):
             response = self.client.post(f"{BASE_URL}", {"file": file}, format="multipart")
         self.assertJSONResponse(response, status.HTTP_201_CREATED)
 

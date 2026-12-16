@@ -5,7 +5,7 @@ import os
 import uuid
 import zipfile
 
-from unittest import mock
+from unittest import mock, skipIf
 
 import pytz
 
@@ -26,6 +26,7 @@ from iaso.models.common import ValidationWorkflowArtefactStatus
 from iaso.models.forms import CR_MODE_IF_REFERENCE_FORM
 from iaso.models.instances import instance_file_upload_to, instance_upload_to
 from iaso.models.stocks import StockImpacts
+from iaso.plugins import is_trypelim_plugin_active
 from iaso.tasks.process_mobile_bulk_upload import (
     get_directory_handlers,
     process_instance_attachments,
@@ -316,6 +317,7 @@ class ProcessMobileBulkUploadTest(TestCase):
         save_file_to_api_import(api_import or self.api_import, zip_path)
         return registration_uuids
 
+    @skipIf(is_trypelim_plugin_active(), "Trypelim: new org units with a location are validated")
     def test_success(self):
         self._create_zip_file()
 
@@ -589,6 +591,7 @@ class ProcessMobileBulkUploadTest(TestCase):
             catt_instance = m.Instance.objects.get(uuid=catt_uuid)
             self.assertEqual(catt_instance.validationnode_set.count(), 0)
 
+    @skipIf(is_trypelim_plugin_active(), "Trypelim: the notifications and the auto-validation add queries")
     def test_form_version_query_count_baseline(self):
         """
         Baseline for the FormVersion/Form N+1 investigation (see IA perf investigation notes):
@@ -697,6 +700,7 @@ class ProcessMobileBulkUploadTest(TestCase):
         for instance in m.Instance.objects.select_related("form_version"):
             self.assertEqual(instance.form_version.version_id, expected_versions[instance.form_id])
 
+    @skipIf(is_trypelim_plugin_active(), "Trypelim: the notifications and the auto-validation add queries")
     def test_form_version_query_count_at_scale(self):
         """
         Same investigation as test_form_version_query_count_baseline, but with 25 distinct new
@@ -827,6 +831,7 @@ class ProcessMobileBulkUploadTest(TestCase):
         # One INSERT per chunk of `MODIFICATIONS_BATCH_SIZE` audit rows
         self.assertEqual(profiler.table_counts()["audit_modification"], 2)
 
+    @skipIf(is_trypelim_plugin_active(), "Trypelim: the coordination notifications query the instances again")
     def test_campaign_registrations_then_followups_query_count(self):
         """
         A campaign: a first zip registers 25 patients, then a second zip sends the same 25 registrations again, updated
@@ -1080,6 +1085,7 @@ class ProcessMobileBulkUploadTest(TestCase):
         self.assertIsNotNone(ou)
         self.assertEqual(ou.updated_at, orginal_updated_at)
 
+    @skipIf(is_trypelim_plugin_active(), "Trypelim: new org units with a location are validated")
     def test_success_when_user_is_none(self):
         self.api_import.user = None
         self.api_import.save()
@@ -2060,6 +2066,70 @@ class ProcessMobileBulkUploadTest(TestCase):
         self.assertIsNotNone(entity2.deleted_at)
         self.assertIsNone(entity2.attributes)
 
+    def test_bulk_upload_missing_file_soft_deleted_entity(self):
+        """
+        Checks that the bulk upload deletes a new instance (without file/json) whose XML is missing from
+        the zip archive, even when an already soft-deleted Entity (e.g. after a merge or a deletion) still
+        references it as `attributes`, and that it detaches that Entity first.
+        The default `Entity.objects` manager hides soft-deleted entities, but the PROTECT foreign key
+        still applies to them, so they must be detached before deleting the instance.
+        refs: SLEEP-1634
+        """
+        instance_uuid = "99999999-aaaa-bbbb-cccc-dddddddddddd"
+        entity = m.Entity.objects.create(
+            name="Soft-deleted participant",
+            uuid=instance_uuid,
+            entity_type=self.default_entity_type,
+            account=m.Account.objects.first(),
+            deleted_at=datetime.datetime.now(pytz.UTC),
+        )
+        instance = m.Instance.objects.create(
+            uuid=instance_uuid,
+            entity=entity,
+            form=self.form_registration,
+            source_created_at=DEFAULT_CREATED_AT,
+            source_updated_at=DEFAULT_CREATED_AT,
+        )
+        entity.attributes = instance
+        entity.save()
+        self.assertFalse(m.Entity.objects.filter(attributes=instance).exists())
+
+        zip_path = "/tmp/bulk_upload_missing_file_soft_deleted_entity.zip"
+        instances_data = [
+            {
+                "id": instance_uuid,
+                "created_at": int(DEFAULT_CREATED_AT.timestamp()),
+                "updated_at": int(DEFAULT_CREATED_AT.timestamp()),
+                "file": "/storage/test/missing_instance.xml",
+                "name": "Enregistrement",
+                "formId": str(self.form_registration.id),
+                "orgUnitId": "1",
+                "entityUuid": instance_uuid,
+                "entityTypeId": str(self.default_entity_type.id),
+            },
+        ]
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
+            zipf.writestr("instances.json", json.dumps(instances_data))
+
+        save_file_to_api_import(self.api_import, zip_path)
+
+        process_mobile_bulk_upload(
+            api_import_id=self.api_import.id,
+            project_id=self.project.id,
+            task=self.task,
+            _immediate=True,
+        )
+
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.status, m.SUCCESS)
+
+        self.assertFalse(m.Instance.objects.filter(uuid=instance_uuid).exists())
+
+        entity.refresh_from_db()
+        self.assertIsNotNone(entity.deleted_at)
+        self.assertIsNone(entity.attributes)
+
+    @skipIf(is_trypelim_plugin_active(), "Trypelim: the coordination notifications query the instances again")
     def test_submission_already_received_by_one_by_one_upload(self):
         """
         A project uses either one-by-one uploads (POST /api/instances/ then POST /sync/form_upload/) or zips. While it
@@ -2116,6 +2186,7 @@ class ProcessMobileBulkUploadTest(TestCase):
         self.assertEqual(profiler.table_counts()["iaso_instance"], 6)
         profiler.assertStorageCounts({"_open": 1, "exists": 1, "_save": 1})
 
+    @skipIf(is_trypelim_plugin_active(), "Trypelim: the coordination notifications query the instances again")
     def test_approved_instance_sent_again(self):
         """
         An instance already approved, sent again with newer data (e.g. edited on the device): this documents the current
@@ -2311,6 +2382,7 @@ class ProcessMobileBulkUploadTest(TestCase):
         # Queries: is it already imported (1) - yes, skipped
         self.assertEqual(profiler.table_counts()["iaso_stockledgeritem"], 1)
 
+    @skipIf(is_trypelim_plugin_active(), "Trypelim: the coordination notifications query the instances again")
     def test_updated_followup_of_merged_entity(self):
         """
         A follow-up of a patient since merged into another, updated on a device that still has the merged patient: the
@@ -2348,6 +2420,7 @@ class ProcessMobileBulkUploadTest(TestCase):
         self.assertEqual(profiler.table_counts()["iaso_instance"], 5)
         profiler.assertStorageCounts({"_open": 1, "exists": 2, "_save": 1})
 
+    @skipIf(is_trypelim_plugin_active(), "Trypelim: the coordination notifications query the instances again")
     def test_older_registration_update_of_merged_entity(self):
         """
         A registration of a patient since merged into another, updated on a device that still has the merged patient,

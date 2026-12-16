@@ -13,8 +13,10 @@ import logging
 import ntpath
 import os
 import time
+import uuid
 import zipfile
 
+from collections import defaultdict
 from copy import copy
 from traceback import format_exc
 
@@ -36,7 +38,8 @@ from iaso.api.org_unit_change_requests.serializers import OrgUnitChangeRequestWr
 from iaso.api.org_units.utils import import_org_units
 from iaso.api.stocks.utils import import_stock_ledger_items
 from iaso.api.storage import import_storage_logs
-from iaso.models import Entity, Instance, Project, Task
+from iaso.models import Entity, Form, Instance, OrgUnit, Project, Task
+from iaso.plugins import is_trypelim_plugin_active
 
 
 INSTANCES_JSON = "instances.json"
@@ -75,6 +78,7 @@ def process_mobile_bulk_upload(api_import_id, project_id, task=None):
     try:
         project = Project.objects.get(id=project_id)
         stats = {"new_org_units": 0, "new_instances": 0, "new_instance_files": 0, "new_change_requests": 0}
+        created_objects_ids = defaultdict(list)
 
         with zipfile.ZipFile(api_import.file, "r") as zip_ref:
             with transaction.atomic():
@@ -82,6 +86,12 @@ def process_mobile_bulk_upload(api_import_id, project_id, task=None):
                     log_progress(the_task, 0, "Importing OrgUnits")
                     org_units_data = read_json_file_from_zip(zip_ref, ORG_UNITS_JSON)
                     new_org_units = import_org_units(org_units_data, user, project.app_id)
+                    if is_trypelim_plugin_active():
+                        # Trypelim-specific
+                        for ou in new_org_units:
+                            if ou.location:
+                                ou.validation_status = OrgUnit.VALIDATION_VALID
+                                ou.save()
                     stats["new_org_units"] = len(new_org_units)
                 else:
                     log_progress(the_task, 0, f"The file {ORG_UNITS_JSON} does not exist in the zip file.")
@@ -111,6 +121,7 @@ def process_mobile_bulk_upload(api_import_id, project_id, task=None):
                         stats["new_instances"] += 1
                         if uuid in dirs:
                             new_instance_files += process_instance_attachments(zip_ref, dirs[uuid], instance)
+                        created_objects_ids["instance"].append(instance.id)
                         modifications.append(
                             log_modification(v1=original, v2=instance, source=BULK_UPLOAD, user=user, save=False)
                         )
@@ -118,6 +129,9 @@ def process_mobile_bulk_upload(api_import_id, project_id, task=None):
 
                     duplicated_count = duplicate_instance_files(new_instance_files)
                     stats["new_instance_files"] = len(new_instance_files) + duplicated_count
+                    if is_trypelim_plugin_active():
+                        # Trypelim-specific
+                        process_population_instances(instances_data)
                 else:
                     log_progress(the_task, 20, f"The file {INSTANCES_JSON} does not exist in the zip file.")
 
@@ -162,9 +176,43 @@ def process_mobile_bulk_upload(api_import_id, project_id, task=None):
     api_import.has_problem = False
     api_import.exception = ""
     api_import.save()
-    the_task.report_success_with_result(
-        message=result_message(user, project, start_date, start_time, stats),
-    )
+    message = result_message(user, project, start_date, start_time, stats)
+
+    if is_trypelim_plugin_active():
+        from plugins.trypelim.import_export.bulk_upload import notify_coordinations, positive_instance_qs
+
+        # Trypelim-specific
+        # Trigger a task to notify relevant coordinations of confirmed cases
+        if instance_ids := created_objects_ids["instance"]:
+            confirmations = positive_instance_qs(Instance.objects).filter(id__in=instance_ids).only("id", "entity_id")
+
+            novel_confirmation_ids = []
+            for conf in confirmations:
+                if not conf.entity_id:
+                    novel_confirmation_ids.append(conf.id)
+                    continue
+
+                # Check if this entity has any prior positive confirmation
+                # Keep in mind that the older submissions from patient history are often
+                # re-uploaded by the mobile app along with the new submissions
+                has_prior_conf = (
+                    positive_instance_qs(Instance.objects)
+                    .filter(entity_id=conf.entity_id)
+                    .filter(created_at__lt=api_import.created_at)
+                    .exists()
+                )
+
+                if not has_prior_conf:
+                    novel_confirmation_ids.append(conf.id)
+
+            logger.info(f"Bulk upload id={api_import_id} imported {len(novel_confirmation_ids)} confirmations.")
+            if novel_confirmation_ids and user:
+                notify_coordinations(user, novel_confirmation_ids)
+
+            # Add confirmation stats to the task message
+            message += f"Number of imported positive confirmation tests: {len(novel_confirmation_ids)}\n"
+
+    the_task.report_success_with_result(message=message)
 
 
 def read_json_file_from_zip(zip_ref, filename):
@@ -324,8 +372,9 @@ def process_instance_attachments(zip_ref, entry_names, instance):
 def duplicate_instance_files(new_instance_files):
     count = 0
     for instance_file in new_instance_files:
-        if "serie_id" in instance_file.instance.json:
-            for i in Instance.objects.filter(json__serie_id=instance_file.instance.json["serie_id"]).exclude(
+        if instance_file.instance.json.get("serie_id"):
+            serie_id = instance_file.instance.json["serie_id"]
+            for i in Instance.objects.filter(json__contains={"serie_id": serie_id}).exclude(
                 id=instance_file.instance_id,
             ):
                 instance_file.pk = None  # trick to duplicate model
@@ -337,6 +386,43 @@ def duplicate_instance_files(new_instance_files):
     return count
 
 
+# Trypelim-specific
+# For all the new "Population" form instances: update the extra_fields on the
+# org unit for the **newest** population form instance.
+def process_population_instances(instances_data):
+    from plugins.trypelim.common.form_utils import get_population_form, get_population_instances
+
+    try:
+        pop_form = get_population_form()
+    except Form.DoesNotExist:
+        return
+    for instance_metadata in instances_data:
+        if instance_metadata["formId"] == str(pop_form.id):
+            org_unit_id = instance_metadata["orgUnitId"]
+            if is_uuid(org_unit_id):
+                org_unit = OrgUnit.objects.get(uuid=org_unit_id)
+            else:
+                org_unit = OrgUnit.objects.get(pk=org_unit_id)
+
+            newest_population_instance = (
+                get_population_instances().filter(org_unit=org_unit).order_by("-source_created_at").first()
+            )
+            if newest_population_instance:
+                new_pop = int(newest_population_instance.json["population"])
+                org_unit.set_extra_fields({"population": new_pop})
+                logger.info(f"\tSet population on {org_unit.name} ({org_unit.id}) to {new_pop}")
+            else:
+                logger.warning(f"No population form instance found for org unit {org_unit_id}")
+
+
+def is_uuid(string):
+    try:
+        uuid.UUID(string)
+    except ValueError:
+        return False
+    return True
+
+
 def result_message(user, project, start_date, start_time, stats):
     if user:
         msg = f"Mobile bulk import successful for user {user.username} and project {project.name}."
@@ -344,11 +430,12 @@ def result_message(user, project, start_date, start_time, stats):
         msg = f"Mobile bulk import successful for project {project.name}."
 
     msg += f"""
-    Started: {start_date!s}, time spent: {time.time() - start_time} sec
-    Number of imported org units: {stats["new_org_units"]}
-    Number of imported form submissions: {stats["new_instances"]}
-    Number of imported submission attachments: {stats["new_instance_files"]}
-    Number of imported org unit change requests: {stats["new_change_requests"]}
-            """
+Started: {start_date!s}, time spent: {time.time() - start_time} sec
+
+Number of imported org units: {stats["new_org_units"]}
+Number of imported form submissions: {stats["new_instances"]}
+Number of imported submission attachments: {stats["new_instance_files"]}
+Number of imported org unit change requests: {stats["new_change_requests"]}
+"""
 
     return msg

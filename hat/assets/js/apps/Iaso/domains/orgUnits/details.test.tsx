@@ -69,11 +69,25 @@ vi.mock('bluesquare-components', async importOriginal => {
 });
 
 vi.mock('../../components/nav/TopBarComponent', () => ({
-    default: () => <div data-testid="top-bar" />,
+    default: ({ children }: { children?: React.ReactNode }) => (
+        <div data-testid="top-bar">{children}</div>
+    ),
 }));
 
 vi.mock('./components/breadcrumbs/OrgUnitBreadcrumbs', () => ({
-    OrgUnitBreadcrumbs: () => <div data-testid="breadcrumbs" />,
+    OrgUnitBreadcrumbs: ({
+        orgUnit,
+        params,
+    }: {
+        orgUnit: { id: number };
+        params?: Record<string, string>;
+    }) => (
+        <div
+            data-testid="breadcrumbs"
+            data-org-unit-id={orgUnit.id}
+            data-params={JSON.stringify(params ?? {})}
+        />
+    ),
 }));
 
 vi.mock('./components/OrgUnitForm', () => ({
@@ -183,5 +197,146 @@ describe('OrgUnitDetail - map tab gating', () => {
         renderWithThemeAndIntlProvider(<OrgUnitDetail />);
 
         expect(screen.queryByTestId('org-unit-map')).not.toBeInTheDocument();
+    });
+});
+
+describe('OrgUnitDetail - breadcrumbs', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mockUseGetOrgunitsExtraPath.mockReturnValue('');
+        mockUseCurrentUser.mockReturnValue({ permissions: [] } as any);
+        mockUseCheckUserHasWritePermissionOnOrgunit.mockReturnValue(false);
+        mockUseSaveOrgUnit.mockReturnValue({
+            mutateAsync: vi.fn(),
+            isLoading: false,
+        });
+        mockUseRefreshOrgUnit.mockReturnValue(vi.fn());
+        mockUseOrgUnitDetailData.mockImplementation(
+            (isNewOrgunit, _orgUnitId, setCurrentOrgUnit) => {
+                useEffect(() => {
+                    if (!isNewOrgunit) {
+                        setCurrentOrgUnit(fakeOrgUnit);
+                    }
+                    // eslint-disable-next-line react-hooks/exhaustive-deps
+                }, [isNewOrgunit]);
+                return {
+                    groups: [],
+                    orgUnitTypes: [],
+                    links: [],
+                    sources: [],
+                    isFetchingDatas: false,
+                    originalOrgUnit: fakeOrgUnit,
+                    isFetchingDetail: false,
+                    isFetchingOrgUnitTypes: false,
+                    isFetchingGroups: false,
+                    parentOrgUnit: undefined,
+                    isFetchingSources: false,
+                };
+            },
+        );
+    });
+
+    it('passes the original org unit and the infos tab', () => {
+        mockUseParamsObject.mockReturnValue({
+            accountId: '1',
+            orgUnitId: '1',
+            tab: 'infos',
+        });
+        renderWithThemeAndIntlProvider(<OrgUnitDetail />);
+
+        const breadcrumbs = screen.getByTestId('breadcrumbs');
+        expect(breadcrumbs).toHaveAttribute('data-org-unit-id', '1');
+        expect(breadcrumbs).toHaveAttribute(
+            'data-params',
+            JSON.stringify({ tab: 'infos' }),
+        );
+    });
+
+    it.each([
+        'map',
+        'children',
+        'links',
+        'history',
+        'forms',
+        'images',
+        'comments',
+    ])('renders breadcrumbs when the %s tab is active', tab => {
+        mockUseParamsObject.mockReturnValue({
+            accountId: '1',
+            orgUnitId: '1',
+            tab,
+        });
+        renderWithThemeAndIntlProvider(<OrgUnitDetail />);
+
+        const breadcrumbs = screen.getByTestId('breadcrumbs');
+        expect(breadcrumbs).toHaveAttribute('data-org-unit-id', '1');
+        expect(breadcrumbs).toHaveAttribute(
+            'data-params',
+            JSON.stringify({ tab }),
+        );
+    });
+
+    it('does not render breadcrumbs when creating a new org unit', () => {
+        mockUseParamsObject.mockReturnValue({
+            accountId: '1',
+            orgUnitId: '0',
+            tab: 'infos',
+        });
+        mockUseOrgUnitDetailData.mockImplementation(
+            (_isNewOrgunit, _orgUnitId, setCurrentOrgUnit) => {
+                useEffect(() => {
+                    setCurrentOrgUnit(fakeOrgUnit);
+                    // eslint-disable-next-line react-hooks/exhaustive-deps
+                }, []);
+                return {
+                    groups: [],
+                    orgUnitTypes: [],
+                    links: [],
+                    sources: [],
+                    isFetchingDatas: false,
+                    originalOrgUnit: fakeOrgUnit,
+                    isFetchingDetail: false,
+                    isFetchingOrgUnitTypes: false,
+                    isFetchingGroups: false,
+                    parentOrgUnit: undefined,
+                    isFetchingSources: false,
+                };
+            },
+        );
+        renderWithThemeAndIntlProvider(<OrgUnitDetail />);
+
+        expect(screen.queryByTestId('breadcrumbs')).not.toBeInTheDocument();
+    });
+
+    it('does not render breadcrumbs when the original org unit is missing', () => {
+        mockUseParamsObject.mockReturnValue({
+            accountId: '1',
+            orgUnitId: '1',
+            tab: 'infos',
+        });
+        mockUseOrgUnitDetailData.mockImplementation(
+            (_isNewOrgunit, _orgUnitId, setCurrentOrgUnit) => {
+                useEffect(() => {
+                    setCurrentOrgUnit(fakeOrgUnit);
+                    // eslint-disable-next-line react-hooks/exhaustive-deps
+                }, []);
+                return {
+                    groups: [],
+                    orgUnitTypes: [],
+                    links: [],
+                    sources: [],
+                    isFetchingDatas: false,
+                    originalOrgUnit: undefined,
+                    isFetchingDetail: false,
+                    isFetchingOrgUnitTypes: false,
+                    isFetchingGroups: false,
+                    parentOrgUnit: undefined,
+                    isFetchingSources: false,
+                };
+            },
+        );
+        renderWithThemeAndIntlProvider(<OrgUnitDetail />);
+
+        expect(screen.queryByTestId('breadcrumbs')).not.toBeInTheDocument();
     });
 });

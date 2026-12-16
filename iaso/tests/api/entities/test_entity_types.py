@@ -233,13 +233,16 @@ class EntityTypeAPITestCase(APITestCase):
             name="beneficiary", reference_form=self.form_1, account=self.yoda.iaso_profile.account
         )
 
-        payload = {"name": "beneficiary", "reference_form": self.form_1.id, "account": self.the_gang.pk}
+        EntityType.objects.create(name="other account beneficiary", reference_form=self.form_1, account=self.the_gang)
+
+        payload = {"name": "patient", "reference_form": self.form_1.id, "account": self.the_gang.pk}
 
         response = self.client.post("/api/entitytypes/", data=payload, format="json")
         get_response = self.client.get("/api/entitytypes/")
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(len(get_response.json()), 1)
+        self.assertEqual(EntityType.objects.get(name="patient").account, self.yoda.iaso_profile.account)
+        self.assertCountEqual([entity_type["name"] for entity_type in get_response.json()], ["beneficiary", "patient"])
 
     def test_get_mobile_entity_types(self):
         self.client.force_authenticate(self.yoda)

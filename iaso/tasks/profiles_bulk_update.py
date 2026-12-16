@@ -151,6 +151,7 @@ def update_single_profile_from_bulk(
     org_units_to_be_removed = []
 
     user_has_perm_users_admin = user.has_perm(CORE_USERS_ADMIN_PERMISSION.full_name())
+    account_org_units = OrgUnit.objects.filter_for_account(user.iaso_profile.account).select_related("org_unit_type")
 
     if teams_id_added and not user.has_perm(CORE_TEAMS_PERMISSION.full_name()):
         raise PermissionDenied(f"User without the permission {CORE_TEAMS_PERMISSION} cannot add users to team")
@@ -193,7 +194,7 @@ def update_single_profile_from_bulk(
                     f"User with permission {CORE_USERS_ADMIN_PERMISSION} cannot change OrgUnits outside of their own "
                     f"health pyramid"
                 )
-            org_unit = OrgUnit.objects.select_related("org_unit_type").get(pk=location_id)
+            org_unit = get_object_or_404(account_org_units, pk=location_id)
             org_units_to_be_added.append(org_unit)
 
     if location_ids_removed:
@@ -203,7 +204,7 @@ def update_single_profile_from_bulk(
                     f"User with permission {CORE_USERS_ADMIN_PERMISSION} cannot change OrgUnits outside of their own "
                     f"health pyramid"
                 )
-            org_unit = OrgUnit.objects.select_related("org_unit_type").get(pk=location_id)
+            org_unit = get_object_or_404(account_org_units, pk=location_id)
             org_units_to_be_removed.append(org_unit)
 
     # Update

@@ -9,8 +9,6 @@ import {
 } from '../../../../../libs/Api';
 import { useSnackQuery, useSnackMutation } from '../../../../../libs/apiHooks';
 
-import { useCurrentUser } from '../../../../../utils/usersUtils';
-
 import MESSAGES from '../../messages';
 import { EntityType } from '../../types/entityType';
 import { PaginatedEntityTypes } from '../../types/paginatedEntityTypes';
@@ -98,15 +96,11 @@ export const useGetType = (
 };
 
 export const useSave = (): UseMutationResult => {
-    const { account } = useCurrentUser();
     return useSnackMutation({
         mutationFn: body => {
             return body.id
                 ? patchRequest(`/api/entitytypes/${body.id}/`, body)
-                : postRequest('/api/entitytypes/', {
-                      ...body,
-                      account: account.id,
-                  });
+                : postRequest('/api/entitytypes/', body);
         },
         invalidateQueryKey: ['entitytypes', 'entityTypesOptions'],
     });

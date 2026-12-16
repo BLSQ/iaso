@@ -25,7 +25,7 @@ from iaso.api.common.serializer_fields import (
     SlugOrPrimaryKeyRelatedField,
 )
 from iaso.api.common.validators import FileTypeValidator
-from iaso.models import BulkCreateUserFile, OrgUnit, OrgUnitType, Profile, Project, Team, UserRole
+from iaso.models import BulkCreateUserFile, OrgUnit, OrgUnitType, Profile, Project, Team, UserRole, get_account_config
 from iaso.permissions.core_permissions import CORE_USERS_MANAGED_PERMISSION
 from iaso.tasks.bulk_create_users_email import send_bulk_email_invitations
 
@@ -127,7 +127,7 @@ class BulkCreateItemSerializer(serializers.ModelSerializer):
 
         if password:
             account = self.context["request"].user.iaso_profile.account
-            if account.enforce_password_validation:
+            if get_account_config(account).enforce_password_validation:
                 user = get_user_model()(
                     username=attrs.get("username", ""),
                     email=attrs.get("email", ""),

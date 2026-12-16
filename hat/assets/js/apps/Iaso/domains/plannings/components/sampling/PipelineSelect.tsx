@@ -1,8 +1,13 @@
-import React, { FunctionComponent, useCallback, useMemo } from 'react';
+import React, {
+    Dispatch,
+    FunctionComponent,
+    SetStateAction,
+    useCallback,
+    useMemo,
+} from 'react';
 import Box from '@mui/material/Box/Box';
 import Typography from '@mui/material/Typography/Typography';
 import { useSafeIntl } from 'bluesquare-components';
-import { useQueryClient } from 'react-query';
 import InputComponent from 'Iaso/components/forms/InputComponent';
 import { Parameters } from 'Iaso/domains/openHexa/components/Parameters';
 import { useGetPipelineConfig } from 'Iaso/domains/openHexa/hooks/useGetPipelineConfig';
@@ -12,13 +17,11 @@ import {
     Pipeline,
 } from 'Iaso/domains/openHexa/types/pipeline';
 
-import { OrgUnitTypeHierarchyDropdownValues } from 'Iaso/domains/orgUnits/orgUnitTypes/hooks/useGetOrgUnitTypesHierarchy';
 import { LQASForm } from 'Iaso/domains/plannings/components/sampling/customForms/LQASForm';
 
 import { Planning } from 'Iaso/domains/plannings/types';
-import { useGetTaskDetails } from 'Iaso/domains/tasks/hooks/useGetTasks';
-import { TaskStatus } from 'Iaso/domains/tasks/types';
 import MESSAGES from '../../messages';
+import { LevelOrgUnitType } from '../orgUnitLevels/types';
 
 type Props = {
     planning: Planning;
@@ -26,12 +29,9 @@ type Props = {
     handleChangePipeline: (key: string, value: any) => void;
     pipeline?: Pipeline;
     parameterValues?: ParameterValues;
-    setParameterValues: (values: ParameterValues) => void;
-    orgunitTypes: OrgUnitTypeHierarchyDropdownValues;
-    isFetchingOrgunitTypes: boolean;
+    setParameterValues: Dispatch<SetStateAction<ParameterValues | undefined>>;
+    levelTypes: LevelOrgUnitType[][];
     setAllowConfirm: React.Dispatch<React.SetStateAction<boolean>>;
-    taskStatus?: TaskStatus;
-    taskId?: number;
 };
 
 export const PipelineSelect: FunctionComponent<Props> = ({
@@ -42,10 +42,7 @@ export const PipelineSelect: FunctionComponent<Props> = ({
     parameterValues,
     setParameterValues,
     setAllowConfirm,
-    orgunitTypes,
-    isFetchingOrgunitTypes,
-    taskStatus,
-    taskId,
+    levelTypes,
 }) => {
     const { data: configData } = useGetPipelineConfig();
     const config = configData?.config || {};
@@ -63,23 +60,12 @@ export const PipelineSelect: FunctionComponent<Props> = ({
 
     const handleParameterChange = useCallback(
         (parameterName: string, value: any) => {
-            setParameterValues?.(prev => ({
+            setParameterValues(prev => ({
                 ...prev,
                 [parameterName]: value,
             }));
         },
         [setParameterValues],
-    );
-
-    const queryClient = useQueryClient();
-    useGetTaskDetails(
-        taskStatus === 'SUCCESS' ? taskId : undefined,
-        false,
-        data => {
-            if (data.result?.group_id) {
-                queryClient.invalidateQueries('planningSamplingResults');
-            }
-        },
     );
 
     return (
@@ -114,12 +100,10 @@ export const PipelineSelect: FunctionComponent<Props> = ({
                     )}
                     {pipeline.code === lQAS_code && (
                         <LQASForm
-                            planning={planning}
+                            levelTypes={levelTypes}
                             setAllowConfirm={setAllowConfirm}
                             parameterValues={parameterValues}
                             handleParameterChange={handleParameterChange}
-                            orgunitTypes={orgunitTypes}
-                            isFetchingOrgunitTypes={isFetchingOrgunitTypes}
                         />
                     )}
                     {pipeline.code !== lQAS_code && (

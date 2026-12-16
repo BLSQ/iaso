@@ -2,9 +2,26 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from iaso.models import OrgUnit
+from iaso.models.organization import OrganizationFromAccountMixin
 
 
-class MetricType(models.Model):
+class MetricTypeQuerySet(models.QuerySet):
+    def visible_to(self, account):
+        """
+        The metric types (layers) `account` can read. Only its own ones for now: the layers of
+        its organization will be added when they move to the organization.
+        Writes keep filtering on `account`.
+        """
+        return self.filter(account=account)
+
+
+class MetricValueQuerySet(models.QuerySet):
+    def visible_to(self, account):
+        """The values of the metric types `account` can read, see `MetricTypeQuerySet.visible_to`."""
+        return self.filter(metric_type__in=MetricType.objects.visible_to(account))
+
+
+class MetricType(OrganizationFromAccountMixin, models.Model):
     class LegendType(models.TextChoices):
         THRESHOLD = "threshold", _("Threshold")
         LINEAR = "linear", _("Linear")
@@ -71,6 +88,8 @@ class MetricType(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    objects = MetricTypeQuerySet.as_manager()
+
     class Meta:
         ordering = ["id"]  # force ordering in order of creation (for demo)
         unique_together = [
@@ -104,6 +123,8 @@ class MetricValue(models.Model):
     year = models.IntegerField(null=True, blank=True)
     value = models.FloatField(null=True, blank=True)
     string_value = models.TextField(blank=True, default="")
+
+    objects = MetricValueQuerySet.as_manager()
 
     class Meta:
         unique_together = [["metric_type", "org_unit", "year"]]

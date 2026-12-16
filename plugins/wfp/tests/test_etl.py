@@ -3,7 +3,7 @@ import random
 
 from datetime import datetime, timedelta, timezone as dt_timezone
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
 from iaso import models as m
@@ -15,6 +15,7 @@ from plugins.wfp.common import (
     extract_bangladesh_visit_status,
     extract_exit_type,
     extract_form_visit_date,
+    extract_whz_color,
 )
 from plugins.wfp.models import Beneficiary, Journey, Step, Visit
 
@@ -653,6 +654,18 @@ class BangladeshExitTypeTestCase(TestCase):
         data = {"_programme": "NONE", "status_of_woman": "breastfeeding", "is_child_alive": "0"}
         self.assertEqual(extract_bangladesh_exit_type("bsfp_pbwg_followup_visit", data), "other")
 
+    def test_pbwg_exited_child_death(self):
+        tsfp = {"programme": "NONE", "child_alive": "no", "_new_pbwg_status": "exited_child_death"}
+        bsfp = {"_programme": "NONE", "child_alive": "0", "_new_pbwg_status": "exited_child_death"}
+        self.assertEqual(
+            extract_bangladesh_exit_type("wfp_coda_pbwg_luctating_followup_anthro", tsfp), "exited_child_death"
+        )
+        self.assertEqual(extract_bangladesh_exit_type("bsfp_pbwg_followup_visit", bsfp), "exited_child_death")
+
+    def test_pbwg_other_statuses_are_not_an_exit(self):
+        data = {"programme": "TSFP", "_new_pbwg_status": "breastfeeding"}
+        self.assertIsNone(extract_bangladesh_exit_type("wfp_coda_pbwg_luctating_followup_anthro", data))
+
 
 class BangladeshVisitDateTestCase(TestCase):
     def test_form_visit_date_is_used(self):
@@ -824,6 +837,31 @@ class BangladeshJourneysTestCase(TestCase):
         self.assertEqual(journeys[0].nutrition_programme, "BSFP")
         self.assertEqual(journeys[0].exit_type, "age_limit")
         self.assertEqual(len(visits), 3)
+
+    def test_bsfp_woman_exits_when_her_child_is_not_alive(self):
+        registration = {"actual_birthday__date__": "2001-09-14T00:00:00.000+06:00"}
+        follow_up = {"_programme": "BSFP", "status_of_woman": "breastfeeding", "muac": "23.0", "_infant_exit": "0"}
+        submissions = self._submissions(
+            ("wfp_coda_pbwg_registration", registration),
+            ("bsfp_pbwg_visit", {**follow_up, "admission_type": "new_case"}),
+            ("bsfp_pbwg_followup_visit", {**follow_up, "visit_date": "2026-06-29"}),
+            (
+                "bsfp_pbwg_followup_visit",
+                {
+                    **follow_up,
+                    "_programme": "NONE",
+                    "child_alive": "0",
+                    "_new_pbwg_status": "exited_child_death",
+                    "visit_date": "2026-07-13",
+                },
+            ),
+        )
+
+        journeys, _visits = self._process("bangladesh_pbwg", "PLW", submissions)
+
+        self.assertEqual(len(journeys), 1)
+        self.assertEqual(journeys[0].exit_type, "exited_child_death")
+        self.assertEqual(journeys[0].end_date, "2026-07-13")
 
     def test_pbwg_mother_muac_is_muac(self):
         admission = {"_programme": "TSFP", "pregnant": "yes", "muac": "22.0", "admission_criteria": "mother_muac"}
@@ -1004,3 +1042,41 @@ class PlannedVisitDateTestCase(TestCase):
         ):
             with self.subTest(data=data):
                 self.assertIsNone(etl._extract_planned_visit_date([{"form__form_id": "assistance", "json": data}]))
+
+
+class VisitColourTestCase(SimpleTestCase):
+    """The colour stored on a visit is the one deciding the programme: the final colour, then the status, then the
+    other colour fields."""
+
+    def test_final_colour_first(self):
+        data = {"_Xwhz_color": "G", "_Xmuac_color": "Y", "_Xfinal_color_result": "Y", "_whz_color_name": "green"}
+        self.assertEqual(extract_whz_color(data, "U5"), "Yellow")
+
+    def test_child_with_oedema_is_red(self):
+        # the final colour of the TSFP forms ignores the oedema, and is empty when the MUAC wasn't taken
+        self.assertEqual(extract_whz_color({"child_oedema__int__": "1", "_Xfinal_color_result": "Y"}, "U5"), "Red")
+        self.assertEqual(extract_whz_color({"oedema_status__int__": "1"}, "U5"), "Red")
+        self.assertEqual(extract_whz_color({"child_oedema__int__": "0", "_Xfinal_color_result": "Y"}, "U5"), "Yellow")
+        # in the PBWG forms, the oedema is the infant's
+        self.assertEqual(
+            extract_whz_color({"oedema": "1", "child_oedema__int__": "1", "_status": "green"}, "PLW"), "Green"
+        )
+
+    def test_status_of_bsfp_and_nsep_forms(self):
+        self.assertEqual(extract_whz_color({"_status": "yellow", "_whz_color_name": "green"}, "U5"), "Yellow")
+
+    def test_other_colour_fields_at_last(self):
+        self.assertEqual(extract_whz_color({"_Xwhz_color": "R", "_whz_color_name": "green"}, "U5"), "Red")
+        self.assertEqual(extract_whz_color({"_Xfinal_color_result": "", "_whz_color_name": "green"}, "U5"), "Green")
+        self.assertIsNone(extract_whz_color({}, "U5"))
+
+    def test_women_never_get_the_colour_of_their_infant(self):
+        infant = {"_whz_color_name": "red", "_Xwhz_color": "R"}
+        self.assertEqual(extract_whz_color({**infant, "_status": "green"}, "PLW"), "Green")
+        self.assertEqual(extract_whz_color({**infant, "_mothers_muac_color_name": "green"}, "PLW"), "Green")
+        self.assertEqual(extract_whz_color({**infant, "_mother_muac_color_name": "yellow"}, "PLW"), "Yellow")
+        self.assertIsNone(extract_whz_color(infant, "PLW"))
+        # the MUAC colour is the infant's when the infant was measured, else the woman's
+        self.assertIsNone(extract_whz_color({**infant, "_muac_color_name": "red", "muac": "11.0"}, "PLW"))
+        self.assertEqual(extract_whz_color({"_muac_color_name": "yellow", "muac": "20.0"}, "PLW"), "Yellow")
+        self.assertEqual(extract_whz_color({"muac_color": "Green", "muac": "23.5"}, "PLW"), "Green")

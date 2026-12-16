@@ -1,4 +1,5 @@
 from importlib import import_module
+from unittest import skip
 
 from django.apps import apps
 
@@ -22,6 +23,7 @@ def create_account_with_pyramid(models, name, org_unit_types, organization=None)
     return account
 
 
+@skip("skipping because this migration was successfully applied on prod - keeping it for future reference")
 class Test0420BackfillAccountOrganization(IasoMigratorTestCase):
     migrate_from = ("iaso", "0422_organization")
     migrate_to = ("iaso", "0423_backfill_account_organization")
@@ -76,6 +78,7 @@ class Test0420BackfillAccountOrganization(IasoMigratorTestCase):
         self.assertFalse(NewAccount.objects.filter(organization__isnull=True).exists())
 
 
+@skip("skipping because this migration was successfully applied on prod - keeping it for future reference")
 class BackfillAccountOrganizationConflictTestCase(TestCase):
     def test_accounts_sharing_types_in_different_organizations_fail_the_migration(self):
         district = OrgUnitType.objects.create(name="District")
@@ -86,6 +89,7 @@ class BackfillAccountOrganizationConflictTestCase(TestCase):
             backfill_migration.backfill_account_organization(apps, None)
 
 
+@skip("skipping because this migration was successfully applied on prod - keeping it for future reference")
 class AccountGroupsTestCase(TestCase):
     def test_union_is_transitive(self):
         groups = backfill_migration.AccountGroups([1, 2, 3, 4])

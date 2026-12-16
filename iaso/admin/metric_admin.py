@@ -8,6 +8,7 @@ class MetricTypeAdmin(admin.ModelAdmin):
     list_display = (
         "id",
         "account",
+        "organization",
         "category",
         "name",
         "source",
@@ -17,9 +18,11 @@ class MetricTypeAdmin(admin.ModelAdmin):
         "updated_at",
     )
     search_fields = ("name", "description", "source", "units", "comments")
-    list_filter = ("account", "source", "is_utility")
+    list_filter = ("account", "organization", "source", "is_utility")
+    list_select_related = ("account", "organization")
     ordering = ("account", "category", "name")
-    readonly_fields = ("account",)
+    # Filled from the account on save
+    readonly_fields = ("account", "organization")
 
 
 @admin.register(MetricValue)

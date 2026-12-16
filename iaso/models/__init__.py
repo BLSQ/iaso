@@ -3,7 +3,7 @@
 # 2. Go through the code and fix every circular dependency induced
 # 3. re-enable ruff rules
 # P.S this structure is recommended by django actually, the __all__ is not necessary though ( https://docs.djangoproject.com/en/6.1/topics/db/models/#organizing-models-in-a-package )
-from .account import Account, AccountFeatureFlag
+from .account import Account, AccountConfig, AccountFeatureFlag, get_account_config
 from .base import (
     AGGREGATE,
     ALIVE_STATUSES,
@@ -40,6 +40,7 @@ from .base import (
 from .org_unit import OrgUnit, OrgUnitChangeRequest, OrgUnitReferenceInstance, OrgUnitType
 from .instances import Instance, InstanceFile, InstanceLock, InstanceQuerySet
 from .project import Project
+from .auth import BlacklistedAccessToken
 from .bulk_create_user_csv_file import BulkCreateUserFile
 from .comment import CommentIaso
 from .data_source import DataSource, DataSourceVersionsSynchronization, SourceVersion

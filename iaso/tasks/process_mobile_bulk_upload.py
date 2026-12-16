@@ -36,7 +36,7 @@ from iaso.api.org_unit_change_requests.serializers import OrgUnitChangeRequestWr
 from iaso.api.org_units.utils import import_org_units
 from iaso.api.stocks.utils import import_stock_ledger_items
 from iaso.api.storage import import_storage_logs
-from iaso.models import Entity, Instance, Project, StockLedgerItem, Task
+from iaso.models import Entity, Instance, Project, Task
 
 
 INSTANCES_JSON = "instances.json"
@@ -131,12 +131,7 @@ def process_mobile_bulk_upload(api_import_id, project_id, task=None):
                 if STOCK_LEDGER_ITEMS_JSON in zip_ref.namelist():
                     log_progress(the_task, 60, "Processing stock ledger items")
                     stock_ledger_items_data = read_json_file_from_zip(zip_ref, STOCK_LEDGER_ITEMS_JSON)
-                    import_stock_ledger_items(
-                        user,
-                        project.app_id,
-                        stock_ledger_items_data,
-                        StockLedgerItem.objects.filter_for_project(project),
-                    )
+                    import_stock_ledger_items(user, project.app_id, stock_ledger_items_data)
 
             with transaction.atomic():
                 if CHANGE_REQUESTS_JSON in zip_ref.namelist():

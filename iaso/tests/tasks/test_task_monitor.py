@@ -82,7 +82,9 @@ class TaskMonitorTestCase(TestCase):
         self.running(self.account_b, [f"dummy_task:account:{b}"])
 
         [dummy] = [
-            t for t in throttle_rows(discover_tasks(), Config.objects.get().content, a) if t["name"] == "dummy_task"
+            t
+            for t in throttle_rows(discover_tasks(), Config.objects.get(slug="task_throttles").content, a)
+            if t["name"] == "dummy_task"
         ]
 
         self.assertEqual([(r["key"], r["running"]) for r in dummy["limits"][0]["rows"]], [(str(a), 0)])
@@ -98,7 +100,9 @@ class TaskMonitorTestCase(TestCase):
         self.task(m.QUEUED, self.account_b)
 
         [dummy] = [
-            t for t in throttle_rows(discover_tasks(), Config.objects.get().content) if t["name"] == "dummy_task"
+            t
+            for t in throttle_rows(discover_tasks(), Config.objects.get(slug="task_throttles").content)
+            if t["name"] == "dummy_task"
         ]
 
         # global and user are unlimited: not shown

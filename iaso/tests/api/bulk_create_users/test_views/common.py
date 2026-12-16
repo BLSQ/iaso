@@ -185,7 +185,9 @@ class BulkCreateAPITestCase(BulkCreateBaseAPITestCaseMixin):
             context=context,
         )
 
-        with self.assertNumQueries(47):
+        correct_query_num = 47
+
+        with self.assertNumQueries(correct_query_num):
             response = self.client.post(f"{BASE_URL}", {"file": test_file}, format="multipart")
 
         self.assertJSONResponse(response, status.HTTP_201_CREATED)

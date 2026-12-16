@@ -194,6 +194,7 @@ class WFPCallbackView(OAuth2View):
             OAuth2Error,
             RequestException,
             ProviderException,
+            UsernameAlreadyExistsError,
         ) as e:
             return render_authentication_error(request, self.adapter.provider_id, exception=e)
 

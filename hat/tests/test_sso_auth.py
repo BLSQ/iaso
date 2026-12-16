@@ -9,9 +9,9 @@ from django.contrib.auth import get_user_model
 from django.test import override_settings
 from django.urls import reverse
 
-from hat.sso_views import ExtraData
+from hat.sso_views import ExtraData, SSOBaseAdapter, SSOCallbackView
 from iaso import models as m
-from iaso.models.tenant_users import UserCreationData
+from iaso.models.tenant_users import UserCreationData, UsernameAlreadyExistsError
 from iaso.test import APITestCase
 
 
@@ -396,6 +396,47 @@ class SSOAuthTestCase(APITestCase):
             main_user.tenant_users.values_list("account_user__iaso_profile__account", flat=True),
             [other_account.pk, self.account.pk],
         )
+
+    @patch("requests.get")
+    def test_complete_login_never_links_superuser(self, mock_get):
+        """An SSO email equal to the username of a superuser without profile must not log into that superuser."""
+        superuser = User.objects.create(username="admin@who.int", email="admin@who.int", is_superuser=True)
+        superuser.set_password("admin_password")
+        superuser.save()
+
+        extra_data: ExtraData = {
+            "email": "admin@who.int",
+            "sub": "abc-123-def",
+            "given_name": "Admin",
+            "family_name": "Belgium",
+        }
+        mock_get.return_value.json.return_value = extra_data
+
+        response = self.client.post(
+            f"/polio/token/?app_id={self.project.app_id}&app_version=2501",
+            format="json",
+            data={"token": make_test_token()},
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(SocialAccount.objects.count(), 0)
+        self.assertFalse(m.TenantUser.objects.exists())
+        superuser.refresh_from_db()
+        self.assertTrue(superuser.check_password("admin_password"))
+
+    @patch.object(SSOBaseAdapter, "complete_login", side_effect=UsernameAlreadyExistsError("Username already exists."))
+    @patch.object(SSOBaseAdapter, "parse_token")
+    @patch.object(SSOBaseAdapter, "get_access_token_data", return_value={})
+    @patch.object(SSOCallbackView, "get_client")
+    @patch.object(SSOBaseAdapter, "get_provider")
+    def test_web_callback_refused_link_renders_error_page(
+        self, _get_provider, _get_client, _get_token, _parse_token, _complete_login
+    ):
+        """A refused link on the web (browser) callback renders the SSO error page, not 500."""
+        response = self.client.get("/polio/login/callback/?code=abc")
+
+        self.assertEqual(response.status_code, 200)
+        _complete_login.assert_called_once()
 
     def test_web_callback_cancelled_login_does_not_crash(self):
         """The provider's own 'user cancelled' error (?error=access_denied) must redirect

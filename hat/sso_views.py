@@ -263,6 +263,7 @@ class SSOCallbackView(OAuth2View):
             ProviderException,
             InvalidTokenException,
             MultipleUsersWithSameEmailException,
+            UsernameAlreadyExistsError,
         ) as e:
             return render_authentication_error(request, self.adapter.provider_id, exception=e)
 

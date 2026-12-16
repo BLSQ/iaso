@@ -248,6 +248,9 @@ def extract_exit_type(data):
     return _convert_exit_type(exit_type)
 
 
+PBWG_EXITED_CHILD_DEATH = "exited_child_death"
+
+
 def extract_bangladesh_exit_type(form_id, data):
     """Extract exit type from a Bangladesh anthropometric form.
 
@@ -257,7 +260,12 @@ def extract_bangladesh_exit_type(form_id, data):
     Other exit signals are only read on those visits, so a calculated flag (green visits, non respondent)
     does not end a journey the health worker kept open. The answer to "not continuing" is always read:
     the BSFP child follow-up keeps its programme when the child does not continue.
+    A PBWG woman whose child is not alive leaves the programme: her forms set ``_new_pbwg_status`` to
+    ``exited_child_death``, her own exit type (not a death of the beneficiary).
     """
+    if data.get("_new_pbwg_status") == PBWG_EXITED_CHILD_DEATH:
+        return PBWG_EXITED_CHILD_DEATH
+
     programme = first_of(data, "_programme", "programme")
     reason = _convert_exit_type(
         first_of(data, "reason_not_continue", "reasons_not_continuing", "reason_for_not_continuing")

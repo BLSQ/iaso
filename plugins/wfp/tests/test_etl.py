@@ -653,6 +653,18 @@ class BangladeshExitTypeTestCase(TestCase):
         data = {"_programme": "NONE", "status_of_woman": "breastfeeding", "is_child_alive": "0"}
         self.assertEqual(extract_bangladesh_exit_type("bsfp_pbwg_followup_visit", data), "other")
 
+    def test_pbwg_exited_child_death(self):
+        tsfp = {"programme": "NONE", "child_alive": "no", "_new_pbwg_status": "exited_child_death"}
+        bsfp = {"_programme": "NONE", "child_alive": "0", "_new_pbwg_status": "exited_child_death"}
+        self.assertEqual(
+            extract_bangladesh_exit_type("wfp_coda_pbwg_luctating_followup_anthro", tsfp), "exited_child_death"
+        )
+        self.assertEqual(extract_bangladesh_exit_type("bsfp_pbwg_followup_visit", bsfp), "exited_child_death")
+
+    def test_pbwg_other_statuses_are_not_an_exit(self):
+        data = {"programme": "TSFP", "_new_pbwg_status": "breastfeeding"}
+        self.assertIsNone(extract_bangladesh_exit_type("wfp_coda_pbwg_luctating_followup_anthro", data))
+
 
 class BangladeshVisitDateTestCase(TestCase):
     def test_form_visit_date_is_used(self):
@@ -824,6 +836,31 @@ class BangladeshJourneysTestCase(TestCase):
         self.assertEqual(journeys[0].nutrition_programme, "BSFP")
         self.assertEqual(journeys[0].exit_type, "age_limit")
         self.assertEqual(len(visits), 3)
+
+    def test_bsfp_woman_exits_when_her_child_is_not_alive(self):
+        registration = {"actual_birthday__date__": "2001-09-14T00:00:00.000+06:00"}
+        follow_up = {"_programme": "BSFP", "status_of_woman": "breastfeeding", "muac": "23.0", "_infant_exit": "0"}
+        submissions = self._submissions(
+            ("wfp_coda_pbwg_registration", registration),
+            ("bsfp_pbwg_visit", {**follow_up, "admission_type": "new_case"}),
+            ("bsfp_pbwg_followup_visit", {**follow_up, "visit_date": "2026-06-29"}),
+            (
+                "bsfp_pbwg_followup_visit",
+                {
+                    **follow_up,
+                    "_programme": "NONE",
+                    "child_alive": "0",
+                    "_new_pbwg_status": "exited_child_death",
+                    "visit_date": "2026-07-13",
+                },
+            ),
+        )
+
+        journeys, _visits = self._process("bangladesh_pbwg", "PLW", submissions)
+
+        self.assertEqual(len(journeys), 1)
+        self.assertEqual(journeys[0].exit_type, "exited_child_death")
+        self.assertEqual(journeys[0].end_date, "2026-07-13")
 
     def test_pbwg_mother_muac_is_muac(self):
         admission = {"_programme": "TSFP", "pregnant": "yes", "muac": "22.0", "admission_criteria": "mother_muac"}

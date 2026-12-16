@@ -36,6 +36,11 @@ COPY ../../iaso/mcp/frontend/ ./
 RUN npm run build
 WORKDIR /opt/app
 
+# Build the legacy trypelim frontend, which still uses webpack (Module Federation remote)
+WORKDIR /opt/app/plugins/trypelim/src-legacy/
+RUN npm ci
+RUN npm run webpack-prod
+
 # ── Stage 2: Python dependency builder ────────────────────────────────────────
 # Only the resulting /.venv is carried forward.
 FROM python:3.9-bookworm AS pybuilder
@@ -107,6 +112,8 @@ ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
 # Copy built frontend assets
 COPY --from=npmbuilder --chown=appuser:appuser /opt/app/hat/assets /opt/app/hat/assets
+# Copy trypelim webpack assets
+COPY --from=npmbuilder --chown=appuser:appuser /opt/app/plugins/trypelim/assets/webpack /opt/app/plugins/trypelim/assets/webpack
 
 # Copy project code (all owned by appuser, no separate chown layer needed)
 COPY --chown=appuser:appuser ../../hat ./hat

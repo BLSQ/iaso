@@ -71,7 +71,7 @@ dependencies = [
     "openhexa-toolbox==2.7.0",
     "pandas==2.0.3", # https://github.com/pandas-dev/pandas/tags
     "pillow==10.1.0", # https://github.com/python-pillow/Pillow/tags
-    "psutil==7.2.2", # https://pypi.org/project/psutil/
+    "psutil==7.2.2", # trypelim - https://pypi.org/project/psutil/
     "psycopg2-binary==2.9.9", # https://github.com/psycopg/psycopg2/tags
     "pycryptodome==3.20.0", # https://github.com/Legrandin/pycryptodome/
     "pydantic==2.11.3", # https://github.com/pydantic/pydantic/tags
@@ -83,10 +83,11 @@ dependencies = [
     "requests==2.31.0", # https://github.com/psf/requests/tags
     "requests-toolbelt==0.9.1",
     "rtoml==0.12", # https://github.com/samuelcolvin/rtoml/releases
-    "sentry-sdk[django]==1.38.0", # https://github.com/getsentry/sentry-python/tags
+    "sentry-sdk[django]==2.42.1", # https://github.com/getsentry/sentry-python/tags
     "shapely==2.0.2", # https://github.com/shapely/shapely/tags
     "simpleeval==1.0.3", # https://github.com/danthedeckie/simpleeval/tags
     "snaql==0.4.2", # trypelim - https://github.com/zaiev/snaql/tags
+    "splink>=4.0.0,<5.0.0", # trypelim - https://github.com/moj-analytical-services/splink/releases
     "sqlalchemy==2.0.23", # https://github.com/sqlalchemy/sqlalchemy/tags
     "stream-zip==0.0.84", # https://stream-zip.docs.trade.gov.uk/
     "tsp-solver2==0.4.1", # trypelim - https://github.com/dmishin/tsp-solver/tags

@@ -14,13 +14,17 @@ import duckdb
 EXTENSIONS = [
     "excel",  # iaso/exports/tabular.py: xlsx exports
     "postgres",  # iaso/exports/duckdb_util.py: duckdb reading the django database
+    "splink_udfs",  # plugins/trypelim/deduplication/splink_model.py: Trypelim deduplication
 ]
+# extensions from the community repository instead of the core one
+COMMUNITY_EXTENSIONS = {"splink_udfs"}
 
 
 def install_extensions():
     with duckdb.connect() as connection:
         for extension in EXTENSIONS:
-            connection.install_extension(extension)
+            repository = "community" if extension in COMMUNITY_EXTENSIONS else None
+            connection.install_extension(extension, repository=repository)
             print(f"Installed duckdb {duckdb.__version__} extension {extension}")
 
 

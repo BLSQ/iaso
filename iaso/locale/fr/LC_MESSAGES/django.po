@@ -718,6 +718,10 @@ msgstr "Trop de tentatives de connexion. Veuillez réessayer plus tard."
 msgid "Token is blacklisted"
 msgstr "Ce token a été banni"
 
+#: iaso/enketo/enketo_xml.py
+msgid "<You don't need to fill in this field>"
+msgstr "<Il n'est pas nécessaire de remplir ce champ>"
+
 #: iaso/models/base.py
 msgid "Aggregate"
 msgstr "Agrégé"

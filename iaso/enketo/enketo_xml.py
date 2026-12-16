@@ -1,6 +1,7 @@
 import unicodedata
 
 from django.utils.functional import SimpleLazyObject
+from django.utils.translation import gettext as _
 from lxml import etree  # type: ignore
 from lxml.etree import XMLParser
 
@@ -30,6 +31,8 @@ ORG_UNIT_INJECTABLE_QUESTION_NAMES = [
     "current_ou_is_root",
     "current_ou_group_ids",
     "current_ou_group_names",
+    "serie_id",
+    "trypelim_profile",
 ]
 
 for parent_index in range(1, MAX_PARENTS + 1):
@@ -108,6 +111,14 @@ def build_substitutions(instance, question_names=ORG_UNIT_INJECTABLE_QUESTION_NA
 
             parent = parent.parent if parent_index < last_parent_index else None
             parent_index += 1
+
+    if instance and instance.json:
+        if instance.json.get("serie_id"):
+            substitutions[".//serie_id"] = instance.json.get("serie_id")
+        if instance.json.get("trypelim_profile"):
+            substitutions[".//trypelim_profile"] = instance.json.get("trypelim_profile")
+        if instance.json.get("infection_location_village_name"):
+            substitutions[".//infection_location_village_name"] = _("<You don't need to fill in this field>")
 
     return substitutions
 
@@ -250,16 +261,29 @@ def inject_xml_find_uuid(instance_xml, instance_id, version_id, user_id, instanc
     #  Get the instanceID (uuid) from the //meta/instanceID
     #  We have an uuid on instance. but it seems not always filled?
     root = etree.fromstring(fix_emoji(xml_str), parser=lxml_parser)
-    instance_id_tag = root.find(".//meta/instanceID")
 
-    instance_uuid = instance_id_tag.text.replace("uuid:", "")  # type: ignore
+    meta_tag = root.find(".//meta")
+    if meta_tag is None:
+        meta_tag = etree.SubElement(root, "meta")
+
+    instance_id_tag = root.find(".//meta/instanceID")
+    if instance_id_tag is not None and instance_id_tag.text:
+        instance_uuid = instance_id_tag.text.replace("uuid:", "")
+    else:
+        if instance is None or not instance.uuid:
+            raise ValueError("XML or Instance UUID missing.")
+        # fallback to Instance uuid
+        instance_uuid = str(instance.uuid)
+        if instance_id_tag is None:
+            instance_id_tag = etree.SubElement(meta_tag, "instanceID")
+        instance_id_tag.text = f"uuid:{instance_uuid}"
 
     root.attrib["version"] = str(version_id)
     root.attrib["iasoInstance"] = str(instance_id)
     # inject the editUserID in the meta of the xml to allow attributing Modification to the user
     edit_user_id_tag = root.find(".//meta/editUserID")
     if edit_user_id_tag is None:
-        edit_user_id_tag = etree.SubElement(root.find(".//meta"), "editUserID")  # type: ignore
+        edit_user_id_tag = etree.SubElement(meta_tag, "editUserID")
     edit_user_id_tag.text = str(user_id)
 
     # the injectable questions of the form, so only what it uses is queried

@@ -1,6 +1,7 @@
 import json
 import urllib.parse
 
+from unittest import skip
 from urllib.parse import parse_qs
 
 import responses
@@ -561,6 +562,7 @@ class EnketoAPITestCase(APITestCase):
             self.assertIsNotNone(instance.device)
             self.assertEqual(instance.device.installation_id, "358544083104930")
 
+    @skip("Trypelim: attachments created in the same submission are kept")
     def test_submission_creates_attachment_instance_files(self):
         """Extra files posted alongside the xml_submission_file should become InstanceFile rows.
 

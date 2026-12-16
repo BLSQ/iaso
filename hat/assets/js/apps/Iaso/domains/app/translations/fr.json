@@ -2532,8 +2532,5 @@
     "iaso.forms.resultingDeadlines": "Échéances résultantes",
     "iaso.forms.periodEnd": "Fin de période",
     "iaso.forms.onTimeUntil": "À temps jusqu'au",
-    "iaso.forms.lateFrom": "En retard à partir du",
-    "iaso.forms.onTimeLegend": "À temps — reçue dans les {days} jours après la fin de période",
-    "iaso.forms.lateLegend": "En retard — reçue après ce délai",
-    "iaso.forms.missingLegend": "Manquante — rien reçu à l'expiration du délai"
+    "iaso.forms.lateFrom": "En retard à partir du"
 }

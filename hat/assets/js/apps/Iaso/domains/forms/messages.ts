@@ -1076,19 +1076,6 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
         id: 'iaso.forms.lateFrom',
         defaultMessage: 'Late from',
     },
-    onTimeLegend: {
-        id: 'iaso.forms.onTimeLegend',
-        defaultMessage:
-            'On time — received within {days} days of the period end',
-    },
-    lateLegend: {
-        id: 'iaso.forms.lateLegend',
-        defaultMessage: 'Late — received after that',
-    },
-    missingLegend: {
-        id: 'iaso.forms.missingLegend',
-        defaultMessage: 'Missing — nothing received once the delay has run out',
-    },
 });
 
 export default MESSAGES;

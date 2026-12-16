@@ -2534,8 +2534,5 @@
     "iaso.forms.resultingDeadlines": "Resulting deadlines",
     "iaso.forms.periodEnd": "Period end",
     "iaso.forms.onTimeUntil": "On time until",
-    "iaso.forms.lateFrom": "Late from",
-    "iaso.forms.onTimeLegend": "On time — received within {days} days of the period end",
-    "iaso.forms.lateLegend": "Late — received after that",
-    "iaso.forms.missingLegend": "Missing — nothing received once the delay has run out"
+    "iaso.forms.lateFrom": "Late from"
 }

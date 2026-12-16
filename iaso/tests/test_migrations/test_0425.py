@@ -1,4 +1,5 @@
 from importlib import import_module
+from unittest import skip
 
 from django.apps import apps
 
@@ -9,6 +10,7 @@ from iaso.test import IasoMigratorTestCase, TestCase
 backfill_migration = import_module("iaso.migrations.0425_backfill_sources_and_types_organization")
 
 
+@skip("skipping because this migration was successfully applied on prod - keeping it for future reference")
 class Test0422BackfillSourcesAndTypesOrganization(IasoMigratorTestCase):
     migrate_from = ("iaso", "0424_organization_on_sources_and_types")
     migrate_to = ("iaso", "0425_backfill_sources_and_types_organization")
@@ -91,6 +93,7 @@ class Test0422BackfillSourcesAndTypesOrganization(IasoMigratorTestCase):
         self.assertEqual(list(self.org_unit_type("Unused").projects.values_list("name", flat=True)), ["PBF Mali"])
 
 
+@skip("skipping because this migration was successfully applied on prod - keeping it for future reference")
 class BackfillSourcesAndTypesConflictTestCase(TestCase):
     def setUp(self):
         self.niger_project = Project.objects.create(name="niger", account=Account.objects.create(name="niger"))

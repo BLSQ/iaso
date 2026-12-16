@@ -8,7 +8,12 @@ from iaso.test import APITestCase
 from plugins.wfp.models import Beneficiary, Journey, Visit
 from plugins.wfp.permissions import WFP_BENEFICIARY_EXPORT_PERMISSION
 from plugins.wfp.programmes_by_country import PROGRAMMES_BY_ENTITY_TYPE, EntityTypeProgrammes
-from plugins.wfp.tests.api.beneficiaries.common import ELIGIBLE_EXPORT_URL, load_workbook, sheets_as_dicts
+from plugins.wfp.tests.api.beneficiaries.common import (
+    BENEFICIARIES_URL,
+    ELIGIBLE_EXPORT_URL,
+    load_workbook,
+    sheets_as_dicts,
+)
 
 
 TODAY = date(2026, 11, 13)  # period from 2026-10-26 to 2026-11-25
@@ -147,7 +152,76 @@ class EligibleExportTestCase(APITestCase):
         self._visit(self._child(nutrition_programme="NSEP"), date(2026, 11, 5), muac_size="13.0")
         sheets = self._export({"entity_type": self.children.id})
         self.assertEqual(sorted(sheets), ["BSFP Child Under 5", "NSEP Child Under 5"])
-        self.assertEqual(sheets["NSEP Child Under 5"][0]["Nutritional Status"], "Normal")
+        # the colour of the MUAC, when neither the ETL nor the form gives one
+        self.assertEqual(sheets["NSEP Child Under 5"][0]["Nutritional Status"], "Green")
+
+    def _status_by_sheet(self):
+        """{sheet name: [(entity id, nutritional status)]} of the export of the children."""
+        return {
+            name: [(row["Entity ID"], row["Nutritional Status"]) for row in rows]
+            for name, rows in self._export({"entity_type": self.children.id}).items()
+        }
+
+    def test_the_colour_of_each_programme(self):
+        eligible = []
+        for programme, eligible_colour, other_colours in [
+            ("BSFP", "Green", ["Yellow", "Red"]),
+            ("NSEP", "Green", ["Yellow", "Red"]),
+            ("TSFP", "Yellow", ["Green", "Red"]),
+            ("OTP", "Red", ["Green", "Yellow"]),
+        ]:
+            journey = self._child(nutrition_programme=programme)
+            self._visit(journey, date(2026, 11, 5), whz_color=eligible_colour)
+            eligible.append((f"{programme} Child Under 5", journey.beneficiary.entity_id, eligible_colour))
+            for colour in other_colours:
+                self._visit(self._child(nutrition_programme=programme), date(2026, 11, 5), whz_color=colour)
+        expected = {sheet: [(entity_id, colour)] for sheet, entity_id, colour in eligible}
+        self.assertEqual(self._status_by_sheet(), expected)
+
+    def test_new_admissions_and_followups(self):
+        admitted = self._child(nutrition_programme="TSFP")
+        self._visit(admitted, date(2026, 11, 3), number=0, whz_color="Yellow")
+        followed_up = self._child(nutrition_programme="TSFP")
+        self._visit(followed_up, date(2026, 10, 1), number=0, whz_color="Red")
+        self._visit(followed_up, date(2026, 11, 5), number=1, whz_color="Yellow")
+        expected = {
+            "TSFP Child Under 5": [
+                (admitted.beneficiary.entity_id, "Yellow"),
+                (followed_up.beneficiary.entity_id, "Yellow"),
+            ]
+        }
+        self.assertEqual(self._status_by_sheet(), expected)
+
+    def test_colour_of_the_muac_and_of_the_oedema(self):
+        cases = [
+            ("BSFP", {"muac_size": "12.5"}, "Green"),
+            ("TSFP", {"muac_size": "12.4"}, "Yellow"),
+            ("TSFP", {"muac_size": "11.5"}, "Yellow"),
+            ("OTP", {"muac_size": "11.4"}, "Red"),
+            # oedema: Red whatever the colour
+            ("OTP", {"oedema": 1, "whz_color": "Green"}, "Red"),
+        ]
+        for programme, fields, colour in cases:
+            with self.subTest(programme=programme, fields=fields):
+                Journey.objects.all().delete()
+                journey = self._child(nutrition_programme=programme)
+                self._visit(journey, date(2026, 11, 5), **fields)
+                expected = {f"{programme} Child Under 5": [(journey.beneficiary.entity_id, colour)]}
+                self.assertEqual(self._status_by_sheet(), expected)
+        # oedema is never eligible to BSFP
+        Journey.objects.all().delete()
+        self._visit(self._child(), date(2026, 11, 5), oedema=1, whz_color="Green")
+        self.assertEqual(self._status_by_sheet(), {"Eligible beneficiaries": []})
+
+    def test_women_of_tsfp_under_23_cm(self):
+        woman = self._woman("pregnant")
+        Journey.objects.filter(id=woman.id).update(nutrition_programme="TSFP")
+        self._visit(woman, date(2026, 11, 2), muac_size="22.0")
+        green = self._woman("pregnant")
+        Journey.objects.filter(id=green.id).update(nutrition_programme="TSFP")
+        self._visit(green, date(2026, 11, 2), muac_size="23.0")
+        [row] = self._export({"entity_type": self.women.id})["TSFP PBWG Pregnant"]
+        self.assertEqual((row["Entity ID"], row["Nutritional Status"]), (woman.beneficiary.entity_id, "Yellow"))
 
     def _entity_ids_by_sheet(self, params=None):
         """[(sheet name, entity ids of its rows)], both in the order of the file."""
@@ -369,6 +443,58 @@ class EligibleExportTestCase(APITestCase):
                 [row] = self._export({"entity_type": self.children.id, "category": category})["BSFP Child Under 5"]
                 self.assertEqual(row["UUID"], str(journey.beneficiary.entity.uuid))
 
+    def _listed(self, params):
+        self.client.force_authenticate(self.user)
+        response = self.client.get(BENEFICIARIES_URL, {**params, "limit": 100})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return sorted(beneficiary["entity_id"] for beneficiary in response.json()["results"])
+
+    def _exported(self, params):
+        return sorted({row["Entity ID"] for rows in self._export(params).values() for row in rows})
+
+    def test_the_page_lists_the_beneficiaries_of_the_export(self):
+        """The default filters of the Beneficiary Export page: the list (`eligible`) shows the beneficiaries exported."""
+        expected = []
+        for programme, colour in [("BSFP", "Green"), ("NSEP", "Green"), ("TSFP", "Yellow"), ("OTP", "Red")]:
+            journey = self._child(nutrition_programme=programme)
+            self._visit(journey, date(2026, 11, 5), number=0, whz_color=colour)
+            expected.append(journey.beneficiary.entity_id)
+        followed_up = self._child(nutrition_programme="TSFP")
+        self._visit(followed_up, date(2026, 10, 1), number=0, whz_color="Red")
+        self._visit(followed_up, date(2026, 11, 5), number=1, whz_color="Yellow")
+        expected.append(followed_up.beneficiary.entity_id)
+        woman = self._woman("pregnant")
+        self._visit(woman, date(2026, 11, 2), number=0, whz_color="Green")
+        expected.append(woman.beneficiary.entity_id)
+        # visited in the period but not eligible: listed without `eligible` only
+        not_eligible = []
+        for programme, colour in [("BSFP", "Yellow"), ("TSFP", "Green"), ("OTP", "Orange"), ("NSEP", None)]:
+            journey = self._child(nutrition_programme=programme)
+            self._visit(journey, date(2026, 11, 5), number=0, whz_color=colour)
+            not_eligible.append(journey.beneficiary.entity_id)
+        # Green at an earlier visit of the period, Yellow at the last one
+        worse = self._child()
+        self._visit(worse, date(2026, 10, 28), number=0, whz_color="Green")
+        self._visit(worse, date(2026, 11, 10), number=1, whz_color="Yellow")
+        not_eligible.append(worse.beneficiary.entity_id)
+        late_sync = self._child()
+        self._visit(late_sync, date(2026, 11, 5), number=0, synced=_at(date(2026, 11, 27)), whz_color="Green")
+        not_eligible.append(late_sync.beneficiary.entity_id)
+
+        defaults = {
+            "category": "new_admissions,existing_followups",
+            "visit_date_after": "2026-10-26",
+            "visit_date_before": "2026-11-13",
+        }
+        self.assertEqual(self._exported(defaults), sorted(expected))
+        self.assertEqual(self._listed({**defaults, "eligible": "true"}), sorted(expected))
+        self.assertEqual(self._listed(defaults), sorted(expected + not_eligible))
+        # the same with the other filters of the page
+        for params in ({"programme": "TSFP"}, {"entity_type": self.women.id}, {"category": "existing_followups"}):
+            with self.subTest(params):
+                params = {**defaults, **params}
+                self.assertEqual(self._listed({**params, "eligible": "true"}), self._exported(params))
+
     def _with_etl_codes(self):
         """The entity types of the ETL (known by their code) have the sheets of the programmes of their country.
 
@@ -413,7 +539,7 @@ class EligibleExportTestCase(APITestCase):
     def test_a_programme_out_of_the_country_still_has_its_data(self):
         self._with_etl_codes()
         journey = self._child(nutrition_programme="TSFP")
-        self._visit(journey, date(2026, 11, 5), whz_color="Green")
+        self._visit(journey, date(2026, 11, 5), whz_color="Yellow")
         sheets = self._export({"entity_type": self.children.id})
         expected = ["TSFP Child Under 5", "BSFP Child Under 5", "NSEP Child Under 5"]
         self.assertEqual(list(sheets), expected)

@@ -11,6 +11,7 @@ type BeneficiaryPageConfig = {
     withDetails: boolean;
     withOutcomeFilters: boolean;
     exportsRequirePeriod: boolean;
+    eligibleOnly: boolean;
 };
 
 // The two pages list the same beneficiaries with differents filters, each with its own permission
@@ -23,6 +24,7 @@ export const BENEFICIARY_PAGES: Record<BeneficiaryPage, BeneficiaryPageConfig> =
             withDetails: false,
             withOutcomeFilters: false,
             exportsRequirePeriod: false,
+            eligibleOnly: true,
         },
         extraction: {
             baseUrl: baseUrls.wfpBeneficiaryExtraction,
@@ -31,5 +33,6 @@ export const BENEFICIARY_PAGES: Record<BeneficiaryPage, BeneficiaryPageConfig> =
             withDetails: true,
             withOutcomeFilters: true,
             exportsRequirePeriod: true,
+            eligibleOnly: false,
         },
     };

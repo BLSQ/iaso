@@ -12,7 +12,7 @@ from iaso.models import OrgUnit
 from plugins.wfp.api.beneficiaries.outcomes import NOTHING, account_statuses, in_period, statuses_criteria, with_is_last
 from plugins.wfp.models import HOME_VISIT, NUTRITION_PROGRAMMES, REFERRAL, Beneficiary, Journey, Visit
 from plugins.wfp.utils.beneficiaries import partner_org_units, visit_scope, visits_in
-from plugins.wfp.utils.eligible_export import export_period
+from plugins.wfp.utils.eligible_export import eligible_beneficiary_ids, export_period
 
 
 NEW_ADMISSIONS = "new_admissions"
@@ -51,6 +51,10 @@ class BeneficiaryFilter(django_filters.FilterSet):
     given, separated by commas: the beneficiaries of any of them. Without a period, the category is checked on all
     the visits of the scope, except for the eligible export, which has a default period.
 
+    `eligible` (the Beneficiary Export page) keeps the beneficiaries exported by the eligible export with the same
+    filters: an ongoing journey whose last visit of the period has the colour of its programme (see `eligible_export`),
+    with the default period of the export when no date is given.
+
     `home_visit` and `referral` (the Beneficiary Extraction page: the `BeneficiaryStatus` of the account, see
     `outcomes.py`, for the journeys of `programme` when given) keep the
     beneficiaries to whom it happened in the period, in the scope: then the period applies to them only, and not to the
@@ -76,6 +80,10 @@ class BeneficiaryFilter(django_filters.FilterSet):
         help_text="new_admissions (admitted in the period), existing_followups (followed up in the period) and/or "
         "exited (exited in the period, without any journey still ongoing), separated by commas",
     )
+    eligible = django_filters.BooleanFilter(
+        method="applied_by_filter_queryset",
+        help_text="Only the beneficiaries of the eligible export of the same filters (the Beneficiary Export page)",
+    )
     # the `BeneficiaryStatus` of the account, checked by `filter_outcomes`
     home_visit = django_filters.CharFilter(
         method="applied_by_filter_queryset",
@@ -98,7 +106,13 @@ class BeneficiaryFilter(django_filters.FilterSet):
         self.request.parser_context["view"].set_visit_scope(self.org_units)
         if self.org_units is not None:
             queryset = queryset.filter(id__in=visits_in(self.org_units).values("journey__beneficiary_id"))
-        return self.filter_visits_in_period(super().filter_queryset(queryset))
+        queryset = self.filter_visits_in_period(super().filter_queryset(queryset))
+        if self.form.cleaned_data.get("eligible") and not self._is_eligible_export():
+            queryset = queryset.filter(id__in=eligible_beneficiary_ids(queryset, self.org_units, *self._period()))
+        return queryset
+
+    def _is_eligible_export(self):
+        return self.request.parser_context["view"].action == "export_eligible"
 
     def applied_by_filter_queryset(self, queryset, name, value):
         # the scope, period and category are applied together by `filter_queryset`, rather than one at a time
@@ -116,10 +130,12 @@ class BeneficiaryFilter(django_filters.FilterSet):
         return queryset.filter(criteria)
 
     def _period(self):
-        """(start, stop) of the visits, each one None when not given, except for the eligible export (its period)."""
+        """(start, stop) days of the visits, each one None when not given, except for the eligible export and the
+        list of its beneficiaries (`eligible`): the period of the export."""
         period = self.form.cleaned_data.get("visit_date")
-        start, stop = (period.start, period.stop) if period else (None, None)
-        if self.request.parser_context["view"].action == "export_eligible":
+        # the filter gives the datetimes of the start and the end of the days
+        start, stop = (day.date() if day else None for day in (period.start, period.stop)) if period else (None, None)
+        if self._is_eligible_export() or self.form.cleaned_data.get("eligible"):
             return export_period(start, stop, timezone.localdate())
         return start, stop
 

@@ -6,18 +6,13 @@ import {
     useSafeIntl,
 } from 'bluesquare-components';
 import { FormikProvider, useFormik } from 'formik';
-
 import InputComponent from 'Iaso/components/forms/InputComponent';
-
 import MESSAGES from '../../messages';
-
 import {
     useNodeValidationApproveSchema,
     useNodeValidationRejectSchema,
 } from './useNodeValidationSchema';
-
 import { useCompleteNode, useCompleteNodeByPass } from './useSaveNode';
-
 import { ValidateButton } from './ValidateButton';
 
 type BaseModalProps = {
@@ -104,7 +99,7 @@ const BaseValidationModal = ({
                 id={modalId}
                 dataTestId={modalId}
                 closeDialog={closeDialog}
-                confirmMessage={MESSAGES.save}
+                confirmMessage={approved ? MESSAGES.approve : MESSAGES.reject}
                 cancelMessage={MESSAGES.cancel}
                 titleMessage={titleMessage}
                 onConfirm={() => formik.handleSubmit()}

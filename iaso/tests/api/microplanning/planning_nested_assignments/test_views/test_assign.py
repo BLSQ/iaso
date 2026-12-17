@@ -205,7 +205,7 @@ class NestedPlanningUnassignAPITestCase(SwaggerTestCaseMixin, APITestCase):
     def test_validation_rejects_org_units_excluded_by_the_planning_config_and_those_below_them(self):
         self.client.force_authenticate(self.superuser)
 
-        district_type = OrgUnitType.objects.create(name="District")
+        district_type = OrgUnitType.objects.create(name="District", organization=self.account.organization)
         OrgUnit.objects.filter(pk=self.district_a.pk).update(org_unit_type=district_type)
         config = PlanningConfig.objects.create(planning=self.planning, level=1)
         config.org_unit_types.set([district_type])

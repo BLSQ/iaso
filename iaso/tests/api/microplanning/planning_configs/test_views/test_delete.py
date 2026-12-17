@@ -23,13 +23,15 @@ class PlanningConfigDeleteAPITestCase(APITestCase):
         # create accounts
         cls.account = Account.objects.create(name="account")
 
-        cls.data_source = DataSource.objects.create(name="Test Data Source")
+        cls.data_source = DataSource.objects.create(name="Test Data Source", organization=cls.account.organization)
         cls.source_version = SourceVersion.objects.create(data_source=cls.data_source, number=1)
         cls.account.default_version = cls.source_version
         cls.account.save()
 
         cls.other_account = Account.objects.create(name="other_account")
-        cls.data_source_other_account = DataSource.objects.create(name="Test Data Source 2")
+        cls.data_source_other_account = DataSource.objects.create(
+            name="Test Data Source 2", organization=cls.other_account.organization
+        )
         cls.source_version_other_account = SourceVersion.objects.create(
             data_source=cls.data_source_other_account, number=1
         )
@@ -62,13 +64,17 @@ class PlanningConfigDeleteAPITestCase(APITestCase):
         cls.data_source_other_account.projects.add(cls.project_other_account)
 
         # Create test org unit types
-        cls.org_unit_type = OrgUnitType.objects.create(name="Test Country Type")
+        cls.org_unit_type = OrgUnitType.objects.create(name="Test Country Type", organization=cls.account.organization)
         cls.org_unit_type.projects.set([cls.project])
 
-        cls.org_unit_type_2 = OrgUnitType.objects.create(name="Test Country Type 2")
+        cls.org_unit_type_2 = OrgUnitType.objects.create(
+            name="Test Country Type 2", organization=cls.account.organization
+        )
         cls.org_unit_type_2.projects.set([cls.project])
 
-        cls.org_unit_type_other_account = OrgUnitType.objects.create(name="Test Country Type 3")
+        cls.org_unit_type_other_account = OrgUnitType.objects.create(
+            name="Test Country Type 3", organization=cls.other_account.organization
+        )
         cls.org_unit_type_other_account.projects.set([cls.project_other_account])
 
         # Create test org unit

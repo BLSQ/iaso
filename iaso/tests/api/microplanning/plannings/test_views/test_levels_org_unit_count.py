@@ -59,16 +59,21 @@ class PlanningLevelsOrgUnitCountViewAPITestCase(SwaggerTestCaseMixin, APITestCas
         )
 
         # create org unit types
-        cls.org_unit_type = OrgUnitType.objects.create(name="Test Country Type", short_name="TCT", category="COUNTRY")
+        cls.org_unit_type = OrgUnitType.objects.create(
+            name="Test Country Type", short_name="TCT", category="COUNTRY", organization=cls.account.organization
+        )
         cls.org_unit_type.projects.set([cls.project])
 
         cls.org_unit_type_2 = OrgUnitType.objects.create(
-            name="Test Country Type 2", short_name="TCT2", category="COUNTRY"
+            name="Test Country Type 2", short_name="TCT2", category="COUNTRY", organization=cls.account.organization
         )
         cls.org_unit_type_2.projects.set([cls.project])
 
         cls.org_unit_type_other_account = OrgUnitType.objects.create(
-            name="Test Country Type OA", short_name="TCTOA", category="COUNTRY"
+            name="Test Country Type OA",
+            short_name="TCTOA",
+            category="COUNTRY",
+            organization=cls.other_account.organization,
         )
         cls.org_unit_type_other_account.projects.set([cls.project_other_account])
 
@@ -593,16 +598,18 @@ class PlanningOrgUnitTreeWithGeomViewAPITestPerfCase(APITestCase):
         cls.users = [cls.user_no_perm, cls.user_read_perm, cls.user_other_perm, cls.superuser]
 
         # create OUT
-        cls.org_unit_type = OrgUnitType.objects.create(name="Test Country Type", short_name="TCT", category="COUNTRY")
+        cls.org_unit_type = OrgUnitType.objects.create(
+            name="Test Country Type", short_name="TCT", category="COUNTRY", organization=cls.account.organization
+        )
         cls.org_unit_type.projects.set([cls.project])
 
         cls.org_unit_type_2 = OrgUnitType.objects.create(
-            name="Test Country Type 2", short_name="TCT2", category="COUNTRY"
+            name="Test Country Type 2", short_name="TCT2", category="COUNTRY", organization=cls.account.organization
         )
         cls.org_unit_type_2.projects.set([cls.project])
 
         cls.org_unit_type_3 = OrgUnitType.objects.create(
-            name="Test Country Type 3", short_name="TCT3", category="COUNTRY"
+            name="Test Country Type 3", short_name="TCT3", category="COUNTRY", organization=cls.account.organization
         )
         cls.org_unit_type_3.projects.set([cls.project])
 

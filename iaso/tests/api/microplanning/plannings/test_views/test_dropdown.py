@@ -47,7 +47,7 @@ class PlanningDropdownTestCase(SwaggerTestCaseMixin, APITestCase):
         )
 
         # Create test org unit type
-        cls.org_unit_type = OrgUnitType.objects.create(name="Test Country Type")
+        cls.org_unit_type = OrgUnitType.objects.create(name="Test Country Type", organization=cls.account.organization)
         cls.org_unit_type.projects.set([cls.project, cls.project_other_account])
 
         # Create test org unit

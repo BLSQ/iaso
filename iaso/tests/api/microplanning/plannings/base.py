@@ -19,9 +19,13 @@ class PlanningSerializersTestBase(APITestCase):
         self.team_1 = Team.objects.create(project=self.project_1, name="team_1", manager=self.user_1)
         self.team_2 = Team.objects.create(project=self.project_2, name="team_2", manager=self.user_1)
 
-        self.org_unit_type_parent = OrgUnitType.objects.create(name="type_parent")
+        self.org_unit_type_parent = OrgUnitType.objects.create(
+            name="type_parent", organization=self.account_1.organization
+        )
         self.org_unit_type_parent.projects.add(self.project_1)
-        self.org_unit_type_child = OrgUnitType.objects.create(name="type_child")
+        self.org_unit_type_child = OrgUnitType.objects.create(
+            name="type_child", organization=self.account_1.organization
+        )
         self.org_unit_type_child.projects.add(self.project_1)
         self.org_unit_parent = OrgUnit.objects.create(
             version=self.version_1, name="org_unit_parent", org_unit_type=self.org_unit_type_parent
@@ -85,7 +89,9 @@ class PlanningSerializersTestBase(APITestCase):
             self.account_2, [CORE_PLANNING_WRITE_PERMISSION], "user_2"
         )
         self.team_3 = Team.objects.create(project=self.project_3, name="team_3", manager=self.user_2)
-        self.org_unit_type_account_2 = OrgUnitType.objects.create(name="type_account_2")
+        self.org_unit_type_account_2 = OrgUnitType.objects.create(
+            name="type_account_2", organization=self.account_2.organization
+        )
         self.org_unit_type_account_2.projects.add(self.project_3)
         self.org_unit_account_2 = OrgUnit.objects.create(
             version=self.version_2,

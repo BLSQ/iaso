@@ -43,10 +43,12 @@ class AssignmentAPITestCase(APITestCase):
         account.project_set.create(name="project2")
         cls.team1 = Team.objects.create(project=project1, name="team1", manager=user)
 
-        source = DataSource.objects.create(name="Source de test")
+        source = DataSource.objects.create(name="Source de test", organization=cls.account.organization)
         source.projects.add(project1)
         version = SourceVersion.objects.create(data_source=source, number=1)
-        cls.org_unit_type = org_unit_type = OrgUnitType.objects.create(name="test type")
+        cls.org_unit_type = org_unit_type = OrgUnitType.objects.create(
+            name="test type", organization=cls.account.organization
+        )
         project = account.project_set.first()
         org_unit_type.projects.add(project)
         cls.root_org_unit = root_org_unit = OrgUnit.objects.create(
@@ -711,12 +713,12 @@ class MicroplanningSwaggerTestCase(SwaggerTestCaseMixin, APITestCase):
         cls.user = User.objects.get(username="test")
         cls.project1 = cls.account.project_set.create(name="swagger-project")
         cls.team1 = Team.objects.create(project=cls.project1, name="swagger-team", manager=cls.user)
-        source = DataSource.objects.create(name="Swagger source")
+        source = DataSource.objects.create(name="Swagger source", organization=cls.account.organization)
         source.projects.add(cls.project1)
         version = SourceVersion.objects.create(data_source=source, number=1)
-        parent_type = OrgUnitType.objects.create(name="Swagger parent type")
+        parent_type = OrgUnitType.objects.create(name="Swagger parent type", organization=cls.account.organization)
         parent_type.projects.add(cls.project1)
-        child_type = OrgUnitType.objects.create(name="Swagger child type")
+        child_type = OrgUnitType.objects.create(name="Swagger child type", organization=cls.account.organization)
         child_type.projects.add(cls.project1)
         polygon = Polygon(((0, 0), (0, 1), (1, 1), (0, 0)), srid=4326)
         multipolygon = MultiPolygon(polygon, srid=4326)

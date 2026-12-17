@@ -245,7 +245,6 @@ def setup_entities(account_name, iaso_client, entity_type, new_entity_type):
 def create_entity_types(iaso_client):
     current_user = iaso_client.get("/api/profiles/me/")
     account_name = current_user["account"]["name"]
-    account = current_user["account"]["id"]
     existing_forms = iaso_client.get("/api/forms/")["forms"]
     entity_types = [
         {
@@ -261,7 +260,6 @@ def create_entity_types(iaso_client):
                 "caretaker_rs",
             ],
             "fields_list_view": ["name", "father_name", "age", "gender"],
-            "account": account,
             "reference_form": "Child/Enfant - Registration/Enregistrement",
             "followup_form": "Child/Enfant - Follow-up/Suivi",
             "condition": True,
@@ -276,7 +274,6 @@ def create_entity_types(iaso_client):
             ],
             "fields_list_view": ["nom_prenoms", "code_barre"],
             "fields_duplicate_search": ["code_barre"],
-            "account": account,
             "reference_form": "Dénombrement / Enumeration",
             "followup_form": "Dénombrement / Enumeration",
             "condition": {"and": [{"==": [{"var": "a_recu_ses_mildas"}, "0"]}]},
@@ -290,7 +287,6 @@ def create_entity_types(iaso_client):
             ],
             "fields_list_view": ["first_name", "last_name", "gender"],
             "fields_duplicate_search": ["first_name", "last_name"],
-            "account": account,
             "reference_form": "Registration Vaccination Pregnant Women",
             "followup_form": "Registration Vaccination Pregnant Women",
             "condition": True,

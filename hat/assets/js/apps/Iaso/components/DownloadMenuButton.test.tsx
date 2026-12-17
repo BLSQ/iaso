@@ -134,6 +134,69 @@ describe('DownloadMenuButton', () => {
         expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
 
+    it('opens the sub menu of an option and downloads the chosen variant', async () => {
+        const fetchMock = vi.fn(() =>
+            Promise.resolve(new Response('PAR1', { headers: {} })),
+        );
+        vi.stubGlobal('fetch', fetchMock);
+        const withSubOptions: DownloadOption[] = [
+            {
+                key: 'parquet',
+                label: 'Parquet',
+                url: '/api/orgunits/?parquet=true',
+                subOptions: [
+                    {
+                        key: 'parquet_basic',
+                        label: 'Basic',
+                        url: '/api/orgunits/?parquet=true',
+                        extension: 'parquet',
+                    },
+                    {
+                        key: 'parquet_groups',
+                        label: 'With groups',
+                        url: '/api/orgunits/?parquet=true&extra_fields=groups_exploded',
+                        extension: 'parquet',
+                    },
+                ],
+            },
+        ];
+        renderWithThemeAndIntlProvider(
+            <DownloadMenuButton options={withSubOptions} />,
+        );
+
+        fireEvent.click(get('download-menu-button'));
+        fireEvent.click(get('download-option-parquet'));
+
+        // the option with variants doesn't download, it lists them (without the "Export" prefix)
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(get('download-option-parquet_basic')).toHaveTextContent(
+            /^Basic$/,
+        );
+        expect(get('download-option-parquet_groups')).toHaveTextContent(
+            /^With groups$/,
+        );
+
+        fireEvent.click(get('download-option-parquet_groups'));
+
+        expect(fetchMock).toHaveBeenCalledWith(
+            '/api/orgunits/?parquet=true&extra_fields=groups_exploded',
+            expect.anything(),
+        );
+        await waitFor(() => expect(clickedLinks).toHaveLength(1));
+        expect(clickedLinks[0].download).toBe('export.parquet');
+        // both menus are closed
+        await waitFor(() =>
+            expect(
+                document.querySelector('[data-test="download-option-parquet"]'),
+            ).toBeNull(),
+        );
+        expect(
+            document.querySelector(
+                '[data-test="download-option-parquet_groups"]',
+            ),
+        ).toBeNull();
+    });
+
     it('shows an error and enables the button again when the export fails', async () => {
         vi.stubGlobal(
             'fetch',

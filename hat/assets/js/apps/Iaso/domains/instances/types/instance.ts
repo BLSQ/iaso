@@ -79,6 +79,8 @@ export type Instance = {
     project_name?: string;
     project_color?: string;
     created_by?: User;
+    /** Username of the last user who modified the submission */
+    last_modified_by?: string | null;
     validation_status?: string;
     workflow?: Workflow;
 };

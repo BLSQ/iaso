@@ -138,7 +138,7 @@ class MetricValueSerializer(serializers.ModelSerializer):
         user = getattr(request, "user", None)
         if user and user.is_authenticated:
             account = user.iaso_profile.account
-            self.fields["metric_type"].queryset = MetricType.objects.filter(account=account)
+            self.fields["metric_type"].queryset = MetricType.objects.visible_to(account)
             self.fields["org_unit"].queryset = get_valid_org_units_with_geography(account)
 
 
@@ -335,7 +335,7 @@ class ExportMetricValuesSerializer(serializers.Serializer):
         """The requested metric types, scoped to the user's account, in the requested order."""
         account = self.context["request"].user.iaso_profile.account
         requested_ids = self.validated_data["metric_type_ids"]
-        metric_types_by_id = MetricType.objects.filter(account=account, id__in=requested_ids).in_bulk()
+        metric_types_by_id = MetricType.objects.visible_to(account).filter(id__in=requested_ids).in_bulk()
         return [metric_types_by_id[mt_id] for mt_id in requested_ids if mt_id in metric_types_by_id]
 
     def get_csv_rows(self):

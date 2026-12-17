@@ -4,10 +4,10 @@ from datetime import datetime, timezone
 
 from django.contrib.gis.db.models import MultiPolygonField, PointField
 from django.contrib.gis.geos import GEOSGeometry
-from django.db.models import Case, Count, IntegerField, Q, QuerySet, Sum, When
+from django.db.models import Case, Count, Exists, IntegerField, OuterRef, Q, QuerySet, Sum, When
 from django.db.models.functions import Cast
 
-from iaso.models import DataSource, Instance, OrgUnit
+from iaso.models import DataSource, Group, Instance, OrgUnit
 from iaso.utils import search_by_ids_refs
 
 
@@ -101,7 +101,9 @@ def build_org_units_queryset(queryset, params, profile):
         queryset = apply_org_unit_search(queryset, search)
 
     if group:
-        queryset = queryset.filter(groups__in=_split_ids(group)).distinct()
+        # EXISTS rather than a join: one row per org unit even when it is in several of the groups.
+        in_groups = Group.org_units.through.objects.filter(orgunit_id=OuterRef("pk"), group_id__in=_split_ids(group))
+        queryset = queryset.filter(Exists(in_groups))
 
     if source:
         source = DataSource.objects.get(id=source)
@@ -119,14 +121,21 @@ def build_org_units_queryset(queryset, params, profile):
     if default_version == "true" and profile is not None:
         queryset = queryset.filter(version=profile.account.default_version)
 
-    if date_from is not None and date_to is None:
-        queryset = queryset.filter(instance__created_at__gte=date_from)
-
-    if date_from is None and date_to is not None:
-        queryset = queryset.filter(instance__created_at__lte=date_to)
-
-    if date_from is not None and date_to is not None:
-        queryset = queryset.filter(instance__created_at__range=[date_from, date_to]).distinct()
+    if date_from is not None or date_to is not None:
+        # EXISTS rather than a join on the submissions: one row per org unit, whatever its number of submissions.
+        # Same submissions as instances_count: with a file, not deleted, not from a test device, of the account.
+        submissions_in_range = (
+            Instance.objects.filter(org_unit=OuterRef("pk"), deleted=False)
+            .exclude(file="")
+            .exclude(device__test_device=True)
+        )
+        if profile is not None:
+            submissions_in_range = submissions_in_range.filter(project__account=profile.account)
+        if date_from is not None:
+            submissions_in_range = submissions_in_range.filter(created_at__gte=date_from)
+        if date_to is not None:
+            submissions_in_range = submissions_in_range.filter(created_at__lte=date_to)
+        queryset = queryset.filter(Exists(submissions_in_range))
 
     if has_instances is not None:
         instances = Instance.objects.filter(org_unit__isnull=False)

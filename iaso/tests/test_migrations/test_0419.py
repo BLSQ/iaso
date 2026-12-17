@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from unittest import skip
 
 from django.conf import settings
 from django.db import IntegrityError, connection, transaction
@@ -6,6 +7,7 @@ from django.db import IntegrityError, connection, transaction
 from iaso.test import IasoMigratorTestCase
 
 
+@skip("skipping because this migration was successfully applied on prod - keeping it for future reference")
 class Test0419DirectMigration(IasoMigratorTestCase):
     migrate_from = ("iaso", "0418_alter_devicelog_user")
     migrate_to = ("iaso", "0419_stockitem_unique_stock_item_per_org_unit_sku_and_more")

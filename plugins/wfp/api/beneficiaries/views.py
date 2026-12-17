@@ -175,7 +175,8 @@ class BeneficiaryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         permission_classes=EXPORT_PAGE_PERMISSIONS,
     )
     def export_eligible(self, request):
-        """The beneficiaries of the selection with an ongoing journey, found normal at their last visit of the period.
+        """The beneficiaries of the selection with an ongoing journey, with the colour of its programme at their last
+        visit of the period: Green for BSFP and NSEP, Yellow for TSFP, Red for OTP (see `eligible_export`).
 
         One sheet per programme and entity type (and per physiology status for women), as their columns differ: the
         programmes of each entity type of the account, as configured for its country in `programmes_by_country` (a

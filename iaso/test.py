@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from unittest import mock
 
 import jsonschema
+import jwt
 import numpy as np
 import pandas as pd
 
@@ -726,3 +727,14 @@ class IasoMigratorTestCase(MigratorTestCase):
                 self.new_state = self._migrator.apply_tested_migration(self.migrate_to)
         else:
             self.new_state = self._migrator.apply_tested_migration(self.migrate_to)
+
+
+class AuthTokenTestCaseMixin:
+    """Sign and decode JWTs with any key, e.g. to build tokens signed with an old `SECRET_KEY`."""
+
+    def sign(self, token, key: str) -> str:
+        raw = jwt.encode(token.payload, key, algorithm="HS256")
+        return raw.decode() if isinstance(raw, bytes) else raw  # PyJWT < 2 returns bytes
+
+    def decode_with(self, raw_token: str, key: str) -> dict:
+        return jwt.decode(raw_token, key, algorithms=["HS256"])

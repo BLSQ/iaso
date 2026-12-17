@@ -1,4 +1,3 @@
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 from drf_spectacular.types import OpenApiTypes
@@ -9,7 +8,17 @@ from rest_framework import serializers
 from iaso.api.accounts.serializers.organization import NestedOrganizationSerializer
 from iaso.api.common import ModelSerializer, TimestampField
 from iaso.api.common.serializer_fields import UserRoleNameField
-from iaso.models import Account, DataSource, OrgUnit, OrgUnitType, Profile, Project, SourceVersion, UserRole
+from iaso.models import (
+    Account,
+    DataSource,
+    OrgUnit,
+    OrgUnitType,
+    Profile,
+    Project,
+    SourceVersion,
+    UserRole,
+    get_account_config,
+)
 from iaso.utils.pii import restricted_forms_for_user
 
 
@@ -75,11 +84,11 @@ class NestedAccountSerializer(ModelSerializer):
 
     @extend_schema_field(OpenApiTypes.STR)
     def get_user_manual_path(self, obj):
-        return obj.user_manual_path or settings.USER_MANUAL_PATH
+        return get_account_config(obj).user_manual_path
 
     @extend_schema_field(OpenApiTypes.STR)
     def get_forum_path(self, obj):
-        return obj.forum_path or settings.FORUM_PATH
+        return get_account_config(obj).forum_path
 
     class Meta:
         model = Account

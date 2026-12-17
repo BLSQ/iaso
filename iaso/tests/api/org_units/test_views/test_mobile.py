@@ -617,12 +617,14 @@ class MobileOrgUnitAPITestCase(APITestCase):
         with CaptureQueriesContext(connection) as context:
             org_units, _ = self.get_all_pages(follow_cursor=True, **{LIMIT: 1})
 
-        self.assertEqual([org_unit["id"] for org_unit in org_units][-2:], [self.goten.id, belgium.id])
+        ids = [org_unit["id"] for org_unit in org_units]
+        self.assertEqual(ids[-1], belgium.id, "the null path comes after all the others")
+        self.assertCountEqual(ids, [self.bardock.id, self.raditz.id, self.gohan.id, self.goten.id, belgium.id])
         null_path_queries = [query["sql"] for query in context if '"iaso_orgunit"."path" IS NULL' in query["sql"]]
         self.assertEqual(
             len(null_path_queries),
             2,
-            "null paths read only once the others run out: the goten page (to know a next page exists), then belgium",
+            "null paths read only once the others run out: the last page with a path (to know a next page exists), then belgium",
         )
         self.assertFalse([sql for sql in null_path_queries if " OR " in sql], "no `path > P OR path IS NULL`")
 

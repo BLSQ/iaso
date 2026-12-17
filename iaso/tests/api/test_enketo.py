@@ -8,12 +8,13 @@ import responses
 from django.contrib.auth import get_user_model
 from django.core.files import File
 from django.core.files.uploadedfile import SimpleUploadedFile, UploadedFile
-from django.test import override_settings
+from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
 from rest_framework import status
 
 from hat.audit.models import INSTANCE_API, Modification
 from iaso import models as m
+from iaso.api.enketo import is_allowed_return_url
 from iaso.enketo.enketo_xml import (
     MAX_PARENTS,
     ORG_UNIT_INJECTABLE_QUESTION_NAMES,
@@ -54,6 +55,28 @@ def build_form_mapping():
             "_version": {"id": "DE_DHIS2_ID", "valueType": "TEXT"},
         },
     }
+
+
+INVALID_RETURN_URLS = [
+    "javascript:alert(document.cookie)",
+    "JavaScript:alert(1)",
+    "data:text/html,<script>alert(1)</script>",
+    "//evil.example.org/",
+    "ftp://files.example.org/",
+    "https:no-host",
+]
+
+
+class IsAllowedReturnUrlTestCase(SimpleTestCase):
+    def test_http_and_https_urls_with_a_host_are_allowed(self):
+        for return_url in ["https://dhis2.example.org/dhis-web-dataentry/?ou=abc#x", "http://localhost:8081/thanks"]:
+            with self.subTest(return_url=return_url):
+                self.assertTrue(is_allowed_return_url(return_url))
+
+    def test_other_schemes_and_urls_without_host_are_refused(self):
+        for return_url in [*INVALID_RETURN_URLS, "/dashboard/forms/", "dhis2.example.org"]:
+            with self.subTest(return_url=return_url):
+                self.assertFalse(is_allowed_return_url(return_url))
 
 
 class EnketoAPITestCase(APITestCase):
@@ -400,6 +423,101 @@ class EnketoAPITestCase(APITestCase):
         self.assertEqual(r, {"error": "This form has no version yet: upload an XLSForm first"})
         self.assertEqual(Instance.objects.count(), old_count)
         self.assertEqual(len(responses.calls), 0)
+
+    @override_settings(ENKETO=enketo_test_settings)
+    @responses.activate
+    def test_enketo_create_url_passes_an_http_return_url_to_enketo(self):
+        self.client.force_authenticate(self.yoda)
+        self.setUpMockEnketo()
+
+        for return_url in ["https://dhis2.example.org/dhis-web-dataentry/", "http://dashboard.local/thanks"]:
+            with self.subTest(return_url=return_url):
+                response = self.client.post(
+                    "/api/enketo/create/",
+                    data={
+                        "form_id": self.form_1.id,
+                        "org_unit_id": self.jedi_council_corruscant.id,
+                        "return_url": return_url,
+                    },
+                    format="json",
+                )
+
+                self.assertJSONResponse(response, status.HTTP_201_CREATED)
+                self.assertIn(f"return_url={return_url}", self.enketo_contents[-1])
+
+    @override_settings(ENKETO=enketo_test_settings)
+    @responses.activate
+    def test_enketo_create_url_refuses_a_non_http_return_url(self):
+        self.client.force_authenticate(self.yoda)
+        old_count = Instance.objects.count()
+
+        for return_url in INVALID_RETURN_URLS:
+            with self.subTest(return_url=return_url):
+                response = self.client.post(
+                    "/api/enketo/create/",
+                    data={
+                        "form_id": self.form_1.id,
+                        "org_unit_id": self.jedi_council_corruscant.id,
+                        "return_url": return_url,
+                    },
+                    format="json",
+                )
+
+                r = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(r, {"error": "return_url must be an http(s) url"})
+        self.assertEqual(Instance.objects.count(), old_count, "no instance must be created")
+        self.assertEqual(len(responses.calls), 0, "Enketo must not be called")
+
+    @override_settings(ENKETO=enketo_test_settings)
+    @responses.activate
+    def test_public_create_url_refuses_a_non_http_return_url(self):
+        old_count = Instance.objects.count()
+
+        for return_url in INVALID_RETURN_URLS:
+            with self.subTest(return_url=return_url):
+                response = self.client.get(
+                    "/api/enketo/public_create_url/",
+                    data={
+                        "period": "202301",
+                        "form_id": self.form_1.form_id,
+                        "external_org_unit_id": self.jedi_council_corruscant.source_ref,
+                        "token": self.project.external_token,
+                        "return_url": return_url,
+                    },
+                )
+
+                r = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(r, {"error": "return_url must be an http(s) url"})
+        self.assertEqual(Instance.objects.count(), old_count, "no instance must be created")
+        self.assertEqual(len(responses.calls), 0, "Enketo must not be called")
+
+    @override_settings(ENKETO=enketo_test_settings)
+    @responses.activate
+    def test_edit_url_refuses_a_non_http_return_url(self):
+        instance = self.form_1.instances.first()
+        self.client.force_authenticate(self.yoda)
+
+        for return_url in INVALID_RETURN_URLS:
+            with self.subTest(return_url=return_url):
+                response = self.client.get(f"/api/enketo/edit/{instance.uuid}/", data={"return_url": return_url})
+
+                r = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(r, {"error": "return_url must be an http(s) url"})
+        self.assertEqual(len(responses.calls), 0, "Enketo must not be called")
+
+    @override_settings(ENKETO=enketo_test_settings)
+    @responses.activate
+    def test_edit_url_passes_an_http_return_url_to_enketo(self):
+        instance = self.form_1.instances.first()
+        self.client.force_authenticate(self.yoda)
+        self.setUpMockEnketo()
+
+        response = self.client.get(
+            f"/api/enketo/edit/{instance.uuid}/", data={"return_url": "https://dhis2.example.org/dataentry"}
+        )
+
+        self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        self.assertIn("return_url=https://dhis2.example.org/dataentry", self.enketo_contents[-1])
 
     def test_when_anonymous_head_submission_should_work(self):
         response = self.client.head("/api/enketo/submission")

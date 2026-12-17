@@ -1,7 +1,10 @@
+from __future__ import annotations
+
 import contextlib
 import os
 
 from logging import getLogger
+from urllib.parse import urlparse
 from uuid import uuid4
 
 from bs4 import BeautifulSoup as Soup  # type: ignore
@@ -45,6 +48,20 @@ from iaso.utils.encryption import calculate_md5
 logger = getLogger(__name__)
 
 User = get_user_model()
+
+
+def is_allowed_return_url(return_url: str) -> bool:
+    """The form page sends the browser to return_url after submit: an http(s) url only, never javascript: or data:,
+    which would run on the form page's domain. http stays allowed for callers (DHIS2, a self-hosted dashboard)
+    served without TLS."""
+    url = urlparse(return_url)
+    return url.scheme in ("https", "http") and bool(url.netloc)
+
+
+def invalid_return_url_response(return_url: str | None) -> JsonResponse | None:
+    if return_url and not is_allowed_return_url(return_url):
+        return JsonResponse({"error": "return_url must be an http(s) url"}, status=400)
+    return None
 
 
 def public_url_for_enketo(request: HttpRequest, path):
@@ -102,6 +119,8 @@ def enketo_create_url(request):
     period = request.data.get("period", None)
     org_unit_id = request.data.get("org_unit_id")
     return_url = request.data.get("return_url", None)
+    if error_response := invalid_return_url_response(return_url):
+        return error_response
 
     uuid = str(uuid4())
     now = timezone.now()
@@ -151,6 +170,8 @@ def enketo_public_create_url(request):
     source_ref = request.GET.get("external_org_unit_id")
     to_export = request.GET.get("to_export", False)
     return_url = request.GET.get("return_url", None)
+    if error_response := invalid_return_url_response(return_url):
+        return error_response
 
     external_user_id = request.GET.get("external_user_id")
     try:
@@ -314,6 +335,8 @@ def enketo_edit_url(request, instance_uuid):
 
     if instance is None:
         return JsonResponse({"error": "No such instance or not allowed"}, status=404)
+    if error_response := invalid_return_url_response(request.GET.get("return_url")):
+        return error_response
     try:
         instance.to_export = False  # could be controlled but, by default, for a normal edit, no auto export
         edit_url = _build_url_for_edition(request, instance, request.user.id)

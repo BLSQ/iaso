@@ -1087,3 +1087,11 @@ class StockRulesVersionAPITestCase(APITestCase):
         self.assertEqual(2, len(response.json()["rules"]))
         self.assertEqual(m.StockRulesVersionsStatus.DRAFT, response.json()["status"])
         self.assertEqual(m.StockRulesVersion.objects.count(), 3)
+        copy = m.StockRulesVersion.objects.get(id=response.json()["id"])
+        self.assertEqual(self.version_1.account, copy.account)
+
+    def test_copy_other_account_version_not_found(self):
+        self.client.force_authenticate(self.user_with_rights)
+        response = self.client.post(f"{RULES_VERSION_URL}{self.version_2.pk}/copy/")
+        self.assertJSONResponse(response, rest_framework.status.HTTP_404_NOT_FOUND)
+        self.assertEqual(m.StockRulesVersion.objects.count(), 2)

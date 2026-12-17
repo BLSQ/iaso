@@ -11,6 +11,7 @@ from typing import Annotated, Any, Optional
 import pandas as pd
 
 from django.contrib.auth.models import User
+from django.contrib.contenttypes.models import ContentType
 from django.contrib.gis.geos import Point
 from django.core.paginator import Paginator
 from django.db import connection, transaction
@@ -1030,7 +1031,12 @@ class InstancesViewSet(viewsets.ViewSet):
         GET /api/instances/<pk>/instance_logs/<logId>/
         """
         instance = get_object_or_404(Instance.objects.filter_for_user(request.user).filter(pk=pk))
-        log = get_object_or_404(Modification, pk=logId)
+        log = get_object_or_404(
+            Modification,
+            pk=logId,
+            content_type=ContentType.objects.get_for_model(Instance),
+            object_id=str(instance.pk),
+        )
         log_dict = log.as_dict(request.user)
         possible_fields = (
             instance.form_version.possible_fields

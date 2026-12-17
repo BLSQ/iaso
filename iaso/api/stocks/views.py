@@ -5,7 +5,6 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import filters, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
-from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
 from iaso.api.stocks.filters import (
@@ -373,8 +372,7 @@ class StockRulesVersionViewSet(viewsets.ModelViewSet):
         Creates a new StockRules version by copying the exiting version given by {version_id}
         """
 
-        version_id = request.query_params.get("version_id", kwargs.get("version_id"))
-        v_orig = get_object_or_404(StockRulesVersion, id=version_id)
+        v_orig = self.get_object()
         new_v = make_deep_copy_with_relations(v_orig, self.request)
         serialized_data = StockRulesVersionSerializer(new_v, context=self.get_serializer_context()).data
         return Response(serialized_data)

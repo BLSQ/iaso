@@ -29,6 +29,9 @@ def create_account_in_organization(
     organization's org-unit types, and a user for `creator` with every permission of its modules.
     Modules, feature flags, translations and configuration are copied from `template_account`, then each
     active plugin sets up its own data.
+
+    `creator` must be the authenticated user. Superusers and staff users are refused with
+    `UsernameAlreadyExistsError`: their accounts are managed in the Django admin.
     """
     account = _create_account(name, source_version, template_account)
     _create_project(account, source_version)
@@ -73,7 +76,9 @@ def _create_creator_account_user(account: Account, creator: User) -> User:
             email=main_user.email,
             first_name=main_user.first_name,
             last_name=main_user.last_name,
-        )
+        ),
+        # The username is the creator's own: they are adding an account to themselves.
+        allow_link=True,
     )
     account_user = new_user or account_user
 

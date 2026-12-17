@@ -285,7 +285,7 @@ class OrgUnitChangeRequestWriteSerializer(serializers.ModelSerializer):
     )
     new_reference_instances = IdOrUuidRelatedField(
         many=True,
-        queryset=Instance.objects.all(),
+        queryset=Instance.objects.none(),
         required=False,
     )
 
@@ -310,6 +310,15 @@ class OrgUnitChangeRequestWriteSerializer(serializers.ModelSerializer):
             "new_groups": {"write_only": True},
             "new_reference_instances": {"write_only": True},
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get("request")
+        user = request.user if request else self.context.get("user")
+        if user and user.is_authenticated:
+            self.fields["new_reference_instances"].child_relation.queryset = Instance.objects.filter_for_account(
+                user.iaso_profile.account_id
+            )
 
     def validate_new_reference_instances(self, new_reference_instances):
         seen = []

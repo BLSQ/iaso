@@ -4,7 +4,7 @@ import logging
 import dhis2
 import requests
 
-from django.db.models import Count, IntegerField, OuterRef, Prefetch, Subquery
+from django.db.models import Count, Exists, IntegerField, OuterRef, Prefetch, Subquery
 from django.db.models.functions import Coalesce
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, serializers
@@ -12,6 +12,7 @@ from rest_framework.decorators import action
 from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
+from dynamic_fields.serializer import DynamicFieldsModelSerializerBackwardCompatible
 from iaso.models import DataSource, ExternalCredentials, OrgUnit, SourceVersion
 from iaso.permissions.core_permissions import (
     CORE_LINKS_PERMISSION,
@@ -27,9 +28,12 @@ from ..dhis2.url_helper import clean_url
 from ..tasks.dhis2_ou_importer import get_api
 from ..utils.doc import format_doc
 from .common import ModelViewSet
+from .common.utils import is_field_referenced
 
 
-class DataSourceSerializer(serializers.ModelSerializer):
+class DataSourceSerializer(DynamicFieldsModelSerializerBackwardCompatible):
+    """`?fields=` keeps only the requested keys; without `org_units_count` in it, the version counts are null."""
+
     credentials = serializers.SerializerMethodField()
     default_version = serializers.SerializerMethodField()
     projects = serializers.SerializerMethodField()
@@ -61,20 +65,26 @@ class DataSourceSerializer(serializers.ModelSerializer):
     def get_url(obj: DataSource):
         return obj.credentials.url if obj.credentials else None
 
-    @staticmethod
-    def get_versions(obj: DataSource):
-        versions = []
-        for version in obj.versions.all():
-            org_units_count = getattr(version, "annotated_org_units_count", None)
-            versions.append(version.as_dict_without_data_source(org_units_count=org_units_count))
-        return versions
+    @property
+    def with_org_units_count(self):
+        return self.context.get("with_org_units_count", True)
 
-    @staticmethod
-    def get_default_version(obj: DataSource):
+    def get_versions(self, obj: DataSource):
+        return [
+            version.as_dict_without_data_source(
+                org_units_count=getattr(version, "annotated_org_units_count", None),
+                with_org_units_count=self.with_org_units_count,
+            )
+            for version in obj.versions.all()
+        ]
+
+    def get_default_version(self, obj: DataSource):
         if not obj.default_version:
             return None
-        org_units_count = getattr(obj, "annotated_org_units_count", None)
-        return obj.default_version.as_dict_without_data_source(org_units_count=org_units_count)
+        return obj.default_version.as_dict_without_data_source(
+            org_units_count=getattr(obj, "annotated_org_units_count", None),
+            with_org_units_count=self.with_org_units_count,
+        )
 
     @staticmethod
     def get_projects(obj: DataSource):
@@ -293,6 +303,18 @@ class DataSourceViewSet(ModelViewSet):
     queryset = DataSource.objects.all()
     http_method_names = ["get", "post", "put", "head", "options", "trace"]
 
+    def get_requested_fields(self):
+        if self.action == "dropdown":
+            return ",".join(DataSourceDropdownSerializer.Meta.fields)
+        return self.request.GET.get("fields")
+
+    def is_field_requested(self, field_name):
+        order = self.request.GET.get("order", "name").split(",")
+        return is_field_referenced(field_name, self.get_requested_fields(), order)
+
+    def get_serializer_context(self):
+        return {**super().get_serializer_context(), "with_org_units_count": self.is_field_requested("org_units_count")}
+
     def get_queryset(self):
         linked_to = self.kwargs.get("linkedTo", None)
         profile = self.request.user.iaso_profile
@@ -301,49 +323,65 @@ class DataSourceViewSet(ModelViewSet):
         project_ids = self.request.GET.get("project_ids")
         name = self.request.GET.get("name", None)
 
-        version_org_units_subquery = (
-            OrgUnit.objects.filter(version=OuterRef("pk")).values("version").annotate(c=Count("id")).values("c")
+        account_projects = DataSource.projects.through.objects.filter(
+            datasource=OuterRef("pk"), project__account=profile.account
         )
-
-        versions_prefetch = Prefetch(
-            "versions",
-            queryset=SourceVersion.objects.filter(data_source__projects__account=profile.account)
-            .distinct()
-            .annotate(
-                annotated_org_units_count=Coalesce(Subquery(version_org_units_subquery, output_field=IntegerField()), 0)
-            ),
-        )
-
-        default_version_org_units_subquery = (
-            OrgUnit.objects.filter(version=OuterRef("default_version"))
-            .values("version")
-            .annotate(c=Count("id"))
-            .values("c")
-        )
-
-        sources = (
-            DataSource.objects.select_related("default_version", "credentials")
-            .prefetch_related("projects", versions_prefetch)
-            .filter(projects__account=profile.account)
-            .annotate(
-                annotated_org_units_count=Coalesce(
-                    Subquery(default_version_org_units_subquery, output_field=IntegerField()), 0
-                )
-            )
-            .distinct()
-        )
+        sources = DataSource.objects.filter(Exists(account_projects))
+        sources = self.add_requested_relations(sources)
 
         if filter_empty_versions:
-            sources = sources.annotate(version_count=Count("versions", distinct=True)).filter(version_count__gt=0)
+            sources = sources.filter(Exists(SourceVersion.objects.filter(data_source=OuterRef("pk"))))
         if name:
             sources = sources.filter(name__icontains=name)
         if project_ids:
-            sources = sources.filter(projects__in=project_ids.split(","))
+            linked_projects = DataSource.projects.through.objects.filter(
+                datasource=OuterRef("pk"), project__in=project_ids.split(",")
+            )
+            sources = sources.filter(Exists(linked_projects))
         if linked_to:
             org_unit = OrgUnit.objects.get(pk=linked_to)
             useful_sources = org_unit.source_set.values_list("algorithm_run__version_2__data_source_id", flat=True)
             sources = sources.filter(id__in=useful_sources)
         return sources.order_by(*order)
+
+    def add_requested_relations(self, sources):
+        """Joins, prefetches and org unit counts only for the fields in the response."""
+        with_org_units_count = self.is_field_requested("org_units_count")
+
+        if self.is_field_requested("credentials") or self.is_field_requested("url"):
+            sources = sources.select_related("credentials")
+        if self.is_field_requested("projects"):
+            sources = sources.prefetch_related("projects")
+
+        if self.is_field_requested("versions"):
+            versions = SourceVersion.objects.all()
+            if with_org_units_count:
+                # Each version is counted once: no join on projects or versions in these queries.
+                version_org_units_subquery = (
+                    OrgUnit.objects.filter(version=OuterRef("pk")).values("version").annotate(c=Count("id")).values("c")
+                )
+                versions = versions.annotate(
+                    annotated_org_units_count=Coalesce(
+                        Subquery(version_org_units_subquery, output_field=IntegerField()), 0
+                    )
+                )
+            sources = sources.prefetch_related(Prefetch("versions", queryset=versions))
+
+        if self.is_field_requested("default_version"):
+            sources = sources.select_related("default_version")
+            if with_org_units_count:
+                default_version_org_units_subquery = (
+                    OrgUnit.objects.filter(version=OuterRef("default_version"))
+                    .values("version")
+                    .annotate(c=Count("id"))
+                    .values("c")
+                )
+                sources = sources.annotate(
+                    annotated_org_units_count=Coalesce(
+                        Subquery(default_version_org_units_subquery, output_field=IntegerField()), 0
+                    )
+                )
+        return sources
 
     @action(methods=["POST"], detail=False, serializer_class=TestCredentialSerializer)
     def check_dhis2(self, request):

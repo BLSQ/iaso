@@ -1,3 +1,4 @@
+from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, status as http_status, viewsets
 from rest_framework.response import Response
@@ -28,6 +29,7 @@ class PaymentsBulkUpdate(viewsets.ViewSet):
         payment_lot_id = request.data.get("payment_lot_id", None)
 
         user = self.request.user
+        payment_lot = get_object_or_404(PaymentLot.objects.filter_for_user(user), id=payment_lot_id)
 
         task = payments_bulk_update(
             select_all=select_all,
@@ -38,11 +40,8 @@ class PaymentsBulkUpdate(viewsets.ViewSet):
             api=None,
             user=user,
         )
-        payment_lot = PaymentLot.objects.filter(id=payment_lot_id)
-        if payment_lot.exists():
-            payment_lot = payment_lot.get()
-            payment_lot.task = task
-            payment_lot.save()
+        payment_lot.task = task
+        payment_lot.save()
         return Response(
             {"task": TaskSerializer(instance=task).data},
             status=http_status.HTTP_201_CREATED,

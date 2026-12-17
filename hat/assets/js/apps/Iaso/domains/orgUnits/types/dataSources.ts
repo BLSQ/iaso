@@ -40,6 +40,31 @@ export type DataSource = {
     credentials?: Credentials;
     color?: string;
 };
+
+/**
+ * Light data source for the source / version dropdowns (org units search, change requests, stock items),
+ * from `/api/datasources/?fields=id,name,versions,default_version`.
+ *
+ * Differences with `DataSource` (`/api/datasources/` without `fields`):
+ * - only `id`, `name`, `versions` and `default_version`: no `credentials`, `url`, `projects`,
+ *   `description`, `read_only`, dates or `tree_config_status_fields`;
+ * - versions typed with `id` and `number` only: the API still sends the other version keys, but
+ *   `org_units_count` is null (not counted, that is what makes the request fast);
+ * - `default_version` is `null` when the source has none (optional in `DataSource`).
+ */
+export type VersionLight = Pick<Version, 'id' | 'number'>;
+
+export type DataSourceLight = {
+    id: number;
+    name: string;
+    versions: VersionLight[];
+    default_version: VersionLight | null;
+};
+
+export type DataSourcesLightApi = {
+    sources: DataSourceLight[];
+};
+
 export interface PaginatedDataSources extends PaginationType {
     sources: DataSources;
 }

@@ -6,7 +6,7 @@ from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 
-from iaso.models import Profile, Project, UserRole
+from iaso.models import Profile, Project, TenantUser, UserRole
 from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION
 from iaso.tests.api.profiles.test_views.common import PROFILE_LOG_SCHEMA, BaseProfileAPITestCase
 
@@ -99,6 +99,58 @@ class ProfileCreateAPITestCase(BaseProfileAPITestCase):
         response = self.client.post(reverse("profiles-list"), data=data, format="json")
         response_data = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(response_data["user_name"], ["Username already exists for this account."])
+
+    def assertExistingUsernameRefused(self, username: str):
+        user_count = get_user_model().objects.count()
+        profile_count = Profile.objects.count()
+        tenant_user_count = TenantUser.objects.count()
+
+        self.client.force_authenticate(self.jim)
+        data = {
+            "user_name": username,
+            "password": "unittest_password",
+            "first_name": "unittest_first_name",
+            "last_name": "unittest_last_name",
+        }
+        response = self.client.post(reverse("profiles-list"), data=data, format="json")
+
+        response_data = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response_data["user_name"], ["Username already exists."])
+        self.assertEqual(get_user_model().objects.count(), user_count, "no user must be created")
+        self.assertEqual(Profile.objects.count(), profile_count, "no profile must be created")
+        self.assertEqual(TenantUser.objects.count(), tenant_user_count, "no account must be linked")
+
+    def test_create_profile_with_username_of_another_account_is_refused(self):
+        france_user = self.create_user_with_profile(username="france_user", account=self.another_account)
+        france_user.set_password("france_password")
+        france_user.save()
+
+        self.assertExistingUsernameRefused("France_User")
+
+        france_user.refresh_from_db()
+        self.assertEqual(france_user.username, "france_user")
+        self.assertTrue(france_user.check_password("france_password"))
+        self.assertFalse(TenantUser.is_multi_account_user(france_user))
+
+    def test_create_profile_with_username_of_user_without_profile_is_refused(self):
+        superuser = get_user_model().objects.create(username="belgium_admin", is_superuser=True)
+        superuser.set_password("admin_password")
+        superuser.save()
+
+        self.assertExistingUsernameRefused("belgium_admin")
+
+        superuser.refresh_from_db()
+        self.assertTrue(superuser.check_password("admin_password"))
+        self.assertFalse(superuser.tenant_users.exists())
+
+    def test_create_profile_with_username_of_multi_account_user_is_refused(self):
+        main_user = get_user_model().objects.create(username="multi_user")
+        account_user = self.create_user_with_profile(username="multi_user_france", account=self.another_account)
+        TenantUser.objects.create(main_user=main_user, account_user=account_user)
+
+        self.assertExistingUsernameRefused("multi_user")
+
+        self.assertEqual(list(main_user.tenant_users.values_list("account_user", flat=True)), [account_user.pk])
 
     def test_create_profile_with_org_unit_of_another_account(self):
         org_unit = self.create_org_unit_of_another_account()

@@ -138,7 +138,7 @@ def process_mobile_bulk_upload(api_import_id, project_id, task=None):
                     log_progress(the_task, 80, "Processing change requests")
                     change_requests_data = read_json_file_from_zip(zip_ref, CHANGE_REQUESTS_JSON)
                     for change_request in change_requests_data:
-                        serializer = OrgUnitChangeRequestWriteSerializer(data=change_request)
+                        serializer = OrgUnitChangeRequestWriteSerializer(data=change_request, context={"user": user})
                         serializer.is_valid()
                         # TODO: Figure out how to handle permissions in bulk upload
                         # org_unit_to_change = serializer.validated_data["org_unit"]

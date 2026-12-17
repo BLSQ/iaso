@@ -1,8 +1,10 @@
 # TODO: need better type annotations in this file
 import csv
+import uuid
 
 from datetime import datetime
 from io import StringIO
+from typing import Optional
 from unittest import mock
 
 import pytz
@@ -12,6 +14,7 @@ from django.utils import timezone
 from rest_framework import status
 
 from hat.api_import.models import APIImport
+from iaso.api.storage import import_storage_logs
 from iaso.models import (
     MONTH,
     Account,
@@ -53,6 +56,7 @@ class StorageAPITestCase(APITestCase):
         cls.org_unit = OrgUnit.objects.create(name="Akkala")
         cls.entity_type = EntityType.objects.create(name="Type 1")
         cls.entity = Entity.objects.create(name="New Client 3", entity_type=cls.entity_type, account=cls.star_wars)
+        cls.entity2 = Entity.objects.create(name="New Client 4", entity_type=cls.entity_type, account=cls.star_wars)
 
         cls.existing_storage_device = StorageDevice.objects.create(
             customer_chosen_id="EXISTING_STORAGE",
@@ -1995,3 +1999,91 @@ class StorageAPITestCase(APITestCase):
                 ]
             },
         )
+
+    def test_blacklist_device_with_write_other_profile_after(self):
+        import_storage_logs(
+            data=[
+                self._create_log("FIRST", self.entity.uuid),
+                self._create_log("SECOND", self.entity.uuid),
+                self._create_log("FIRST", type="RESET"),
+                self._create_log("FIRST", self.entity2.uuid),
+            ],
+            user=self.yoda,
+        )
+        self.assertEqual(StorageDevice.OK, StorageDevice.objects.get(customer_chosen_id="FIRST").status)
+        self.assertEqual(StorageDevice.OK, StorageDevice.objects.get(customer_chosen_id="SECOND").status)
+
+    def test_blacklist_device_with_write_same_profile_after(self):
+        import_storage_logs(
+            data=[
+                self._create_log("FIRST", self.entity.uuid),
+                self._create_log("SECOND", self.entity.uuid),
+                self._create_log("FIRST", type="RESET"),
+                self._create_log("FIRST", self.entity.uuid),
+            ],
+            user=self.yoda,
+        )
+
+        self.assertEqual(StorageDevice.OK, StorageDevice.objects.get(customer_chosen_id="FIRST").status)
+        self.assertEqual(StorageDevice.BLACKLISTED, StorageDevice.objects.get(customer_chosen_id="SECOND").status)
+
+    def test_blacklist_device_with_multiple_calls(self):
+        import_storage_logs(
+            data=[
+                self._create_log("FIRST", self.entity.uuid),
+                self._create_log("SECOND", self.entity.uuid),
+            ],
+            user=self.yoda,
+        )
+        import_storage_logs(
+            data=[
+                self._create_log("FIRST", type="RESET"),
+                self._create_log("FIRST", self.entity2.uuid),
+            ],
+            user=self.yoda,
+        )
+
+        self.assertEqual(StorageDevice.OK, StorageDevice.objects.get(customer_chosen_id="FIRST").status)
+        self.assertEqual(StorageDevice.OK, StorageDevice.objects.get(customer_chosen_id="SECOND").status)
+
+    def test_blacklist_device_call_arrives_after_but_done_before(self):
+        import_storage_logs(
+            data=[
+                self._create_log(
+                    "FIRST",
+                    self.entity.uuid,
+                    performed_at=datetime(year=2026, month=12, day=14, tzinfo=timezone.get_current_timezone()),
+                )
+            ],
+            user=self.yoda,
+        )
+        import_storage_logs(
+            data=[
+                self._create_log(
+                    "SECOND",
+                    self.entity.uuid,
+                    performed_at=datetime(year=2026, month=11, day=12, tzinfo=timezone.get_current_timezone()),
+                )
+            ],
+            user=self.yoda,
+        )
+        self.assertEqual(StorageDevice.OK, StorageDevice.objects.get(customer_chosen_id="FIRST").status)
+        self.assertEqual(StorageDevice.BLACKLISTED, StorageDevice.objects.get(customer_chosen_id="SECOND").status)
+
+    def _create_log(
+        self,
+        storage_id: str,
+        entity_id: Optional[str] = None,
+        type: str = "WRITE_PROFILE",
+        performed_at: datetime = datetime.now(tz=timezone.get_current_timezone()),  # noqa: B008
+    ):
+        return {
+            "id": uuid.uuid4().__str__(),
+            "storage_id": storage_id,
+            "storage_type": "NFC",
+            "operation_type": type,
+            "instances": [self.instance1.uuid, self.instance2.uuid],
+            "org_unit_id": self.org_unit.id,
+            "entity_id": entity_id,
+            "performed_at": performed_at.timestamp(),
+        }

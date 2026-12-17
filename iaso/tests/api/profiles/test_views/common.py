@@ -59,6 +59,7 @@ class BaseProfileAPITestCase(SwaggerTestCaseMixin, APITestCase):
         self.org_unit_type = m.OrgUnitType.objects.create(name="Org unit type")
         self.another_org_unit = m.OrgUnit.objects.create(
             org_unit_type=self.org_unit_type,
+            version=source_version_1,
             name="Hôpital Général",
         )
         self.org_unit_from_parent_type = m.OrgUnit.objects.create(
@@ -141,6 +142,13 @@ class BaseProfileAPITestCase(SwaggerTestCaseMixin, APITestCase):
         self.user_role_another_account_name = self.user_role_another_account.group.name.removeprefix(
             f"{self.user_managed_geo_limit.iaso_profile.account.pk}_"
         )
+
+    def create_org_unit_of_another_account(self):
+        project = m.Project.objects.create(name="Belgium", app_id="belgium.app", account=self.another_account)
+        source = m.DataSource.objects.create(name="Belgium source")
+        source.projects.add(project)
+        version = m.SourceVersion.objects.create(data_source=source, number=1)
+        return m.OrgUnit.objects.create(org_unit_type=self.org_unit_type, version=version, name="Belgium")
 
     def assertValidProfileListData(self, list_data: typing.Mapping, expected_length: int, paginated: bool = False):
         self.assertValidListData(

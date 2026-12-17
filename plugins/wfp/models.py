@@ -21,6 +21,7 @@ EXIT_TYPES = [
     ("transferred_out", _("Transferred out")),
     ("defaulter", _("Defaulter")),
     ("age_limit", _("Age limit reached")),
+    ("exited_child_death", _("Exited child death")),
     ("other", _("Other")),
 ]
 

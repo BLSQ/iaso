@@ -287,6 +287,7 @@ ENABLE_GZIP = env.bool("ENABLE_GZIP", default=False)
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "iaso.middlewares.noindex.NoIndexMiddleware",
 ]
 if ENABLE_GZIP:
     MIDDLEWARE += [

@@ -78,6 +78,7 @@ export type Params = Filters & {
     order?: string;
     pageSize?: string;
     page?: string;
+    eligible?: string;
 };
 
 export type BeneficiaryOptions = {

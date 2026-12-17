@@ -7,7 +7,7 @@ from rest_framework import serializers
 
 from iaso.api.common import ModelSerializer
 from iaso.api.common.serializer_fields import CountryAwarePhoneNumberField
-from iaso.models import OrgUnit, OrgUnitType, Profile, Project, TenantUser, UserRole
+from iaso.models import OrgUnit, OrgUnitType, Profile, Project, TenantUser, UserRole, get_account_config
 from iaso.models.tenant_users import UserCreationData, UsernameAlreadyExistsError
 
 
@@ -33,7 +33,7 @@ class ProfileCreateSerializer(ModelSerializer):
         allow_empty=True, queryset=Project.objects.none(), required=False, many=True
     )
     org_units = serializers.PrimaryKeyRelatedField(
-        allow_empty=True, many=True, queryset=OrgUnit.objects.all(), required=False
+        allow_empty=True, many=True, queryset=OrgUnit.objects.none(), required=False
     )
     editable_org_unit_type_ids = serializers.PrimaryKeyRelatedField(
         source="editable_org_unit_types",
@@ -80,6 +80,7 @@ class ProfileCreateSerializer(ModelSerializer):
         if account:
             self.fields["projects"].child_relation.queryset = Project.objects.filter(account=account)
             self.fields["user_roles"].child_relation.queryset = UserRole.objects.filter(account=account)
+            self.fields["org_units"].child_relation.queryset = OrgUnit.objects.filter_for_account(account)
 
             module_permission_codenames = {perm.codename for perm in account.permissions_from_active_modules}
             self.fields["user_permissions"].child_relation.queryset = Permission.objects.filter(
@@ -127,10 +128,9 @@ class ProfileCreateSerializer(ModelSerializer):
         last_name = validated_data.get("last_name", "")
 
         try:
-            # Currently, the `account` is always the same in the UI.
-            # This means that we'll never get back a `tenant_main_user` here - at least for the moment.
-            # Yet we keep `create_user_or_tenant_user()` here to avoid repeating part of its logic.
-            new_user, tenant_main_user, tenant_account_user = TenantUser.objects.create_user_or_tenant_user(
+            # An existing username is refused, even from another account: linking it to this
+            # account must be done by a superuser in the Django admin ("edit multi-account").
+            user, _, _ = TenantUser.objects.create_user_or_tenant_user(
                 data=UserCreationData(
                     username=user_name, email=email, first_name=first_name, last_name=last_name, account=account
                 )
@@ -138,8 +138,6 @@ class ProfileCreateSerializer(ModelSerializer):
 
         except UsernameAlreadyExistsError as e:
             raise serializers.ValidationError({"user_name": [e.message]}) from e
-
-        user = new_user or tenant_account_user
 
         profile = super().create(
             {
@@ -150,7 +148,7 @@ class ProfileCreateSerializer(ModelSerializer):
         )
 
         try:
-            if account.enforce_password_validation and validated_data.get("password"):
+            if get_account_config(account).enforce_password_validation and validated_data.get("password"):
                 validate_password(password=validated_data["password"], user=user)
         except django_exceptions.ValidationError as e:
             raise serializers.ValidationError({"password": e.messages}) from e

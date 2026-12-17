@@ -4,8 +4,9 @@ One row per ongoing journey, built from its last visit that counts for the perio
 by default from the 26th of the previous month to the 25th of the current month, or today if it is before):
 - the visit was made during the period;
 - its submission was synchronised to the server by the end of the period (the cut-off);
-- the beneficiary was found normal at that visit: green colour (stored by the ETL, else read from the submission of
-  the visit like the ETL does), else a normal MUAC.
+- the beneficiary had, at that visit, the colour of the programme of the journey (see `ELIGIBLE_COLOURS`), for a new
+  admission as for a followup: Green for BSFP and NSEP, Yellow for TSFP, Red for OTP. The colour stored by the ETL,
+  else read from the submission of the visit like the ETL does, else the one of the MUAC; Red with oedema.
 
 Each entity type of the ETL has one sheet per programme of its country (see `plugins.wfp.programmes_by_country`), and
 per physiology status for women, even without data ("No data"): all of them, or only the selected programme and
@@ -33,7 +34,7 @@ from iaso.models import EntityType, Instance
 from iaso.utils.pii import filter_submission_json
 
 from ..answers import first_of, safe_float
-from ..common import _to_date, extract_pbwg_physiology, extract_whz_color
+from ..common import GREEN, RED, YELLOW, _to_date, extract_pbwg_physiology, extract_whz_color
 from ..models import NUTRITION_PROGRAMMES, Beneficiary, Journey, Visit
 from ..programmes_by_country import PROGRAMMES_BY_ENTITY_TYPE
 
@@ -42,8 +43,11 @@ BATCH_SIZE = 500
 
 U5 = "U5"
 PBWG = "PBWG"
-# MUAC (in cm) from which a beneficiary is normal, when neither the ETL nor the form gives a colour
-NORMAL_MUAC = {U5: 12.5, PBWG: 23.0}
+# The colour of the beneficiaries eligible to each programme, at a new admission as at a followup
+ELIGIBLE_COLOURS = {"BSFP": GREEN, "NSEP": GREEN, "TSFP": YELLOW, "OTP": RED, "OTP - Under 6": RED}
+# The MUAC (in cm) from which a beneficiary has each colour, the highest first, when neither the ETL nor the form gives
+# one: a woman is Yellow under 23 cm (there is no OTP for women)
+MUAC_COLOURS = {U5: [(12.5, GREEN), (11.5, YELLOW), (0, RED)], PBWG: [(23.0, GREEN), (0, YELLOW)]}
 NO_DATA = "No data"
 
 
@@ -263,21 +267,27 @@ def expected_sheets(
     return sheets
 
 
-def nutritional_status(visit: Visit, kind: str, answers: typing.Optional[dict] = None) -> typing.Optional[str]:
-    """ "Green" or "Normal" when the beneficiary was found normal at the visit, None otherwise.
-
-    From the colour stored by the ETL, else the one of the submission of the visit (`answers`, for visits processed
-    before the ETL read it), else the MUAC of the visit compared to the usual thresholds.
+def visit_colour(visit: Visit, journey: Journey, answers: typing.Optional[dict] = None) -> typing.Optional[str]:
+    """The colour of the beneficiary at the visit of the journey: Red with oedema, else the colour stored by the ETL,
+    else the one of the submission of the visit (`answers`, for visits processed before the ETL read it, read like the
+    ETL does), else the one of the MUAC of the visit (see `MUAC_COLOURS`). None when none of them is known.
     """
     if visit.oedema:
-        return None
-    colour = visit.whz_color or extract_whz_color(answers or {})
+        return RED
+    colour = visit.whz_color or extract_whz_color(answers or {}, journey.programme_type)
     if colour:
-        return "Green" if colour == "Green" else None
+        return colour
     muac = safe_float(visit.muac_size)
     if muac is None:
         return None
-    return "Normal" if muac >= NORMAL_MUAC[kind] else None
+    return next(colour for threshold, colour in MUAC_COLOURS[_kind(journey)] if muac >= threshold)
+
+
+def nutritional_status(visit: Visit, journey: Journey, answers: typing.Optional[dict] = None) -> typing.Optional[str]:
+    """The colour of the beneficiary at the visit of the journey when it is the one of the eligible beneficiaries of
+    its programme (see `ELIGIBLE_COLOURS`), None otherwise (and for the other programmes)."""
+    colour = visit_colour(visit, journey, answers)
+    return colour if colour and colour == ELIGIBLE_COLOURS.get(journey.nutrition_programme) else None
 
 
 def eligible_beneficiaries(beneficiaries):
@@ -299,15 +309,29 @@ def _last_synced_visit(
     return None, None
 
 
-def iter_rows(
+@dataclass
+class EligibleJourney:
+    """An ongoing journey exported as eligible, with the visit that makes it so (see the module docstring)."""
+
+    beneficiary: Beneficiary
+    journey: Journey
+    kind: str
+    visit: Visit
+    instance: Instance
+    status: str
+    # the submissions of all the visits of the batch, by id
+    instances: dict[int, Instance]
+
+
+def eligible_journeys(
     beneficiaries,
-    user,
     org_units=None,
     start_date: typing.Optional[datetime.date] = None,
     end_date: typing.Optional[datetime.date] = None,
     today: typing.Optional[datetime.date] = None,
-) -> typing.Iterator[tuple[str, str, Row]]:
-    """(programme, kind, row) of each eligible journey of the queryset of `Beneficiary`, by batches.
+) -> typing.Iterator[EligibleJourney]:
+    """Each eligible journey of the queryset of `Beneficiary`, by batches: an ongoing journey whose last visit of the
+    period, synchronised by its end, has the colour of its programme (see `nutritional_status`).
 
     With `org_units` (a queryset of `OrgUnit`), only the visits made in them are considered. The period (both dates
     included) defaults, for each missing date, to the current one (see `current_period`), ending today at the latest.
@@ -349,28 +373,47 @@ def iter_rows(
             if visit is None:
                 continue
             # the raw answers: the colour decides who is exported but isn't exported itself
-            status = nutritional_status(visit, kind, instance.json or {})
-            if not status:
-                continue
-            reference = beneficiary.entity.attributes
-            reference_answers = filter_submission_json(reference.json or {}, reference.form, user) if reference else {}
-            visit_answers = filter_submission_json(instance.json or {}, instance.form, user)
-            journey_answers = [
-                filter_submission_json(other.json or {}, other.form, user)
-                for other in (instances.get(v.instance_id) for v in journey.visit_set.all() if v.id != visit.id)
-                if other
-            ]
-            row = Row(
-                beneficiary,
-                journey,
-                visit,
-                instance.created_at,
-                status,
-                reference_answers,
-                visit_answers,
-                journey_answers,
-            )
-            yield journey.nutrition_programme or "Unknown programme", kind, row
+            status = nutritional_status(visit, journey, instance.json or {})
+            if status:
+                yield EligibleJourney(beneficiary, journey, kind, visit, instance, status, instances)
+
+
+def eligible_beneficiary_ids(beneficiaries, org_units=None, start_date=None, end_date=None, today=None) -> set[int]:
+    """The ids of the beneficiaries of the queryset having a row in the export (see `eligible_journeys`)."""
+    return {
+        eligible.beneficiary.id for eligible in eligible_journeys(beneficiaries, org_units, start_date, end_date, today)
+    }
+
+
+def iter_rows(
+    beneficiaries,
+    user,
+    org_units=None,
+    start_date: typing.Optional[datetime.date] = None,
+    end_date: typing.Optional[datetime.date] = None,
+    today: typing.Optional[datetime.date] = None,
+) -> typing.Iterator[tuple[str, str, Row]]:
+    """(programme, kind, row) of each eligible journey of the queryset of `Beneficiary` (see `eligible_journeys`)."""
+    for eligible in eligible_journeys(beneficiaries, org_units, start_date, end_date, today):
+        reference = eligible.beneficiary.entity.attributes
+        other_instances = (
+            eligible.instances.get(visit.instance_id)
+            for visit in eligible.journey.visit_set.all()
+            if visit.id != eligible.visit.id
+        )
+        row = Row(
+            eligible.beneficiary,
+            eligible.journey,
+            eligible.visit,
+            eligible.instance.created_at,
+            eligible.status,
+            reference_answers=filter_submission_json(reference.json or {}, reference.form, user) if reference else {},
+            visit_answers=filter_submission_json(eligible.instance.json or {}, eligible.instance.form, user),
+            journey_answers=[
+                filter_submission_json(other.json or {}, other.form, user) for other in other_instances if other
+            ],
+        )
+        yield eligible.journey.nutrition_programme or "Unknown programme", eligible.kind, row
 
 
 def _cell(value):

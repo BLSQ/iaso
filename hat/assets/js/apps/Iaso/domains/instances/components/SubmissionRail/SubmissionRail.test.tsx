@@ -58,6 +58,15 @@ vi.mock('../ValidationWorkflow/InstanceValidationWidgetPaper', () => ({
     ),
 }));
 
+vi.mock('./ReferenceSubmission', () => ({
+    useHasReferenceSubmission: (instance: {
+        is_instance_of_reference_form: boolean;
+    }) => instance.is_instance_of_reference_form,
+    ReferenceSubmissionContent: () => (
+        <div data-testid="reference-submission-content">reference</div>
+    ),
+}));
+
 vi.mock('../InstanceDetailsLocation', () => ({
     default: () => <div data-testid="location-content">location</div>,
 }));
@@ -87,7 +96,6 @@ describe('SubmissionRail', () => {
         renderWithThemeAndIntlProvider(
             <SubmissionRail
                 currentInstance={makeInstance()}
-                showHistoryLink={false}
                 onLightBoxToggled={vi.fn()}
             />,
         );
@@ -108,7 +116,6 @@ describe('SubmissionRail', () => {
                 currentInstance={makeInstance({
                     files: ['/a.jpg', '/b.jpg'],
                 })}
-                showHistoryLink={false}
                 onLightBoxToggled={vi.fn()}
             />,
         );
@@ -122,7 +129,6 @@ describe('SubmissionRail', () => {
                 currentInstance={makeInstance({
                     change_requests: [{ id: 1 }, { id: 2 }] as never,
                 })}
-                showHistoryLink={false}
                 onLightBoxToggled={vi.fn()}
             />,
         );
@@ -130,11 +136,35 @@ describe('SubmissionRail', () => {
         expect(screen.getByText('2')).toBeInTheDocument();
     });
 
+    it('shows the reference submission row for a reference form only', () => {
+        const { unmount } = renderWithThemeAndIntlProvider(
+            <SubmissionRail
+                currentInstance={makeInstance()}
+                onLightBoxToggled={vi.fn()}
+            />,
+        );
+        expect(
+            screen.queryByText('Reference submission'),
+        ).not.toBeInTheDocument();
+        unmount();
+
+        renderWithThemeAndIntlProvider(
+            <SubmissionRail
+                currentInstance={makeInstance({
+                    is_instance_of_reference_form: true,
+                    is_reference_instance: true,
+                })}
+                onLightBoxToggled={vi.fn()}
+            />,
+        );
+        expect(screen.getByText('Reference submission')).toBeInTheDocument();
+        expect(screen.getByText('Yes')).toBeInTheDocument();
+    });
+
     it('shows locked state when the instance is locked', () => {
         renderWithThemeAndIntlProvider(
             <SubmissionRail
                 currentInstance={makeInstance({ is_locked: true })}
-                showHistoryLink={false}
                 onLightBoxToggled={vi.fn()}
             />,
         );
@@ -145,7 +175,6 @@ describe('SubmissionRail', () => {
         renderWithThemeAndIntlProvider(
             <SubmissionRail
                 currentInstance={makeInstance()}
-                showHistoryLink={false}
                 showValidation={true}
                 onLightBoxToggled={vi.fn()}
             />,
@@ -158,7 +187,6 @@ describe('SubmissionRail', () => {
         renderWithThemeAndIntlProvider(
             <SubmissionRail
                 currentInstance={makeInstance()}
-                showHistoryLink={false}
                 showValidation={false}
                 onLightBoxToggled={vi.fn()}
             />,

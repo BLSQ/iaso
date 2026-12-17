@@ -1,7 +1,10 @@
+from unittest import skip
+
 from iaso.models import ImportGPKG as CurrentImportGPKG
 from iaso.test import IasoMigratorTestCase
 
 
+@skip("skipping because this migration was successfully applied on prod - keeping it for future reference")
 class Test0427BackfillImportGpkgAccount(IasoMigratorTestCase):
     migrate_from = ("iaso", "0426_importgpkg_account")
     migrate_to = ("iaso", "0427_backfill_importgpkg_account")

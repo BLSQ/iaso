@@ -1,12 +1,12 @@
 import React, { FunctionComponent } from 'react';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
-import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
+import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
 import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
-import ShieldOutlinedIcon from '@mui/icons-material/ShieldOutlined';
-import Paper from '@mui/material/Paper/Paper';
+import RuleOutlinedIcon from '@mui/icons-material/RuleOutlined';
+import Box from '@mui/material/Box/Box';
 import { useSafeIntl } from 'bluesquare-components';
 import { getInstancesFilesList } from 'Iaso/domains/instances/utils';
 import { numericValues } from 'Iaso/domains/instances/utils/intl';
@@ -17,17 +17,14 @@ import { InstanceDetailsExportRequestsContent } from '../InstanceDetailsExportRe
 import InstanceDetailsLocation from '../InstanceDetailsLocation';
 import { InstanceDetailsLocksHistoryContent } from '../InstanceDetailsLocksHistory';
 import InstancesFilesList from '../InstancesFilesListComponent';
-import {
-    InstanceValidationContent,
-    useValidationAvailability,
-} from '../ValidationWorkflow/InstanceValidationWidgetPaper';
-import { GeneralCard } from './GeneralCard';
+import { InstanceValidationContent } from '../ValidationWorkflow/InstanceValidationWidgetPaper';
 import { KvRow } from './InfoRow';
 import { RailRow } from './RailRow';
+import { ReferenceSubmissionRow } from './ReferenceSubmissionRow';
+import { useValidationRailRow } from './useValidationRailRow';
 
 type Props = {
     currentInstance: Instance;
-    showHistoryLink: boolean;
     showValidation?: boolean;
     onLightBoxToggled: (open: boolean) => void;
 };
@@ -39,34 +36,32 @@ type Props = {
  */
 export const SubmissionRail: FunctionComponent<Props> = ({
     currentInstance,
-    showHistoryLink,
     showValidation = false,
     onLightBoxToggled,
 }) => {
     const { formatMessage } = useSafeIntl();
-    const validationAvailability = useValidationAvailability();
+    const validation = useValidationRailRow(currentInstance, showValidation);
 
     const fileCount = currentInstance.files?.length ?? 0;
     const changeRequestCount = currentInstance.change_requests?.length ?? 0;
     const exportStatusCount = currentInstance.export_statuses?.length ?? 0;
     const isLocked = currentInstance.is_locked;
 
-    // the collapsed row only has room for a couple of words; the full
-    // explanation lives in the body of the row
-    const validationState = {
-        moduleDisabled: formatMessage(MESSAGES.notActivated),
-        missingPermissions: formatMessage(MESSAGES.restricted),
-        available: undefined,
-    }[validationAvailability];
-
     return (
         <>
-            <GeneralCard
-                currentInstance={currentInstance}
-                showHistoryLink={showHistoryLink}
-            />
-
-            <Paper elevation={0} variant="outlined">
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                <RailRow
+                    icon={<RuleOutlinedIcon fontSize="small" />}
+                    tone={validation.tone}
+                    defaultExpanded={validation.defaultExpanded}
+                    label={formatMessage(MESSAGES.validation)}
+                    state={validation.state}
+                >
+                    <InstanceValidationContent
+                        currentInstanceId={currentInstance.id}
+                        workflowName={currentInstance.workflow?.name}
+                    />
+                </RailRow>
                 <RailRow
                     icon={<PlaceOutlinedIcon fontSize="small" />}
                     tone="info"
@@ -79,6 +74,8 @@ export const SubmissionRail: FunctionComponent<Props> = ({
                         mapHeight={190}
                     />
                 </RailRow>
+
+                <ReferenceSubmissionRow currentInstance={currentInstance} />
 
                 {fileCount > 0 && (
                     <RailRow
@@ -99,22 +96,6 @@ export const SubmissionRail: FunctionComponent<Props> = ({
                     </RailRow>
                 )}
 
-                <RailRow
-                    icon={<ShieldOutlinedIcon fontSize="small" />}
-                    tone={
-                        validationAvailability === 'available'
-                            ? 'info'
-                            : 'muted'
-                    }
-                    defaultExpanded={showValidation}
-                    label={formatMessage(MESSAGES.validation)}
-                    state={validationState}
-                >
-                    <InstanceValidationContent
-                        currentInstanceId={currentInstance.id}
-                    />
-                </RailRow>
-
                 {changeRequestCount > 0 && (
                     <RailRow
                         icon={<EditOutlinedIcon fontSize="small" />}
@@ -130,7 +111,7 @@ export const SubmissionRail: FunctionComponent<Props> = ({
                 )}
 
                 <RailRow
-                    icon={<FileDownloadOutlinedIcon fontSize="small" />}
+                    icon={<FileDownloadIcon fontSize="small" />}
                     label={formatMessage(MESSAGES.exportRequests)}
                     state={
                         exportStatusCount > 0
@@ -163,7 +144,7 @@ export const SubmissionRail: FunctionComponent<Props> = ({
                         currentInstance={currentInstance}
                     />
                 </RailRow>
-            </Paper>
+            </Box>
         </>
     );
 };

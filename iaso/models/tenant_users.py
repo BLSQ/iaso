@@ -30,9 +30,13 @@ def get_unique_username(username: str, account_name: str) -> str:
     return f"{username}_{account_name_slug}"[0:max_length]
 
 
+def is_superuser_or_staff(user: User) -> bool:
+    return user.is_superuser or user.is_staff
+
+
 class TenantUserManager(models.Manager):
     def create_user_or_tenant_user(
-        self, data: UserCreationData
+        self, data: UserCreationData, allow_link: bool = False
     ) -> tuple[Optional[User], Optional[User], Optional[User]]:
         """
         Creates a user or a tenant user.
@@ -41,6 +45,11 @@ class TenantUserManager(models.Manager):
 
         - (new_user, None, None) when a user was created
         - (None, main_user, account_user) when a tenant user was created
+
+        An existing username is linked to the new account only with `allow_link=True`,
+        i.e. when the caller has authenticated the person owning that username (SSO),
+        and never when it belongs to a superuser or staff user (their accounts are managed
+        in the Django admin). Otherwise `UsernameAlreadyExistsError` is raised.
         """
         existing_user = User.objects.filter(username__iexact=data.username).first()
 
@@ -57,11 +66,16 @@ class TenantUserManager(models.Manager):
         if hasattr(existing_user, "iaso_profile") and existing_user.iaso_profile.account == data.account:
             raise UsernameAlreadyExistsError("Username already exists for this account.")
 
+        if not allow_link or is_superuser_or_staff(existing_user):
+            raise UsernameAlreadyExistsError("Username already exists.")
+
         existing_tenant_user = self.filter(Q(main_user=existing_user) | Q(account_user=existing_user)).first()
 
         # 2) The user already has multiple accounts: add an account.
         if existing_tenant_user:
             main_user = existing_tenant_user.main_user
+            if is_superuser_or_staff(main_user):
+                raise UsernameAlreadyExistsError("Username already exists.")
 
         # 3) The user has a single account: switch him into multiple accounts mode.
         elif hasattr(existing_user, "iaso_profile"):

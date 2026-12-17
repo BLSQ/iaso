@@ -6,36 +6,36 @@ import { useSnackQuery } from '../../../../libs/apiHooks';
 import { DropdownOptionsWithOriginal } from '../../../../types/utils';
 
 import { staleTime } from '../../config';
-import { DataSource, DataSourcesApi } from '../../types/dataSources';
+import { DataSourceLight, DataSourcesLightApi } from '../../types/dataSources';
 
-const getDataSources = (
+export type DataSourceLightOption = DropdownOptionsWithOriginal<
+    string,
+    DataSourceLight
+>;
+
+const getDataSourcesLight = (
     filterEmptyVersions = false,
-): Promise<DataSourcesApi> => {
+): Promise<DataSourcesLightApi> => {
+    // Only the fields the dropdowns use: no org units counts, credentials or projects.
     return getRequest(
-        `/api/datasources/?filter_empty_versions=${filterEmptyVersions}`,
+        `/api/datasources/?filter_empty_versions=${filterEmptyVersions}&fields=id,name,versions,default_version`,
     );
 };
 
-export const useGetDataSources = (
+export const useGetDataSourcesLight = (
     filterEmptyVersions = false,
-): UseQueryResult<DropdownOptionsWithOriginal<DataSource>[], Error> => {
-    const queryKey: any[] = ['sources', filterEmptyVersions];
-    // @ts-ignore
+): UseQueryResult<DataSourceLightOption[], Error> => {
     return useSnackQuery({
-        queryKey,
-        queryFn: () => getDataSources(filterEmptyVersions),
+        queryKey: ['sourcesLight', filterEmptyVersions],
+        queryFn: () => getDataSourcesLight(filterEmptyVersions),
         options: {
             staleTime,
-            select: data => {
-                if (!data) return [];
-                return data.sources.map(dataSource => {
-                    return {
-                        value: dataSource.id.toString(),
-                        label: dataSource.name,
-                        original: dataSource,
-                    };
-                });
-            },
+            select: (data: DataSourcesLightApi): DataSourceLightOption[] =>
+                (data?.sources ?? []).map(dataSource => ({
+                    value: dataSource.id.toString(),
+                    label: dataSource.name,
+                    original: dataSource,
+                })),
         },
     });
 };

@@ -25,6 +25,7 @@ from iaso.api.payments.pagination import PaymentPagination
 from iaso.api.permission_checks import AuthenticationEnforcedPermission
 from iaso.api.tasks.serializers import TaskSerializer
 from iaso.models import OrgUnitChangeRequest, Payment, PaymentLot, PotentialPayment
+from iaso.models.base import ALIVE_STATUSES
 from iaso.models.org_unit import OrgUnit
 from iaso.models.payments import PaymentStatuses
 from iaso.permissions.core_permissions import CORE_PAYMENTS_PERMISSION
@@ -255,10 +256,9 @@ class PaymentLotsViewSet(ModelViewSet):
         )
         task = create_payment_lot(user=user, name=name, potential_payment_ids=potential_payment_ids, comment=comment)
         # Assign task to potential payments to avoid racing condition when calling potential payments API
-        for potential_payment in potential_payments:
-            if potential_payment.task is None:
-                potential_payment.task = task
-                potential_payment.save()
+        for potential_payment in potential_payments.exclude(task__status__in=ALIVE_STATUSES):
+            potential_payment.task = task
+            potential_payment.save()
 
         # Return the created Task
         return Response(
@@ -488,8 +488,8 @@ class PotentialPaymentsViewSet(ModelViewSet, AuditMixin):
             PotentialPayment.objects.prefetch_related("change_requests__org_unit")
             .select_related("user__iaso_profile", "payment_lot")
             .filter(change_requests__created_by__iaso_profile__account=self.request.user.iaso_profile.account)
-            # Filter out potential payments already linked to a task as this means there's a task running converting them into Payment
-            .filter(task__isnull=True)
+            # Filter out potential payments linked to a running task, which is converting them into Payments
+            .exclude(task__status__in=ALIVE_STATUSES)
             .annotate(change_requests_count=Count("change_requests"))
             .distinct()
         )

@@ -793,6 +793,44 @@ class ProfileBulkUpdateAPITestCase(APITestCase):
         self.assertNotEqual(self.user_admin_no_task.iaso_profile.language, "fr")
         self.assertNotEqual(self.user_admin_no_task2.iaso_profile.language, "fr")
 
+    def create_org_unit_of_another_account(self):
+        source = m.DataSource.objects.create(name="Belgium source")
+        source.projects.add(self.project_3)
+        version = m.SourceVersion.objects.create(data_source=source, number=1)
+        return m.OrgUnit.objects.create(org_unit_type=self.org_unit_type1, version=version, name="Belgium")
+
+    def bulk_update_locations_and_run(self, location_ids_added, location_ids_removed):
+        self.client.force_authenticate(self.user_admin)
+        operation_payload = {
+            "select_all": False,
+            "selected_ids": [self.user_admin_no_task.iaso_profile.pk, self.user_admin_no_task2.iaso_profile.pk],
+            "location_ids_added": location_ids_added,
+            "location_ids_removed": location_ids_removed,
+            "language": "fr",
+        }
+        response = self.client.post("/api/tasks/create/profilesbulkupdate/", data=operation_payload, format="json")
+        data = self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        task = self.assertValidTaskAndInDB(data["task"], status="QUEUED", name="profiles_bulk_update")
+        return self.runAndValidateTask(task, "ERRORED")
+
+    def assertProfilesUnchanged(self):
+        for user in [self.user_admin_no_task, self.user_admin_no_task2]:
+            profile = m.Profile.objects.get(user=user)
+            self.assertEqual(list(profile.org_units.all()), [self.org_unit2], user.username)
+            self.assertEqual(profile.language, "en", user.username)
+
+    def test_profile_bulkupdate_add_org_unit_of_another_account(self):
+        task = self.bulk_update_locations_and_run([self.create_org_unit_of_another_account().pk], [])
+
+        self.assertEqual(task.result["message"], "No OrgUnit matches the given query.")
+        self.assertProfilesUnchanged()
+
+    def test_profile_bulkupdate_remove_org_unit_of_another_account(self):
+        task = self.bulk_update_locations_and_run([], [self.create_org_unit_of_another_account().pk])
+
+        self.assertEqual(task.result["message"], "No OrgUnit matches the given query.")
+        self.assertProfilesUnchanged()
+
     def test_profile_bulkupdate_select_all(self):
         """POST //api/tasks/create/profilesbulkupdate/ happy path (select all)"""
 

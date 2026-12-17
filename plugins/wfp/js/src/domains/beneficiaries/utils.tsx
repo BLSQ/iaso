@@ -66,12 +66,24 @@ export const exitColor = (theme: Theme, exitType: string): string => {
     return theme.palette.warning.main;
 };
 
+export const DEFAULT_CATEGORIES: BeneficiaryCategory[] = [
+    'new_admissions',
+    'existing_followups',
+];
+
+// Whether `category` (separated by commas) is exactly the default categories, in any order
+export const isDefaultCategories = (category?: string): boolean => {
+    const selected = new Set((category ?? '').split(',').filter(Boolean));
+    return (
+        selected.size === DEFAULT_CATEGORIES.length &&
+        DEFAULT_CATEGORIES.every(value => selected.has(value))
+    );
+};
+
 // Default filters of the Beneficiary Export page: the new admitted and existing followups of the reporting period,
 // from the 26th of last month until the 25th of the current month (or today, as no future date can be picked)
 export const getDefaultFilters = (today = moment()): Filters => ({
-    category: (
-        ['new_admissions', 'existing_followups'] as BeneficiaryCategory[]
-    ).join(','),
+    category: DEFAULT_CATEGORIES.join(','),
     visit_date_after: today
         .clone()
         .startOf('month')

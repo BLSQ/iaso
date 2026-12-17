@@ -1,4 +1,4 @@
-from django.db.models import BooleanField, CharField, Count, Exists, F, OuterRef, TextField, Value
+from django.db.models import BooleanField, CharField, Count, Exists, F, OuterRef, Q, TextField, Value
 from django.db.models.expressions import Case, When
 from django.db.models.functions import Concat
 from django_filters.rest_framework import DjangoFilterBackend
@@ -20,6 +20,7 @@ from iaso.api.query_params import APP_ID
 from iaso.api.serializers import AppIdSerializer
 from iaso.models import FeatureFlag, FormVersion, Project
 from iaso.odk.diff import compute_form_version_diff
+from iaso.utils.dates import get_beginning_of_day, get_end_of_day
 from iaso.utils.doc import format_doc
 
 
@@ -97,6 +98,7 @@ class FormVersionsViewSet(ModelViewSet):
         version_id = self.request.query_params.get("version_id", None)
         if version_id:
             queryset = queryset.filter(version_id=version_id)
+        queryset = self._filter_by_authors_and_dates(queryset)
 
         queryset = queryset.annotate(
             full_name=Concat("form__name", Value(" - V"), "version_id", output_field=TextField())
@@ -115,6 +117,29 @@ class FormVersionsViewSet(ModelViewSet):
 
         queryset = queryset.order_by(*orders)
 
+        return queryset
+
+    def _filter_by_authors_and_dates(self, queryset):
+        """Filters of the versions table: `created_by_ids` (comma separated user ids) and `created_in` (yyyy-MM-dd):
+        the versions created or updated that day."""
+        query_params = self.request.query_params
+        created_by_ids = query_params.get("created_by_ids")
+        if created_by_ids:
+            try:
+                user_ids = [int(user_id) for user_id in created_by_ids.split(",")]
+            except ValueError:
+                raise exceptions.ValidationError(
+                    f"Parameter 'created_by_ids' must be a comma separated list of ids, received '{created_by_ids}'"
+                ) from None
+            queryset = queryset.filter(created_by_id__in=user_ids)
+
+        created_in = query_params.get("created_in")
+        if created_in:
+            day_start = get_beginning_of_day(created_in, "created_in")
+            day_end = get_end_of_day(created_in, "created_in")
+            queryset = queryset.filter(
+                Q(created_at__range=(day_start, day_end)) | Q(updated_at__range=(day_start, day_end))
+            )
         return queryset
 
     @extend_schema(responses={200: FormVersionDiffSerializer})

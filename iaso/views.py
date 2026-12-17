@@ -18,7 +18,7 @@ from django.views.decorators.clickjacking import xframe_options_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from iaso import models as iaso_models
-from iaso.models import IFRAME, POWERBI, SUPERSET, TEXT, Account, Page
+from iaso.models import IFRAME, POWERBI, SUPERSET, TEXT, Page
 from iaso.permissions.core_permissions import CORE_PAGE_WRITE_PERMISSION
 from iaso.utils.page_pipeline import (
     PAGE_PIPELINE_ERROR_MESSAGES,
@@ -266,7 +266,6 @@ def health(request):
     res = {
         "up": "ok",
         "env": settings.ENVIRONMENT,
-        "database": settings.DATABASES["default"]["NAME"],
         "DEPLOYED_ON": settings.DEPLOYED_ON,
         "DEPLOYED_BY": settings.DEPLOYED_BY,
         "PROD_IMAGE_DIGEST": settings.PROD_IMAGE_DIGEST,
@@ -274,13 +273,6 @@ def health(request):
         "PROD_IMAGE_TAG": settings.PROD_IMAGE_TAG,
         "VERSION": settings.IASO_VERSION,
     }
-    # noinspection PyBroadException
-    try:
-        # mostly to check we can connect to the db
-        res["account_count"] = Account.objects.count()
-    except Exception:
-        res["error"] = "db_fail"
-
     return JsonResponse(res)
 
 

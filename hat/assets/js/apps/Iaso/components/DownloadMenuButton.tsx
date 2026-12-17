@@ -5,6 +5,7 @@ import React, {
     useState,
 } from 'react';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import DatasetOutlinedIcon from '@mui/icons-material/DatasetOutlined';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import PublicIcon from '@mui/icons-material/Public';
@@ -65,6 +66,8 @@ export type DownloadOption = {
     icon?: ReactNode;
     // extension of the file when different from the key (ex: several parquet options)
     extension?: string;
+    // variants of the format (ex: parquet with groups), shown in a sub menu: the option itself is then not a download
+    subOptions?: DownloadOption[];
 };
 
 export type DownloadFormat =
@@ -171,6 +174,46 @@ export const DownloadMenuButton: FunctionComponent<Props> = ({
     const { formatMessage } = useSafeIntl();
     const { download, state } = useDownloadWithProgress();
     const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+    const [subMenu, setSubMenu] = useState<{
+        anchor: HTMLElement;
+        options: DownloadOption[];
+    } | null>(null);
+    const closeMenus = () => {
+        setSubMenu(null);
+        setAnchor(null);
+    };
+    const renderOption = (option: DownloadOption, inSubMenu = false) => (
+        <MenuItem
+            key={option.key}
+            data-test={`download-option-${option.key}`}
+            aria-haspopup={option.subOptions ? 'menu' : undefined}
+            onClick={event => {
+                if (option.subOptions) {
+                    setSubMenu({
+                        anchor: event.currentTarget,
+                        options: option.subOptions,
+                    });
+                    return;
+                }
+                closeMenus();
+                download(
+                    option.url,
+                    option.key,
+                    `export.${option.extension ?? option.key}`,
+                );
+            }}
+        >
+            {option.icon && <ListItemIcon>{option.icon}</ListItemIcon>}
+            <ListItemText>
+                {inSubMenu
+                    ? option.label
+                    : formatMessage(MESSAGES.exportFormat, {
+                          format: option.label,
+                      })}
+            </ListItemText>
+            {option.subOptions && <ChevronRightIcon fontSize="small" />}
+        </MenuItem>
+    );
     const isDownloading = state.status !== 'idle';
     const percent =
         state.status === 'downloading' ? getPercent(state) : undefined;
@@ -224,33 +267,21 @@ export const DownloadMenuButton: FunctionComponent<Props> = ({
             <Menu
                 anchorEl={anchor}
                 open={Boolean(anchor)}
-                onClose={() => setAnchor(null)}
+                onClose={closeMenus}
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
                 transformOrigin={{ vertical: 'top', horizontal: 'right' }}
             >
-                {options.map(option => (
-                    <MenuItem
-                        key={option.key}
-                        data-test={`download-option-${option.key}`}
-                        onClick={() => {
-                            setAnchor(null);
-                            download(
-                                option.url,
-                                option.key,
-                                `export.${option.extension ?? option.key}`,
-                            );
-                        }}
-                    >
-                        {option.icon && (
-                            <ListItemIcon>{option.icon}</ListItemIcon>
-                        )}
-                        <ListItemText>
-                            {formatMessage(MESSAGES.exportFormat, {
-                                format: option.label,
-                            })}
-                        </ListItemText>
-                    </MenuItem>
-                ))}
+                {options.map(option => renderOption(option))}
+            </Menu>
+            {/* opens on the left: the button is usually aligned on the right of the page */}
+            <Menu
+                anchorEl={subMenu?.anchor}
+                open={Boolean(subMenu)}
+                onClose={() => setSubMenu(null)}
+                anchorOrigin={{ vertical: 'top', horizontal: 'left' }}
+                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+            >
+                {subMenu?.options.map(option => renderOption(option, true))}
             </Menu>
         </Box>
     );

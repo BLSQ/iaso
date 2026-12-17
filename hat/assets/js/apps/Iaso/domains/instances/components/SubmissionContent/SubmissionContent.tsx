@@ -32,7 +32,9 @@ import InstanceFileContentBasic from '../InstanceFileContentBasic';
 import { Descriptor } from '../InstanceFileContentRich';
 import { SubmissionTreeSection } from './SubmissionTreeSection';
 import {
+    hasCalculatedFields,
     keepSummaryFields,
+    removeCalculatedFields,
     removeHiddenFields,
     useFilteredSubmissionTree,
     useSubmissionTree,
@@ -134,6 +136,7 @@ export const SubmissionContent: FunctionComponent<Props> = ({
     const { locale: uiLocale } = useLocale();
     const [query, setQuery] = useState('');
     const [showQuestionIds, setShowQuestionIds] = useState(false);
+    const [showCalculated, setShowCalculated] = useState(true);
     const [twoColumns, setTwoColumns] = useState(false);
     const [toggledKeys, setToggledKeys] = useState<Set<string>>(
         () => new Set(),
@@ -164,11 +167,11 @@ export const SubmissionContent: FunctionComponent<Props> = ({
     const hasSummary = Boolean(summaryFields?.length);
     // the toggle reveals the questions hidden from the summary, and searching
     // looks into all questions
-    const visibleTree = useMemo(() => {
-        const allowedTree = removeHiddenFields(tree, hiddenFields ?? []);
+    const scopedTree = useMemo(() => {
+        const withoutHidden = removeHiddenFields(tree, hiddenFields ?? []);
         return hasSummary && !showQuestionIds && !isSearching
-            ? keepSummaryFields(allowedTree, summaryFields ?? [])
-            : allowedTree;
+            ? keepSummaryFields(withoutHidden, summaryFields ?? [])
+            : withoutHidden;
     }, [
         hasSummary,
         showQuestionIds,
@@ -177,6 +180,16 @@ export const SubmissionContent: FunctionComponent<Props> = ({
         summaryFields,
         hiddenFields,
     ]);
+
+    const showsCalculatedFields = useMemo(
+        () => hasCalculatedFields(scopedTree),
+        [scopedTree],
+    );
+    const visibleTree = useMemo(
+        () =>
+            showCalculated ? scopedTree : removeCalculatedFields(scopedTree),
+        [scopedTree, showCalculated],
+    );
     const { tree: shownTree, matchCount } = useFilteredSubmissionTree(
         visibleTree,
         query,
@@ -306,6 +319,29 @@ export const SubmissionContent: FunctionComponent<Props> = ({
                             </Typography>
                         }
                     />
+                    {showsCalculatedFields && (
+                        <FormControlLabel
+                            control={
+                                <Switch
+                                    size="small"
+                                    checked={showCalculated}
+                                    onChange={event =>
+                                        setShowCalculated(event.target.checked)
+                                    }
+                                />
+                            }
+                            label={
+                                <Typography
+                                    variant="body2"
+                                    sx={styles.showQuestionIdsLabel}
+                                >
+                                    {formatMessage(
+                                        MESSAGES.showCalculatedFields,
+                                    )}
+                                </Typography>
+                            }
+                        />
+                    )}
                     <ToggleButtonGroup
                         size="small"
                         exclusive

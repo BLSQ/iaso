@@ -1,5 +1,5 @@
 import React, { FunctionComponent } from 'react';
-import { IconVariant, LinkTo } from '../../../components/nav/LinkTo';
+import { IconVariant, LinkTo, SizeType } from '../../../components/nav/LinkTo';
 import { baseUrls } from '../../../constants/urls';
 import { ORG_UNITS } from '../../../utils/permissions';
 import { useCurrentUser } from '../../../utils/usersUtils';
@@ -12,8 +12,8 @@ type Props = {
     useIcon?: boolean;
     className?: string;
     replace?: boolean;
-    iconSize?: 'small' | 'medium' | 'large' | 'default' | 'inherit';
-    size?: 'small' | 'medium' | 'large' | 'default' | 'inherit';
+    iconSize?: SizeType;
+    size?: SizeType;
     icon?: IconVariant;
 };
 

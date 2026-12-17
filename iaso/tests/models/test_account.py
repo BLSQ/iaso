@@ -1,6 +1,7 @@
 from django.db import IntegrityError
+from django.test import override_settings
 
-from iaso.models import Account
+from iaso.models import Account, AccountConfig, get_account_config
 from iaso.test import TestCase
 
 
@@ -27,3 +28,38 @@ class AccountModelTestCase(TestCase):
 
         invalid_name = Account.objects.create(name="$$$%%^^&&**")
         self.assertEqual(invalid_name.short_sanitized_name, "invalid_name")
+
+
+@override_settings(USER_MANUAL_PATH="https://default.manual", FORUM_PATH="https://default.forum")
+class GetAccountConfigTestCase(TestCase):
+    def test_get_account_config_returns_the_account_values(self):
+        account = Account.objects.create(
+            name="account",
+            anthropic_api_key="sk-test-key",
+            enforce_password_validation=False,
+            user_manual_path="https://account.manual",
+            forum_path="https://account.forum",
+        )
+
+        self.assertEqual(
+            get_account_config(account),
+            AccountConfig(
+                anthropic_api_key="sk-test-key",
+                enforce_password_validation=False,
+                user_manual_path="https://account.manual",
+                forum_path="https://account.forum",
+            ),
+        )
+
+    def test_get_account_config_falls_back_to_defaults_when_the_account_has_no_values(self):
+        account = Account.objects.create(name="account", anthropic_api_key="", user_manual_path="", forum_path=None)
+
+        self.assertEqual(
+            get_account_config(account),
+            AccountConfig(
+                anthropic_api_key=None,
+                enforce_password_validation=True,
+                user_manual_path="https://default.manual",
+                forum_path="https://default.forum",
+            ),
+        )

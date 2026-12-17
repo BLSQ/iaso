@@ -525,6 +525,22 @@ class ProfileUpdateAPITestCase(BaseProfileAPITestCase):
         response = self.client.patch(reverse("profiles-detail", kwargs={"pk": jum.id}), data=data, format="json")
         self.assertJSONResponse(response, status.HTTP_403_FORBIDDEN)
 
+    def test_update_profile_with_org_unit_of_another_account(self):
+        org_unit = self.create_org_unit_of_another_account()
+        jum = Profile.objects.get(user=self.jum)
+        jum.org_units.set([self.org_unit_from_parent_type])
+        self.client.force_authenticate(self.john)
+
+        response = self.client.patch(
+            reverse("profiles-detail", kwargs={"pk": jum.id}),
+            data={"user_name": self.jum.username, "org_units": [org_unit.id]},
+            format="json",
+        )
+
+        response_data = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response_data, {"org_units": [f'Invalid pk "{org_unit.id}" - object does not exist.']})
+        self.assertEqual(list(jum.org_units.all()), [self.org_unit_from_parent_type])
+
     def test_update_user_add_phone_number(self):
         self.jam.iaso_profile.org_units.set([self.org_unit_from_parent_type.id])
         self.client.force_authenticate(self.john)

@@ -12,7 +12,7 @@ Téléchargez deux fichiers depuis l'interface web :
 - sur la page **Soumissions**, sélectionnez **un seul** formulaire, puis **Télécharger** > **Parquet** :
   `submissions.parquet` ;
 - sur la page **Unités d'organisation**, recherchez avec le statut **Tous** dans votre version de source de données,
-  puis **Télécharger** > **Parquet** : `pyramid.parquet`.
+  puis **Télécharger** > **Exporter Parquet** > **De base** : `pyramid.parquet`.
 
 Chaque ligne d'unité d'organisation contient déjà toute sa hiérarchie (`level_1_name`, `level_2_name`,
 `level_3_name`...) : une seule jointure donne tous les niveaux de la pyramide à chaque soumission. Avec DuckDB :
@@ -125,7 +125,12 @@ Joignez ensuite chaque `form_<id>.parquet` à `pyramid.parquet` comme ci-dessus.
 
 ### Contours et groupes des unités d'organisation
 
-La pyramide peut aussi contenir les contours et les groupes des unités d'organisation, avec `extra_fields` :
+La pyramide peut aussi contenir les contours et les groupes des unités d'organisation. Dans l'interface web, choisissez
+la variante dans **Télécharger** > **Exporter Parquet** :
+
+![Bouton Télécharger de la page des unités d'organisation, avec les variantes de l'export parquet](../reference/user_guide_attachments/orgunits_download_parquet.fr.png)
+
+Avec l'API, ajoutez `extra_fields` :
 
 ```python
 iaso.download_parquet(
@@ -151,8 +156,21 @@ WHERE group_7_urban = 1;
 ```
 
 Avec `groups_exploded_code` à la place, les colonnes ne contiennent pas l'identifiant (`group_urban`), mais l'export
-est refusé quand deux noms de groupes donnent la même colonne. Toutes les options sont dans la
-[référence](#reference).
+est refusé quand deux noms de groupes donnent la même colonne.
+
+Avec `groups_json`, une seule colonne `org_unit_groups` liste les groupes de l'unité d'organisation en texte JSON
+(`[{"id": 7, "name": "Urban"}, {"id": 9, "name": "Capital city"}]`, `[]` sans groupe) : les colonnes ne changent pas
+quand des groupes sont ajoutés. Une ligne par unité d'organisation et par groupe :
+
+```sql
+SELECT org_unit_name, item.id AS group_id, item.name AS group_name
+FROM 'pyramid.parquet',
+     unnest(from_json(org_unit_groups, '[{"id": "INTEGER", "name": "VARCHAR"}]')) AS groups(item);
+```
+
+Pour n'exporter que les unités d'organisation de certains groupes, filtrez la recherche avec `group` (identifiants
+séparés par des virgules) : `searches=[{"defaultVersion": "true", "validation_status": "all", "group": "7,9"}]`.
+Toutes les options sont dans la [référence](#reference).
 
 ## Un fichier par formulaire : pyramide, réponses et libellés
 
@@ -303,6 +321,12 @@ Les filtres se mettent dans `searches`, une liste JSON avec **une seule** recher
 **Unités d'organisation** : `version`, `defaultVersion`, `validation_status` (`VALID` par défaut, `NEW`, `REJECTED`,
 `all`), `orgUnitTypeId`, `orgUnitParentId`, `group`... Seuls `parquet`, `searches`, `order` et `extra_fields` sont
 acceptés.
+
+Le filtre **Soumissions de formulaire** de la page : `hasInstances` (`true` : unités d'organisation avec des
+soumissions, `false` : sans, `duplicates` : avec des soumissions en double), `dateFrom` et `dateTo` (unités
+d'organisation avec au moins une soumission créée pendant cette période, `2026-01-01` ou `2026-01-01 00:00` ; les
+soumissions supprimées et celles des appareils de test ne comptent pas). Chaque unité d'organisation apparaît une
+seule fois, quel que soit son nombre de soumissions.
 
 Colonnes :
 

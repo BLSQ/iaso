@@ -32,6 +32,7 @@ from .serializers import (
     ExternalTaskPostSerializer,
     ExternalTaskSerializer,
     TaskLogSerializer,
+    TaskLogsQueryParamsSerializer,
     TaskPresignedUrlSerializer,
     TaskSerializer,
 )
@@ -142,11 +143,13 @@ class TaskSourceViewSet(ModelViewSet):
             {"presigned_url": "Could not create a presigned URL, are you sure the task generated a file?"}
         )
 
+    @extend_schema(parameters=[TaskLogsQueryParamsSerializer])
     @action(detail=True, methods=["get"], url_path="logs")
     def get_logs(self, request, pk=None):
-        task = get_object_or_404(Task, pk=pk)
-        order = request.query_params.get("order", "created_at")
-        logs = TaskLog.objects.filter(task=task).order_by(order)
+        task = self.get_object()
+        query_params = TaskLogsQueryParamsSerializer(data=request.query_params)
+        query_params.is_valid(raise_exception=True)
+        logs = TaskLog.objects.filter(task=task).order_by(query_params.validated_data["order"])
         serializer = TaskLogSerializer(logs, many=True, context=self.get_serializer_context())
         response = {
             "status": task.status,
@@ -158,7 +161,7 @@ class TaskSourceViewSet(ModelViewSet):
 
     @action(detail=True, methods=["patch"], url_path="relaunch")
     def relaunch(self, request, pk):
-        task = get_object_or_404(Task, pk=pk)
+        task = self.get_object()
         current_user = request.user
 
         if current_user.has_perm(CORE_DATA_TASKS_PERMISSION.full_name()) or task.created_by == request.user:
@@ -183,7 +186,7 @@ class TaskSourceViewSet(ModelViewSet):
 
     @action(detail=False, methods=["get"], url_path="types")
     def types(self, _request):
-        available_types = Task.objects.order_by("name").values_list("name", flat=True).distinct("name")
+        available_types = self.get_queryset().order_by("name").values_list("name", flat=True).distinct("name")
 
         return Response(available_types)
 

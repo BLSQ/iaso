@@ -53,7 +53,7 @@ class ProfileUpdateSerializer(BaseProfileUpdateSerializer):
     )
 
     org_units = serializers.PrimaryKeyRelatedField(
-        allow_empty=True, many=True, queryset=OrgUnit.objects.all(), required=False
+        allow_empty=True, many=True, queryset=OrgUnit.objects.none(), required=False
     )
     editable_org_unit_type_ids = serializers.PrimaryKeyRelatedField(
         source="editable_org_unit_types",
@@ -88,6 +88,7 @@ class ProfileUpdateSerializer(BaseProfileUpdateSerializer):
         if profile is not None:
             self.fields["projects"].child_relation.queryset = Project.objects.filter(account_id=profile.account_id)
             self.fields["user_roles"].child_relation.queryset = UserRole.objects.filter(account=profile.account)
+            self.fields["org_units"].child_relation.queryset = OrgUnit.objects.filter_for_account(profile.account)
             module_permission_codenames = {perm.codename for perm in profile.account.permissions_from_active_modules}
             self.fields["user_permissions"].child_relation.queryset = Permission.objects.filter(
                 codename__in=list(module_permission_codenames)

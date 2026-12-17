@@ -12,6 +12,7 @@ import { TableList, DEFAULT_PAGE_SIZE } from './components/TableList';
 import { BENEFICIARY_PAGES, BeneficiaryPage } from './pages';
 import { useGetBeneficiaries } from './requests';
 import { Params, Filters } from './types';
+import { isDefaultCategories } from './utils';
 
 const styles = { root: { padding: 4 } };
 
@@ -28,14 +29,16 @@ export const Beneficiaries: FunctionComponent<Props> = ({ page }) => {
         withDetails,
         withOutcomeFilters,
         exportsRequirePeriod,
+        eligibleOnly,
     } = BENEFICIARY_PAGES[page];
     const params = useParamsObject(baseUrl) as Params;
     const { formatMessage } = useSafeIntl();
+    const showEligibleOnly = eligibleOnly && isDefaultCategories(params.category);
     const { data, isFetching } = useGetBeneficiaries({
         pageSize: `${DEFAULT_PAGE_SIZE}`,
         ...params,
+        ...(showEligibleOnly && { eligible: 'true' }),
     });
-    // The exports use the filters of the list, as searched (not as being edited)
     const searched: Filters = pick(params, BENEFICIARY_FILTER_KEYS);
 
     return (

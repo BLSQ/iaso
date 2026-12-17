@@ -1,109 +1,65 @@
-import React, { FunctionComponent, useMemo } from 'react';
+import React, { FunctionComponent } from 'react';
 import Breadcrumbs from '@mui/material/Breadcrumbs/Breadcrumbs';
 import Typography from '@mui/material/Typography/Typography';
-import makeStyles from '@mui/styles/makeStyles/makeStyles';
-import { LinkToRegistry } from '../../../registry/components/LinkToRegistry';
+import { SxStyles } from '../../../../types/general';
 import { OrgUnit } from '../../types/orgUnit';
-import { LinkToOrgUnit } from '../LinkToOrgUnit';
+import { LinkToOrgUnitWithTooltip } from '../LinkToOrgUnitWithTooltip';
+import { useOrgUnitBreadCrumbs } from './utils';
 
-type BreadCrumbsArgs = {
-    orgUnit?: OrgUnit;
-    list?: OrgUnit[];
-    showOnlyParents?: boolean;
+const styles: SxStyles = {
+    breadcrumbs: {
+        '& a, & .MuiTypography-root': {
+            display: 'inline-block',
+            maxWidth: '30ch',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+            verticalAlign: 'bottom',
+        },
+    },
 };
-
-export const getBreadcrumbs = ({
-    orgUnit,
-    list = [],
-    showOnlyParents = false,
-}: BreadCrumbsArgs): OrgUnit[] => {
-    if (!orgUnit) return list;
-    if (list.length === 0 && !showOnlyParents) {
-        list.push(orgUnit);
-    }
-    if (!orgUnit.parent) {
-        return list;
-    }
-    list.push(orgUnit.parent as OrgUnit);
-    return getBreadcrumbs({
-        orgUnit: orgUnit.parent as OrgUnit,
-        list,
-        showOnlyParents,
-    });
-};
-
-type UseOrgUnitBreadCrumbsArgs = {
-    orgUnit?: OrgUnit;
-    showOnlyParents?: boolean;
-};
-
-export const useOrgUnitBreadCrumbs = ({
-    orgUnit,
-    showOnlyParents,
-}: UseOrgUnitBreadCrumbsArgs): OrgUnit[] => {
-    return useMemo(() => {
-        return getBreadcrumbs({ orgUnit, showOnlyParents }).reverse();
-    }, [orgUnit, showOnlyParents]);
-};
-
-const useStyles = makeStyles(theme => {
-    return {
-        link: { color: theme.palette.mediumGray.main },
-    };
-});
 
 type Props = {
     separator?: string;
     orgUnit: OrgUnit;
-    showOnlyParents?: boolean;
-    showRegistry?: boolean;
-    color?: string;
-    params?: Record<string, string>;
     replace?: boolean;
+    params?: Record<string, string>;
+    defaultColor?: string;
 };
 
 export const OrgUnitBreadcrumbs: FunctionComponent<Props> = ({
     separator = '>',
     orgUnit,
-    showOnlyParents,
-    showRegistry = false,
-    color = 'inherit',
-    params = {},
     replace = true,
+    params,
+    defaultColor = 'inherit',
 }) => {
-    const { link } = useStyles();
-    const breadcrumbs = useOrgUnitBreadCrumbs({ orgUnit, showOnlyParents });
+    const breadcrumbs = useOrgUnitBreadCrumbs({ orgUnit });
     return (
-        <Breadcrumbs separator={separator} sx={{ '& *': { color } }}>
-            {breadcrumbs.map((ou, index) => {
-                if (index === breadcrumbs.length - 1 && !showOnlyParents) {
+        <Breadcrumbs
+            separator={separator}
+            sx={{
+                color: defaultColor,
+                ...styles.breadcrumbs,
+            }}
+        >
+            {React.Children.toArray(
+                breadcrumbs.map((ou, index) => {
+                    if (index === breadcrumbs.length - 1) {
+                        return (
+                            <Typography component="span">{ou.name}</Typography>
+                        );
+                    }
                     return (
-                        <Typography
-                            key={ou.id}
-                            component="span"
-                            color="primary"
-                        >
-                            {ou.name}
-                        </Typography>
+                        <LinkToOrgUnitWithTooltip
+                            orgUnit={ou}
+                            replace={replace}
+                            params={params}
+                            linkStyle={{ color: defaultColor }}
+                        />
                     );
-                }
-                return showRegistry ? (
-                    <LinkToRegistry
-                        orgUnit={ou}
-                        key={ou.id}
-                        className={link}
-                        replace={replace}
-                        params={params}
-                    />
-                ) : (
-                    <LinkToOrgUnit
-                        orgUnit={ou}
-                        key={ou.id}
-                        className={link}
-                        replace={replace}
-                    />
-                );
-            })}
+                }),
+            )}
         </Breadcrumbs>
     );
 };

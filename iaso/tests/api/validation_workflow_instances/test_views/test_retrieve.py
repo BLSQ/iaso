@@ -5,7 +5,16 @@ from django.urls import reverse
 from rest_framework import status
 
 from iaso.engine.validation_workflow import ValidationWorkflowEngine
-from iaso.models import Account, Form, Instance, Project, UserRole, ValidationNodeTemplate, ValidationWorkflow
+from iaso.models import (
+    Account,
+    Form,
+    Instance,
+    Profile,
+    Project,
+    UserRole,
+    ValidationNodeTemplate,
+    ValidationWorkflow,
+)
 from iaso.models.common import ValidationWorkflowArtefactStatus
 from iaso.models.validation_workflow.validation_node import ValidationNodeStatus
 from iaso.modules import MODULE_VALIDATION_WORKFLOW
@@ -154,7 +163,7 @@ class ValidationWorkflowInstanceAPIRetrieveTestCase(SwaggerTestCaseMixin, APITes
         self.client.force_authenticate(self.john_wick)
         self.setup_approve()
 
-        with self.assertNumQueries(10):
+        with self.assertNumQueries(12):
             res = self.client.get(reverse("validation_workflow_instances-detail", kwargs={"pk": self.instance.pk}))
 
         self.assertJSONResponse(res, status.HTTP_200_OK)
@@ -244,6 +253,118 @@ class ValidationWorkflowInstanceAPIRetrieveTestCase(SwaggerTestCaseMixin, APITes
                 self.assertEqual(third_item["type"], "TIMELINE")
                 self.assertEqual(third_item["order"], 1)
                 self.assertTrue(third_item["user_can_do_actions"])
+
+    def test_required_roles_and_approver(self):
+        # an inactive user holding the role is not counted
+        self.create_user_with_profile(
+            username="inactive", account=self.account, user_roles=[self.user_role], is_active=False
+        )
+        expected_required_roles = [{"id": self.user_role.pk, "name": "group", "user_count": 1}]
+        self.client.force_authenticate(self.john_wick)
+
+        with self.subTest("pending: steps not started have their roles but no approver"):
+            self.setup_start()
+            res = self.client.get(reverse("validation_workflow_instances-detail", kwargs={"pk": self.instance.pk}))
+            res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
+            self.assertValidResponse(res_data)
+
+            third, second, first = res_data["submissions"][0]["timeline"]
+            self.assertEqual(third["type"], "NEXT_BYPASS")
+            self.assertEqual(third["required_roles"], expected_required_roles)
+            self.assertIsNone(third["updated_by_id"])
+            self.assertEqual(third["updated_by_roles"], [])
+            self.assertEqual(second["required_roles"], [])
+            self.assertEqual(first["type"], "TIMELINE")
+            self.assertEqual(first["required_roles"], expected_required_roles)
+            self.assertIsNone(first["updated_by_id"])
+            self.assertEqual(first["updated_by_roles"], [])
+
+        with self.subTest("approved: completed steps tell who approved them and with which role"):
+            while self.instance.get_next_pending_nodes(self.validation_workflow).count():
+                ValidationWorkflowEngine.complete_node(
+                    self.instance.get_next_pending_nodes(self.validation_workflow).first(),
+                    self.john_wick,
+                    self.instance,
+                    approved=True,
+                )
+            res = self.client.get(reverse("validation_workflow_instances-detail", kwargs={"pk": self.instance.pk}))
+            res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
+            self.assertValidResponse(res_data)
+
+            third, second, first = res_data["submissions"][0]["timeline"]
+            for item in [third, first]:
+                self.assertEqual(item["required_roles"], expected_required_roles)
+                self.assertEqual(item["updated_by_id"], self.john_wick.pk)
+                self.assertEqual(item["updated_by_roles"], [{"id": self.user_role.pk, "name": "group"}])
+            # no role required: the approver's roles are not listed
+            self.assertEqual(second["required_roles"], [])
+            self.assertEqual(second["updated_by_id"], self.john_wick.pk)
+            self.assertEqual(second["updated_by_roles"], [])
+
+    def approve_all(self):
+        while self.instance.get_next_pending_nodes(self.validation_workflow).count():
+            ValidationWorkflowEngine.complete_node(
+                self.instance.get_next_pending_nodes(self.validation_workflow).first(),
+                self.john_wick,
+                self.instance,
+                approved=True,
+            )
+
+    def get_first_step(self):
+        res = self.client.get(reverse("validation_workflow_instances-detail", kwargs={"pk": self.instance.pk}))
+        res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
+        self.assertValidResponse(res_data)
+        return res_data["submissions"][0]["timeline"][-1]
+
+    def test_approver_roles_are_limited_to_the_step_roles(self):
+        other_role = UserRole.objects.create(account=self.account, group=Group.objects.create(name="other"))
+        self.john_wick.iaso_profile.user_roles.add(other_role)
+        self.setup_start()
+        self.approve_all()
+        self.client.force_authenticate(self.superuser)
+
+        first = self.get_first_step()
+
+        self.assertEqual(first["updated_by_id"], self.john_wick.pk)
+        self.assertEqual(first["updated_by_roles"], [{"id": self.user_role.pk, "name": "group"}])
+
+    def test_approver_without_profile(self):
+        self.setup_start()
+        self.approve_all()
+        Profile.objects.filter(user=self.john_wick).delete()
+        self.client.force_authenticate(self.superuser)
+
+        first = self.get_first_step()
+
+        self.assertEqual(first["updated_by_id"], self.john_wick.pk)
+        self.assertEqual(first["updated_by_roles"], [])
+
+    def test_display_name(self):
+        self.setup_start()
+        self.form.label_keys = ["facility", "reference", "missing"]
+        self.form.save()
+        self.instance.json = {"facility": "CS Kimpese", "reference": "FAC-2026-0412"}
+        self.instance.save()
+        url = reverse("validation_workflow_instances-detail", kwargs={"pk": self.instance.pk})
+
+        with self.subTest("values of the label keys"):
+            self.client.force_authenticate(self.superuser)
+            res_data = self.assertJSONResponse(self.client.get(url), status.HTTP_200_OK)
+            self.assertValidResponse(res_data)
+            self.assertEqual(res_data["display_name"], "CS Kimpese - FAC-2026-0412")
+
+        with self.subTest("without the personal data the user cannot see"):
+            self.form.non_pii_fields = ["reference"]
+            self.form.save()
+            self.client.force_authenticate(self.john_wick)
+            res_data = self.assertJSONResponse(self.client.get(url), status.HTTP_200_OK)
+            self.assertEqual(res_data["display_name"], "FAC-2026-0412")
+
+        with self.subTest("no label keys"):
+            self.form.label_keys = []
+            self.form.save()
+            res_data = self.assertJSONResponse(self.client.get(url), status.HTTP_200_OK)
+            self.assertIsNone(res_data["display_name"])
 
     def test_node_in_wrong_workflow(self):
         self.setup_approve()
@@ -799,7 +920,7 @@ class ValidationWorkflowInstanceAPIRetrieveTestCaseResubmissionWithNextByPass(Sw
         )
         res = self.client.get(reverse("validation_workflow_instances-detail", kwargs={"pk": instance.pk}))
         res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
-        self.assertEqual(res_data, {"total_steps": 0, "validation_status": "", "submissions": []})
+        self.assertEqual(res_data, {"display_name": None, "total_steps": 0, "validation_status": "", "submissions": []})
 
     def test_should_not_see_result_if_validation_workflow_is_soft_deleted(self):
         ValidationWorkflowEngine.start(self.validation_workflow, self.john_wick, self.instance)

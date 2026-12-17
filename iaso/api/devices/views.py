@@ -46,4 +46,5 @@ class DevicesViewSet(ReadOnlyModelViewSet):
             .with_last_synced()
             .with_first_synced()
             .with_instance_count()
+            .order_by("id")
         )

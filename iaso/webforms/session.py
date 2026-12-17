@@ -9,6 +9,7 @@ user actually submits.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from urllib.parse import urlparse
 
 from django.conf import settings
 from django.contrib.auth.models import Permission, User
@@ -35,6 +36,9 @@ class WebFormSession:
     user_id: int | None = None  # None: anonymous
     return_url: str | None = None
     to_export: bool = False
+    # create: the submission's uuid, chosen before filling (readable page address), None: the instanceID web-forms
+    # generates
+    instance_uuid: str | None = None
 
     @property
     def is_edit(self) -> bool:
@@ -50,6 +54,14 @@ class WebFormSession:
 
     def page_url(self, request: HttpRequest) -> str:
         return request.build_absolute_uri(f"/dashboard/webforms/{self.sign()}/")
+
+
+def is_allowed_return_url(return_url: str) -> bool:
+    """The form page (Enketo or web-forms) sends the browser to return_url after submit: an http(s) url only, never
+    javascript: or data:, which would run on the form page's domain. http stays allowed for callers (DHIS2, a
+    self-hosted dashboard) served without TLS."""
+    url = urlparse(return_url)
+    return url.scheme in ("https", "http") and bool(url.netloc)
 
 
 def account_has_webforms_flag(account: Account) -> bool:

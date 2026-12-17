@@ -4,7 +4,6 @@ import contextlib
 import os
 
 from logging import getLogger
-from urllib.parse import urlparse
 from uuid import uuid4
 
 from bs4 import BeautifulSoup as Soup  # type: ignore
@@ -43,20 +42,13 @@ from iaso.enketo.enketo_xml import collect_values, inject_xml_find_uuid, parse_t
 from iaso.models import Form, Instance, InstanceFile, OrgUnit, Profile, Project
 from iaso.permissions.core_permissions import CORE_SUBMISSIONS_UPDATE_PERMISSION
 from iaso.utils.encryption import calculate_md5
-from iaso.webforms.session import WebFormSession, uses_webforms
+from iaso.webforms.session import WebFormSession, is_allowed_return_url, uses_webforms
+from iaso.webforms.views import submission_page_url, user_instances
 
 
 logger = getLogger(__name__)
 
 User = get_user_model()
-
-
-def is_allowed_return_url(return_url: str) -> bool:
-    """The form page (Enketo or web-forms) sends the browser to return_url after submit: an http(s) url only, never
-    javascript: or data:, which would run on the form page's domain. http stays allowed for callers (DHIS2, a
-    self-hosted dashboard) served without TLS."""
-    url = urlparse(return_url)
-    return url.scheme in ("https", "http") and bool(url.netloc)
 
 
 def invalid_return_url_response(return_url: str | None) -> JsonResponse | None:
@@ -131,16 +123,11 @@ def enketo_create_url(request):
     account = request.user.iaso_profile.account
     if uses_webforms(account, request.user):
         form = get_object_or_404(Form.objects.filter(projects__account=account).distinct(), id=form_id)
-        project = form.projects.filter(account=account).order_by("id").first()
-        session = WebFormSession(
-            form_id=form.id,
-            org_unit_id=org_unit_id,
-            period=period,
-            project_id=project.id if project else None,
-            user_id=request.user.id,
-            return_url=return_url,
+        # the submission's uuid is chosen now: the page creates it once, then edits it if opened again
+        url = submission_page_url(
+            request, str(uuid4()), form_id=form.id, org_unit_id=org_unit_id, period=period, return_url=return_url
         )
-        return JsonResponse({"edit_url": session.page_url(request)}, status=201)
+        return JsonResponse({"edit_url": url}, status=201)
 
     uuid = str(uuid4())
     now = timezone.now()
@@ -374,10 +361,11 @@ def _build_url_for_edition(request, instance, user_id=None):
 @permission_classes([HasPermission(CORE_SUBMISSIONS_UPDATE_PERMISSION)])  # type: ignore
 def enketo_edit_url(request, instance_uuid):
     """Used by Edit submission feature in Iaso Dashboard.
-    Restricted to user with the `update submission` permission, to submissions in their account.
+    Restricted to user with the `update submission` permission, to the submissions they can see (account, part of
+    the tree, projects).
 
     Return an url  in the Enketo service that the front end will redirect to."""
-    instance = Instance.objects.filter(uuid=instance_uuid, project__account=request.user.iaso_profile.account).first()
+    instance = user_instances(request.user).filter(uuid=instance_uuid).order_by("id").first()
 
     if instance is None:
         return JsonResponse({"error": "No such instance or not allowed"}, status=404)
@@ -391,6 +379,13 @@ def enketo_edit_url(request, instance_uuid):
             not form_version_id.isdigit() or not instance.form.form_versions.filter(id=form_version_id).exists()
         ):
             return JsonResponse({"error": "form_version_id is not a version of this form"}, status=400)
+        # the readable page opens the user's only submission with this uuid
+        if user_instances(request.user).filter(uuid=instance.uuid).count() == 1:
+            url = submission_page_url(
+                request, instance.uuid, form_version_id=form_version_id, return_url=request.GET.get("return_url")
+            )
+            return JsonResponse({"edit_url": url}, status=201)
+        # a uuid shared by several submissions (old imports) can't name this one: signed link to it
         session = WebFormSession(
             form_id=instance.form_id,
             instance_id=instance.id,

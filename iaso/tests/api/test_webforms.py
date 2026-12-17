@@ -1,4 +1,7 @@
+import re
+
 from datetime import timedelta
+from urllib.parse import urlencode, urlparse
 
 import responses
 
@@ -23,6 +26,7 @@ from iaso.webforms.session import WEBFORMS_FEATURE_FLAG, WebFormSession, uses_we
 
 
 RETURN_URL = "https://belgium.example.org/dashboard/registry"
+SUBMISSION_PAGE = "/dashboard/webforms/submissions/"
 
 FORM_XML = """<?xml version="1.0"?>
 <h:html xmlns="http://www.w3.org/2002/xforms" xmlns:h="http://www.w3.org/1999/xhtml"
@@ -107,7 +111,9 @@ class WebFormsTestCase(APITestCase):
         cls.project = m.Project.objects.create(name="Belgium project", app_id="be.survey", account=cls.account)
         source.projects.add(cls.project)
         cls.org_unit = m.OrgUnit.objects.create(name="Brussels", source_ref="BE-BRU", version=version)
-        cls.form = m.Form.objects.create(name="Belgium survey", form_id="belgium_survey", single_per_period=True)
+        cls.form = m.Form.objects.create(
+            name="Belgium survey", form_id="belgium_survey", single_per_period=True, period_type="QUARTER"
+        )
         cls.form.projects.add(cls.project)
         m.FormVersion.objects.create(
             form=cls.form,
@@ -158,9 +164,21 @@ class WebFormsTestCase(APITestCase):
             form_descriptor={**FORM_DESCRIPTOR, "version": "3"},
         )
 
-    def session_from_url(self, url) -> WebFormSession:
+    def session_from_url(self, url, user=None) -> WebFormSession:
+        """The session of a link to the web-forms page: in the signed link itself, or put in the page by the
+        readable address (opened by user, self.user by default)"""
         self.assertIn("/dashboard/webforms/", url)
-        return WebFormSession.load(url.rstrip("/").split("/dashboard/webforms/")[1])
+        if SUBMISSION_PAGE not in url:
+            return WebFormSession.load(url.rstrip("/").split("/dashboard/webforms/")[1])
+        self.client.force_login(user or self.user)
+        response = self.client.get(url.removeprefix("http://testserver"))
+        self.client.logout()
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        token = re.search(r'data-api-url="/api/webforms/([^/"]+)/"', response.content.decode()).group(1)
+        return WebFormSession.load(token)
+
+    def uuid_of_page(self, url) -> str:
+        return urlparse(url).path.split(SUBMISSION_PAGE)[1].rstrip("/")
 
     def post_submission(self, session, xml, **files):
         payload = {"xml_submission_file": SimpleUploadedFile("submission.xml", xml, content_type="text/xml")}
@@ -274,6 +292,7 @@ class EnketoEndpointsDispatchTestCase(WebFormsTestCase):
                 project_id=self.project.id,
                 user_id=self.user.id,
                 return_url=RETURN_URL,
+                instance_uuid=self.uuid_of_page(result["edit_url"]),
             ),
         )
         self.assertFalse(m.Instance.objects.exists(), "the instance is only created on submission")
@@ -322,11 +341,13 @@ class EnketoEndpointsDispatchTestCase(WebFormsTestCase):
         edit = self.client.get(f"/api/enketo/edit/{instance.uuid}/")
 
         self.assertEqual(
-            self.session_from_url(self.assertJSONResponse(create, status.HTTP_201_CREATED)["edit_url"]).user_id,
+            self.session_from_url(self.assertJSONResponse(create, status.HTTP_201_CREATED)["edit_url"], tester).user_id,
             tester.id,
         )
         self.assertEqual(
-            self.session_from_url(self.assertJSONResponse(edit, status.HTTP_201_CREATED)["edit_url"]).instance_id,
+            self.session_from_url(
+                self.assertJSONResponse(edit, status.HTTP_201_CREATED)["edit_url"], tester
+            ).instance_id,
             instance.id,
         )
         self.assertFalse(m.Instance.objects.exclude(id=instance.id).exists(), "no Enketo instance created upfront")
@@ -964,3 +985,218 @@ class WebFormSubmissionTestCase(WebFormsTestCase):
         response = self.client.post(f"/api/webforms/{session.sign()}/submission/", {}, format="multipart")
 
         self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+
+
+class WebFormSubmissionPageTestCase(WebFormsTestCase):
+    """/dashboard/webforms/submissions/<uuid>/: readable address for logged-in users, creates the submission with
+    this uuid once, then edits it"""
+
+    NEW_UUID = "0b5c3f4e-8d2a-4c1e-9f6b-2a7d8e9c1b3a"
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        version = cls.org_unit.version
+        cls.health_facility = m.OrgUnitType.objects.create(name="Health facility", short_name="HF")
+        cls.ixelles = m.OrgUnit.objects.create(
+            name="Ixelles", parent=cls.org_unit, version=version, org_unit_type=cls.health_facility
+        )
+        cls.antwerp = m.OrgUnit.objects.create(name="Antwerp", version=version, org_unit_type=cls.health_facility)
+        cls.brussels_user = cls.create_user_with_profile(
+            username="brussels", account=cls.account, permissions=[CORE_SUBMISSIONS_UPDATE_PERMISSION]
+        )
+        cls.brussels_user.iaso_profile.org_units.add(cls.org_unit)
+        cls.reader = cls.create_user_with_profile(username="reader", account=cls.account, permissions=[])
+
+    def open_page(self, instance_uuid, user=None, **params):
+        self.client.force_login(user or self.user)
+        return self.client.get(f"{SUBMISSION_PAGE}{instance_uuid}/", params)
+
+    def page_session(self, response) -> WebFormSession:
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        token = re.search(r'data-api-url="/api/webforms/([^/"]+)/"', response.content.decode()).group(1)
+        return WebFormSession.load(token)
+
+    def assertPageError(self, response, status_code, message):
+        self.assertContains(response, message, status_code=status_code)
+        self.assertNotContains(response, "data-api-url", status_code=status_code)
+
+    def create_params(self, **params):
+        return {"form_id": self.form.id, "org_unit_id": self.org_unit.id, "period": "2026Q4", **params}
+
+    def test_new_uuid_opens_a_create_with_this_uuid(self):
+        session = self.page_session(self.open_page(self.NEW_UUID, **self.create_params(return_url=RETURN_URL)))
+
+        self.assertEqual(
+            session,
+            WebFormSession(
+                form_id=self.form.id,
+                org_unit_id=self.org_unit.id,
+                period="2026Q4",
+                project_id=self.project.id,
+                user_id=self.user.id,
+                return_url=RETURN_URL,
+                instance_uuid=self.NEW_UUID,
+            ),
+        )
+        self.assertFalse(m.Instance.objects.exists(), "the instance is only created on submission")
+
+    def test_sending_twice_saves_one_submission_with_the_page_uuid(self):
+        self.form.single_per_period = False  # only the uuid tells it's the same submission
+        self.form.save()
+        session = self.page_session(self.open_page(self.NEW_UUID, **self.create_params()))
+
+        first = self.post_submission(session, submission_xml("uuid-of-web-forms", "Belgium answer"))
+        second = self.post_submission(session, submission_xml("uuid-of-web-forms", "Belgium answer"))
+
+        instance = m.Instance.objects.get(id=self.assertJSONResponse(first, status.HTTP_201_CREATED)["instance_id"])
+        self.assertEqual(
+            self.assertJSONResponse(second, status.HTTP_409_CONFLICT), {"error": "This submission was already sent"}
+        )
+        self.assertEqual(m.Instance.objects.count(), 1)
+        self.assertEqual(instance.uuid, self.NEW_UUID)
+        self.assertEqual(instance.json["instanceID"], f"uuid:{self.NEW_UUID}", "the XML carries the page uuid")
+
+    def test_page_opened_again_after_sending_edits_the_submission(self):
+        session = self.page_session(self.open_page(self.NEW_UUID, **self.create_params()))
+        result = self.assertJSONResponse(
+            self.post_submission(session, submission_xml("uuid-of-web-forms", "Belgium answer")),
+            status.HTTP_201_CREATED,
+        )
+
+        reopened = self.page_session(self.open_page(self.NEW_UUID, **self.create_params(org_unit_id=self.ixelles.id)))
+
+        self.assertEqual(reopened.instance_id, result["instance_id"], "query parameters ignored once it exists")
+        self.assertIsNone(reopened.instance_uuid)
+
+    def test_existing_submission_is_edited(self):
+        instance = self.create_instance()
+
+        session = self.page_session(self.open_page(instance.uuid, form_version_id=instance.form_version_id))
+
+        self.assertEqual(
+            (session.instance_id, session.user_id, session.form_version_id),
+            (instance.id, self.user.id, instance.form_version_id),
+        )
+
+    def test_submission_out_of_reach_is_not_found_and_never_created_again(self):
+        instance = self.create_instance()
+        france_user = self.create_user_with_profile(
+            username="french",
+            account=self.other_account,
+            permissions=[CORE_SUBMISSIONS_UPDATE_PERMISSION, CORE_WEBFORMS_PERMISSION],
+        )
+        antwerp_instance = self.create_instance(name="Antwerp answer")
+        antwerp_instance.org_unit = self.antwerp
+        antwerp_instance.save()
+        deleted = self.create_instance(name="Deleted answer")
+        deleted.soft_delete()
+        for i, submission in enumerate([instance, antwerp_instance, deleted]):
+            submission.uuid = f"0b5c3f4e-8d2a-4c1e-9f6b-2a7d8e9c1b3{i}"  # a real uuid: nothing else refuses a create
+            submission.save()
+
+        cases = [
+            ("another account", instance.uuid, france_user),
+            ("outside the user's tree", antwerp_instance.uuid, self.brussels_user),
+            ("deleted", deleted.uuid, self.user),
+        ]
+        for case, instance_uuid, user in cases:
+            with self.subTest(case):
+                response = self.open_page(instance_uuid, user, **self.create_params(form_id=self.other_form.id))
+                self.assertPageError(response, status.HTTP_404_NOT_FOUND, "No such submission")
+
+    def test_edit_needs_the_update_permission(self):
+        instance = self.create_instance()
+
+        self.assertPageError(
+            self.open_page(instance.uuid, self.reader),
+            status.HTTP_403_FORBIDDEN,
+            "You are not allowed to edit submissions",
+        )
+
+    def test_create_refuses_what_the_user_cannot_fill(self):
+        self.form.org_unit_types.add(self.health_facility)
+        no_period_form = m.Form.objects.create(name="Belgium registry", form_id="belgium_registry")
+        no_period_form.projects.add(self.project)
+        cases = [
+            ("not a uuid", "not-a-uuid", {}, self.user, 404, "No such submission"),
+            ("form of another account", self.NEW_UUID, {"form_id": self.other_form.id}, self.user, 404, "No such form"),
+            ("org unit of another account", self.NEW_UUID, {"org_unit_id": self.other_org_unit.id}, self.user, 404, "No such org unit or not allowed"),
+            ("org unit outside the user's tree", self.NEW_UUID, {"org_unit_id": self.antwerp.id}, self.brussels_user, 404, "No such org unit or not allowed"),
+            ("org unit type not of the form", self.NEW_UUID, {"org_unit_id": self.org_unit.id}, self.user, 400, "This form can&#x27;t be filled for this type of org unit"),
+            ("period of another type", self.NEW_UUID, {"org_unit_id": self.ixelles.id, "period": "202612"}, self.user, 400, "period must be a QUARTER period"),
+            ("not a period", self.NEW_UUID, {"org_unit_id": self.ixelles.id, "period": "Q4"}, self.user, 400, "period must be a QUARTER period"),
+            ("period for a form without", self.NEW_UUID, {"form_id": no_period_form.id, "org_unit_id": self.ixelles.id}, self.user, 400, "This form has no period"),
+            ("return_url not http(s)", self.NEW_UUID, {"org_unit_id": self.ixelles.id, "return_url": "javascript:alert(1)"}, self.user, 400, "return_url must be an http(s) url"),
+        ]  # fmt: skip
+        for case, instance_uuid, params, user, status_code, message in cases:
+            with self.subTest(case):
+                response = self.open_page(instance_uuid, user, **self.create_params(**params))
+                self.assertPageError(response, status_code, message)
+
+    def test_create_of_a_single_per_period_form_goes_to_the_existing_submission(self):
+        existing = self.create_instance(period="2026Q4")
+
+        response = self.open_page(self.NEW_UUID, **self.create_params(return_url=RETURN_URL))
+
+        self.assertRedirects(
+            response,
+            f"{SUBMISSION_PAGE}{existing.uuid}/?{urlencode({'return_url': RETURN_URL})}",
+            fetch_redirect_response=False,
+        )
+
+    def test_create_without_period_is_allowed(self):
+        session = self.page_session(self.open_page(self.NEW_UUID, form_id=self.form.id, org_unit_id=self.org_unit.id))
+
+        self.assertIsNone(session.period)
+
+    def test_login_required(self):
+        response = self.client.get(f"{SUBMISSION_PAGE}{self.NEW_UUID}/", self.create_params())
+
+        self.assertEqual(response.status_code, status.HTTP_302_FOUND)
+        self.assertTrue(response.url.startswith(f"/login?next={SUBMISSION_PAGE}{self.NEW_UUID}/"), response.url)
+
+    def test_account_without_web_forms(self):
+        self.account.feature_flags.remove(self.webforms_flag)
+
+        self.assertPageError(
+            self.open_page(self.NEW_UUID, **self.create_params()),
+            status.HTTP_403_FORBIDDEN,
+            "Web-forms are not enabled for your account",
+        )
+
+    def test_uuid_shared_by_several_submissions(self):
+        first = self.create_instance()
+        m.Instance.objects.create(form=self.form, project=self.project, org_unit=self.org_unit, uuid=first.uuid)
+        self.client.force_authenticate(self.user)
+
+        edit = self.assertJSONResponse(self.client.get(f"/api/enketo/edit/{first.uuid}/"), status.HTTP_201_CREATED)
+
+        self.assertNotIn(SUBMISSION_PAGE, edit["edit_url"], "the dashboard gets a signed link to the first one")
+        self.assertEqual(self.session_from_url(edit["edit_url"]).instance_id, first.id)
+        self.assertPageError(self.open_page(first.uuid), status.HTTP_409_CONFLICT, "Several submissions have this id")
+
+    def test_dashboard_edit_of_a_submission_outside_the_user_tree_is_not_found(self):
+        antwerp_instance = self.create_instance(name="Antwerp answer")
+        antwerp_instance.org_unit = self.antwerp
+        antwerp_instance.save()
+        self.client.force_authenticate(self.brussels_user)
+
+        response = self.client.get(f"/api/enketo/edit/{antwerp_instance.uuid}/")
+
+        self.assertJSONResponse(response, status.HTTP_404_NOT_FOUND)
+
+
+class WebFormSubmissionDuplicateTestCase(WebFormsTestCase):
+    def test_signed_link_create_sent_twice_saves_one_submission(self):
+        self.form.single_per_period = False  # only the uuid tells it's the same submission
+        self.form.save()
+        session = WebFormSession(form_id=self.form.id, org_unit_id=self.org_unit.id, project_id=self.project.id)
+
+        self.assertJSONResponse(
+            self.post_submission(session, submission_xml("sent-twice", "A")), status.HTTP_201_CREATED
+        )
+        second = self.post_submission(session, submission_xml("sent-twice", "A"))
+
+        self.assertJSONResponse(second, status.HTTP_409_CONFLICT)
+        self.assertEqual(m.Instance.objects.filter(uuid="sent-twice").count(), 1)

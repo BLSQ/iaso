@@ -47,7 +47,7 @@ class TenantUserManager(models.Manager):
         - (None, main_user, account_user) when a tenant user was created
 
         An existing username is linked to the new account only with `allow_link=True`,
-        i.e. when the caller has authenticated the person owning that username (SSO),
+        i.e. when the caller has authenticated the person owning that username (SSO, logged-in user),
         and never when it belongs to a superuser or staff user (their accounts are managed
         in the Django admin). Otherwise `UsernameAlreadyExistsError` is raised.
         """

@@ -12,6 +12,7 @@ from iaso.permissions.core_permissions import (
     CORE_ORG_UNITS_PERMISSION,
     CORE_ORG_UNITS_READ_PERMISSION,
     CORE_SOURCE_PERMISSION,
+    CORE_SOURCE_WRITE_PERMISSION,
 )
 
 from ..utils.doc import format_doc
@@ -103,14 +104,13 @@ class SourceVersionViewSet(ModelViewSet):
     """
 
     def get_permissions(self):
+        if self.action in ("create", "update", "partial_update", "destroy"):
+            return [permissions.IsAuthenticated(), HasPermission(CORE_SOURCE_WRITE_PERMISSION)()]
+
         source_id = self.kwargs.get("pk", None)
-        if source_id:
-            try:
-                source_version = SourceVersion.objects.get(id=source_id)
-                if source_version.data_source.public:
-                    return []
-            except SourceVersion.DoesNotExist:
-                pass
+        # a public source's versions can be read by anyone (writes are handled above)
+        if source_id and SourceVersion.objects.filter(id=source_id, data_source__public=True).exists():
+            return []
 
         return [permission() for permission in self.permission_classes]
 

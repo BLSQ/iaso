@@ -8,6 +8,7 @@ from iaso.permissions.core_permissions import (
     CORE_ORG_UNITS_PERMISSION,
     CORE_ORG_UNITS_READ_PERMISSION,
     CORE_SOURCE_PERMISSION,
+    CORE_SOURCE_WRITE_PERMISSION,
 )
 from iaso.test import APITestCase
 from iaso.tests.diffing.utils import PyramidBaseTest
@@ -34,6 +35,10 @@ class SourceVersionAPITestCase(APITestCase):
             permissions=[CORE_ORG_UNITS_PERMISSION],
         )
 
+        cls.user_with_write_perms = cls.create_user_with_profile(
+            account=cls.account, username="user_with_write_perms", permissions=[CORE_SOURCE_WRITE_PERMISSION]
+        )
+
         cls.project = m.Project.objects.create(name="Project", account=cls.account, app_id="foo.bar.baz")
         cls.data_source.projects.set([cls.project])
 
@@ -48,7 +53,7 @@ class SourceVersionAPITestCase(APITestCase):
         cls.user2 = cls.create_user_with_profile(username="GDHF", account=cls.account2)
 
     def test_create_version_of_own_account_source(self):
-        self.client.force_authenticate(self.user_with_perms)
+        self.client.force_authenticate(self.user_with_write_perms)
 
         response = self.client.post(
             self.BASE_URL, data={"data_source_id": self.data_source.id, "description": "v2"}, format="json"
@@ -58,7 +63,7 @@ class SourceVersionAPITestCase(APITestCase):
         self.assertTrue(self.data_source.versions.filter(number=2, description="v2").exists())
 
     def test_create_version_of_another_account_source_is_refused(self):
-        self.client.force_authenticate(self.user_with_perms)
+        self.client.force_authenticate(self.user_with_write_perms)
 
         response = self.client.post(
             self.BASE_URL, data={"data_source_id": self.data_source2.id, "description": "v2"}, format="json"
@@ -66,6 +71,70 @@ class SourceVersionAPITestCase(APITestCase):
 
         self.assertJSONResponse(response, status.HTTP_404_NOT_FOUND)
         self.assertEqual(self.data_source2.versions.count(), 1)
+
+    def test_create_version_with_read_permission_is_refused(self):
+        self.client.force_authenticate(self.user_with_perms)
+
+        response = self.client.post(
+            self.BASE_URL, data={"data_source_id": self.data_source.id, "description": "v2"}, format="json"
+        )
+
+        self.assertJSONResponse(response, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.data_source.versions.count(), 1)
+
+    def test_update_version_with_write_permission(self):
+        self.client.force_authenticate(self.user_with_write_perms)
+
+        response = self.client.put(
+            f"{self.BASE_URL}{self.version.id}/",
+            data={"data_source": self.data_source.id, "number": 1, "description": "Belgium 2026"},
+            format="json",
+        )
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.version.refresh_from_db()
+        self.assertEqual(self.version.description, "Belgium 2026")
+
+    def test_update_and_delete_version_with_read_permission_are_refused(self):
+        self.client.force_authenticate(self.user_with_perms)
+
+        put = self.client.put(
+            f"{self.BASE_URL}{self.version.id}/",
+            data={"data_source": self.data_source.id, "number": 1, "description": "changed"},
+            format="json",
+        )
+        delete = self.client.delete(f"{self.BASE_URL}{self.version.id}/")
+
+        self.assertJSONResponse(put, status.HTTP_403_FORBIDDEN)
+        self.assertJSONResponse(delete, status.HTTP_403_FORBIDDEN)
+        self.version.refresh_from_db()
+        self.assertEqual(self.version.description, None)
+
+    def test_public_source_version_is_readable_but_not_writable_without_auth(self):
+        self.data_source.public = True
+        self.data_source.save()
+        url = f"{self.BASE_URL}{self.version.id}/"
+
+        get = self.client.get(url)
+        put = self.client.put(
+            url, data={"data_source": self.data_source.id, "number": 1, "description": "changed"}, format="json"
+        )
+        delete = self.client.delete(url)
+
+        self.assertEqual(self.assertJSONResponse(get, status.HTTP_200_OK)["id"], self.version.id)
+        self.assertJSONResponse(put, status.HTTP_401_UNAUTHORIZED)
+        self.assertJSONResponse(delete, status.HTTP_401_UNAUTHORIZED)
+        self.assertTrue(m.SourceVersion.objects.filter(id=self.version.id, description=None).exists())
+
+    def test_public_source_version_is_not_writable_without_write_permission(self):
+        self.data_source.public = True
+        self.data_source.save()
+        self.client.force_authenticate(self.user)
+
+        response = self.client.delete(f"{self.BASE_URL}{self.version.id}/")
+
+        self.assertJSONResponse(response, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(m.SourceVersion.objects.filter(id=self.version.id).exists())
 
     def test_list_unauthorized_without_auth(self):
         response = self.client.get(self.BASE_URL)

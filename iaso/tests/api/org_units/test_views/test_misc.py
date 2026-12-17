@@ -2149,6 +2149,44 @@ class OrgUnitAPITestCase(APITestCase):
         self.assertEqual(response.data[0]["errorKey"], "geo_json")
         self.assertEqual(response.data[0]["errorMessage"], "Can't parse geo_json")
 
+    def test_edit_org_unit_partial_update_catchment(self):
+        """A valid `catchment` feature collection is stored as a MultiPolygon."""
+        self.client.force_authenticate(self.yoda)
+        org_unit = self.jedi_squad_endor
+        catchment = {
+            "type": "FeatureCollection",
+            "features": [
+                {
+                    "type": "Feature",
+                    "geometry": {"type": "MultiPolygon", "coordinates": [[[[1, 1], [1, 2], [2, 2], [2, 1], [1, 1]]]]},
+                }
+            ],
+        }
+
+        response = self.client.patch(f"/api/orgunits/{org_unit.id}/", data={"catchment": catchment}, format="json")
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        org_unit.refresh_from_db()
+        self.assertEqual(org_unit.catchment, "SRID=4326;MULTIPOLYGON (((1 1, 1 2, 2 2, 2 1, 1 1)))")
+
+    def test_edit_org_unit_partial_update_catchment_invalid(self):
+        """A malformed `catchment` returns a 400 instead of raising a 500."""
+        self.client.force_authenticate(self.yoda)
+        org_unit = self.jedi_squad_endor
+
+        # A ring that is not closed and has too few points cannot build a polygon.
+        catchment = {
+            "type": "FeatureCollection",
+            "features": [
+                {"type": "Feature", "geometry": {"type": "MultiPolygon", "coordinates": [[[[0, 0], [1, 1]]]]}}
+            ],
+        }
+
+        response = self.client.patch(f"/api/orgunits/{org_unit.id}/", data={"catchment": catchment}, format="json")
+
+        errors = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual([error["errorKey"] for error in errors], ["catchment"])
+
     def test_edit_org_unit_partial_update_for_opening_and_closed_dates(self):
         """
         Test the various date formats used by API clients.

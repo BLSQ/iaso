@@ -659,16 +659,19 @@ class OrgUnitViewSet(viewsets.ViewSet):
 
         if "catchment" in request.data:
             catchment = request.data["catchment"]
-            if (
-                catchment
-                and catchment["features"][0]["geometry"]
-                and catchment["features"][0]["geometry"]["coordinates"]
-            ):
-                org_unit.catchment = MultiPolygon(
-                    *[Polygon(*coord) for coord in catchment["features"][0]["geometry"]["coordinates"]]
-                )
-            else:
-                org_unit.catchment = None
+            try:
+                if (
+                    catchment
+                    and catchment["features"][0]["geometry"]
+                    and catchment["features"][0]["geometry"]["coordinates"]
+                ):
+                    org_unit.catchment = MultiPolygon(
+                        *[Polygon(*coord) for coord in catchment["features"][0]["geometry"]["coordinates"]]
+                    )
+                else:
+                    org_unit.catchment = None
+            except Exception:
+                errors.append({"errorKey": "catchment", "errorMessage": _("Can't parse catchment")})
 
         if "latitude" in request.data and "longitude" in request.data:
             latitude = request.data["latitude"]

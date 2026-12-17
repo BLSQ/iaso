@@ -264,6 +264,10 @@ class SSOWebLoginTestCase(APITestCase):
         self.assertTemplateUsed(response, "socialaccount/authentication_error.html")
         self.assertEqual(User.objects.count(), 0)
         self.assertEqual(SocialAccount.objects.count(), 0)
+        # Rejected before calling userinfo: only the token request was made
+        self.assertEqual(len(self.http_mock.calls), 1)
+        session_user = self.get_session_user()
+        self.assertFalse(session_user.is_authenticated)
 
     def test_login_token_from_another_tenant(self):
         auth_params = self.start_login()
@@ -276,6 +280,10 @@ class SSOWebLoginTestCase(APITestCase):
         self.assertTemplateUsed(response, "socialaccount/authentication_error.html")
         self.assertEqual(User.objects.count(), 0)
         self.assertEqual(SocialAccount.objects.count(), 0)
+        # Rejected before calling userinfo: only the token request was made
+        self.assertEqual(len(self.http_mock.calls), 1)
+        session_user = self.get_session_user()
+        self.assertFalse(session_user.is_authenticated)
 
     def test_login_multiple_users_with_same_email(self):
         """Several users of the account with the email: the login fails instead of picking one."""

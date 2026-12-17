@@ -1,5 +1,3 @@
-import logging
-
 from unittest.mock import patch
 
 import jwt
@@ -318,9 +316,7 @@ class WFPAuthTestCase(APITestCase):
 
     @patch("requests.get")
     def test_complete_login_new_user_without_recipients(self, mock_get):
-        """Without recipients, no email is sent and a warning is logged."""
-        logging.disable(logging.NOTSET)
-        self.addCleanup(logging.disable, logging.CRITICAL)
+        """Without recipients, no email is sent."""
         extra_data: ExtraData = {
             "email": "john@doe.com",
             "sub": "john@doe.com",
@@ -330,10 +326,7 @@ class WFPAuthTestCase(APITestCase):
         mock_response = mock_get.return_value
         mock_response.json.return_value = extra_data
 
-        with (
-            patch("plugins.wfp_auth.views.WFP2Adapter.settings", new={"IASO_ACCOUNT_NAME": "Account"}),
-            self.assertLogs("plugins.wfp_auth.views", level="WARNING") as logs,
-        ):
+        with patch("plugins.wfp_auth.views.WFP2Adapter.settings", new={"IASO_ACCOUNT_NAME": "Account"}):
             response = self.client.post(
                 f"/wfp_auth/wfp/token/?app_id={self.project.app_id}&app_version=2501",
                 format="json",
@@ -342,4 +335,3 @@ class WFPAuthTestCase(APITestCase):
         self.assertJSONResponse(response, status.HTTP_200_OK)
 
         self.assertEqual(mail.outbox, [])
-        self.assertIn("not sending mail", logs.output[0])

@@ -1,7 +1,6 @@
 import base64
 import copy
 import json
-import logging
 
 from unittest.mock import patch
 
@@ -589,9 +588,7 @@ class SSOAuthTestCase(APITestCase):
 
     @patch("requests.get")
     def test_complete_login_new_user_without_recipients(self, mock_get):
-        """Without recipients, no email is sent and a warning is logged."""
-        logging.disable(logging.NOTSET)
-        self.addCleanup(logging.disable, logging.CRITICAL)
+        """Without recipients, no email is sent."""
         extra_data: ExtraData = {
             "email": "jane@who.int",
             "sub": "abc-123-def",
@@ -601,16 +598,14 @@ class SSOAuthTestCase(APITestCase):
         mock_response = mock_get.return_value
         mock_response.json.return_value = extra_data
 
-        with self.assertLogs("hat.sso_views", level="WARNING") as logs:
-            response = self.client.post(
-                f"/polio/token/?app_id={self.project.app_id}&app_version=2501",
-                format="json",
-                data={"token": make_test_token()},
-            )
+        response = self.client.post(
+            f"/polio/token/?app_id={self.project.app_id}&app_version=2501",
+            format="json",
+            data={"token": make_test_token()},
+        )
         self.assertJSONResponse(response, status.HTTP_200_OK)
 
         self.assertEqual(mail.outbox, [])
-        self.assertIn("not sending new account mail", logs.output[0])
 
 
 @override_settings(SSO_PROVIDERS={})

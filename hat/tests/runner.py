@@ -200,6 +200,9 @@ class DurationsDiscoverRunner(RedGreenDiscoverRunner):
         start = monotonic()
         timed_in_workers = isinstance(suite, ParallelTestSuite)
         result = TextTestRunner(
+            # redgreen binds sys.stderr as a default argument at import: pass the current one,
+            # so redirect_stderr (in this runner's own tests) captures the run's output too
+            stream=sys.stderr,
             verbosity=self.verbosity,
             failfast=self.failfast,
             resultclass=DurationsTextTestResult if timed_in_workers else TimedTextTestResult,

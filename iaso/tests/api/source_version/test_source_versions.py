@@ -114,20 +114,28 @@ class SourceVersionAPITestCase(APITestCase):
             (self.data_source.id, 1, "Belgium 2026"),
         )
 
-    def test_update_and_delete_version_with_read_permission_are_refused(self):
+    def test_update_version_with_read_permission_is_refused(self):
         self.client.force_authenticate(self.user_with_perms)
 
-        put = self.client.put(
+        response = self.client.put(
             f"{self.BASE_URL}{self.version.id}/",
             data={"data_source": self.data_source.id, "number": 1, "description": "changed"},
             format="json",
         )
-        delete = self.client.delete(f"{self.BASE_URL}{self.version.id}/")
 
-        self.assertJSONResponse(put, status.HTTP_403_FORBIDDEN)
-        self.assertJSONResponse(delete, status.HTTP_403_FORBIDDEN)
+        self.assertJSONResponse(response, status.HTTP_403_FORBIDDEN)
         self.version.refresh_from_db()
         self.assertEqual(self.version.description, None)
+
+    def test_delete_version_is_not_allowed(self):
+        belgium = m.OrgUnit.objects.create(name="Belgium", version=self.version)
+        self.client.force_authenticate(self.user_with_write_perms)
+
+        response = self.client.delete(f"{self.BASE_URL}{self.version.id}/")
+
+        self.assertJSONResponse(response, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.assertTrue(m.SourceVersion.objects.filter(id=self.version.id).exists())
+        self.assertTrue(m.OrgUnit.objects.filter(id=belgium.id).exists())
 
     def test_public_source_version_is_readable_but_not_writable_without_auth(self):
         self.data_source.public = True
@@ -142,7 +150,7 @@ class SourceVersionAPITestCase(APITestCase):
 
         self.assertEqual(self.assertJSONResponse(get, status.HTTP_200_OK)["id"], self.version.id)
         self.assertJSONResponse(put, status.HTTP_401_UNAUTHORIZED)
-        self.assertJSONResponse(delete, status.HTTP_401_UNAUTHORIZED)
+        self.assertJSONResponse(delete, status.HTTP_405_METHOD_NOT_ALLOWED)
         self.assertTrue(m.SourceVersion.objects.filter(id=self.version.id, description=None).exists())
 
     def test_public_source_version_is_not_writable_without_write_permission(self):
@@ -150,10 +158,14 @@ class SourceVersionAPITestCase(APITestCase):
         self.data_source.save()
         self.client.force_authenticate(self.user)
 
-        response = self.client.delete(f"{self.BASE_URL}{self.version.id}/")
+        response = self.client.put(
+            f"{self.BASE_URL}{self.version.id}/",
+            data={"data_source": self.data_source.id, "number": 1, "description": "changed"},
+            format="json",
+        )
 
         self.assertJSONResponse(response, status.HTTP_403_FORBIDDEN)
-        self.assertTrue(m.SourceVersion.objects.filter(id=self.version.id).exists())
+        self.assertTrue(m.SourceVersion.objects.filter(id=self.version.id, description=None).exists())
 
     def test_list_unauthorized_without_auth(self):
         response = self.client.get(self.BASE_URL)

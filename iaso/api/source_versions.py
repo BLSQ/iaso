@@ -95,7 +95,9 @@ class SourceVersionViewSet(ModelViewSet):
     """
 
     def get_permissions(self):
-        if self.action in ("create", "update", "partial_update", "destroy"):
+        if self.request.method.lower() not in self.http_method_names:
+            return []  # answered 405 by DRF, whatever the user's permissions
+        if self.action in ("create", "update", "partial_update"):
             return [permissions.IsAuthenticated(), HasPermission(CORE_SOURCE_WRITE_PERMISSION)()]
 
         source_id = self.kwargs.get("pk", None)
@@ -118,7 +120,8 @@ class SourceVersionViewSet(ModelViewSet):
     serializer_class = SourceVersionSerializer
     results_key = "versions"
     queryset = DataSource.objects.all()
-    http_method_names = ["get", "post", "put", "head", "options", "trace", "delete"]
+    # no DELETE: deleting a version deletes its org units, groups and group sets
+    http_method_names = ["get", "post", "put", "head", "options", "trace"]
 
     def get_queryset(self):
         profile = self.request.user.iaso_profile if not self.request.user.is_anonymous else None

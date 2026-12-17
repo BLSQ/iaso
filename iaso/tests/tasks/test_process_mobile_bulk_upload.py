@@ -1758,6 +1758,52 @@ class ProcessMobileBulkUploadTest(TestCase):
         self.assertEqual(ou_change_req.org_unit_id, 1)
         self.assertEqual(ou_change_req.created_by, self.user)
 
+    def _upload_change_request_with_reference_instance(self, instance):
+        zip_path = "/tmp/change_request_reference_instance.zip"
+        change_requests = [
+            {
+                "uuid": "35104ab0-fe2a-42ae-b713-3560af89ada6",
+                "org_unit_id": str(self.org_unit.id),
+                "new_reference_instances": [str(instance.uuid)],
+            }
+        ]
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
+            zipf.writestr("changeRequests.json", json.dumps(change_requests))
+        save_file_to_api_import(self.api_import, zip_path)
+
+        process_mobile_bulk_upload(
+            api_import_id=self.api_import.id,
+            project_id=self.project.id,
+            task=self.task,
+            _immediate=True,
+        )
+        self.task.refresh_from_db()
+        self.api_import.refresh_from_db()
+
+    def test_change_request_with_reference_instance_of_the_account(self):
+        instance = m.Instance.objects.create(
+            form=self.form_registration, org_unit=self.org_unit, project=self.project, uuid=uuid.uuid4()
+        )
+
+        self._upload_change_request_with_reference_instance(instance)
+
+        self.assertEqual(self.task.status, m.SUCCESS)
+        change_request = m.OrgUnitChangeRequest.objects_include_deleted.get()
+        self.assertEqual(list(change_request.new_reference_instances.all()), [instance])
+
+    def test_change_request_with_reference_instance_of_another_account(self):
+        france = m.Account.objects.create(name="France")
+        france_project = m.Project.objects.create(name="France project", account=france, app_id="fr.app")
+        france_instance = m.Instance.objects.create(
+            form=self.form_registration, org_unit=self.org_unit, project=france_project, uuid=uuid.uuid4()
+        )
+
+        self._upload_change_request_with_reference_instance(france_instance)
+
+        self.assertEqual(self.task.status, m.ERRORED)
+        self.assertTrue(self.api_import.has_problem)
+        self.assertFalse(m.OrgUnitChangeRequest.objects_include_deleted.exists())
+
     def test_instance_without_entity_creation(self):
         zip_path = "/tmp/instance_without_entity.zip"
 

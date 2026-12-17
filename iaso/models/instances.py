@@ -40,6 +40,7 @@ from .device import Device, DeviceOwnership
 from .forms import Form, FormVersion
 from .missions import MissionArtefact
 from .org_unit import OrgUnit, OrgUnitReferenceInstance
+from .project import Project
 
 
 logger = getLogger(__name__)
@@ -422,6 +423,9 @@ class InstanceQuerySet(django_cte.CTEQuerySet, ValidationWorkflowArtefactQuerySe
             query = Q(org_unit__path__descendants=str(org_unit.path))
 
         return self.filter(query)
+
+    def filter_for_account(self, account_id):
+        return self.filter(Exists(Project.objects.filter(pk=OuterRef("project_id"), account_id=account_id)))
 
     def filter_for_user(self, user):
         profile = user.iaso_profile

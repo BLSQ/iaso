@@ -942,3 +942,24 @@ class InstanceFileUploadToTestCase(FileUploadToTestCase):
             f"unknown_account/instance_files/{instance_file.created_at.strftime('%Y_%m')}/{self.FILE_NAME}"
         )
         self.assertEqual(instance_file.file.name, expected_file_name)
+
+
+class InstanceFilterForAccountTestCase(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.belgium = m.Account.objects.create(name="Belgium")
+        belgium_project_1 = m.Project.objects.create(name="Belgium project 1", account=cls.belgium, app_id="be.app1")
+        belgium_project_2 = m.Project.objects.create(name="Belgium project 2", account=cls.belgium, app_id="be.app2")
+        france = m.Account.objects.create(name="France")
+        france_project = m.Project.objects.create(name="France project", account=france, app_id="fr.app")
+        form = m.Form.objects.create(name="Form")
+        cls.belgium_instance_1 = m.Instance.objects.create(form=form, project=belgium_project_1)
+        cls.belgium_instance_2 = m.Instance.objects.create(form=form, project=belgium_project_2)
+        m.Instance.objects.create(form=form, project=france_project)
+        m.Instance.objects.create(form=form, project=None)
+
+    def test_filter_for_account(self):
+        self.assertCountEqual(
+            m.Instance.objects.filter_for_account(self.belgium.id),
+            [self.belgium_instance_1, self.belgium_instance_2],
+        )

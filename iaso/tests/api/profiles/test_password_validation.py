@@ -3,9 +3,10 @@ from rest_framework import status
 
 from iaso.permissions.core_permissions import CORE_USERS_ADMIN_PERMISSION
 from iaso.test import APITestCase, PasswordValidationTestMixin
+from iaso.tests.api.profiles.mixins import DistinctProfileAndUserIdsMixin
 
 
-class BaseProfilesPasswordValidationTests(APITestCase, PasswordValidationTestMixin):
+class BaseProfilesPasswordValidationTests(DistinctProfileAndUserIdsMixin, APITestCase, PasswordValidationTestMixin):
     BASE_URL = "/api/profiles/"
 
     def setUp(self):

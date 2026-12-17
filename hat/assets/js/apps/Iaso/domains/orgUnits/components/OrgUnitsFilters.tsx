@@ -23,20 +23,22 @@ import {
 import { ColorPicker } from 'Iaso/components/forms/ColorPicker';
 
 import { getColor } from 'Iaso/hooks/useGetColors';
-import { DropdownOptionsWithOriginal } from 'Iaso/types/utils';
 import { dateFormat } from 'Iaso/utils/dates';
 import { LocationLimit } from 'Iaso/utils/map/LocationLimit';
 import DatesRange from '../../../components/filters/DatesRange';
 import InputComponent from '../../../components/forms/InputComponent';
 import { useGetProjectsDropDown } from '../../projects/hooks/requests/useGetProjectsDropDown';
-import { useGetDataSources } from '../hooks/requests/useGetDataSources';
+import {
+    DataSourceLightOption,
+    useGetDataSourcesLight,
+} from '../hooks/requests/useGetDataSources';
 import { useGetGroupDropdown } from '../hooks/requests/useGetGroups';
 import { useGetVersionLabel } from '../hooks/useGetVersionLabel';
 import { useGetOrgUnitValidationStatus } from '../hooks/utils/useGetOrgUnitValidationStatus';
 import { useInstancesOptions } from '../hooks/utils/useInstancesOptions';
 import MESSAGES from '../messages';
 import { useGetOrgUnitTypesDropdownOptions } from '../orgUnitTypes/hooks/useGetOrgUnitTypesDropdownOptions';
-import { DataSource, Version } from '../types/dataSources';
+import { VersionLight } from '../types/dataSources';
 import { Search } from '../types/search';
 import { OrgUnitTreeviewModal } from './TreeView/OrgUnitTreeviewModal';
 import { useGetOrgUnit } from './TreeView/requests';
@@ -57,14 +59,12 @@ type Props = {
 
 const retrieveSourceFromVersionId = (
     versionId: string | number,
-    dataSources: DropdownOptionsWithOriginal<DataSource>[],
+    dataSources: DataSourceLightOption[],
 ): number | undefined => {
     const idAsNumber =
         typeof versionId === 'string' ? parseInt(versionId, 10) : versionId;
     const result = dataSources.find(dataSource =>
-        dataSource.original.versions.some(
-            (version: DataSource) => version.id === idAsNumber,
-        ),
+        dataSource.original.versions.some(version => version.id === idAsNumber),
     );
     return result?.original.id;
 };
@@ -108,7 +108,7 @@ export const OrgUnitFilters: FunctionComponent<Props> = ({
     // DATA
     const { data: initialOrgUnit } = useGetOrgUnit(initialOrgUnitId);
     const { data: dataSources, isFetching: isFetchingDataSources } =
-        useGetDataSources(true);
+        useGetDataSourcesLight(true);
     const { data: projects, isFetching: isFetchingProjects } =
         useGetProjectsDropDown();
     const { data: groups, isFetching: isFetchingGroups } = useGetGroupDropdown({
@@ -239,9 +239,9 @@ export const OrgUnitFilters: FunctionComponent<Props> = ({
             dataSources
                 .filter(src => src.original?.id === dataSourceId)[0]
                 ?.original?.versions.sort(
-                    (a: Version, b: Version) => a.number - b.number,
+                    (a: VersionLight, b: VersionLight) => a.number - b.number,
                 )
-                .map((version: Version) => ({
+                .map((version: VersionLight) => ({
                     label: getVersionLabel(version.id),
                     value: version.id.toString(),
                 })) ?? []

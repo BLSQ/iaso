@@ -36,7 +36,7 @@ import { useGetProjectsDropdownOptions } from '../../../projects/hooks/requests'
 import { useGetUserRolesDropDown } from '../../../userRoles/hooks/requests/useGetUserRoles';
 import { OrgUnitTreeviewModal } from '../../components/TreeView/OrgUnitTreeviewModal';
 import { useGetOrgUnit } from '../../components/TreeView/requests';
-import { useGetDataSources } from '../../hooks/requests/useGetDataSources';
+import { useGetDataSourcesLight } from '../../hooks/requests/useGetDataSources';
 import { useGetGroupDropdown } from '../../hooks/requests/useGetGroups';
 import { useGetVersionLabel } from '../../hooks/useGetVersionLabel';
 import { useGetOrgUnitTypesDropdownOptions } from '../../orgUnitTypes/hooks/useGetOrgUnitTypesDropdownOptions';
@@ -78,7 +78,7 @@ export const ReviewOrgUnitChangesFilter: FunctionComponent<Props> = ({
     const { filters, handleSearch, handleChange, filtersUpdated } =
         useFilterState({ baseUrl, params });
     const { data: dataSources, isFetching: isFetchingDataSources } =
-        useGetDataSources(true);
+        useGetDataSourcesLight(true);
     const { data: initialOrgUnit } = useGetOrgUnit(params.parent_id);
     const { data: orgUnitTypeOptions, isLoading: isLoadingTypes } =
         useGetOrgUnitTypesDropdownOptions();

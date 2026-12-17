@@ -18,7 +18,7 @@ import InputComponent from 'Iaso/components/forms/InputComponent';
 import { useDefaultSourceVersion } from 'Iaso/domains/dataSources/utils';
 import { OrgUnitTreeviewModal } from 'Iaso/domains/orgUnits/components/TreeView/OrgUnitTreeviewModal';
 import { useGetOrgUnit } from 'Iaso/domains/orgUnits/components/TreeView/requests';
-import { useGetDataSources } from 'Iaso/domains/orgUnits/hooks/requests/useGetDataSources';
+import { useGetDataSourcesLight } from 'Iaso/domains/orgUnits/hooks/requests/useGetDataSources';
 import { useGetImpacts } from 'Iaso/domains/stock/hooks/useGetImpacts';
 import { useGetSkusDropdownOptions } from 'Iaso/domains/stock/hooks/useGetSkusDropdownOptions';
 import { Params } from 'Iaso/domains/stock/items/types/filters';
@@ -41,7 +41,7 @@ const ItemsFilters: FunctionComponent<Props> = ({ params }) => {
 
     const { data: allSkus, isFetching: isFetchingSkus } =
         useGetSkusDropdownOptions({});
-    const { data: dataSources } = useGetDataSources(true);
+    const { data: dataSources } = useGetDataSourcesLight(true);
     const sourceVersion = useDefaultSourceVersion();
     const dataSource = useMemo(
         () =>

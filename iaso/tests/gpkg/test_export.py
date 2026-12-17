@@ -15,15 +15,19 @@ class ExportTestCase(TestCase):
         cls.account = m.Account.objects.create(name="a")
         cls.project = m.Project.objects.create(name="Project 1", account=cls.account, app_id="test_app_id")
 
-        sw_source = m.DataSource.objects.create(name="Evil Empire")
+        sw_source = m.DataSource.objects.create(name="Evil Empire", organization=cls.account.organization)
         cls.sw_source = sw_source
         sw_version_1 = m.SourceVersion.objects.create(data_source=sw_source, number=1)
         sw_version_2 = m.SourceVersion.objects.create(data_source=sw_source, number=2)
         cls.sw_version_1 = sw_version_1
         cls.sw_version_2 = sw_version_2
 
-        cls.jedi_squad = m.OrgUnitType.objects.create(name="Jedi Squad", short_name="Jds")
-        cls.jedi_team = m.OrgUnitType.objects.create(name="Jedi Team", short_name="Jdt")
+        cls.jedi_squad = m.OrgUnitType.objects.create(
+            name="Jedi Squad", short_name="Jds", organization=cls.account.organization
+        )
+        cls.jedi_team = m.OrgUnitType.objects.create(
+            name="Jedi Team", short_name="Jdt", organization=cls.account.organization
+        )
         cls.jedi_squad.sub_unit_types.add(cls.jedi_team)
 
         cls.mock_point = Point(x=4, y=50, z=100)

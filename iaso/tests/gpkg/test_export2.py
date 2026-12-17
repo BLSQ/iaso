@@ -16,10 +16,10 @@ class GPKGExport(TestCase):
         cls.source_name = "test_import"
         cls.account = m.Account.objects.create(name="a")
         cls.project = m.Project.objects.create(name="Project 1", account=cls.account, app_id="project_1")
-        cls.source = m.DataSource.objects.create(name=cls.source_name)
+        cls.source = m.DataSource.objects.create(name=cls.source_name, organization=cls.account.organization)
         cls.version = m.SourceVersion.objects.create(number=1, data_source=cls.source)
-        out = m.OrgUnitType.objects.create(name="type1", depth=2)
-        out2 = m.OrgUnitType.objects.create(name="type2", depth=4)
+        out = m.OrgUnitType.objects.create(name="type1", depth=2, organization=cls.account.organization)
+        out2 = m.OrgUnitType.objects.create(name="type2", depth=4, organization=cls.account.organization)
         out.projects.add(cls.project)
         p = Point(x=1, y=1.5, z=3)
         cls.ou_code = "code ou 1"
@@ -116,7 +116,7 @@ class GPKGExport(TestCase):
 
     def test_export_mixed(self):
         # new type with two orgunit of mixed type geography
-        out3 = m.OrgUnitType.objects.create(name="type3", depth=3)
+        out3 = m.OrgUnitType.objects.create(name="type3", depth=3, organization=self.account.organization)
 
         polygon = MultiPolygon([Polygon([(0, 0), (0, 1), (2, 1), (1, 0), (0, 0)])])
         m.OrgUnit.objects.create(name="ou4", version=self.version, org_unit_type=out3, geom=polygon)
@@ -150,7 +150,7 @@ class GPKGExport(TestCase):
 
     def test_export_no_parent(self):
         """Idem all ou without parent"""
-        out = m.OrgUnitType.objects.create(name="type2", depth=2)
+        out = m.OrgUnitType.objects.create(name="type2", depth=2, organization=self.account.organization)
         m.OrgUnit.objects.create(name="bla", org_unit_type=out)
         m.OrgUnit.objects.create(name="bla2", org_unit_type=out)
         orgs = m.OrgUnit.objects.filter(org_unit_type=out)

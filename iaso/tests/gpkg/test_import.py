@@ -25,7 +25,7 @@ class GPKGImport(TestCase):
         self.assertEqual(0, Modification.objects.filter(content_type__model="group").count())
 
         # Ensure the DataSource is created with the project
-        source = DataSource.objects.create(name="test")
+        source = DataSource.objects.create(name="test", organization=self.account.organization)
         source.projects.add(self.project)
 
         import_gpkg_file(
@@ -99,7 +99,7 @@ class GPKGImport(TestCase):
     def test_minimal_import_modify_existing(self):
         version_number = 2
         source_name = "hey"
-        source = DataSource.objects.create(name=source_name)
+        source = DataSource.objects.create(name=source_name, organization=self.account.organization)
         source.projects.add(self.project)  # Ensure the source has the project
         version = SourceVersion.objects.create(number=version_number, data_source=source)
         ou = OrgUnit.objects.create(
@@ -192,11 +192,11 @@ class GPKGImport(TestCase):
     def test_minimal_import_dont_modify_if_diff_source(self):
         version_number = 1
         source_name = "hey"
-        source = DataSource.objects.create(name=source_name)
+        source = DataSource.objects.create(name=source_name, organization=self.account.organization)
         source.projects.add(self.project)  # Ensure the source has the project
         version = SourceVersion.objects.create(number=2, data_source=source)  # same source different version number
         ou = OrgUnit.objects.create(name="bla", source_ref="cdd3e94c-3c2a-4ab1-8900-be97f82347de", version=version)
-        source2 = DataSource.objects.create(name="different_source")
+        source2 = DataSource.objects.create(name="different_source", organization=self.account.organization)
         other_version = SourceVersion.objects.create(number=version_number, data_source=source2)
         ou2 = OrgUnit.objects.create(
             name="bla2", source_ref="cdd3e94c-3c2a-4ab1-8900-be97f82347de", version=other_version
@@ -205,7 +205,7 @@ class GPKGImport(TestCase):
         Group.objects.create(source_version=other_version, source_ref="group_b", name="Group B")
 
         # Create a new source for the import
-        import_source = DataSource.objects.create(name="source_name")
+        import_source = DataSource.objects.create(name="source_name", organization=self.account.organization)
         import_source.projects.add(self.project)
 
         import_gpkg_file(
@@ -237,7 +237,7 @@ class GPKGImport(TestCase):
 
     def test_import_orgunit_with_nogeo(self):
         # Ensure the DataSource is created with the project
-        source = DataSource.objects.create(name="test")
+        source = DataSource.objects.create(name="test", organization=self.account.organization)
         source.projects.add(self.project)
 
         import_gpkg_file(
@@ -261,7 +261,7 @@ class GPKGImport(TestCase):
     def test_import_orgunit_without_code(self):
         # The "code" column does not exist in this GPKG
         # Ensure the DataSource is created with the project
-        source = DataSource.objects.create(name="test")
+        source = DataSource.objects.create(name="test", organization=self.account.organization)
         source.projects.add(self.project)
 
         import_gpkg_file(
@@ -288,11 +288,11 @@ class GPKGImport(TestCase):
     def test_import_orgunit_existing_orgunit_type(self):
         """A similar (same name and depth) OUT already exists for the same account, so we reuse this one"""
         out: OrgUnitType
-        out = OrgUnitType.objects.create(name="AS", depth=4)
+        out = OrgUnitType.objects.create(name="AS", depth=4, organization=self.account.organization)
         out.projects.add(self.project)
 
         # Ensure the DataSource is created with the project
-        source = DataSource.objects.create(name="test")
+        source = DataSource.objects.create(name="test", organization=self.account.organization)
         source.projects.add(self.project)
 
         import_gpkg_file(
@@ -331,15 +331,19 @@ class GPKGImport(TestCase):
         """
         other_account = Account.objects.create(name="b")
         project2 = Project.objects.create(name="Project 2", account=other_account, app_id="test_app_id3")
-        out_project2 = OrgUnitType.objects.create(name="FOSA", short_name="FOSA", depth=5)
+        out_project2 = OrgUnitType.objects.create(
+            name="FOSA", short_name="FOSA", depth=5, organization=other_account.organization
+        )
         out_project2.projects.add(project2)
 
         project3 = Project.objects.create(name="Project 3", account=other_account, app_id="test_app_id4")
-        out_project3 = OrgUnitType.objects.create(name="FOSA", short_name="FOSA", depth=5)
+        out_project3 = OrgUnitType.objects.create(
+            name="FOSA", short_name="FOSA", depth=5, organization=other_account.organization
+        )
         out_project3.projects.add(project3)
 
         # Ensure the DataSource is created with the project
-        source = DataSource.objects.create(name="test")
+        source = DataSource.objects.create(name="test", organization=self.account.organization)
         source.projects.add(self.project)
 
         import_gpkg_file(
@@ -354,10 +358,10 @@ class GPKGImport(TestCase):
 
     def test_import_orgunit_existing_orgunit_type_in_diff_proj(self):
         other_project = Project.objects.create(name="Project 2", account=self.account, app_id="test_app_id2")
-        out = OrgUnitType.objects.create(name="AS", depth=100)
+        out = OrgUnitType.objects.create(name="AS", depth=100, organization=self.account.organization)
         out.projects.add(other_project)
         # Ensure the DataSource is created with the project
-        source = DataSource.objects.create(name="test")
+        source = DataSource.objects.create(name="test", organization=self.account.organization)
         source.projects.add(self.project)
 
         import_gpkg_file(
@@ -382,11 +386,11 @@ class GPKGImport(TestCase):
     def test_without_version_number(self):
         # If version number is None, it should create a new version after the last one on this source
         source_name = "hey"
-        source = DataSource.objects.create(name=source_name)
+        source = DataSource.objects.create(name=source_name, organization=self.account.organization)
         source.projects.add(self.project)  # Ensure the source has the project
         SourceVersion.objects.create(number=16, data_source=source)
         SourceVersion.objects.create(number=11, data_source=source)
-        other_source = DataSource.objects.create(name="other source")
+        other_source = DataSource.objects.create(name="other source", organization=self.account.organization)
         other_source.projects.add(self.project)  # Ensure the other source has the project
         SourceVersion.objects.create(number=17, data_source=other_source)
         SourceVersion.objects.create(number=18, data_source=other_source)
@@ -433,7 +437,9 @@ class GPKGImport(TestCase):
         for i, column in enumerate(required_columns):
             with self.subTest(missing_column=column):
                 # Ensure the DataSource is created with the project
-                source = DataSource.objects.create(name=f"test_column_validation_{i}")
+                source = DataSource.objects.create(
+                    name=f"test_column_validation_{i}", organization=self.account.organization
+                )
                 source.projects.add(self.project)
                 with self.assertRaisesMessage(ValueError, f"Column '{column}' is required but missing from GPKG"):
                     import_gpkg_file(
@@ -449,7 +455,7 @@ class GPKGImport(TestCase):
         (here a plain SQLite database with a `groups` table and a `level-1-region` layer).
         Not named *.gpkg: with that extension GDAL already picks its GeoPackage driver (the upload task names its
         temporary file so), other names (e.g. with the import_geopackage command) let it pick another driver."""
-        source = DataSource.objects.create(name="test_not_a_geopackage")
+        source = DataSource.objects.create(name="test_not_a_geopackage", organization=self.account.organization)
         source.projects.add(self.project)
 
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -475,7 +481,7 @@ class GPKGImport(TestCase):
     def test_import_without_projects_raises_error(self):
         """Test that importing a GPKG with a DataSource that has no projects raises an error"""
         # Create a DataSource without any projects
-        DataSource.objects.create(name="test_no_projects")
+        DataSource.objects.create(name="test_no_projects", organization=self.account.organization)
 
         # Try to import - this should raise a ValueError
         with self.assertRaises(ValueError) as context:
@@ -490,6 +496,16 @@ class GPKGImport(TestCase):
         # Verify the error message
         self.assertIn("must have at least one project assigned", str(context.exception))
 
+    def test_import_in_unknown_source_raises_error(self):
+        with self.assertRaises(DataSource.DoesNotExist):
+            import_gpkg_file(
+                "./iaso/tests/fixtures/gpkg/minimal.gpkg",
+                source_name="unknown",
+                version_number=1,
+                validation_status="new",
+                description="",
+            )
+
 
 class GPKGImportSimplifiedGroup(TestCase):
     """Tests case around minimal_simplified_group.gpk
@@ -502,7 +518,7 @@ class GPKGImportSimplifiedGroup(TestCase):
         cls.project = Project.objects.create(name="Project 1", account=cls.account, app_id="test_app_id")
         version_number = 1
         cls.source_name = "test source"
-        cls.source = DataSource.objects.create(name=cls.source_name)
+        cls.source = DataSource.objects.create(name=cls.source_name, organization=cls.account.organization)
         cls.source.projects.add(cls.project)  # Ensure the source has the project
         cls.version = SourceVersion.objects.create(number=version_number, data_source=cls.source)
 
@@ -553,7 +569,7 @@ class GPKGImportInternalRefs(TestCase):
         cls.account = Account.objects.create(name="a")
         cls.project = Project.objects.create(name="Project 1", account=cls.account, app_id="test_app_id")
         cls.source_name = "test source"
-        cls.source = DataSource.objects.create(name=cls.source_name)
+        cls.source = DataSource.objects.create(name=cls.source_name, organization=cls.account.organization)
         cls.source.projects.add(cls.project)  # Ensure the source has the project
         cls.version = SourceVersion.objects.create(number=1, data_source=cls.source)
 
@@ -579,30 +595,35 @@ class GPKGImportInternalRefs(TestCase):
             name="Country/Pays - COUN",
             short_name="COUN",
             depth=1,
+            organization=cls.account.organization,
         )
         cls.org_unit_type_country.projects.add(cls.project)
         cls.org_unit_type_region = OrgUnitType.objects.create(
             name="Region/Région - REG",
             short_name="REG",
             depth=2,
+            organization=cls.account.organization,
         )
         cls.org_unit_type_region.projects.add(cls.project)
         cls.org_unit_type_district = OrgUnitType.objects.create(
             name="District/Zone de santé - DIST",
             short_name="DIST",
             depth=3,
+            organization=cls.account.organization,
         )
         cls.org_unit_type_district.projects.add(cls.project)
         cls.org_unit_type_area = OrgUnitType.objects.create(
             name="Health area/Aire de santé - AREA",
             short_name="AREA",
             depth=4,
+            organization=cls.account.organization,
         )
         cls.org_unit_type_area.projects.add(cls.project)
         cls.org_unit_type_hf = OrgUnitType.objects.create(
             name="Health facility/Formation sanitaire - HF",
             short_name="HF",
             depth=5,
+            organization=cls.account.organization,
         )
         cls.org_unit_type_hf.projects.add(cls.project)
 

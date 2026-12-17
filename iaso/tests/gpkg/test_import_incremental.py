@@ -68,16 +68,16 @@ class GPKGIncrementalImport(TestCase):
     def setUpTestData(cls):
         cls.account = Account.objects.create(name="Belgium account")
         cls.project = Project.objects.create(name="Belgium project", account=cls.account, app_id="belgium")
-        cls.source = DataSource.objects.create(name="Belgium source")
+        cls.source = DataSource.objects.create(name="Belgium source", organization=cls.account.organization)
         cls.source.projects.add(cls.project)
         cls.version = SourceVersion.objects.create(number=1, data_source=cls.source)
         cls.account.default_version = cls.version
         cls.account.save()
 
-        cls.country_type = OrgUnitType.objects.create(name="Country", depth=1)
-        cls.region_type = OrgUnitType.objects.create(name="Region", depth=2)
-        cls.province_type = OrgUnitType.objects.create(name="Province", depth=3)
-        cls.facility_type = OrgUnitType.objects.create(name="Facility", depth=4)
+        cls.country_type = OrgUnitType.objects.create(name="Country", depth=1, organization=cls.account.organization)
+        cls.region_type = OrgUnitType.objects.create(name="Region", depth=2, organization=cls.account.organization)
+        cls.province_type = OrgUnitType.objects.create(name="Province", depth=3, organization=cls.account.organization)
+        cls.facility_type = OrgUnitType.objects.create(name="Facility", depth=4, organization=cls.account.organization)
         for org_unit_type in [cls.country_type, cls.region_type, cls.province_type, cls.facility_type]:
             org_unit_type.projects.add(cls.project)
 
@@ -116,7 +116,7 @@ class GPKGIncrementalImport(TestCase):
         # another account, same source_ref or no source_ref (iaso:<id>): never touched nor referenced
         france_account = Account.objects.create(name="France account")
         france_project = Project.objects.create(name="France project", account=france_account, app_id="france")
-        france_source = DataSource.objects.create(name="France source")
+        france_source = DataSource.objects.create(name="France source", organization=france_account.organization)
         france_source.projects.add(france_project)
         france_version = SourceVersion.objects.create(number=1, data_source=france_source)
         cls.other_version_antwerp = OrgUnit.objects.create(

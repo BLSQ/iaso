@@ -994,7 +994,9 @@ use `SECRET_KEY_FALLBACKS`, which lists old keys Django still uses to *verify* (
 
 1. Move the current `SECRET_KEY` value into `SECRET_KEY_FALLBACKS` (comma separated if
    several old keys are kept).
-2. Set `SECRET_KEY` to the new value.
+2. Set `SECRET_KEY` to the new value. It should be:
+  - randomly generated
+  - at least 32 characters long, but preferably at least 64 characters (< 32 characters will raise warnings)
 3. Deploy. Existing sessions and tokens keep working because they are validated against
    the fallback key, while new data is signed with the new key.
 4. Once the oldest signed data has expired (e.g. past `SESSION_COOKIE_AGE` /

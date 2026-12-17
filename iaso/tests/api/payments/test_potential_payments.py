@@ -122,6 +122,27 @@ class PotentialPaymentsViewSetAPITestCase(APITestCase):
         response = self.client.get(f"{self.BASE_URL}{potential_payment.pk}/")
         self.assertJSONResponse(response, status.HTTP_401_UNAUTHORIZED)
 
+    def create_potential_payment_with_task(self, user, task_status):
+        task = m.Task.objects.create(launcher=self.user_with_perm, account=self.project.account, status=task_status)
+        potential_payment = m.PotentialPayment.objects.create(user=user, task=task)
+        m.OrgUnitChangeRequest.objects_include_deleted.create(
+            org_unit=self.org_unit,
+            status=m.OrgUnitChangeRequest.Statuses.APPROVED,
+            created_by=user,
+            potential_payment=potential_payment,
+        )
+        return potential_payment
+
+    def test_list_hides_only_potential_payments_of_a_running_task(self):
+        killed = self.create_potential_payment_with_task(self.user, m.KILLED)
+        self.create_potential_payment_with_task(self.user_with_perm, m.RUNNING)
+
+        self.client.force_authenticate(self.user_with_perm)
+        response = self.client.get(self.BASE_URL)
+
+        data = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual([result["id"] for result in data["results"]], [killed.id])
+
     def test_list_clears_old_potential_payments(self):
         m.PotentialPayment.objects.create(user=self.user)
         m.PotentialPayment.objects.create(user=self.user_with_perm)

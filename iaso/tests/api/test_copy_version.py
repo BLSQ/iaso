@@ -203,6 +203,26 @@ class CopyVersionAccountTestCase(APITestCase):
             "Unauthorized source_source_id",
         )
 
+    def test_non_integer_destination_version_number_is_a_400(self):
+        self.client.force_authenticate(self.belgian_user)
+        for destination_version_number in ["abc", "1.5"]:
+            with self.subTest(destination_version_number=destination_version_number):
+                response = self.client.post(
+                    "/api/copyversion/",
+                    data={
+                        "source_source_id": self.belgium_source.id,
+                        "source_version_number": 1,
+                        "destination_source_id": self.belgium_source.id,
+                        "destination_version_number": destination_version_number,
+                    },
+                    format="json",
+                )
+
+                self.assertHasError(
+                    self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST), "destination_version_number"
+                )
+        self.assertFalse(Task.objects.exists(), "no copy task must be created")
+
     def test_copy_without_destination_creates_the_next_version_of_the_same_source(self):
         self.client.force_authenticate(self.belgian_user)
 

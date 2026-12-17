@@ -19,7 +19,7 @@ class CopyVersionSerializer(serializers.Serializer):
     source_source_id = serializers.IntegerField(required=True)
     source_version_number = serializers.IntegerField(required=True)
     destination_source_id = serializers.IntegerField(required=False, default=None)
-    destination_version_number = serializers.CharField(max_length=200, required=False, default=None)
+    destination_version_number = serializers.IntegerField(required=False, default=None)
     force = serializers.BooleanField(required=False, default=False)
 
     def validate(self, attrs):

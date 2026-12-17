@@ -36,7 +36,7 @@ class HasProfilePermission(permissions.BasePermission):
                     f"User with '{CORE_USERS_MANAGED_PERMISSION}' can not create a new user without a location."
                 )
 
-        if pk == request.user.id:
+        if str(pk) == str(request.user.iaso_profile.id):
             raise PermissionDenied(f"User with '{CORE_USERS_MANAGED_PERMISSION}' cannot edit their own permissions.")
 
         requester_org_units = OrgUnit.objects.hierarchy(request.user.iaso_profile.org_units.all()).values_list(

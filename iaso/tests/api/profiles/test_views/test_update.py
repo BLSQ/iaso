@@ -642,6 +642,27 @@ class ProfileUpdateAPITestCase(BaseProfileAPITestCase):
             ),
         )
 
+    def test_user_with_managed_permission_cannot_update_their_own_profile(self):
+        own_profile = self.user_managed_geo_limit.iaso_profile
+        self.assertNotEqual(own_profile.id, self.user_managed_geo_limit.id)
+        self.client.force_authenticate(self.user_managed_geo_limit)
+
+        data = {
+            "user_name": self.user_managed_geo_limit.username,
+            "user_permissions": [CORE_USERS_MANAGED_PERMISSION.codename, CORE_FORMS_PERMISSION.codename],
+        }
+        response = self.client.patch(
+            reverse("profiles-detail", kwargs={"pk": own_profile.id}), data=data, format="json"
+        )
+
+        response_data = self.assertJSONResponse(response, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            response_data["detail"],
+            f"User with '{CORE_USERS_MANAGED_PERMISSION}' cannot edit their own permissions.",
+        )
+        self.user_managed_geo_limit.refresh_from_db()
+        self.assertFalse(self.user_managed_geo_limit.has_perm(CORE_FORMS_PERMISSION.full_name()))
+
     def test_user_with_managed_permission_can_update_profile_if_not_themselves_in_sub_org_unit(self):
         self.jum.iaso_profile.org_units.set([self.org_unit_from_parent_type.id])
         self.client.force_authenticate(self.jam)

@@ -181,7 +181,7 @@ ENKETO = {
     "ENKETO_API_INSTANCE_PATH": "/api_v2/instance",
 }
 
-TEST_RUNNER = "redgreenunittest.django.runner.RedGreenDiscoverRunner"
+TEST_RUNNER = "hat.tests.runner.DurationsDiscoverRunner"
 
 LOGGING: dict[str, Any] = {
     "version": 1,

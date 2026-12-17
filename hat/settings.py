@@ -431,6 +431,10 @@ DATABASE_ROUTERS = [
 # can have a connexion outside of the transaction to report the progress on a Task. see Comments in services.py
 
 if IN_TESTS:
+    # Test tables are tiny and never analyzed, so Postgres overestimates query costs and JIT-compiles
+    # queries with joins and aggregates: ~200 ms of compilation for a few rows (e.g. /api/profiles/).
+    DATABASES["default"]["OPTIONS"] = {"options": "-c jit=off"}
+
     # `task_logs`, `worker` and `dashboard` are separate connection aliases that all use the same
     # physical database as `default`. By default the test runner builds (and, with `--parallel`,
     # clones per worker) one test database per alias, so it would create several test databases for

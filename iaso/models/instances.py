@@ -644,11 +644,8 @@ class Instance(MissionArtefact, ValidationWorkflowArtefact):
                 device_field = "deviceid"
             installation_id = self.json.get(device_field, None)
             if installation_id is not None:
-                device, created = Device.objects.get_or_create(installation_id=installation_id)
-                if created:
-                    device.account = self.project.account
-                    device.save()
-                self.device = device
+                account = self.project.account if self.project else None
+                self.device, _ = Device.objects.get_or_create_for_account(installation_id, account)
                 if save:
                     self.save()
                 if self.project:

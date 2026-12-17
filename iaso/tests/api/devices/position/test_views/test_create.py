@@ -153,6 +153,30 @@ class DevicesPositionAPITestCase(APITestCase):
             exception_contains_string="device_id",
         )
 
+    def test_post_phone_with_a_device_in_two_accounts(self):
+        """POST /devicespositions/: the position goes to the device of the project's account"""
+        other_account = m.Account.objects.create(name="France")
+        m.Device.objects.create(installation_id=self.device_1.installation_id, account=other_account)
+        body = [
+            {
+                "device_id": self.device_1.installation_id,
+                "transport": "car",
+                "uuid": "0b5c3f4e-6a1d-4f7e-9c2b-8d3e1a2f4b51",
+                "latitude": 50.85,
+                "longitude": 4.35,
+                "altitude": 60.0,
+                "accuracy": 5.0,
+                "captured_at": 120000.0,
+            }
+        ]
+
+        response = self.client.post(f"/api/devicespositions/?app_id={self.project_1.app_id}", body, format="json")
+
+        self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        position = m.DevicePosition.objects.get(uuid=body[0]["uuid"])
+        self.assertEqual(position.device, self.device_1)
+        self.assertEqual(m.Device.objects.filter(installation_id=self.device_1.installation_id).count(), 2)
+
     def test_get_details_requires_auth(self):
         response = self.client.get(f"/api/devicespositions/1/?app_id={self.project_1.app_id}")
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)

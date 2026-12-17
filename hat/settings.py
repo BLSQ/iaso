@@ -1036,3 +1036,7 @@ FORM_AI_MAX_TOKENS = env.int("FORM_AI_MAX_TOKENS", default=32000)
 # TEST MODE
 TEST_MODE = env.bool("TEST_MODE", default=False)
 RUN_BENCHMARK_TESTS = env.bool("RUN_BENCHMARK_TESTS", default=False)
+# Slow tests report of `manage.py test` (hat/tests/runner.py): printed by default in CI (set by GitHub Actions),
+# and on GitHub also written to the job summary file.
+CI = env.bool("CI", default=False)
+GITHUB_STEP_SUMMARY = env.str("GITHUB_STEP_SUMMARY", default="")

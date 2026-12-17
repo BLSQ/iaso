@@ -11,16 +11,16 @@ Each test is timed in the process that runs it (a parallel worker or the main pr
 
 The report gives the total test time (summed over all processes), then the slowest classes and tests with
 their share of that total. It is printed when `--durations N` is given, or by default in CI (`CI` env var,
-set by GitHub Actions); on GitHub it is also written to the job summary (`GITHUB_STEP_SUMMARY`).
+settings.CI); on GitHub it is also written to the job summary (settings.GITHUB_STEP_SUMMARY).
 """
 
-import os
 import sys
 
 from collections import defaultdict
 from dataclasses import dataclass
 from time import monotonic, perf_counter
 
+from django.conf import settings
 from django.test.runner import ParallelTestSuite, RemoteTestResult, RemoteTestRunner
 from redgreenunittest import TextTestResult, TextTestRunner
 from redgreenunittest.django.runner import RedGreenDiscoverRunner
@@ -183,7 +183,7 @@ class DurationsDiscoverRunner(RedGreenDiscoverRunner):
     def __init__(self, durations=None, **kwargs):
         super().__init__(**kwargs)
         if durations is None:
-            durations = DEFAULT_CI_DURATIONS if os.environ.get("CI") else 0
+            durations = DEFAULT_CI_DURATIONS if settings.CI else 0
         self.durations = durations
 
     @classmethod
@@ -213,7 +213,6 @@ class DurationsDiscoverRunner(RedGreenDiscoverRunner):
 
     def report_durations(self, durations, elapsed_seconds):
         sys.stderr.write(format_text_report(durations, self.durations, elapsed_seconds))
-        github_step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
-        if github_step_summary:
-            with open(github_step_summary, "a", encoding="utf-8") as summary:
+        if settings.GITHUB_STEP_SUMMARY:
+            with open(settings.GITHUB_STEP_SUMMARY, "a", encoding="utf-8") as summary:
                 summary.write(format_markdown_report(durations, self.durations, elapsed_seconds))

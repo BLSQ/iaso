@@ -152,3 +152,11 @@ def prefill_instance_xml(instance_xml: bytes, version_id: str, org_unit: OrgUnit
     root.attrib["version"] = str(version_id)
     _fill_injectables(root, org_unit)
     return etree.tostring(root, encoding="UTF-8").decode("utf-8")
+
+
+def with_instance_id(submission_xml: bytes, instance_uuid: str) -> bytes:
+    """The submission with meta/instanceID set to the uuid chosen before filling (the page's address)"""
+    root = _parse(submission_xml)
+    for instance_id in root.xpath(".//*[local-name() = 'meta']/*[local-name() = 'instanceID']"):
+        instance_id.text = f"uuid:{instance_uuid}"
+    return etree.tostring(root, encoding="UTF-8", xml_declaration=True)

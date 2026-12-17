@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 
 from django.contrib.auth.models import User
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
 from django.utils import timezone
@@ -15,6 +16,7 @@ from hat.sync.views import create_instance_file
 from iaso.enketo.enketo_xml import submission_xml_parser
 from iaso.models import Form, Instance
 from iaso.webforms.session import WebFormSession
+from iaso.webforms.xml import with_instance_id
 
 
 logger = logging.getLogger(__name__)
@@ -69,14 +71,21 @@ def save_submission(session: WebFormSession, xml_file: UploadedFile, files: dict
             instance.last_modified_by = user
         instance.to_export = session.to_export
     else:
-        form = Form.objects.get(id=session.form_id)
+        # one create at a time per form, so two sends of the same submission (double click, network retry) or two
+        # users on the same org unit and period can't both pass the checks below
+        form = Form.objects.select_for_update().get(id=session.form_id)
+        uuid = session.instance_uuid or instance_uuid_from_xml(xml)
+        if uuid and Instance.objects.filter(uuid=uuid).exists():
+            raise SubmissionConflict("This submission was already sent")
         if form.single_per_period and (
             Instance.non_deleted_objects.filter(form=form, org_unit_id=session.org_unit_id, period=session.period)
             .exclude(file="")
             .exists()
         ):
             raise SubmissionConflict("A submission already exists for this org unit and period")
-        uuid = instance_uuid_from_xml(xml)
+        if session.instance_uuid:
+            xml = with_instance_id(xml, uuid)
+            xml_file = ContentFile(xml, name=f"{uuid}.xml")
         original = None
         instance = Instance(
             form=form,

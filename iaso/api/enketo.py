@@ -54,7 +54,10 @@ def is_allowed_return_url(return_url: str) -> bool:
     """The form page sends the browser to return_url after submit: an http(s) url only, never javascript: or data:,
     which would run on the form page's domain. http stays allowed for callers (DHIS2, a self-hosted dashboard)
     served without TLS."""
-    url = urlparse(return_url)
+    try:
+        url = urlparse(return_url)
+    except ValueError:  # e.g. "http://[::1": invalid IPv6 host
+        return False
     return url.scheme in ("https", "http") and bool(url.netloc)
 
 

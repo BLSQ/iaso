@@ -64,6 +64,7 @@ INVALID_RETURN_URLS = [
     "//evil.example.org/",
     "ftp://files.example.org/",
     "https:no-host",
+    "http://[::1",
 ]
 
 

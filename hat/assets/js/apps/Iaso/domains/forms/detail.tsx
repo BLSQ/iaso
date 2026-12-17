@@ -245,6 +245,10 @@ const FormDetail: FunctionComponent = () => {
                           value: 'period_deadline' as const,
                           label: formatMessage(MESSAGES.periodDeadlineTab),
                       },
+                      {
+                          value: 'versions' as const,
+                          label: formatMessage(MESSAGES.formVersions),
+                      },
                   ],
         [formatMessage, isNew],
     );

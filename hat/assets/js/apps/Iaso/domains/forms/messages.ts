@@ -334,6 +334,10 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
         id: 'iaso.instances.formVersions',
         defaultMessage: 'Form versions',
     },
+    version: {
+        id: 'iaso.label.version',
+        defaultMessage: 'Version',
+    },
     versions: {
         id: 'iaso.label.versions',
         defaultMessage: 'Versions',
@@ -738,7 +742,15 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
     },
     downloadTemplate: {
         id: 'iaso.forms.downloadTemplate',
-        defaultMessage: 'Template for a XLS form',
+        defaultMessage: 'XLSX template',
+    },
+    createdIn: {
+        id: 'iaso.forms.createdIn',
+        defaultMessage: 'Created in',
+    },
+    downloadXlsForm: {
+        id: 'iaso.forms.downloadXlsForm',
+        defaultMessage: 'Download XLSForm',
     },
     cr_mode_none: {
         id: 'iaso.form.cr_mode_none',

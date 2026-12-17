@@ -28,10 +28,18 @@ class InstanceBase(IasoTestCaseMixin):
             username="yoda", account=cls.account, permissions=[CORE_FORMS_PERMISSION]
         )
 
-        cls.org_unit_type_1 = m.OrgUnitType.objects.create(name="Sector", short_name="Sec")
-        cls.org_unit_type_2 = m.OrgUnitType.objects.create(name="System", short_name="Sys")
-        cls.org_unit_type_3 = m.OrgUnitType.objects.create(name="Jedi Council", short_name="Cnc")
-        cls.org_unit_type_4 = m.OrgUnitType.objects.create(name="Jedi Academy", short_name="Aca")
+        cls.org_unit_type_1 = m.OrgUnitType.objects.create(
+            name="Sector", short_name="Sec", organization=cls.account.organization
+        )
+        cls.org_unit_type_2 = m.OrgUnitType.objects.create(
+            name="System", short_name="Sys", organization=cls.account.organization
+        )
+        cls.org_unit_type_3 = m.OrgUnitType.objects.create(
+            name="Jedi Council", short_name="Cnc", organization=cls.account.organization
+        )
+        cls.org_unit_type_4 = m.OrgUnitType.objects.create(
+            name="Jedi Academy", short_name="Aca", organization=cls.account.organization
+        )
 
         cls.org_unit_1 = m.OrgUnit.objects.create(name="Org Unit 1", org_unit_type=cls.org_unit_type_3)
         cls.org_unit_2 = m.OrgUnit.objects.create(name="Org Unit 2", org_unit_type=cls.org_unit_type_4)
@@ -728,7 +736,8 @@ class InstanceAPITestCase(APITestCase, InstanceBase):
 class ReferenceInstanceTestCase(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.org_unit_type = m.OrgUnitType.objects.create(name="Sector", short_name="Sec")
+        organization = m.Organization.objects.create(name="Organization")
+        cls.org_unit_type = m.OrgUnitType.objects.create(name="Sector", short_name="Sec", organization=organization)
         cls.form = m.Form.objects.create(name="Vaccine form")
         cls.org_unit = m.OrgUnit.objects.create(org_unit_type=cls.org_unit_type, name="Org Unit")
         cls.instance = m.Instance.objects.create(form=cls.form, org_unit=cls.org_unit)

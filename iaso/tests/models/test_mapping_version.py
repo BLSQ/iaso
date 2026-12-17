@@ -17,7 +17,7 @@ class MappingVersionQuerySetTestCase(TestCase):
             name="France health", app_id="france.health", account=cls.other_account
         )
         cls.user = cls.create_user_with_profile(username="belgium_user", account=cls.account)
-        cls.data_source = m.DataSource.objects.create(name="DHIS2")
+        cls.data_source = m.DataSource.objects.create(name="DHIS2", organization=cls.account.organization)
 
     def create_mapping_version(self, form_name):
         form = m.Form.objects.create(name=form_name)

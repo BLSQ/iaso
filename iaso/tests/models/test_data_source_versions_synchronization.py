@@ -22,7 +22,8 @@ class DataSourceVersionsSynchronizationModelTestCase(TestCase):
         cls.multi_polygon = MultiPolygon(Polygon([(0, 0), (0, 1), (1, 1), (0, 0)]))
 
         # Data source.
-        cls.data_source = m.DataSource.objects.create(name="Data source")
+        organization = m.Organization.objects.create(name="Organization")
+        cls.data_source = m.DataSource.objects.create(name="Data source", organization=organization)
 
         # Data source versions.
         cls.source_version_to_compare_with = m.SourceVersion.objects.create(
@@ -51,10 +52,10 @@ class DataSourceVersionsSynchronizationModelTestCase(TestCase):
         )
 
         # Org unit type.
-        cls.org_unit_type_country = m.OrgUnitType.objects.create(category="COUNTRY")
-        cls.org_unit_type_region = m.OrgUnitType.objects.create(category="REGION")
-        cls.org_unit_type_district = m.OrgUnitType.objects.create(category="DISTRICT")
-        cls.org_unit_type_facility = m.OrgUnitType.objects.create(category="FACILITY")
+        cls.org_unit_type_country = m.OrgUnitType.objects.create(category="COUNTRY", organization=organization)
+        cls.org_unit_type_region = m.OrgUnitType.objects.create(category="REGION", organization=organization)
+        cls.org_unit_type_district = m.OrgUnitType.objects.create(category="DISTRICT", organization=organization)
+        cls.org_unit_type_facility = m.OrgUnitType.objects.create(category="FACILITY", organization=organization)
 
         # Angola pyramid to update (2 org units).
 
@@ -155,7 +156,7 @@ class DataSourceVersionsSynchronizationModelTestCase(TestCase):
             simplified_geom=cls.multi_polygon,
         )
 
-        cls.account = m.Account.objects.create(name="Account")
+        cls.account = m.Account.objects.create(name="Account", organization=organization)
         cls.user = cls.create_user_with_profile(username="user", account=cls.account)
 
         # Calculate paths.
@@ -190,7 +191,9 @@ class DataSourceVersionsSynchronizationModelTestCase(TestCase):
     def test_clean_data_source_versions(self):
         # Cross-datasource comparison is allowed when both datasources are linked to
         # the sync's account (or have no projects, i.e. are shared/admin resources).
-        other_data_source = m.DataSource.objects.create(name="Other data source")
+        other_data_source = m.DataSource.objects.create(
+            name="Other data source", organization=self.account.organization
+        )
         other_source_version = m.SourceVersion.objects.create(
             data_source=other_data_source, number=1, description="Other data source version"
         )
@@ -216,7 +219,9 @@ class DataSourceVersionsSynchronizationModelTestCase(TestCase):
         """Data sources linked to a different account must be rejected."""
         other_account = m.Account.objects.create(name="Other account")
         other_project = m.Project.objects.create(name="Other project", account=other_account, app_id="other.app")
-        foreign_datasource = m.DataSource.objects.create(name="Foreign data source")
+        foreign_datasource = m.DataSource.objects.create(
+            name="Foreign data source", organization=other_account.organization
+        )
         foreign_datasource.projects.add(other_project)
         foreign_version = m.SourceVersion.objects.create(data_source=foreign_datasource, number=1)
 

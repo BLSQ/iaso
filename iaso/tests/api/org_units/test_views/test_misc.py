@@ -4,6 +4,8 @@ import csv
 import datetime
 import io
 import json
+import os
+import tempfile
 import typing
 
 from urllib.parse import urlencode
@@ -2044,6 +2046,49 @@ class OrgUnitAPITestCase(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.jedi_council_corruscant.refresh_from_db()
         self.assertEqual(self.jedi_council_corruscant.org_unit_type, own_organization_type)
+
+    def test_edit_org_unit_partial_update_simplified_geom(self):
+        """A valid `simplified_geom` string is parsed and stored."""
+        self.client.force_authenticate(self.yoda)
+        org_unit = self.jedi_squad_endor
+
+        response = self.client.patch(
+            f"/api/orgunits/{org_unit.id}/",
+            data={"simplified_geom": "MULTIPOLYGON (((0 0, 0 1, 1 1, 0 0)))"},
+            format="json",
+        )
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        org_unit.refresh_from_db()
+        self.assertEqual(org_unit.simplified_geom, "SRID=4326;MULTIPOLYGON (((0 0, 0 1, 1 1, 0 0)))")
+
+    def test_edit_org_unit_partial_update_simplified_geom_rejects_non_geometry(self):
+        """Ensure a non-geometry `simplified_geom` is rejected with a 400 and left unprocessed."""
+        self.client.force_authenticate(self.yoda)
+        org_unit = self.jedi_squad_endor
+        org_unit.simplified_geom = GEOSGeometry("MULTIPOLYGON (((0 0, 0 1, 1 1, 0 0)))", srid=4326)
+        org_unit.save()
+
+        # A JSON value that is not a geometry: the field must reject it rather than act on it.
+        # `name` would be used as a file path if the value were processed, so the test also
+        # checks that no such file is created.
+        target = os.path.join(tempfile.gettempdir(), "test_simplified_geom_probe.tif")
+        self.addCleanup(lambda: os.path.exists(target) and os.remove(target))
+        payload = json.dumps(
+            {"driver": "GTiff", "name": target, "width": 1, "height": 1, "srid": 4326, "bands": [{"data": [1]}]}
+        )
+
+        response = self.client.patch(
+            f"/api/orgunits/{org_unit.id}/",
+            data={"simplified_geom": payload},
+            format="json",
+        )
+
+        errors = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual([error["errorKey"] for error in errors], ["simplified_geom"])
+        self.assertFalse(os.path.exists(target))
+        org_unit.refresh_from_db()
+        self.assertEqual(org_unit.simplified_geom, "SRID=4326;MULTIPOLYGON (((0 0, 0 1, 1 1, 0 0)))")
 
     def test_edit_org_unit_partial_update_geo_json(self):
         user = self.yoda

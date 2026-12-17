@@ -1,4 +1,34 @@
-from django.contrib.gis.geos import MultiPolygon, Point, Polygon
+import json
+
+from typing import NamedTuple, Optional
+
+from django.contrib.gis.geos import GEOSGeometry, MultiPolygon, Point, Polygon
+
+
+class ParsedGeom(NamedTuple):
+    geom: Optional[GEOSGeometry]
+    is_valid: bool
+
+
+def parse_geom(value) -> ParsedGeom:
+    """Parse a geometry value into a GEOSGeometry.
+
+    Accepts a WKT / HEX / WKB / GeoJSON string, or a GeoJSON ``dict``. Returns
+    the parsed geometry and whether it is valid. An empty or ``None`` value is
+    valid and parses to ``None`` (no geometry).
+
+    This is the single entry point for turning an external value into a
+    geometry: assign ``geom`` to a geometry field only when ``is_valid``, and
+    never assign the raw value, so the input is always validated first.
+    """
+    if not value:
+        return ParsedGeom(None, True)
+    try:
+        if isinstance(value, dict):
+            value = json.dumps(value)
+        return ParsedGeom(GEOSGeometry(value), True)
+    except Exception:
+        return ParsedGeom(None, False)
 
 
 def convert_2d_point_to_3d(point: Point) -> Point:

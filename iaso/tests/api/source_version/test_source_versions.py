@@ -95,6 +95,25 @@ class SourceVersionAPITestCase(APITestCase):
         self.version.refresh_from_db()
         self.assertEqual(self.version.description, "Belgium 2026")
 
+    def test_update_ignores_data_source_and_number(self):
+        france_source = m.DataSource.objects.create(name="France")
+        france_source.projects.set([self.project])
+        self.client.force_authenticate(self.user_with_write_perms)
+
+        response = self.client.put(
+            f"{self.BASE_URL}{self.version.id}/",
+            data={"data_source": france_source.id, "number": 7, "description": "Belgium 2026"},
+            format="json",
+        )
+
+        result = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual((result["data_source"], result["number"]), (self.data_source.id, 1))
+        self.version.refresh_from_db()
+        self.assertEqual(
+            (self.version.data_source_id, self.version.number, self.version.description),
+            (self.data_source.id, 1, "Belgium 2026"),
+        )
+
     def test_update_and_delete_version_with_read_permission_are_refused(self):
         self.client.force_authenticate(self.user_with_perms)
 

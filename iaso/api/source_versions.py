@@ -57,17 +57,8 @@ class SourceVersionSerializer(serializers.ModelSerializer):
             "org_units_count",
             "tree_config_status_fields",
         ]
-
-    def validate_data_source(self, value):
-        """
-        Check that data source belongs to the account
-        """
-        account = self.context["request"].user.iaso_profile.account
-        sources = DataSource.objects.filter(projects__account=account)
-
-        if value not in sources:
-            raise serializers.ValidationError("Source does not belong to this account ")
-        return value
+        # set at creation: an update changes the description only (the web app sends them back unchanged)
+        read_only_fields = ["data_source", "number"]
 
     org_units_count = serializers.SerializerMethodField()
 

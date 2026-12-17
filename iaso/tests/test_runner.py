@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from django.test import SimpleTestCase, override_settings
 
-from hat.tests.runner import (
+from iaso.tests.runner import (
     DurationsDiscoverRunner,
     DurationsTextTestResult,
     RecordedDuration,
@@ -23,7 +23,7 @@ from hat.tests.runner import (
 # perf_counter() calls: stopwatch created, start A, stop A, start B, stop B.
 # A: test 2 s, wall 3 s (1 s before it started); B: test 4 s, wall 11 s (7 s of class setup before it).
 PERF_COUNTER_VALUES = [0, 1, 3, 10, 14]
-CLASS_NAME = "hat.tests.test_runner.BelgiumTests"
+CLASS_NAME = "iaso.tests.test_runner.BelgiumTests"
 
 
 def build_suite():
@@ -36,7 +36,7 @@ def build_suite():
         def test_b(self):
             pass
 
-    BelgiumTests.__module__ = "hat.tests.test_runner"
+    BelgiumTests.__module__ = "iaso.tests.test_runner"
     BelgiumTests.__qualname__ = "BelgiumTests"
     return unittest.TestSuite([BelgiumTests("test_a"), BelgiumTests("test_b")])
 
@@ -52,7 +52,7 @@ EXPECTED_DURATIONS = [
 
 
 class TimingTestCase(SimpleTestCase):
-    @patch("hat.tests.runner.perf_counter", side_effect=PERF_COUNTER_VALUES)
+    @patch("iaso.tests.runner.perf_counter", side_effect=PERF_COUNTER_VALUES)
     def test_main_process_times_each_test(self, _):
         result = TimedTextTestResult(io.StringIO(), descriptions=False, verbosity=0)
 
@@ -60,7 +60,7 @@ class TimingTestCase(SimpleTestCase):
 
         self.assertEqual(result.durations, EXPECTED_DURATIONS)
 
-    @patch("hat.tests.runner.perf_counter", side_effect=PERF_COUNTER_VALUES)
+    @patch("iaso.tests.runner.perf_counter", side_effect=PERF_COUNTER_VALUES)
     def test_parallel_worker_sends_durations_as_events(self, _):
         result = TimedRemoteTestRunner().run(build_suite())
 
@@ -144,8 +144,8 @@ class DurationsDiscoverRunnerTestCase(SimpleTestCase):
     def test_durations_option_wins_over_ci_default(self):
         self.assertEqual(DurationsDiscoverRunner(durations=0).durations, 0)
 
-    @patch("hat.tests.runner.monotonic", side_effect=[100, 130])
-    @patch("hat.tests.runner.perf_counter", side_effect=PERF_COUNTER_VALUES)
+    @patch("iaso.tests.runner.monotonic", side_effect=[100, 130])
+    @patch("iaso.tests.runner.perf_counter", side_effect=PERF_COUNTER_VALUES)
     def test_run_suite_prints_report_and_writes_github_summary(self, *_):
         with (
             tempfile.NamedTemporaryFile("r", suffix=".md") as summary,
@@ -188,7 +188,7 @@ class DurationsDiscoverRunnerTestCase(SimpleTestCase):
         runner = DurationsDiscoverRunner(durations=0, verbosity=0)
         parallel_suite = TimedParallelTestSuite(list(build_suite()), processes=2)
 
-        with patch("hat.tests.runner.TextTestRunner") as text_test_runner:
+        with patch("iaso.tests.runner.TextTestRunner") as text_test_runner:
             runner.run_suite(build_suite())
             runner.run_suite(parallel_suite)
 

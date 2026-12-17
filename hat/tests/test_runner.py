@@ -1,12 +1,11 @@
 import io
-import os
 import tempfile
 import unittest
 
 from contextlib import redirect_stderr
 from unittest.mock import patch
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 
 from hat.tests.runner import (
     DurationsDiscoverRunner,
@@ -133,15 +132,15 @@ class ReportTestCase(SimpleTestCase):
 
 
 class DurationsDiscoverRunnerTestCase(SimpleTestCase):
-    @patch.dict(os.environ, {"CI": "true"})
+    @override_settings(CI=True)
     def test_reports_by_default_in_ci(self):
         self.assertEqual(DurationsDiscoverRunner().durations, 30)
 
-    @patch.dict(os.environ, {}, clear=True)
+    @override_settings(CI=False)
     def test_silent_by_default_outside_ci(self):
         self.assertEqual(DurationsDiscoverRunner().durations, 0)
 
-    @patch.dict(os.environ, {"CI": "true"})
+    @override_settings(CI=True)
     def test_durations_option_wins_over_ci_default(self):
         self.assertEqual(DurationsDiscoverRunner(durations=0).durations, 0)
 
@@ -150,7 +149,7 @@ class DurationsDiscoverRunnerTestCase(SimpleTestCase):
     def test_run_suite_prints_report_and_writes_github_summary(self, *_):
         with (
             tempfile.NamedTemporaryFile("r", suffix=".md") as summary,
-            patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": summary.name}),
+            override_settings(GITHUB_STEP_SUMMARY=summary.name),
         ):
             stderr = io.StringIO()
             with redirect_stderr(stderr):
@@ -174,7 +173,7 @@ class DurationsDiscoverRunnerTestCase(SimpleTestCase):
             )
             self.assertIn(f"| 14.00 | 100.0% | 2 | `{CLASS_NAME}` |", summary.read())
 
-    @patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": "/nonexistent/summary.md"})
+    @override_settings(GITHUB_STEP_SUMMARY="/nonexistent/summary.md")
     def test_run_suite_reports_nothing_without_durations(self):
         stderr = io.StringIO()
         with redirect_stderr(stderr):

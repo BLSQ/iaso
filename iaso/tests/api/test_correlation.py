@@ -39,7 +39,9 @@ class CorrelationAPITestCase(APITestCase):
         cls.project = m.Project.objects.create(
             name="Hydroponic gardens", app_id="stars.empire.agriculture.hydroponics", account=star_wars
         )
-        cls.jedi_council = m.OrgUnitType.objects.create(name="Jedi Council", short_name="Cnc")
+        cls.jedi_council = m.OrgUnitType.objects.create(
+            name="Jedi Council", short_name="Cnc", organization=star_wars.organization
+        )
         cls.coruscant = m.OrgUnit.objects.create(name="coruscant", org_unit_type=cls.jedi_council)
 
         cls.doku = cls.create_user_with_profile(
@@ -364,7 +366,9 @@ class CorrelationAPITestCase(APITestCase):
             name="Test export api", url="https://dhis2.com", login="admin", password="whocares", account=self.star_wars
         )
 
-        sw_source = m.DataSource.objects.create(name="Evil Empire", credentials=credentials)
+        sw_source = m.DataSource.objects.create(
+            name="Evil Empire", credentials=credentials, organization=self.star_wars.organization
+        )
         sw_version = m.SourceVersion.objects.create(data_source=sw_source, number=1)
         self.star_wars.default_version = sw_version
         self.star_wars.save()
@@ -434,7 +438,9 @@ class CorrelationAPITestCase(APITestCase):
         credentials, _ = m.ExternalCredentials.objects.get_or_create(
             name="Test export api", url="https://dhis2.com", login="admin", password="whocares", account=self.star_wars
         )
-        sw_source = m.DataSource.objects.create(name="Evil Empire", credentials=credentials)
+        sw_source = m.DataSource.objects.create(
+            name="Evil Empire", credentials=credentials, organization=self.star_wars.organization
+        )
         sw_version = m.SourceVersion.objects.create(data_source=sw_source, number=1)
         self.star_wars.default_version = sw_version
         self.star_wars.save()

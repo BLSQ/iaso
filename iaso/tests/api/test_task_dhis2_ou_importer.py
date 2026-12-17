@@ -14,7 +14,7 @@ class ApiDhis2ouimporterTestCase(APITestCase):
         )
 
     def test_no_perm(self):
-        source = m.DataSource.objects.create(name="test source")
+        source = m.DataSource.objects.create(name="test source", organization=self.account.organization)
         user_no_perm = self.create_user_with_profile(username="test user2", account=self.account, permissions=[])
         self.client.force_authenticate(user_no_perm)
         response = self.client.post(
@@ -29,7 +29,8 @@ class ApiDhis2ouimporterTestCase(APITestCase):
         self.assertEqual({"detail": "You do not have permission to perform this action."}, jr)
 
     def test_no_perm_source(self):
-        source = m.DataSource.objects.create(name="test source")
+        organization = m.Organization.objects.create(name="Other organization")
+        source = m.DataSource.objects.create(name="test source", organization=organization)
         self.client.force_authenticate(self.user)
         response = self.client.post(
             "/api/dhis2ouimporter/",
@@ -47,7 +48,9 @@ class ApiDhis2ouimporterTestCase(APITestCase):
         credentials = m.ExternalCredentials.objects.create(
             url="url", login="login", password="pwd", account=self.account
         )
-        source = m.DataSource.objects.create(name="test source", credentials=credentials)
+        source = m.DataSource.objects.create(
+            name="test source", credentials=credentials, organization=self.account.organization
+        )
         source.projects.add(project)
 
         self.client.force_authenticate(self.user)
@@ -71,7 +74,9 @@ class ApiDhis2ouimporterTestCase(APITestCase):
         project = m.Project.objects.create(name="test proj", app_id="app_id", account=self.account)
         # missing login
         credentials = m.ExternalCredentials.objects.create(url="url", login="", password="pwd", account=self.account)
-        source = m.DataSource.objects.create(name="test source", credentials=credentials)
+        source = m.DataSource.objects.create(
+            name="test source", credentials=credentials, organization=self.account.organization
+        )
         source.projects.add(project)
 
         self.client.force_authenticate(self.user)
@@ -89,7 +94,7 @@ class ApiDhis2ouimporterTestCase(APITestCase):
     def test_pass_credentials(self):
         project = m.Project.objects.create(name="test proj", app_id="app_id", account=self.account)
 
-        source = m.DataSource.objects.create(name="test source")
+        source = m.DataSource.objects.create(name="test source", organization=self.account.organization)
         source.projects.add(project)
 
         self.client.force_authenticate(self.user)
@@ -112,7 +117,9 @@ class ApiDhis2ouimporterTestCase(APITestCase):
         credentials = m.ExternalCredentials.objects.create(
             url="url", login="login", password="pwd", account=self.account
         )
-        source = m.DataSource.objects.create(name="test source", credentials=credentials)
+        source = m.DataSource.objects.create(
+            name="test source", credentials=credentials, organization=self.account.organization
+        )
         source.projects.add(project)
 
         self.client.force_authenticate(self.user)
@@ -141,7 +148,9 @@ class ApiDhis2ouimporterTestCase(APITestCase):
         credentials = m.ExternalCredentials.objects.create(
             url="url", login="login", password="pwd", account=self.account
         )
-        source = m.DataSource.objects.create(name="test source", credentials=credentials)
+        source = m.DataSource.objects.create(
+            name="test source", credentials=credentials, organization=self.account.organization
+        )
         source.projects.add(project)
 
         self.client.force_authenticate(self.user)

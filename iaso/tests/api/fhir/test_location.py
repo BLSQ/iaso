@@ -25,7 +25,7 @@ class FHIRLocationAPITestCase(APITestCase):
         cls.account = Account.objects.create(name="Test Health System")
 
         # Create data source and version
-        cls.data_source = DataSource.objects.create(name="Test Data Source")
+        cls.data_source = DataSource.objects.create(name="Test Data Source", organization=cls.account.organization)
         cls.source_version = SourceVersion.objects.create(data_source=cls.data_source, number=1)
         cls.account.default_version = cls.source_version
         cls.account.save()
@@ -40,10 +40,18 @@ class FHIRLocationAPITestCase(APITestCase):
         )
 
         # Create org unit types
-        cls.country_type = OrgUnitType.objects.create(name="Country", short_name="CTRY", depth=0, category="COUNTRY")
-        cls.region_type = OrgUnitType.objects.create(name="Region", short_name="REG", depth=1, category="REGION")
-        cls.district_type = OrgUnitType.objects.create(name="District", short_name="DIST", depth=2, category="DISTRICT")
-        cls.hf_type = OrgUnitType.objects.create(name="Health Facility", short_name="HF", depth=3, category="HF")
+        cls.country_type = OrgUnitType.objects.create(
+            name="Country", short_name="CTRY", depth=0, category="COUNTRY", organization=cls.account.organization
+        )
+        cls.region_type = OrgUnitType.objects.create(
+            name="Region", short_name="REG", depth=1, category="REGION", organization=cls.account.organization
+        )
+        cls.district_type = OrgUnitType.objects.create(
+            name="District", short_name="DIST", depth=2, category="DISTRICT", organization=cls.account.organization
+        )
+        cls.hf_type = OrgUnitType.objects.create(
+            name="Health Facility", short_name="HF", depth=3, category="HF", organization=cls.account.organization
+        )
 
         # Add org unit types to project
         cls.project.unit_types.add(cls.country_type, cls.region_type, cls.district_type, cls.hf_type)
@@ -412,12 +420,14 @@ class FHIRLocationAuthorizationTestCase(APITestCase):
         cls.account = Account.objects.create(name="Primary Health System")
         cls.other_account = Account.objects.create(name="Other Health System")
 
-        cls.data_source = DataSource.objects.create(name="Primary Data Source")
+        cls.data_source = DataSource.objects.create(name="Primary Data Source", organization=cls.account.organization)
         cls.source_version = SourceVersion.objects.create(data_source=cls.data_source, number=1)
         cls.account.default_version = cls.source_version
         cls.account.save()
 
-        cls.other_data_source = DataSource.objects.create(name="Other Data Source")
+        cls.other_data_source = DataSource.objects.create(
+            name="Other Data Source", organization=cls.other_account.organization
+        )
         cls.other_source_version = SourceVersion.objects.create(data_source=cls.other_data_source, number=1)
         cls.other_account.default_version = cls.other_source_version
         cls.other_account.save()
@@ -429,8 +439,12 @@ class FHIRLocationAuthorizationTestCase(APITestCase):
         cls.data_source.projects.add(cls.project)
         cls.other_data_source.projects.add(cls.other_project)
 
-        cls.country_type = OrgUnitType.objects.create(name="Country", short_name="CTRY", depth=0, category="COUNTRY")
-        cls.region_type = OrgUnitType.objects.create(name="Region", short_name="REG", depth=1, category="REGION")
+        cls.country_type = OrgUnitType.objects.create(
+            name="Country", short_name="CTRY", depth=0, category="COUNTRY", organization=cls.account.organization
+        )
+        cls.region_type = OrgUnitType.objects.create(
+            name="Region", short_name="REG", depth=1, category="REGION", organization=cls.account.organization
+        )
         cls.project.unit_types.add(cls.country_type, cls.region_type)
         cls.other_project.unit_types.add(cls.country_type, cls.region_type)
 

@@ -13,11 +13,14 @@ class GroupsAPITestCase(APITestCase):
     def setUpTestData(cls):
         cls.now = now()
 
-        cls.data_source = m.DataSource.objects.create(name="Default source")
+        organization = m.Organization.objects.create(name="Primary Health Account")
+        cls.data_source = m.DataSource.objects.create(name="Default source", organization=organization)
         cls.source_version_1 = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
         cls.source_version_2 = m.SourceVersion.objects.create(data_source=cls.data_source, number=2)
 
-        primary_account = m.Account.objects.create(name="Primary Health Account", default_version=cls.source_version_2)
+        primary_account = m.Account.objects.create(
+            name="Primary Health Account", default_version=cls.source_version_2, organization=organization
+        )
         secondary_account = m.Account.objects.create(name="Secondary Health Account")
 
         cls.core_permission_user = cls.create_user_with_profile(
@@ -44,7 +47,9 @@ class GroupsAPITestCase(APITestCase):
         cls.project_1.data_sources.add(cls.data_source)
         cls.project_1.save()
 
-        cls.org_unit_type = m.OrgUnitType.objects.create(name="Health Center", short_name="HC")
+        cls.org_unit_type = m.OrgUnitType.objects.create(
+            name="Health Center", short_name="HC", organization=organization
+        )
         cls.org_unit_1 = m.OrgUnit.objects.create(
             name="Org Unit 1", version=cls.source_version_2, org_unit_type=cls.org_unit_type
         )
@@ -303,9 +308,13 @@ class GroupsAPITestCase(APITestCase):
         """POST /groups/ with org_unit_ids from different account - should fail"""
 
         secondary_account = self.user_from_other_account.iaso_profile.account
-        secondary_account_data_source = m.DataSource.objects.create(name="Secondary source")
+        secondary_account_data_source = m.DataSource.objects.create(
+            name="Secondary source", organization=secondary_account.organization
+        )
         secondary_account_version = m.SourceVersion.objects.create(data_source=secondary_account_data_source, number=1)
-        secondary_account_org_unit_type = m.OrgUnitType.objects.create(name="Secondary HC", short_name="MHC")
+        secondary_account_org_unit_type = m.OrgUnitType.objects.create(
+            name="Secondary HC", short_name="MHC", organization=secondary_account.organization
+        )
         secondary_account_org_unit = m.OrgUnit.objects.create(
             name="Secondary Org Unit", version=secondary_account_version, org_unit_type=secondary_account_org_unit_type
         )
@@ -329,7 +338,9 @@ class GroupsAPITestCase(APITestCase):
     def test_groups_create_with_org_units_without_write_permission(self):
         """POST /groups/ with org_unit_ids user cannot edit due to org_unit_type restrictions"""
 
-        restricted_org_unit_type = m.OrgUnitType.objects.create(name="Restricted Type", short_name="RT")
+        restricted_org_unit_type = m.OrgUnitType.objects.create(
+            name="Restricted Type", short_name="RT", organization=self.data_source.organization
+        )
         restricted_org_unit = m.OrgUnit.objects.create(
             name="Restricted Org Unit", version=self.source_version_2, org_unit_type=restricted_org_unit_type
         )
@@ -558,7 +569,9 @@ class GroupsAPITestCase(APITestCase):
         """GET /groups/dropdown/ with dataSourceIds filter"""
 
         # Create a second data source for testing
-        second_data_source = m.DataSource.objects.create(name="Second source")
+        second_data_source = m.DataSource.objects.create(
+            name="Second source", organization=self.data_source.organization
+        )
         second_version = m.SourceVersion.objects.create(data_source=second_data_source, number=1)
         m.Group.objects.create(name="Second Group", source_version=second_version)
 
@@ -656,7 +669,9 @@ class GroupsAPITestCase(APITestCase):
         """GET /groups/dropdown/ with user from different account - should only see their groups"""
 
         # Create a group for the secondary account
-        secondary_account_data_source = m.DataSource.objects.create(name="Secondary source")
+        secondary_account_data_source = m.DataSource.objects.create(
+            name="Secondary source", organization=self.user_from_other_account.iaso_profile.account.organization
+        )
         secondary_account_version = m.SourceVersion.objects.create(data_source=secondary_account_data_source, number=1)
         m.Group.objects.create(name="Secondary Account Group", source_version=secondary_account_version)
 
@@ -699,8 +714,12 @@ class GroupsAPITestCase(APITestCase):
             self.assertIn("Default source", item["label"])
 
     def _create_groups_by_org_unit_type(self):
-        zone_type = m.OrgUnitType.objects.create(name="Zone", short_name="Z")
-        area_type = m.OrgUnitType.objects.create(name="Area", short_name="A")
+        zone_type = m.OrgUnitType.objects.create(
+            name="Zone", short_name="Z", organization=self.data_source.organization
+        )
+        area_type = m.OrgUnitType.objects.create(
+            name="Area", short_name="A", organization=self.data_source.organization
+        )
         version = self.source_version_2
         valid = m.OrgUnit.VALIDATION_VALID
         root = m.OrgUnit.objects.create(

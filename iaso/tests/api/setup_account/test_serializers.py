@@ -126,7 +126,9 @@ class SetupAccountSerializerTestCase(TestCase):
         self.assertIn("account_name", serializer.errors)
         self.assertEqual("account_name_already_exist", serializer.errors["account_name"][0])
 
-        existing_data_source = DataSource.objects.create(name="existing_data_source")
+        existing_data_source = DataSource.objects.create(
+            name="existing_data_source", organization=existing_account.organization
+        )
         new_data = {
             "account_name": existing_data_source.name,
             "user_username": "username",

@@ -56,7 +56,9 @@ class DerivedInstancesTests(APITestCase):
             name="Test export api", url="https://dhis2.com", login="admin", password="whocares", account=account
         )
 
-        datasource, _ds_created = m.DataSource.objects.get_or_create(name="reference", credentials=credentials)
+        datasource, _ds_created = m.DataSource.objects.get_or_create(
+            name="reference", credentials=credentials, defaults={"organization": account.organization}
+        )
         self.datasource = datasource
         source_version, _created = m.SourceVersion.objects.get_or_create(number=1, data_source=datasource)
         self.source_version = source_version

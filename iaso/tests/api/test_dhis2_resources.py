@@ -15,8 +15,9 @@ class Dhis2APITestCase(APITestCase):
     @classmethod
     def setUpTestData(cls):
         cls.maxDiff = None
-        account = m.Account(name="Zelda")
-        source = m.DataSource.objects.create(name="Korogu")
+        organization = m.Organization.objects.create(name="Zelda")
+        account = m.Account(name="Zelda", organization=organization)
+        source = m.DataSource.objects.create(name="Korogu", organization=organization)
         cls.source = source
         version = m.SourceVersion.objects.create(data_source=source, number=1)
         account.default_version = version

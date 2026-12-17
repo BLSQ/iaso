@@ -420,7 +420,7 @@ class FormAISaveTestCase(APITestCase):
             modules=[MODULE_FORM_AI.codename],
         )
 
-        source = m.DataSource.objects.create(name="Test Source")
+        source = m.DataSource.objects.create(name="Test Source", organization=cls.account.organization)
         source_version = m.SourceVersion.objects.create(data_source=source, number=1)
         cls.account.default_version = source_version
         cls.account.save()

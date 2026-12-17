@@ -22,6 +22,7 @@ class TestAccountRetrieveCurrent(SwaggerTestCaseMixin, APITestCase):
             credentials=ExternalCredentials.objects.create(
                 account=self.account, name="test", password="test", login="test", url="test"
             ),
+            organization=self.other_account.organization,
         )
         self.source_version = SourceVersion.objects.create(number=1, data_source=self.data_source)
         self.other_account.default_version = self.source_version

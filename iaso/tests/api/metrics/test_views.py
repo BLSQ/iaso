@@ -578,13 +578,13 @@ class MetricValueAPITestCase(APITestCase):
             app_id="APP_ID",
             account=self.account,
         )
-        sw_source = DataSource.objects.create(name="data_source")
+        sw_source = DataSource.objects.create(name="data_source", organization=self.account.organization)
         sw_source.projects.add(project)
         self.sw_source = sw_source
         self.sw_version_1 = sw_version_1 = SourceVersion.objects.create(data_source=sw_source, number=1)
         self.account.default_version = sw_version_1
         self.account.save()
-        self.out_district = OrgUnitType.objects.create(name="DISTRICT")
+        self.out_district = OrgUnitType.objects.create(name="DISTRICT", organization=self.account.organization)
         self.mock_multipolygon = MultiPolygon(Polygon([[-1.3, 2.5], [-1.7, 2.8], [-1.1, 4.1], [-1.3, 2.5]]))
 
         self.org_unit = OrgUnit.objects.create(

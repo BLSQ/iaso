@@ -12,7 +12,8 @@ from iaso.api.forms.serializers import FormSerializer
 class FormsSerializerTestCase(TestCase):
     @classmethod
     def setUpTestData(cls):
-        org_unit_type = m.OrgUnitType.objects.create(name="Org Unit Type", short_name="Out")
+        organization = m.Organization.objects.create(name="Organization")
+        org_unit_type = m.OrgUnitType.objects.create(name="Org Unit Type", short_name="Out", organization=organization)
         form = m.Form.objects.create(name="Form", legend_threshold=10)
 
         form.org_unit_types.add(org_unit_type)

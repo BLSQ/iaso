@@ -28,11 +28,14 @@ BASE_URL = "/api/bulkcreateuser/"
 class BulkCreateBaseAPITestCaseMixin:
     @classmethod
     def setUpTestData(cls):
-        cls.source = m.DataSource.objects.create(name="Source")
+        organization = m.Organization.objects.create(name="Organization")
+        cls.source = m.DataSource.objects.create(name="Source", organization=organization)
         version1 = m.SourceVersion.objects.create(data_source=cls.source, number=1)
         version2 = m.SourceVersion.objects.create(data_source=cls.source, number=2)
         cls.MODULES = [module.codename for module in MODULES]
-        account1 = m.Account.objects.create(name="Account 1", enforce_password_validation=False)
+        account1 = m.Account.objects.create(
+            name="Account 1", enforce_password_validation=False, organization=organization
+        )
         cls.project = m.Project.objects.create(name="Project name", app_id="project.id", account=account1)
         cls.project2 = m.Project.objects.create(name="Project 2", app_id="project.2", account=account1)
         account1.default_version = version1
@@ -46,9 +49,9 @@ class BulkCreateBaseAPITestCaseMixin:
         cls.obi = cls.create_user_with_profile(username="obi", account=account1)
         cls.john = cls.create_user_with_profile(username="johndoe", account=account1, is_superuser=True)
 
-        cls.org_unit_type_region = m.OrgUnitType.objects.create(name="Region")
+        cls.org_unit_type_region = m.OrgUnitType.objects.create(name="Region", organization=organization)
         cls.org_unit_type_region.projects.add(cls.project)
-        cls.org_unit_type_country = m.OrgUnitType.objects.create(name="Country")
+        cls.org_unit_type_country = m.OrgUnitType.objects.create(name="Country", organization=organization)
         cls.org_unit_type_country.projects.add(cls.project)
 
         cls.org_unit_parent = m.OrgUnit.objects.create(

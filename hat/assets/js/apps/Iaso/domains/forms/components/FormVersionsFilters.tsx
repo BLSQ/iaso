@@ -9,7 +9,11 @@ import { Moment } from 'moment';
 import { UserAsyncSelect } from 'Iaso/components/filters/UserAsyncSelect';
 import { useGetProfilesDropdown } from 'Iaso/domains/users/hooks/useGetProfilesDropdown';
 import { DropdownOptions } from 'Iaso/types/utils';
-import { dateFormat, getUrlParamDateObject } from 'Iaso/utils/dates';
+import {
+    dateFormat,
+    getLocaleDateFormat,
+    getUrlParamDateObject,
+} from 'Iaso/utils/dates';
 import MESSAGES from '../messages';
 
 export type FormVersionsFiltersParams = {
@@ -24,6 +28,9 @@ const urlParamToDate = (date?: string): Moment | undefined =>
 
 const dateToUrlParam = (date?: Moment | null): string | undefined =>
     date?.isValid() ? date.format(dateFormat) : undefined;
+
+const formatDateChip = (date?: Moment | null): string =>
+    date?.isValid() ? date.format(getLocaleDateFormat('L')) : '';
 
 type Props = {
     baseUrl: string;
@@ -106,6 +113,7 @@ export const FormVersionsFilters: FunctionComponent<Props> = ({
                 type: 'date',
                 section: 'version',
                 emptyValue: null,
+                formatValue: formatDateChip,
             },
         ],
         [selectedUsers],

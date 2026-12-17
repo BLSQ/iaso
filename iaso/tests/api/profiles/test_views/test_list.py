@@ -1,5 +1,4 @@
 from django.contrib.auth.models import Group
-from django.db import connection
 from django.urls import reverse
 from rest_framework import status
 
@@ -9,14 +8,6 @@ from iaso.tests.api.profiles.test_views.common import BaseProfileAPITestCase
 
 
 class ProfileListAPITestCase(BaseProfileAPITestCase):
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        # Test tables are tiny and never analyzed, so Postgres overestimates the cost of the list query and
-        # JIT-compiles it: ~200 ms per request for a few rows. `SET LOCAL` lasts until the class transaction ends.
-        with connection.cursor() as cursor:
-            cursor.execute("SET LOCAL jit = off")
-
     def test_profile_list_no_auth(self):
         """GET /profiles/ without auth -> 401"""
 

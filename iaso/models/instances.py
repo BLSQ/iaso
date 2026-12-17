@@ -638,18 +638,17 @@ class Instance(MissionArtefact, ValidationWorkflowArtefact):
                     self.save()
 
     def convert_device(self, save=True):
-        if self.json and not self.device:
+        # Without project (XML uploaded before POST /api/instances/), the account is unknown: import_data converts it.
+        if self.json and not self.device and self.project:
             device_field = self.form.device_field
             if not device_field:
                 device_field = "deviceid"
             installation_id = self.json.get(device_field, None)
             if installation_id is not None:
-                account = self.project.account if self.project else None
-                self.device, _ = Device.objects.get_or_create_for_account(installation_id, account)
+                self.device, _ = Device.objects.get_or_create_for_account(installation_id, self.project.account)
                 if save:
                     self.save()
-                if self.project:
-                    self.device.projects.add(self.project)
+                self.device.projects.add(self.project)
 
     def convert_correlation(self, save=True):
         if not self.correlation_id:

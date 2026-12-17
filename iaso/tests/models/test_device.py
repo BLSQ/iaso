@@ -58,3 +58,12 @@ class DeviceOfAccountTestCase(TestCase):
         self.assertEqual((instance.device.installation_id, instance.device.account), ("phone-1", self.belgium))
         self.assertQuerySetEqual(instance.device.projects.all(), [self.belgium_project])
         self.assertQuerySetEqual(france_device.projects.all(), [self.france_project], msg="other account untouched")
+
+    def test_submission_without_project_gets_no_device(self):
+        instance = self.submission("phone-1")
+        instance.project = None
+
+        instance.convert_device()
+
+        self.assertIsNone(instance.device, "the account is unknown without project")
+        self.assertFalse(m.Device.objects.filter(installation_id="phone-1").exists())

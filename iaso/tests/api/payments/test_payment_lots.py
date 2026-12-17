@@ -79,9 +79,11 @@ class PaymentLotsViewSetAPITestCase(TaskAPITestCase):
             payment=cls.second_payment,
         )
         cls.potential_payment = m.PotentialPayment.objects.create(user=cls.payment_beneficiary)
-        running_task = m.Task.objects.create(launcher=cls.user, account=cls.user.iaso_profile.account, status="RUNNING")
+        cls.running_task = m.Task.objects.create(
+            launcher=cls.user, account=cls.user.iaso_profile.account, status="RUNNING"
+        )
         cls.potential_payment_with_task = m.PotentialPayment.objects.create(
-            user=cls.payment_beneficiary2, task=running_task
+            user=cls.payment_beneficiary2, task=cls.running_task
         )
 
         cls.third_change_request = m.OrgUnitChangeRequest.objects_include_deleted.create(
@@ -321,11 +323,17 @@ class PaymentLotsViewSetAPITestCase(TaskAPITestCase):
         self.runAndValidateTask(task, "ERRORED")
         # No new payment lot created, we find only the one from setup
         self.assertEqual(m.PaymentLot.objects.count(), 1)
+        # The failing task releases its own lock, not the one of the running task
+        self.potential_payment.refresh_from_db()
+        self.assertIsNone(self.potential_payment.task)
+        self.potential_payment_with_task.refresh_from_db()
+        self.assertEqual(self.potential_payment_with_task.task, self.running_task)
 
     def test_payment_lot_not_created_with_potential_payment_of_another_account(self):
         other_account = m.Account.objects.create(name="Belgium")
         other_beneficiary = self.create_user_with_profile(username="belgium_beneficiary", account=other_account)
-        other_potential_payment = m.PotentialPayment.objects.create(user=other_beneficiary)
+        other_running_task = m.Task.objects.create(launcher=other_beneficiary, account=other_account, status="RUNNING")
+        other_potential_payment = m.PotentialPayment.objects.create(user=other_beneficiary, task=other_running_task)
         other_change_request = m.OrgUnitChangeRequest.objects_include_deleted.create(
             org_unit=self.org_unit,
             new_name="Brussels",
@@ -343,7 +351,7 @@ class PaymentLotsViewSetAPITestCase(TaskAPITestCase):
         data = self.assertJSONResponse(response, status.HTTP_201_CREATED)
         task = self.assertValidTaskAndInDB(data["task"], status="QUEUED", name="create_payment_lot")
         other_potential_payment.refresh_from_db()
-        self.assertIsNone(other_potential_payment.task)
+        self.assertEqual(other_potential_payment.task, other_running_task)
 
         task = self.runAndValidateTask(task, "ERRORED")
 
@@ -352,6 +360,9 @@ class PaymentLotsViewSetAPITestCase(TaskAPITestCase):
         other_change_request.refresh_from_db()
         self.assertEqual(other_change_request.potential_payment, other_potential_payment)
         self.assertIsNone(other_change_request.payment)
+        # The other account's lock is left untouched
+        other_potential_payment.refresh_from_db()
+        self.assertEqual(other_potential_payment.task, other_running_task)
 
     def test_payment_lot_created_with_potential_payment_of_a_killed_task(self):
         killed_task = m.Task.objects.create(launcher=self.user, account=self.user.iaso_profile.account, status="KILLED")

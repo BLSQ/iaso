@@ -52,9 +52,9 @@ def end_task_and_delete_payment_lot(payment_lot, potential_payments, task, messa
     task.ended_at = timezone.now()
     task.result = {"result": ERRORED, "message": message}
     task.save()
-    potential_payments.update(task=None)
-    # update doesn't call save(), so we need to loop through the queryset and save each instance
-    for potential_payment in potential_payments:
+    # Only release the potential payments locked by this task: the others may be held by another running task
+    for potential_payment in potential_payments.filter(task=task):
+        potential_payment.task = None
         potential_payment.save()
     payment_lot.delete()
     raise Exception("Error while creating Payment Lot")

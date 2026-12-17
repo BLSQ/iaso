@@ -283,6 +283,44 @@ class OrgUnitChangeRequestAPITestCase(TaskAPITestCase):
             ],
         )
 
+    def test_create_with_reference_instances_of_the_account(self):
+        own_instance = m.Instance.objects.create(form=self.form_3, org_unit=self.org_unit, project=self.project)
+        self.client.force_authenticate(self.user)
+        data = {"org_unit_id": self.org_unit.id, "new_reference_instances": [own_instance.id]}
+
+        response = self.client.post("/api/orgunits/changes/", data=data, format="json")
+
+        self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        change_request = m.OrgUnitChangeRequest.objects_include_deleted.get(org_unit=self.org_unit)
+        self.assertEqual(list(change_request.new_reference_instances.all()), [own_instance])
+
+    def test_create_with_reference_instances_outside_the_user_org_units(self):
+        other_org_unit = m.OrgUnit.objects.create(org_unit_type=self.org_unit_type, version=self.version)
+        instance_elsewhere = m.Instance.objects.create(form=self.form_3, org_unit=other_org_unit, project=self.project)
+        self.client.force_authenticate(self.user)  # restricted to `self.org_unit`
+        data = {"org_unit_id": self.org_unit.id, "new_reference_instances": [instance_elsewhere.id]}
+
+        response = self.client.post("/api/orgunits/changes/", data=data, format="json")
+
+        self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        change_request = m.OrgUnitChangeRequest.objects_include_deleted.get(org_unit=self.org_unit)
+        self.assertEqual(list(change_request.new_reference_instances.all()), [instance_elsewhere])
+
+    def test_create_with_reference_instances_of_another_account(self):
+        france = m.Account.objects.create(name="France")
+        france_project = m.Project.objects.create(name="France project", account=france, app_id="fr.app")
+        france_instance = m.Instance.objects.create(
+            form=self.form_3, org_unit=self.org_unit, project=france_project, json={"name": "France"}
+        )
+        self.client.force_authenticate(self.user)
+        data = {"org_unit_id": self.org_unit.id, "new_reference_instances": [france_instance.id]}
+
+        response = self.client.post("/api/orgunits/changes/", data=data, format="json")
+
+        result = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("new_reference_instances", result)
+        self.assertFalse(m.OrgUnitChangeRequest.objects_include_deleted.filter(org_unit=self.org_unit).exists())
+
     @time_machine.travel(DT, tick=False)
     def test_create_ok_using_uuid_as_for_org_unit_id(self):
         self.client.force_authenticate(self.user)

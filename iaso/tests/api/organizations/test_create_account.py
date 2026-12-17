@@ -89,6 +89,20 @@ class OrganizationAccountCreateAPITestCase(APITestCase):
         data = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
         self.assertIn("name", data)
 
+    def test_superusers_and_staff_users_are_refused(self):
+        for field in ["is_superuser", "is_staff"]:
+            with self.subTest(field):
+                user = self.create_user_with_profile(
+                    username=field, account=self.account, permissions=[CORE_ACCOUNTS_CREATE_PERMISSION], **{field: True}
+                )
+                self.client.force_authenticate(user)
+                response = self.client.post(self.url(), {"name": "workspace"})
+
+                self.assertJSONResponse(response, status.HTTP_403_FORBIDDEN)
+                self.assertFalse(m.Account.objects.filter(name="workspace").exists())
+                user.refresh_from_db()
+                self.assertEqual(user.username, field)
+
     def test_creator_stays_logged_in_and_can_switch_to_the_new_account(self):
         self.client.force_login(self.user)
         response = self.client.post(self.url(), {"name": "workspace"})

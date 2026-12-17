@@ -79,7 +79,7 @@ class PaymentLotsViewSetAPITestCase(TaskAPITestCase):
             payment=cls.second_payment,
         )
         cls.potential_payment = m.PotentialPayment.objects.create(user=cls.payment_beneficiary)
-        running_task = m.Task.objects.create(launcher=cls.user, account=cls.user.iaso_profile.account, status="SUCCESS")
+        running_task = m.Task.objects.create(launcher=cls.user, account=cls.user.iaso_profile.account, status="RUNNING")
         cls.potential_payment_with_task = m.PotentialPayment.objects.create(
             user=cls.payment_beneficiary2, task=running_task
         )
@@ -321,6 +321,25 @@ class PaymentLotsViewSetAPITestCase(TaskAPITestCase):
         self.runAndValidateTask(task, "ERRORED")
         # No new payment lot created, we find only the one from setup
         self.assertEqual(m.PaymentLot.objects.count(), 1)
+
+    def test_payment_lot_created_with_potential_payment_of_a_killed_task(self):
+        killed_task = m.Task.objects.create(launcher=self.user, account=self.user.iaso_profile.account, status="KILLED")
+        self.potential_payment.task = killed_task
+        self.potential_payment.save()
+
+        self.client.force_authenticate(self.user)
+        response = self.client.post(
+            "/api/payments/lots/",
+            {"name": "New Payment Lot", "potential_payments": [self.potential_payment.pk]},
+            format="json",
+        )
+        data = self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        task = self.assertValidTaskAndInDB(data["task"], status="QUEUED", name="create_payment_lot")
+
+        self.runAndValidateTask(task, "SUCCESS")
+
+        self.third_change_request.refresh_from_db()
+        self.assertEqual(self.third_change_request.payment.payment_lot.name, "New Payment Lot")
 
     def test_payment_lot_not_created_if_potential_payment_not_found(self):
         self.client.force_authenticate(self.user)

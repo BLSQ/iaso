@@ -499,6 +499,11 @@ class OrgUnitChangeRequestWriteSerializerTestCase(TestCase):
         cls.org_unit = m.OrgUnit.objects.create(
             org_unit_type=cls.org_unit_type, location=Point(-2.4747713, 47.3358576, 10.0)
         )
+        cls.belgium = m.Account.objects.create(name="Belgium")
+        cls.belgium_project = m.Project.objects.create(name="Belgium project", account=cls.belgium, app_id="be.app")
+        cls.belgium_user = cls.create_user_with_profile(username="belgium_user", account=cls.belgium)
+        cls.france = m.Account.objects.create(name="France")
+        cls.france_project = m.Project.objects.create(name="France project", account=cls.france, app_id="fr.app")
 
     def test_deserialize_ok(self):
         data = {
@@ -630,27 +635,54 @@ class OrgUnitChangeRequestWriteSerializerTestCase(TestCase):
 
     def test_validate_new_reference_instances(self):
         form = m.Form.objects.create(name="Vaccine form 1")
-        instance1 = m.Instance.objects.create(form=form, org_unit=self.org_unit)
-        instance2 = m.Instance.objects.create(form=form, org_unit=self.org_unit)
+        instance1 = m.Instance.objects.create(form=form, org_unit=self.org_unit, project=self.belgium_project)
+        instance2 = m.Instance.objects.create(form=form, org_unit=self.org_unit, project=self.belgium_project)
         data = {
             "org_unit_id": self.org_unit.id,
             "new_reference_instances": [instance1.id, instance2.id],
         }
-        serializer = OrgUnitChangeRequestWriteSerializer(data=data)
+        serializer = OrgUnitChangeRequestWriteSerializer(data=data, context={"user": self.belgium_user})
         self.assertFalse(serializer.is_valid())
         self.assertIn(
             "Only one reference instance can exist by org_unit/form pair.",
             serializer.errors["new_reference_instances"][0],
         )
 
+    def test_validate_new_reference_instances_of_another_account(self):
+        form = m.Form.objects.create(name="Vaccine form 1")
+        france_instance = m.Instance.objects.create(
+            form=form, org_unit=self.org_unit, project=self.france_project, uuid=uuid.uuid4()
+        )
+        request = APIRequestFactory().post("/")
+        request.user = self.belgium_user
+
+        for reference in [france_instance.id, str(france_instance.uuid)]:
+            with self.subTest(reference=reference):
+                data = {"org_unit_id": self.org_unit.id, "new_reference_instances": [reference]}
+                serializer = OrgUnitChangeRequestWriteSerializer(data=data, context={"request": request})
+                self.assertFalse(serializer.is_valid())
+                self.assertIn("new_reference_instances", serializer.errors)
+
+    def test_validate_new_reference_instances_without_user(self):
+        form = m.Form.objects.create(name="Vaccine form 1")
+        instance = m.Instance.objects.create(form=form, org_unit=self.org_unit, project=self.belgium_project)
+        data = {"org_unit_id": self.org_unit.id, "new_reference_instances": [instance.id]}
+        serializer = OrgUnitChangeRequestWriteSerializer(data=data)
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("new_reference_instances", serializer.errors)
+
     def test_deserialize_ok_with_all_data(self):
         group1 = m.Group.objects.create(name="Group 1")
         group2 = m.Group.objects.create(name="Group 2")
 
         form1 = m.Form.objects.create(name="Vaccine form 1")
-        instance1 = m.Instance.objects.create(form=form1, org_unit=self.org_unit, uuid=uuid.uuid4())
+        instance1 = m.Instance.objects.create(
+            form=form1, org_unit=self.org_unit, project=self.belgium_project, uuid=uuid.uuid4()
+        )
         form2 = m.Form.objects.create(name="Vaccine form 2")
-        instance2 = m.Instance.objects.create(form=form2, org_unit=self.org_unit, uuid=uuid.uuid4())
+        instance2 = m.Instance.objects.create(
+            form=form2, org_unit=self.org_unit, project=self.belgium_project, uuid=uuid.uuid4()
+        )
 
         parent_org_unit = m.OrgUnit.objects.create(org_unit_type=self.org_unit_type)
 
@@ -672,7 +704,7 @@ class OrgUnitChangeRequestWriteSerializerTestCase(TestCase):
             "new_reference_instances": [instance1.id, instance2.uuid],
             "new_code": "CODE1",
         }
-        serializer = OrgUnitChangeRequestWriteSerializer(data=data)
+        serializer = OrgUnitChangeRequestWriteSerializer(data=data, context={"user": self.belgium_user})
 
         self.assertTrue(serializer.is_valid())
 

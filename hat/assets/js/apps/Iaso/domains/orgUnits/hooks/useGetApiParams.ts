@@ -27,17 +27,16 @@ export const useGetApiParams = (
     params: OrgUnitParams,
     asLocation = false,
 ): Result => {
-    const activeSearches = searches.filter(s => !s.isAdded);
-    const tempSearches = [...activeSearches];
-    activeSearches.forEach((s, i) => {
-        tempSearches[i].orgUnitParentId = activeSearches[i].levels;
-        tempSearches[i].dateFrom =
-            getFromDateString(activeSearches[i].dateFrom) || undefined;
-        tempSearches[i].dateTo =
-            getToDateString(activeSearches[i].dateTo) || undefined;
-        tempSearches[i].validation_status =
-            tempSearches[i].validation_status ?? 'VALID';
-    });
+    // new objects: the searches are also the filters' state, which must keep the picker's date format
+    const tempSearches = searches
+        .filter(s => !s.isAdded)
+        .map(s => ({
+            ...s,
+            orgUnitParentId: s.levels,
+            dateFrom: getFromDateString(s.dateFrom) || undefined,
+            dateTo: getToDateString(s.dateTo) || undefined,
+            validation_status: s.validation_status ?? 'VALID',
+        }));
 
     const apiParams: ApiParams = {
         limit: params.pageSize ? params.pageSize : '20',

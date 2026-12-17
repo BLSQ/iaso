@@ -1,17 +1,17 @@
 import { useCallback } from 'react';
 import { useSafeIntl } from 'bluesquare-components';
-import { DropdownOptionsWithOriginal } from '../../../types/utils';
 import { Version } from '../../dataSources/types/dataSources';
 import MESSAGES from '../messages';
-import { DataSource } from '../types/dataSources';
+import { DataSourceLightOption } from './requests/useGetDataSources';
 
-export const getVersionLabel = (version: Version, defaultMessage: string) => {
+export const getVersionLabel = (
+    version: Pick<Version, 'number' | 'is_default'>,
+    defaultMessage: string,
+) => {
     return `${version.number}${version.is_default ? ` (${defaultMessage})` : ''}`;
 };
 
-export const useGetVersionLabel = (
-    dataSources?: DropdownOptionsWithOriginal<DataSource>[],
-) => {
+export const useGetVersionLabel = (dataSources?: DataSourceLightOption[]) => {
     const { formatMessage } = useSafeIntl();
     return useCallback(
         (versionId: number | string): string => {

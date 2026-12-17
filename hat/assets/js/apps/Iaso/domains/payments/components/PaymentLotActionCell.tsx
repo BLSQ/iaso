@@ -8,6 +8,7 @@ import { useLocale } from '../../app/contexts/LocaleContext';
 import { useMarkPaymentsAsSent } from '../hooks/requests/useSavePaymentLot';
 import MESSAGES from '../messages';
 import { PaymentLot } from '../types';
+import { isPaymentLotLocked } from '../utils';
 import { EditPaymentLotDialog } from './EditPaymentLot/EditPaymentLotDialog';
 
 interface ActionCellProps<T> {
@@ -27,7 +28,7 @@ export const PaymentLotActionCell = ({
             mark_payments_as_sent: true,
         });
     }, [paymentLot.id, markAsSent]);
-    const disableButtons = Boolean(paymentLot.task);
+    const disableButtons = isPaymentLotLocked(paymentLot);
     const userIds = [
         ...new Set(paymentLot.payments.map(payment => payment.user.id)),
     ].join(',');

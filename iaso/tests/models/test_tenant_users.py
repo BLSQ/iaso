@@ -131,6 +131,72 @@ class TenantUserManagerTestCase(TestCase):
         with self.assertRaises(UsernameAlreadyExistsError):
             m.TenantUser.objects.create_user_or_tenant_user(data=self.user_creation_data)
 
+    def test_create_user_or_tenant_user_refuses_preexisting_user_of_another_account_by_default(self):
+        other_account = m.Account.objects.create(name="Other Account")
+        other_account_user = self.create_user_with_profile(
+            username=self.user_creation_data.username, email="john@doe.com", account=other_account
+        )
+        other_account_user.set_password("p4ssword")
+        other_account_user.save()
+
+        with self.assertRaisesMessage(UsernameAlreadyExistsError, "Username already exists."):
+            m.TenantUser.objects.create_user_or_tenant_user(data=self.user_creation_data)
+
+        self.assertEqual(User.objects.count(), 1)
+        self.assertEqual(m.TenantUser.objects.count(), 0)
+        other_account_user.refresh_from_db()
+        self.assertEqual(other_account_user.username, self.user_creation_data.username)
+        self.assertTrue(other_account_user.check_password("p4ssword"))
+
+    def test_create_user_or_tenant_user_refuses_preexisting_user_without_profile_by_default(self):
+        superuser = User.objects.create(username=self.user_creation_data.username, is_superuser=True)
+
+        with self.assertRaisesMessage(UsernameAlreadyExistsError, "Username already exists."):
+            m.TenantUser.objects.create_user_or_tenant_user(data=self.user_creation_data)
+
+        self.assertEqual(list(User.objects.values_list("id", flat=True)), [superuser.pk])
+        self.assertEqual(m.TenantUser.objects.count(), 0)
+
+    def test_create_user_or_tenant_user_never_links_superuser_without_profile(self):
+        superuser = User.objects.create(username=self.user_creation_data.username, is_superuser=True)
+        superuser.set_password("p4ssword")
+        superuser.save()
+
+        with self.assertRaisesMessage(UsernameAlreadyExistsError, "Username already exists."):
+            m.TenantUser.objects.create_user_or_tenant_user(data=self.user_creation_data, allow_link=True)
+
+        self.assertEqual(list(User.objects.values_list("id", flat=True)), [superuser.pk])
+        self.assertEqual(m.TenantUser.objects.count(), 0)
+        superuser.refresh_from_db()
+        self.assertTrue(superuser.check_password("p4ssword"))
+
+    def test_create_user_or_tenant_user_never_links_staff_of_another_account(self):
+        other_account = m.Account.objects.create(name="France")
+        staff_user = self.create_user_with_profile(
+            username=self.user_creation_data.username, account=other_account, is_staff=True
+        )
+
+        with self.assertRaisesMessage(UsernameAlreadyExistsError, "Username already exists."):
+            m.TenantUser.objects.create_user_or_tenant_user(data=self.user_creation_data, allow_link=True)
+
+        self.assertEqual(list(User.objects.values_list("id", flat=True)), [staff_user.pk])
+        self.assertEqual(m.TenantUser.objects.count(), 0)
+        staff_user.refresh_from_db()
+        self.assertEqual(staff_user.username, self.user_creation_data.username)
+
+    def test_create_user_or_tenant_user_never_links_account_user_of_superuser(self):
+        main_user = User.objects.create(username="john_doe_main", is_superuser=True)
+        account_user = self.create_user_with_profile(
+            username=self.user_creation_data.username, account=m.Account.objects.create(name="France")
+        )
+        m.TenantUser.objects.create(main_user=main_user, account_user=account_user)
+
+        with self.assertRaisesMessage(UsernameAlreadyExistsError, "Username already exists."):
+            m.TenantUser.objects.create_user_or_tenant_user(data=self.user_creation_data, allow_link=True)
+
+        self.assertEqual(User.objects.count(), 2)
+        self.assertEqual(list(main_user.tenant_users.values_list("account_user", flat=True)), [account_user.pk])
+
     def test_create_user_or_tenant_user_for_preexisting_user_with_multiple_account(self):
         """
         The user already exists and has multiple accounts: add an account.
@@ -155,7 +221,7 @@ class TenantUserManagerTestCase(TestCase):
         self.assertEqual(m.TenantUser.objects.count(), 2)
 
         new_user, tenant_main_user, tenant_account_user = m.TenantUser.objects.create_user_or_tenant_user(
-            data=self.user_creation_data
+            data=self.user_creation_data, allow_link=True
         )
         self.assertIsNone(new_user)
         self.assertIsNotNone(tenant_main_user)
@@ -208,7 +274,7 @@ class TenantUserManagerTestCase(TestCase):
         self.assertEqual(m.TenantUser.objects.count(), 0)
 
         new_user, tenant_main_user, tenant_account_user = m.TenantUser.objects.create_user_or_tenant_user(
-            data=self.user_creation_data
+            data=self.user_creation_data, allow_link=True
         )
         self.assertIsNone(new_user)
         self.assertIsNotNone(tenant_main_user)
@@ -251,7 +317,7 @@ class TenantUserManagerTestCase(TestCase):
         user.save()
 
         new_user, tenant_main_user, tenant_account_user = m.TenantUser.objects.create_user_or_tenant_user(
-            data=self.user_creation_data
+            data=self.user_creation_data, allow_link=True
         )
         self.assertIsNone(new_user)
         self.assertIsNotNone(tenant_main_user)

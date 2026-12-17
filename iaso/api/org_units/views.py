@@ -910,17 +910,15 @@ class OrgUnitViewSet(viewsets.ViewSet):
 
         org_unit.aliases = list(filter(lambda x: x != "", request.data.get("aliases", [])))
 
-        geom = request.data.get("geom")
-        if geom:
-            parsed = parse_geom(geom)
-            if not parsed.is_valid:
+        parsed = parse_geom(request.data.get("geom"))
+        if not parsed.is_valid:
+            errors.append({"errorKey": "geom", "errorMessage": _("Can't parse geom")})
+        elif parsed.geom is not None:
+            try:
+                org_unit.geom = parsed.geom
+                org_unit.simplified_geom = simplify_geom(parsed.geom)
+            except Exception:
                 errors.append({"errorKey": "geom", "errorMessage": _("Can't parse geom")})
-            else:
-                try:
-                    org_unit.geom = parsed.geom
-                    org_unit.simplified_geom = simplify_geom(parsed.geom)
-                except Exception:
-                    errors.append({"errorKey": "geom", "errorMessage": _("Can't parse geom")})
 
         latitude = request.data.get("latitude")
         longitude = request.data.get("longitude")

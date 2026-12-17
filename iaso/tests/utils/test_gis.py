@@ -1,4 +1,4 @@
-from django.contrib.gis.geos import GEOSGeometry
+from django.contrib.gis.geos import GEOSGeometry, MultiPolygon
 from django.test import SimpleTestCase, TestCase
 
 from iaso.utils.gis import parse_geom, simplify_geom
@@ -8,12 +8,12 @@ class ParseGeomTestCase(SimpleTestCase):
     def test_parses_a_wkt_string(self):
         parsed = parse_geom("MULTIPOLYGON (((0 0, 0 1, 1 1, 0 0)))")
         self.assertTrue(parsed.is_valid)
-        self.assertEqual(parsed.geom, GEOSGeometry("MULTIPOLYGON (((0 0, 0 1, 1 1, 0 0)))"))
+        self.assertEqual(parsed.geom, GEOSGeometry("MULTIPOLYGON (((0 0, 0 1, 1 1, 0 0)))", srid=4326))
 
     def test_parses_a_geojson_dict(self):
-        parsed = parse_geom({"type": "Point", "coordinates": [1, 2]})
+        parsed = parse_geom({"type": "MultiPolygon", "coordinates": [[[[0, 0], [0, 1], [1, 1], [0, 0]]]]})
         self.assertTrue(parsed.is_valid)
-        self.assertEqual(parsed.geom.wkt, "POINT (1 2)")
+        self.assertEqual(parsed.geom, "SRID=4326;MULTIPOLYGON (((0 0, 0 1, 1 1, 0 0)))")
 
     def test_empty_value_is_valid_and_parses_to_none(self):
         for value in ("", None):
@@ -21,15 +21,53 @@ class ParseGeomTestCase(SimpleTestCase):
             self.assertTrue(parsed.is_valid)
             self.assertIsNone(parsed.geom)
 
-    def test_rejects_a_non_geometry_string(self):
-        parsed = parse_geom("this is not a geometry")
-        self.assertFalse(parsed.is_valid)
-        self.assertIsNone(parsed.geom)
+    def test_rejects_other_empty_or_falsy_values(self):
+        for value in ({}, [], 0, False):
+            with self.subTest(value=value):
+                self.assertEqual(parse_geom(value), (None, False))
 
-    def test_rejects_a_non_geometry_dict(self):
-        parsed = parse_geom({"driver": "GTiff", "name": "/tmp/whatever.tif"})
-        self.assertFalse(parsed.is_valid)
-        self.assertIsNone(parsed.geom)
+    def test_wraps_a_polygon_in_a_multipolygon(self):
+        parsed = parse_geom("POLYGON ((0 0, 0 1, 1 1, 0 0))")
+        self.assertTrue(parsed.is_valid)
+        self.assertIsInstance(parsed.geom, MultiPolygon)
+        self.assertEqual(parsed.geom, "SRID=4326;MULTIPOLYGON (((0 0, 0 1, 1 1, 0 0)))")
+
+    def test_rejects_non_polygon_geometries(self):
+        for value in (
+            "POINT (1 2)",
+            "LINESTRING (0 0, 1 1)",
+            "GEOMETRYCOLLECTION (POLYGON ((0 0, 0 1, 1 1, 0 0)))",
+            {"type": "Point", "coordinates": [1, 2]},
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(parse_geom(value), (None, False))
+
+    def test_defaults_to_srid_4326(self):
+        self.assertEqual(parse_geom("MULTIPOLYGON (((0 0, 0 1, 1 1, 0 0)))").geom.srid, 4326)
+
+    def test_rejects_a_3d_geometry(self):
+        for value in (
+            "MULTIPOLYGON Z (((0 0 5, 0 1 5, 1 1 5, 0 0 5)))",
+            {"type": "Polygon", "coordinates": [[[0, 0, 5], [0, 1, 5], [1, 1, 5], [0, 0, 5]]]},
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(parse_geom(value), (None, False))
+
+    def test_keeps_an_explicit_srid_4326(self):
+        parsed = parse_geom("SRID=4326;POLYGON ((0 0, 0 1, 1 1, 0 0))")
+        self.assertEqual(parsed.geom, "SRID=4326;MULTIPOLYGON (((0 0, 0 1, 1 1, 0 0)))")
+
+    def test_rejects_another_srid(self):
+        for value in (
+            "SRID=3857;POLYGON ((0 0, 0 1, 1 1, 0 0))",
+            {
+                "type": "Polygon",
+                "crs": {"type": "name", "properties": {"name": "EPSG:3857"}},
+                "coordinates": [[[0, 0], [0, 1], [1, 1], [0, 0]]],
+            },
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(parse_geom(value), (None, False))
 
 
 class SimplifyGeomTestCase(TestCase):

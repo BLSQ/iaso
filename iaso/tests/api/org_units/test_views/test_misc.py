@@ -1341,6 +1341,32 @@ class OrgUnitAPITestCase(APITestCase):
         # Should have same version as the default version for the account
         self.assertEqual(ou.version, self.star_wars.default_version)
 
+    def test_create_org_unit_with_polygon_geom(self):
+        """A Polygon `geom` is stored as a MultiPolygon, with its simplified geom."""
+        self.client.force_authenticate(self.yoda)
+        data = {"name": "Belgium", "org_unit_type_id": self.jedi_council.pk, "geom": "POLYGON ((0 0, 0 1, 1 1, 0 0))"}
+
+        response = self.client.post(self.ORG_UNIT_CREATE_URL, format="json", data=data)
+
+        jr = self.assertJSONResponse(response, status.HTTP_200_OK)
+        ou = m.OrgUnit.objects.get(id=jr["id"])
+        self.assertEqual(ou.geom, "SRID=4326;MULTIPOLYGON (((0 0, 0 1, 1 1, 0 0)))")
+        self.assertEqual(ou.simplified_geom, "SRID=4326;MULTIPOLYGON (((0 0, 0 1, 1 1, 0 0)))")
+
+    def test_create_org_unit_rejects_empty_json_or_point_geom(self):
+        """An empty JSON value or a Point `geom` is a 400, not silently ignored or a 500."""
+        self.client.force_authenticate(self.yoda)
+
+        for geom in [{}, "POINT (1 2)"]:
+            with self.subTest(geom=geom):
+                data = {"name": "Belgium", "org_unit_type_id": self.jedi_council.pk, "geom": geom}
+
+                response = self.client.post(self.ORG_UNIT_CREATE_URL, format="json", data=data)
+
+                errors = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual([error["errorKey"] for error in errors], ["geom"])
+                self.assertFalse(m.OrgUnit.objects.filter(name="Belgium").exists())
+
     def test_create_org_unit_with_another_organization_type_is_refused(self):
         other_organization_type = m.OrgUnitType.objects.create(
             name="Avengers", short_name="Av", organization=m.Account.objects.get(name="MCU").organization
@@ -2088,6 +2114,73 @@ class OrgUnitAPITestCase(APITestCase):
         self.assertEqual([error["errorKey"] for error in errors], ["simplified_geom"])
         self.assertFalse(os.path.exists(target))
         org_unit.refresh_from_db()
+        self.assertEqual(org_unit.simplified_geom, "SRID=4326;MULTIPOLYGON (((0 0, 0 1, 1 1, 0 0)))")
+
+    def test_edit_org_unit_partial_update_simplified_geom_stores_polygon_as_multipolygon(self):
+        """A Polygon is stored as the MultiPolygon the column takes."""
+        self.client.force_authenticate(self.yoda)
+        org_unit = self.jedi_squad_endor
+
+        response = self.client.patch(
+            f"/api/orgunits/{org_unit.id}/", data={"simplified_geom": "POLYGON ((0 0, 0 1, 1 1, 0 0))"}, format="json"
+        )
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        org_unit.refresh_from_db()
+        self.assertEqual(org_unit.simplified_geom, "SRID=4326;MULTIPOLYGON (((0 0, 0 1, 1 1, 0 0)))")
+
+    def test_edit_org_unit_partial_update_simplified_geom_rejects_non_polygon_3d_other_srid_and_empty_json(self):
+        """A non-polygon, 3D or other-SRID geometry, or an empty JSON value, is a 400 and leaves the stored shape alone."""
+        self.client.force_authenticate(self.yoda)
+        org_unit = self.jedi_squad_endor
+        org_unit.simplified_geom = GEOSGeometry("MULTIPOLYGON (((0 0, 0 1, 1 1, 0 0)))", srid=4326)
+        org_unit.save()
+
+        values = [
+            "POINT (1 2)",
+            {"type": "LineString", "coordinates": [[0, 0], [1, 1]]},
+            "MULTIPOLYGON Z (((0 0 5, 0 1 5, 1 1 5, 0 0 5)))",
+            "SRID=3857;MULTIPOLYGON (((0 0, 0 1, 1 1, 0 0)))",
+            {},
+            [],
+            0,
+        ]
+        for value in values:
+            with self.subTest(value=value):
+                response = self.client.patch(
+                    f"/api/orgunits/{org_unit.id}/", data={"simplified_geom": value}, format="json"
+                )
+
+                errors = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual([error["errorKey"] for error in errors], ["simplified_geom"])
+                org_unit.refresh_from_db()
+                self.assertEqual(org_unit.simplified_geom, "SRID=4326;MULTIPOLYGON (((0 0, 0 1, 1 1, 0 0)))")
+
+    def test_edit_org_unit_partial_update_geom_rejects_point(self):
+        """A Point `geom` is a 400 rather than a 500 when saving into the MultiPolygon column."""
+        self.client.force_authenticate(self.yoda)
+        org_unit = self.jedi_squad_endor
+        geom_before = org_unit.geom
+
+        response = self.client.patch(f"/api/orgunits/{org_unit.id}/", data={"geom": "POINT (1 2)"}, format="json")
+
+        errors = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual([error["errorKey"] for error in errors], ["geom"])
+        org_unit.refresh_from_db()
+        self.assertEqual(org_unit.geom, geom_before)
+
+    def test_edit_org_unit_partial_update_geom_accepts_polygon(self):
+        """A Polygon `geom` is stored as a MultiPolygon, with its simplified geom."""
+        self.client.force_authenticate(self.yoda)
+        org_unit = self.jedi_squad_endor
+
+        response = self.client.patch(
+            f"/api/orgunits/{org_unit.id}/", data={"geom": "POLYGON ((0 0, 0 1, 1 1, 0 0))"}, format="json"
+        )
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        org_unit.refresh_from_db()
+        self.assertEqual(org_unit.geom, "SRID=4326;MULTIPOLYGON (((0 0, 0 1, 1 1, 0 0)))")
         self.assertEqual(org_unit.simplified_geom, "SRID=4326;MULTIPOLYGON (((0 0, 0 1, 1 1, 0 0)))")
 
     def test_edit_org_unit_partial_update_geo_json(self):

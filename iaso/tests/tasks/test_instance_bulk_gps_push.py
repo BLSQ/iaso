@@ -23,7 +23,9 @@ class InstanceBulkPushGpsAPITestCase(TaskAPITestCase):
         )
 
         # Preparing org units & locations
-        cls.org_unit_type = m.OrgUnitType.objects.create(name="Org unit type", short_name="OUT")
+        cls.org_unit_type = m.OrgUnitType.objects.create(
+            name="Org unit type", short_name="OUT", organization=cls.account.organization
+        )
         cls.org_unit_type.projects.add(cls.project)
         cls.org_unit_no_location = m.OrgUnit.objects.create(
             name="No location",
@@ -340,7 +342,9 @@ class InstanceBulkPushGpsAPITestCase(TaskAPITestCase):
     def test_all_errors(self):
         """POST /api/tasks/create/instancebulkgpspush/ all errors are triggered"""
         # Preparing a new read-only data source
-        new_data_source = m.DataSource.objects.create(name="new data source", read_only=True)
+        new_data_source = m.DataSource.objects.create(
+            name="new data source", read_only=True, organization=self.account.organization
+        )
         new_version = m.SourceVersion.objects.create(data_source=new_data_source, number=2)
         new_data_source.projects.set([self.project])
         new_org_unit = m.OrgUnit.objects.create(
@@ -394,7 +398,9 @@ class InstanceBulkPushGpsAPITestCase(TaskAPITestCase):
             account=self.account,
             permissions=[CORE_SUBMISSIONS_PERMISSION, CORE_ORG_UNITS_PERMISSION],
         )
-        new_org_unit_type = m.OrgUnitType.objects.create(name="Org unit type 2", short_name="OUT 2")
+        new_org_unit_type = m.OrgUnitType.objects.create(
+            name="Org unit type 2", short_name="OUT 2", organization=self.account.organization
+        )
         new_org_unit_type.projects.add(self.project)
         org_unit_new_type_1 = m.OrgUnit.objects.create(
             name="New Org Unit 1",

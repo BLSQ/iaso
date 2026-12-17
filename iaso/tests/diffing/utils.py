@@ -9,7 +9,8 @@ from iaso import models as m
 class PyramidBaseTest(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.data_source = m.DataSource.objects.create(name="Data source")
+        organization = m.Organization.objects.create(name="Organization")
+        cls.data_source = m.DataSource.objects.create(name="Data source", organization=organization)
 
         cls.source_version_to_update = m.SourceVersion.objects.create(
             data_source=cls.data_source, number=1, description="Bar"
@@ -18,10 +19,14 @@ class PyramidBaseTest(TestCase):
             data_source=cls.data_source, number=2, description="Foo"
         )
 
-        cls.org_unit_type_country = m.OrgUnitType.objects.create(category="COUNTRY", name="Country", short_name="CTY")
-        cls.org_unit_type_region = m.OrgUnitType.objects.create(category="REGION", name="Region", short_name="REG")
+        cls.org_unit_type_country = m.OrgUnitType.objects.create(
+            category="COUNTRY", name="Country", short_name="CTY", organization=organization
+        )
+        cls.org_unit_type_region = m.OrgUnitType.objects.create(
+            category="REGION", name="Region", short_name="REG", organization=organization
+        )
         cls.org_unit_type_district = m.OrgUnitType.objects.create(
-            category="DISTRICT", name="District", short_name="DST"
+            category="DISTRICT", name="District", short_name="DST", organization=organization
         )
 
         # Groups in the pyramid to update.

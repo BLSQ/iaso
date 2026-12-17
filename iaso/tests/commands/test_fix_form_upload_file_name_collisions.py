@@ -131,7 +131,9 @@ class FixFormUploadFileNameCollisionsTestCase(MarkdownReportMixin, APITestCase):
     def setUpTestData(cls):
         cls.account = m.Account.objects.create(name="Account")
         cls.project = m.Project.objects.create(name="Project", app_id="pev.campagne.rr", account=cls.account)
-        cls.org_unit_type = m.OrgUnitType.objects.create(name="Health area", short_name="HA")
+        cls.org_unit_type = m.OrgUnitType.objects.create(
+            name="Health area", short_name="HA", organization=cls.account.organization
+        )
         cls.belgium = m.OrgUnit.objects.create(name="Belgium", org_unit_type=cls.org_unit_type)
         cls.france = m.OrgUnit.objects.create(name="France", org_unit_type=cls.org_unit_type)
         cls.luxembourg = m.OrgUnit.objects.create(name="Luxembourg", org_unit_type=cls.org_unit_type)

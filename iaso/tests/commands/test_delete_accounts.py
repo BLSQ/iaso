@@ -454,7 +454,9 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
             "session": Session.objects.create(
                 session_key="orphansessionkey", session_data="", expire_date=timezone.now()
             ),
-            "data_source_no_project": m.DataSource.objects.create(name="orphan_data_source"),
+            "data_source_no_project": m.DataSource.objects.create(
+                name="orphan_data_source", organization=m.Organization.objects.create(name="orphan_organization")
+            ),
             "api_import_no_app_id": APIImport.objects.create(json_body={}, headers={"QUERY_STRING": "foo=bar"}),
             "project_no_account": m.Project.objects.create(
                 name="orphan_project_no_account", app_id="orphan.project.no.account"

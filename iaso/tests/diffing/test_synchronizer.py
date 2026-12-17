@@ -237,7 +237,7 @@ class DiffsToJsonTestCase(PyramidBaseTest):
 
 class PrepareModifiedChangeRequestsTestCase(PyramidBaseTest):
     def _make_synchronizer(self):
-        account = m.Account.objects.create(name="Account")
+        account = m.Account.objects.create(name="Account", organization=self.data_source.organization)
         data_source_sync = m.DataSourceVersionsSynchronization.objects.create(
             name="sync",
             source_version_to_update=self.source_version_to_update,
@@ -631,7 +631,7 @@ class ReportWarningSkipPathsTestCase(PyramidBaseTest):
     """Skip paths must warn and continue; they must not fail the synchronization."""
 
     def _make_synchronizer(self, json_diff="[]"):
-        account = m.Account.objects.create(name="Account")
+        account = m.Account.objects.create(name="Account", organization=self.data_source.organization)
         data_source_sync = m.DataSourceVersionsSynchronization.objects.create(
             name="sync",
             source_version_to_update=self.source_version_to_update,
@@ -777,7 +777,7 @@ class ReportWarningSkipPathsTestCase(PyramidBaseTest):
             source_version_to_update=self.source_version_to_update,
             source_version_to_compare_with=self.source_version_to_compare_with,
             json_diff=None,
-            account=m.Account.objects.create(name="Account"),
+            account=m.Account.objects.create(name="Account", organization=self.data_source.organization),
         )
         data_source_sync.create_json_diff(
             source_version_to_update_org_unit_types=[self.org_unit_type_country],
@@ -798,7 +798,7 @@ class ReportWarningSkipPathsTestCase(PyramidBaseTest):
 
 class SynchronizeSourceVersionsAsyncTaskTestCase(IasoTestCase, PyramidBaseTest):
     def setUp(self):
-        self.account = m.Account.objects.create(name="Account")
+        self.account = m.Account.objects.create(name="Account", organization=self.data_source.organization)
         self.user = self.create_user_with_profile(username="sync-user", account=self.account)
         self.task = m.Task.objects.create(
             name="synchronize_source_versions_task",

@@ -104,7 +104,7 @@ class ExportMobileAppSetupEndToEndTest(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.account = m.Account.objects.create(name="Account")
-        source = m.DataSource.objects.create(name="Source")
+        source = m.DataSource.objects.create(name="Source", organization=cls.account.organization)
         version = m.SourceVersion.objects.create(data_source=source, number=1)
         source.default_version = version
         source.save()

@@ -30,7 +30,7 @@ class CopyMappingsFromPreviousVersionTestCase(TestCase):
     @classmethod
     def setUpTestData(cls):
         account = m.Account.objects.create(name="account")
-        cls.data_source = m.DataSource.objects.create(name="dhis2")
+        cls.data_source = m.DataSource.objects.create(name="dhis2", organization=account.organization)
         cls.form = m.Form.objects.create(name="form")
         project = m.Project.objects.create(name="project", app_id="app", account=account)
         project.forms.add(cls.form)

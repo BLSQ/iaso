@@ -12,7 +12,9 @@ class InstancesAPITestCase(APITestCase):
         star_wars = m.Account.objects.create(name="Star Wars")
         star_wars.save()
 
-        cls.jedi_council = m.OrgUnitType.objects.create(name="Jedi Council", short_name="Cnc")
+        cls.jedi_council = m.OrgUnitType.objects.create(
+            name="Jedi Council", short_name="Cnc", organization=star_wars.organization
+        )
 
         cls.jedi_council_endor = m.OrgUnit.objects.create(name="Endor Jedi Council")
 

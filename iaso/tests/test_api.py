@@ -6,27 +6,28 @@ from math import floor
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from ..models import Account, DataSource, Form, Instance, OrgUnit, OrgUnitType, Project, SourceVersion
+from ..models import Account, DataSource, Form, Instance, Organization, OrgUnit, OrgUnitType, Project, SourceVersion
 from ..test import APITestCase
 
 
 class BasicAPITestCase(APITestCase):
     def setUp(self):
-        source = DataSource.objects.create(name="Source")
+        organization = Organization.objects.create(name="Les Inconnus")
+        source = DataSource.objects.create(name="Source", organization=organization)
         old_version = SourceVersion.objects.create(number=1, data_source=source)
         default_version = SourceVersion.objects.create(number=2, data_source=source)
 
-        account = Account(name="Les Inconnus", default_version=default_version)
+        account = Account(name="Les Inconnus", default_version=default_version, organization=organization)
         account.save()
 
         self.project = Project(name="Le spectacle", app_id="org.inconnus.spectacle", account=account)
         self.project.save()
 
-        unit_type = OrgUnitType(name="Hospital", short_name="Hosp")
+        unit_type = OrgUnitType(name="Hospital", short_name="Hosp", organization=organization)
         unit_type.save()
         self.project.unit_types.add(unit_type)
 
-        unit_type_2 = OrgUnitType(name="CDS", short_name="CDS")
+        unit_type_2 = OrgUnitType(name="CDS", short_name="CDS", organization=organization)
         unit_type_2.save()
 
         self.project.unit_types.add(unit_type_2)

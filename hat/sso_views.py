@@ -222,7 +222,8 @@ class SSOBaseAdapter(OAuth2Adapter):
                         first_name=extra_data.get("given_name"),
                         last_name=extra_data.get("family_name"),
                         account=account,
-                    )
+                    ),
+                    allow_link=True,
                 )
                 user = new_user or tenant_account_user
                 user.set_unusable_password()
@@ -262,6 +263,7 @@ class SSOCallbackView(OAuth2View):
             ProviderException,
             InvalidTokenException,
             MultipleUsersWithSameEmailException,
+            UsernameAlreadyExistsError,
         ) as e:
             return render_authentication_error(request, self.adapter.provider_id, exception=e)
 

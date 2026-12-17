@@ -55,7 +55,7 @@ class InstancesAPITestCase(TaskAPITestCase):
     def setUpTestData(cls):
         cls.star_wars = star_wars = m.Account.objects.create(name="Star Wars")
 
-        sw_source = m.DataSource.objects.create(name="Galactic Empire")
+        sw_source = m.DataSource.objects.create(name="Galactic Empire", organization=star_wars.organization)
         cls.sw_source = sw_source
         sw_version = m.SourceVersion.objects.create(data_source=sw_source, number=1)
         star_wars.default_version = sw_version
@@ -76,7 +76,9 @@ class InstancesAPITestCase(TaskAPITestCase):
             username="supervisor", account=star_wars, permissions=[CORE_SUBMISSIONS_PERMISSION, CORE_FORMS_PERMISSION]
         )
 
-        cls.jedi_council = m.OrgUnitType.objects.create(name="Jedi Council", short_name="Cnc")
+        cls.jedi_council = m.OrgUnitType.objects.create(
+            name="Jedi Council", short_name="Cnc", organization=star_wars.organization
+        )
 
         cls.jedi_council_corruscant_uuid = str(uuid4())
         cls.jedi_council_corruscant = m.OrgUnit.objects.create(
@@ -2768,7 +2770,9 @@ class InstancesAPITestCase(TaskAPITestCase):
         self.client.force_authenticate(self.yoda)
 
         reference_form = m.Form.objects.create(name="Reference form", period_type=m.MONTH, single_per_period=True)
-        org_unit_type = m.OrgUnitType.objects.create(name="Org unit type with reference form", short_name="Orf")
+        org_unit_type = m.OrgUnitType.objects.create(
+            name="Org unit type with reference form", short_name="Orf", organization=self.star_wars.organization
+        )
         org_unit_type.reference_forms.add(reference_form)
         org_unit = m.OrgUnit.objects.create(
             name="Org unit", version=self.sw_version, validation_status="VALID", org_unit_type=org_unit_type
@@ -3868,7 +3872,9 @@ class ImportDataTestCase(TestCase):
         cls.account = m.Account.objects.create(name="Import data account")
         cls.project = m.Project.objects.create(name="Import data project", app_id="import.data", account=cls.account)
         cls.user = cls.create_user_with_profile(username="importer", account=cls.account)
-        cls.org_unit_type = m.OrgUnitType.objects.create(name="Health facility", short_name="HF")
+        cls.org_unit_type = m.OrgUnitType.objects.create(
+            name="Health facility", short_name="HF", organization=cls.account.organization
+        )
         cls.org_unit = m.OrgUnit.objects.create(name="Facility A", org_unit_type=cls.org_unit_type)
         cls.form = m.Form.objects.create(name="Basic form", form_id="basic_form")
 

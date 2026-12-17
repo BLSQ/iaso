@@ -48,7 +48,7 @@ class ReadOnlyFormsVersionAPITestCase(APITestCase):
         blue_account = m.Account.objects.create(name="Blue Account")
         red_account = m.Account.objects.create(name="Red Account")
 
-        blue_source = m.DataSource.objects.create(name="Blue Source")
+        blue_source = m.DataSource.objects.create(name="Blue Source", organization=blue_account.organization)
         blue_source_version = m.SourceVersion.objects.create(data_source=blue_source, number=1)
         blue_source.default_version = blue_source_version
         blue_source.save()
@@ -63,7 +63,9 @@ class ReadOnlyFormsVersionAPITestCase(APITestCase):
         )
         cls.red_no_perms = cls.create_user_with_profile(username="red_no_perms", account=red_account)
 
-        cls.blue_council = m.OrgUnitType.objects.create(name="Blue Council", short_name="BC1")
+        cls.blue_council = m.OrgUnitType.objects.create(
+            name="Blue Council", short_name="BC1", organization=blue_account.organization
+        )
 
         cls.blue_project_need_auth = m.Project.objects.create(
             name="Blue Project Needs Auth",

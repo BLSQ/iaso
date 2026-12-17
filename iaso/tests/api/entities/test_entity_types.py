@@ -22,7 +22,7 @@ class EntityTypeAPITestCase(APITestCase):
         cls.star_wars = m.Account.objects.create(name="Star Wars")
         cls.the_gang = m.Account.objects.create(name="The Gang")
 
-        sw_source = m.DataSource.objects.create(name="Galactic Empire")
+        sw_source = m.DataSource.objects.create(name="Galactic Empire", organization=cls.star_wars.organization)
         cls.sw_source = sw_source
         sw_version = m.SourceVersion.objects.create(data_source=sw_source, number=1)
         cls.star_wars.default_version = sw_version
@@ -38,7 +38,9 @@ class EntityTypeAPITestCase(APITestCase):
             username="chewie", account=cls.star_wars, permissions=[CORE_SUBMISSIONS_PERMISSION]
         )
 
-        cls.jedi_council = m.OrgUnitType.objects.create(name="Jedi Council", short_name="Cnc")
+        cls.jedi_council = m.OrgUnitType.objects.create(
+            name="Jedi Council", short_name="Cnc", organization=cls.star_wars.organization
+        )
 
         cls.jedi_council_corruscant = m.OrgUnit.objects.create(
             name="Coruscant Jedi Council", validation_status=m.OrgUnit.VALIDATION_VALID

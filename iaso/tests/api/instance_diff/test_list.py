@@ -32,7 +32,7 @@ class InstanceDiffAPITestCase(SwaggerTestCaseMixin, APITestCase):
         )
 
         # create instance
-        sw_source = DataSource.objects.create(name="Galactic Empire")
+        sw_source = DataSource.objects.create(name="Galactic Empire", organization=cls.account.organization)
         cls.sw_source = sw_source
         sw_version = SourceVersion.objects.create(data_source=sw_source, number=1)
         cls.account.default_version = sw_version
@@ -67,7 +67,7 @@ class InstanceDiffAPITestCase(SwaggerTestCaseMixin, APITestCase):
         )
 
         # create instance other account
-        sw_source_2 = DataSource.objects.create(name="Galactic Empire 2")
+        sw_source_2 = DataSource.objects.create(name="Galactic Empire 2", organization=cls.other_account.organization)
         cls.sw_source_2 = sw_source_2
         sw_version_2 = SourceVersion.objects.create(data_source=sw_source_2, number=1)
         cls.other_account.default_version = sw_version_2

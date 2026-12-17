@@ -79,7 +79,9 @@ class ValidationWorkflowInstanceQueueTestCase(SwaggerTestCaseMixin, APITestCase)
         self.project = Project.objects.create(account=self.account, app_id="project")
         self.project.forms.add(self.form)
 
-        source_version = SourceVersion.objects.create(data_source=DataSource.objects.create(name="ds"), number=1)
+        source_version = SourceVersion.objects.create(
+            data_source=DataSource.objects.create(name="ds", organization=self.account.organization), number=1
+        )
         org_unit_type = self.create_org_unit_type(name="type", projects=[self.project])
         self.district = self.create_valid_org_unit(name="DPS Kinshasa", type=org_unit_type, version=source_version)
         self.health_center = self.create_valid_org_unit(name="CS Kingasani", type=org_unit_type, version=source_version)

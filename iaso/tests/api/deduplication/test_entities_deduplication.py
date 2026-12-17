@@ -70,14 +70,14 @@ class EntitiesDuplicationAPITestCase(APITestCase):
 
         cls.default_account = default_account
 
-        default_ds = m.DataSource.objects.create(name="Default Data Source")
+        default_ds = m.DataSource.objects.create(name="Default Data Source", organization=default_account.organization)
         cls.default_ds = default_ds
         default_sv = m.SourceVersion.objects.create(data_source=default_ds, number=1)
         default_account.default_version = default_sv
         default_account.save()
 
         cls.default_orgunit_type = m.OrgUnitType.objects.create(
-            name="Default Org Unit Type", short_name="default_ou_type"
+            name="Default Org Unit Type", short_name="default_ou_type", organization=default_account.organization
         )
 
         cls.default_orgunit = m.OrgUnit.objects.create(
@@ -88,7 +88,7 @@ class EntitiesDuplicationAPITestCase(APITestCase):
         )
 
         cls.another_orgunit_type = m.OrgUnitType.objects.create(
-            name="Another Org Unit Type", short_name="another_ou_type"
+            name="Another Org Unit Type", short_name="another_ou_type", organization=default_account.organization
         )
 
         cls.another_orgunit = m.OrgUnit.objects.create(

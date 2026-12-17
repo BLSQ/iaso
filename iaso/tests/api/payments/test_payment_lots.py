@@ -19,9 +19,10 @@ class PaymentLotsViewSetAPITestCase(TaskAPITestCase):
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
-        data_source = m.DataSource.objects.create(name="Data source")
+        organization = m.Organization.objects.create(name="Organization")
+        data_source = m.DataSource.objects.create(name="Data source", organization=organization)
         version = m.SourceVersion.objects.create(number=1, data_source=data_source)
-        account = m.Account.objects.create(name="Account", default_version=version)
+        account = m.Account.objects.create(name="Account", default_version=version, organization=organization)
         # The data souces and data tasks permissions are needed because we use the task API for task related assertions
         cls.user = cls.create_user_with_profile(
             username="user",
@@ -39,7 +40,7 @@ class PaymentLotsViewSetAPITestCase(TaskAPITestCase):
         cls.payment_beneficiary2 = cls.create_user_with_profile(
             username="payment_beneficiary2", first_name="Jim", last_name="Doe", account=account
         )
-        org_unit_type = m.OrgUnitType.objects.create(name="Stable", short_name="Cnc")
+        org_unit_type = m.OrgUnitType.objects.create(name="Stable", short_name="Cnc", organization=organization)
         cls.org_unit = m.OrgUnit.objects.create(
             name="Woodland",
             org_unit_type=org_unit_type,

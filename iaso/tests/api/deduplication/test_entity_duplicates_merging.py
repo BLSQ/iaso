@@ -26,7 +26,9 @@ class EntityDuplicatesTestBase(APITestCase):
         cls.account = m.Account.objects.create(name="Test Account")
         cls.project = m.Project.objects.create(name="Test Project", account=cls.account, app_id="test.app")
 
-        cls.org_unit_type = m.OrgUnitType.objects.create(name="Org Unit Type", short_name="ou_type")
+        cls.org_unit_type = m.OrgUnitType.objects.create(
+            name="Org Unit Type", short_name="ou_type", organization=cls.account.organization
+        )
         cls.default_orgunit = m.OrgUnit.objects.create(
             name="Default Org Unit",
             org_unit_type=cls.org_unit_type,

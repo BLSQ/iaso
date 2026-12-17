@@ -15,7 +15,7 @@ class EntityAPITestCase(APITestCase):
     @classmethod
     def setUpTestData(cls):
         cls.account = m.Account.objects.create(name="Account")
-        sw_source = m.DataSource.objects.create(name="Source")
+        sw_source = m.DataSource.objects.create(name="Source", organization=cls.account.organization)
         cls.sw_source = sw_source
         sw_version = m.SourceVersion.objects.create(data_source=sw_source, number=1)
         cls.account.default_version = sw_version

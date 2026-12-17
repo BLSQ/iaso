@@ -144,9 +144,7 @@ class OrgUnitType(models.Model):
     ]
     name = models.CharField(max_length=255)
     short_name = models.CharField(max_length=255)
-    organization = models.ForeignKey(
-        "Organization", null=True, blank=True, on_delete=models.PROTECT, related_name="org_unit_types"
-    )
+    organization = models.ForeignKey("Organization", on_delete=models.PROTECT, related_name="org_unit_types")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     category = models.CharField(max_length=8, choices=CATEGORIES, null=True, blank=True)

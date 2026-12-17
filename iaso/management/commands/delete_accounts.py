@@ -1184,9 +1184,7 @@ class Command(BaseCommand):
         organization) that no other account uses: none of their projects belongs to another
         account and their organization has no other account.
         """
-        used_by_account = Q(projects__account=account)
-        if account.organization_id:
-            used_by_account |= Q(organization_id=account.organization_id)
+        used_by_account = Q(projects__account=account) | Q(organization_id=account.organization_id)
         other_accounts = Account.objects.exclude(pk=account.pk)
         shared = model.objects.filter(
             Q(projects__account__in=other_accounts) | Q(organization__accounts__in=other_accounts)
@@ -1214,7 +1212,7 @@ class Command(BaseCommand):
 
     def _move_kept_types_to_the_organization_using_them(self, organizations_by_kept_type):
         """
-        A kept type has no organization, or one that has no account left after this deletion, and it
+        The organization of a kept type has no account left after this deletion, and the type
         loses this account's project links: nothing would tie it to the accounts still using it, and
         deleting the last of them would leave it behind. It takes the organization of the sources
         whose org units use it, when they all have the same one.

@@ -9,6 +9,7 @@
 - model: iaso.datasource
   pk: 1
   fields:
+    organization: 4
     name: Fixture DS
     read_only: false
     credentials: 1
@@ -45,6 +46,7 @@
 - model: iaso.orgunittype
   pk: 1
   fields:
+    organization: 4
     name: Country
     short_name: Count
     created_at: 2022-09-13 13:12:18.488257+00:00
@@ -59,6 +61,7 @@
 - model: iaso.orgunittype
   pk: 2
   fields:
+    organization: 4
     name: Region
     short_name: Regi
     created_at: 2022-09-13 13:12:43.195513+00:00
@@ -73,6 +76,7 @@
 - model: iaso.orgunittype
   pk: 3
   fields:
+    organization: 4
     name: District
     short_name: Dist
     created_at: 2022-09-13 13:13:01.221285+00:00
@@ -88,6 +92,7 @@
 - model: iaso.orgunittype
   pk: 4
   fields:
+    organization: 4
     name: Aire de Santé
     short_name: Aire
     created_at: 2022-09-13 13:14:13.166911+00:00
@@ -101,6 +106,7 @@
 - model: iaso.orgunittype
   pk: 5
   fields:
+    organization: 4
     name: Hopital
     short_name: Hopi
     created_at: 2022-09-13 13:14:32.506181+00:00

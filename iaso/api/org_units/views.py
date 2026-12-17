@@ -52,9 +52,7 @@ logger = logging.getLogger(__name__)
 
 
 def organization_org_unit_types(profile):
-    # Types without organization stay usable until the organization is required on them (B1b)
-    organization = profile.account.organization
-    return OrgUnitType.objects.filter(Q(organization=organization) | Q(organization__isnull=True))
+    return OrgUnitType.objects.filter(organization=profile.account.organization)
 
 
 @extend_schema(tags=["Org units"])

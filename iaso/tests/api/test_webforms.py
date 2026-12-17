@@ -1,6 +1,7 @@
 import re
 
 from datetime import timedelta
+from unittest import mock
 from urllib.parse import urlencode, urlparse
 
 import responses
@@ -140,6 +141,13 @@ class WebFormsTestCase(APITestCase):
             source_ref="FR-PAR",
             version=m.SourceVersion.objects.create(data_source=other_source, number=1),
         )
+
+    def setUp(self):
+        super().setUp()
+        # the page embeds the org unit picker bundle, whose tags come from bundle-stats.json (not built in CI)
+        bundle_tags = mock.patch("iaso.frontend_bundles.utils.get_as_tags", return_value=[])
+        bundle_tags.start()
+        self.addCleanup(bundle_tags.stop)
 
     def create_instance(self, name="Belgium answer", period="2026Q4"):
         uuid = f"uuid-{name.replace(' ', '-')}"

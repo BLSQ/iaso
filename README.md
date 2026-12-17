@@ -645,7 +645,7 @@ Iaso can log users in through the WHO (Microsoft Entra ID) and WFP (CIAM) identi
    SSO_WHO_USERINFO_URL=http://localhost:8090/who/userinfo
 
    # WFP
-   WFP_AUTH_CLIENT_ID=iaso-local-wfp
+   WFP_AUTH_CLIENT_ID=iaso-local-wfp # if you enable this with PLUGINS=wfp_auth, you'll get an error, don't enable the plugin
    WFP_AUTH_ACCOUNT=my_account  # name of the account in which the WFP users are created
    WFP_AUTH_AUTHORIZE_URL=http://localhost:8090/wfp/authorize
    WFP_AUTH_TOKEN_URL=http://localhost:8090/wfp/token

@@ -36,7 +36,8 @@ class InstanceForChangeRequestSerializerTestCase(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        org_unit_type = m.OrgUnitType.objects.create(name="Org unit type")
+        organization = m.Organization.objects.create(name="Organization")
+        org_unit_type = m.OrgUnitType.objects.create(name="Org unit type", organization=organization)
         org_unit = m.OrgUnit.objects.create(org_unit_type=org_unit_type)
         form = m.Form.objects.create(name="Vaccine form")
         instance = m.Instance.objects.create(form=form, org_unit=org_unit, json={"key1": "value1", "key2": "value2"})
@@ -67,7 +68,10 @@ class OrgUnitForChangeRequestSerializerTestCase(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        org_unit_type = m.OrgUnitType.objects.create(name="Org unit type", short_name="short_name")
+        organization = m.Organization.objects.create(name="Organization")
+        org_unit_type = m.OrgUnitType.objects.create(
+            name="Org unit type", short_name="short_name", organization=organization
+        )
         org_unit = m.OrgUnit.objects.create(
             org_unit_type=org_unit_type,
             location=Point(-2.4747713, 47.3358576, 10.0),
@@ -138,7 +142,8 @@ class OrgUnitChangeRequestListSerializerTestCase(TestCase):
     @classmethod
     def setUpTestData(cls):
         project = m.Project.objects.create(name="Project", app_id="app_id")
-        org_unit_type = m.OrgUnitType.objects.create(name="Org unit type")
+        organization = m.Organization.objects.create(name="Organization")
+        org_unit_type = m.OrgUnitType.objects.create(name="Org unit type", organization=organization)
         org_unit_type.projects.set([project])
         org_unit_parent = m.OrgUnit.objects.create(name="Parent")
         org_unit = m.OrgUnit.objects.create(org_unit_type=org_unit_type, parent=org_unit_parent)
@@ -147,7 +152,7 @@ class OrgUnitChangeRequestListSerializerTestCase(TestCase):
 
         org_unit.groups.set([group])
 
-        account = m.Account.objects.create(name="Account")
+        account = m.Account.objects.create(name="Account", organization=organization)
         user = cls.create_user_with_profile(
             username="user", first_name="first_name", last_name="last_name", account=account
         )
@@ -241,12 +246,13 @@ class MobileOrgUnitChangeRequestListSerializerTestCase(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        org_unit_type = m.OrgUnitType.objects.create(name="Org unit type")
+        organization = m.Organization.objects.create(name="Organization")
+        org_unit_type = m.OrgUnitType.objects.create(name="Org unit type", organization=organization)
         org_unit = m.OrgUnit.objects.create(org_unit_type=org_unit_type)
 
         form = m.Form.objects.create(name="Vaccine form")
         form_version = m.FormVersion.objects.create(form=form)
-        account = m.Account.objects.create(name="Account")
+        account = m.Account.objects.create(name="Account", organization=organization)
         user = cls.create_user_with_profile(username="user", account=account)
 
         cls.form = form
@@ -331,14 +337,15 @@ class OrgUnitChangeRequestRetrieveSerializerTestCase(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        org_unit_type = m.OrgUnitType.objects.create(name="Org unit type")
+        organization = m.Organization.objects.create(name="Organization")
+        org_unit_type = m.OrgUnitType.objects.create(name="Org unit type", organization=organization)
         org_unit = m.OrgUnit.objects.create(org_unit_type=org_unit_type)
         org_unit_to_update = m.OrgUnit.objects.create(
             validation_status=m.OrgUnit.VALIDATION_VALID, org_unit_type=org_unit_type
         )
 
         form = m.Form.objects.create(name="Vaccine form")
-        account = m.Account.objects.create(name="Account")
+        account = m.Account.objects.create(name="Account", organization=organization)
         user = cls.create_user_with_profile(
             username="user", first_name="first_name", last_name="last_name", account=account
         )
@@ -495,7 +502,8 @@ class OrgUnitChangeRequestWriteSerializerTestCase(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.org_unit_type = m.OrgUnitType.objects.create(name="Org unit type")
+        cls.organization = m.Organization.objects.create(name="Organization")
+        cls.org_unit_type = m.OrgUnitType.objects.create(name="Org unit type", organization=cls.organization)
         cls.org_unit = m.OrgUnit.objects.create(
             org_unit_type=cls.org_unit_type, location=Point(-2.4747713, 47.3358576, 10.0)
         )
@@ -547,7 +555,7 @@ class OrgUnitChangeRequestWriteSerializerTestCase(TestCase):
         self.assertTrue(serializer.is_valid())
 
     def test_validate_new_parent_version(self):
-        data_source = m.DataSource.objects.create(name="Data source")
+        data_source = m.DataSource.objects.create(name="Data source", organization=self.organization)
         version1 = m.SourceVersion.objects.create(number=1, data_source=data_source)
         version2 = m.SourceVersion.objects.create(number=2, data_source=data_source)
         parent_org_unit = m.OrgUnit.objects.create(
@@ -577,11 +585,12 @@ class OrgUnitChangeRequestWriteSerializerTestCase(TestCase):
         self.assertIn("`new_parent_id` is already a child of `org_unit_id`.", serializer.errors["non_field_errors"][0])
 
     def test_validate_new_org_unit_type_id(self):
-        data_source = m.DataSource.objects.create(name="Data source")
+        organization = m.Organization.objects.create(name="Account organization")
+        data_source = m.DataSource.objects.create(name="Data source", organization=organization)
         version = m.SourceVersion.objects.create(number=1, data_source=data_source)
-        account = m.Account.objects.create(name="Account", default_version=version)
+        account = m.Account.objects.create(name="Account", default_version=version, organization=organization)
         project = m.Project.objects.create(name="Project", account=account, app_id="foo.bar.baz")
-        org_unit_type = m.OrgUnitType.objects.create(name="Org unit type")
+        org_unit_type = m.OrgUnitType.objects.create(name="Org unit type", organization=organization)
         data_source.projects.set([project])
         org_unit_type.projects.set([project])
 

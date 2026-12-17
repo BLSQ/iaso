@@ -1,23 +1,24 @@
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from iaso.models import Account, DataSource, Form, Instance, OrgUnit, OrgUnitType, Project, SourceVersion
+from iaso.models import Account, DataSource, Form, Instance, Organization, OrgUnit, OrgUnitType, Project, SourceVersion
 from iaso.models.forms import CR_MODE_IF_REFERENCE_FORM
 from iaso.test import APITestCase
 
 
 class AutoChangeRequestForInstanceFormTestCase(APITestCase):
     def setUp(self):
-        source = DataSource.objects.create(name="Source")
+        organization = Organization.objects.create(name="Test organization")
+        source = DataSource.objects.create(name="Source", organization=organization)
         default_version = SourceVersion.objects.create(number=2, data_source=source)
 
-        account = Account(name="Test account", default_version=default_version)
+        account = Account(name="Test account", default_version=default_version, organization=organization)
         account.save()
 
         self.project = Project(name="Test project", app_id="com.example.testproject", account=account)
         self.project.save()
 
-        unit_type = OrgUnitType(name="Hospital", short_name="Hosp")
+        unit_type = OrgUnitType(name="Hospital", short_name="Hosp", organization=organization)
         unit_type.save()
         self.org_unit_type = unit_type
         self.project.unit_types.add(unit_type)

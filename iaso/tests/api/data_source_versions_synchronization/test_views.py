@@ -38,7 +38,7 @@ class DataSourceVersionsSynchronizationViewSetTestCase(TaskAPITestCase):
             ],
         )
 
-        cls.data_source = m.DataSource.objects.create(name="Data source")
+        cls.data_source = m.DataSource.objects.create(name="Data source", organization=cls.account.organization)
         cls.project = m.Project.objects.create(name="Project1", account=cls.account)
         cls.project.data_sources.add(cls.data_source)
         cls.source_1 = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)

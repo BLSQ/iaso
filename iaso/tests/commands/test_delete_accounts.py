@@ -912,9 +912,12 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
 
     def test_delete_account_keeps_sources_and_types_linked_to_another_account_project(self):
         # No organization: only the project of the other account, in another organization, keeps them.
+        self.data_source_to_keep.organization = None
+        self.data_source_to_keep.save()
         self.data_source_to_keep.projects.add(self.project_to_delete)
         shared_type = self.create_org_unit_type("shared", [self.project_to_keep, self.project_to_delete])
-        self.assertIsNone(self.data_source_to_keep.organization_id)
+        shared_type.organization = None
+        shared_type.save()
         self.assertNotEqual(self.account_to_keep.organization_id, self.account_to_delete.organization_id)
 
         management.call_command("delete_accounts", accounts_to_delete=[self.account_to_delete.pk], verbosity=0)
@@ -942,6 +945,8 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         # OrgUnit.org_unit_type is CASCADE: deleting the type would delete the other account's org units.
         type_to_delete = self.create_org_unit_type("deleted", [self.project_to_delete])
         type_used_elsewhere = self.create_org_unit_type("elsewher", [self.project_to_delete])
+        type_used_elsewhere.organization = None
+        type_used_elsewhere.save()
         org_unit_to_keep = self.create_valid_org_unit("kept ou", type_used_elsewhere, self.version_to_keep)
 
         management.call_command("delete_accounts", accounts_to_delete=[self.account_to_delete.pk], verbosity=0)

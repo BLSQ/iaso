@@ -74,7 +74,7 @@ class MobileOrgUnitAPITestCase(APITestCase):
         cls.team = Team.objects.create(project=cls.project, name="team1", manager=user)
         cls.team2 = Team.objects.create(project=cls.project2, name="team2", manager=cls.user2)
 
-        cls.sw_source = sw_source = DataSource.objects.create(name="Vegeta Planet")
+        cls.sw_source = sw_source = DataSource.objects.create(name="Vegeta Planet", organization=account.organization)
         sw_source.projects.add(project)
         cls.sw_version_1 = sw_version_1 = SourceVersion.objects.create(data_source=sw_source, number=1)
         cls.sw_version_2 = sw_version_2 = SourceVersion.objects.create(data_source=sw_source, number=2)
@@ -85,18 +85,20 @@ class MobileOrgUnitAPITestCase(APITestCase):
         cls.group_1 = Group.objects.create(name="Old parent", source_version=sw_version_1)
         cls.group_2 = group_2 = Group.objects.create(name="Parent", source_version=sw_version_2)
 
-        cls.warriors = warriors = OrgUnitType.objects.create(name="Warriors")
+        cls.warriors = warriors = OrgUnitType.objects.create(name="Warriors", organization=account.organization)
         warriors.projects.add(project)
 
-        cls.super_saiyans = super_saiyans = OrgUnitType.objects.create(name="Super Saiyans")
+        cls.super_saiyans = super_saiyans = OrgUnitType.objects.create(
+            name="Super Saiyans", organization=account.organization
+        )
         super_saiyans.projects.add(project)
         warriors.sub_unit_types.add(super_saiyans)
 
-        cls.on_earth = on_earth = OrgUnitType.objects.create(name="Born on Earth")
+        cls.on_earth = on_earth = OrgUnitType.objects.create(name="Born on Earth", organization=account.organization)
         on_earth.projects.add(project)
         super_saiyans.sub_unit_types.add(on_earth)
 
-        cls.nameks = nameks = OrgUnitType.objects.create(name="Nameks")
+        cls.nameks = nameks = OrgUnitType.objects.create(name="Nameks", organization=account.organization)
         nameks.projects.add(project2)
 
         cls.raditz = raditz = OrgUnit.objects.create(
@@ -156,9 +158,9 @@ class MobileOrgUnitAPITestCase(APITestCase):
 
         # out
 
-        cls.out = OrgUnitType.objects.create(name="out")
-        cls.out_2 = OrgUnitType.objects.create(name="out2")
-        cls.out_3 = OrgUnitType.objects.create(name="out2")
+        cls.out = OrgUnitType.objects.create(name="out", organization=account.organization)
+        cls.out_2 = OrgUnitType.objects.create(name="out2", organization=account.organization)
+        cls.out_3 = OrgUnitType.objects.create(name="out2", organization=account.organization)
 
         cls.out.projects.add(cls.project)
         cls.out_2.projects.add(cls.project)
@@ -1101,7 +1103,7 @@ class MobileOrgUnitAPITestCase(APITestCase):
     def test_create_org_unit_from_different_level_from_mobile(self):
         self.client.force_authenticate(self.user)
 
-        ou_type = OrgUnitType.objects.create(name="Test_type")
+        ou_type = OrgUnitType.objects.create(name="Test_type", organization=self.account.organization)
         org_unit_parent = OrgUnit.objects.create(name="A_new_OU")
         count_of_orgunits = OrgUnit.objects.all().count()
 
@@ -1243,7 +1245,7 @@ class MobileOrgUnitAPITestCase(APITestCase):
     def test_create_org_unit_mobile_already_exists(self):
         self.client.force_authenticate(self.user)
 
-        ou_type = OrgUnitType.objects.create(name="Test_type")
+        ou_type = OrgUnitType.objects.create(name="Test_type", organization=self.account.organization)
         org_unit_parent = OrgUnit.objects.create(name="A_new_OU")
         starting_count = OrgUnit.objects.all().count()
         url = f"/api/mobile/orgunits/?app_id={BASE_APP_ID}"

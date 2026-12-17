@@ -23,10 +23,11 @@ class SourceVersionAPITestCase(APITestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.data_source = m.DataSource.objects.create(name="Data source")
+        organization = m.Organization.objects.create(name="Organization")
+        cls.data_source = m.DataSource.objects.create(name="Data source", organization=organization)
         cls.version = m.SourceVersion.objects.create(number=1, data_source=cls.data_source)
 
-        cls.account = m.Account.objects.create(name="Account", default_version=cls.version)
+        cls.account = m.Account.objects.create(name="Account", default_version=cls.version, organization=organization)
         cls.user = cls.create_user_with_profile(username="user", account=cls.account)
         cls.user_with_perms = cls.create_user_with_profile(
             account=cls.account,

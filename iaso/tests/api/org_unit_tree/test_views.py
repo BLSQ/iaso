@@ -7,13 +7,14 @@ from iaso.test import APITestCase
 class OrgUnitTreeViewsAPITestCase(APITestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.data_source = m.DataSource.objects.create(name="Data source")
+        organization = m.Organization.objects.create(name="Organization")
+        cls.data_source = m.DataSource.objects.create(name="Data source", organization=organization)
         cls.source_version = m.SourceVersion.objects.create(number=1, data_source=cls.data_source)
 
         # Angola.
         cls.angola = m.OrgUnit.objects.create(
             name="Angola",
-            org_unit_type=m.OrgUnitType.objects.create(category="COUNTRY"),
+            org_unit_type=m.OrgUnitType.objects.create(category="COUNTRY", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["1"],
             version=cls.source_version,
@@ -21,7 +22,7 @@ class OrgUnitTreeViewsAPITestCase(APITestCase):
         cls.angola_region = m.OrgUnit.objects.create(
             name="Huila",
             parent=cls.angola,
-            org_unit_type=m.OrgUnitType.objects.create(category="REGION"),
+            org_unit_type=m.OrgUnitType.objects.create(category="REGION", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["1", "2"],
             version=cls.source_version,
@@ -29,7 +30,7 @@ class OrgUnitTreeViewsAPITestCase(APITestCase):
         cls.angola_district = m.OrgUnit.objects.create(
             name="Cuvango",
             parent=cls.angola_region,
-            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT"),
+            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["1", "2", "3"],
             version=cls.source_version,
@@ -39,7 +40,7 @@ class OrgUnitTreeViewsAPITestCase(APITestCase):
         # Burkina.
         cls.burkina = m.OrgUnit.objects.create(
             name="Burkina Faso",
-            org_unit_type=m.OrgUnitType.objects.create(category="COUNTRY"),
+            org_unit_type=m.OrgUnitType.objects.create(category="COUNTRY", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["2"],
             version=cls.source_version,
@@ -47,7 +48,7 @@ class OrgUnitTreeViewsAPITestCase(APITestCase):
         cls.burkina_region = m.OrgUnit.objects.create(
             name="Boucle du Mouhon",
             parent=cls.burkina,
-            org_unit_type=m.OrgUnitType.objects.create(category="REGION"),
+            org_unit_type=m.OrgUnitType.objects.create(category="REGION", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["2", "2"],
             version=cls.source_version,
@@ -55,14 +56,16 @@ class OrgUnitTreeViewsAPITestCase(APITestCase):
         cls.burkina_district = m.OrgUnit.objects.create(
             name="Banwa",
             parent=cls.burkina_region,
-            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT"),
+            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["2", "2", "3"],
             version=cls.source_version,
         )
         cls.burkina_district.calculate_paths()
 
-        cls.account = m.Account.objects.create(name="Account", default_version=cls.source_version)
+        cls.account = m.Account.objects.create(
+            name="Account", default_version=cls.source_version, organization=organization
+        )
         cls.project = m.Project.objects.create(name="Project", account=cls.account, app_id="foo.bar.baz")
         cls.user = cls.create_user_with_profile(username="user", account=cls.account)
 

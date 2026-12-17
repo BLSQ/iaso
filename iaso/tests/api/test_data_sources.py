@@ -420,7 +420,9 @@ class DataSourcesListAPITestCase(APITestCase):
         cls.credentials = m.ExternalCredentials.objects.create(
             account=cls.account, name="DHIS2 Belgium", login="admin", password="secret", url="https://dhis2.be"
         )
-        cls.pyramid = m.DataSource.objects.create(name="Belgium pyramid", credentials=cls.credentials)
+        cls.pyramid = m.DataSource.objects.create(
+            name="Belgium pyramid", credentials=cls.credentials, organization=cls.account.organization
+        )
         cls.pyramid.projects.set([cls.project_health, cls.project_wash])
         cls.pyramid_v1 = m.SourceVersion.objects.create(data_source=cls.pyramid, number=1)
         cls.pyramid_v2 = m.SourceVersion.objects.create(data_source=cls.pyramid, number=2)
@@ -432,18 +434,20 @@ class DataSourcesListAPITestCase(APITestCase):
             m.OrgUnit.objects.create(name=name, version=cls.pyramid_v2)
 
         # One version, no org units, no default version.
-        cls.draft = m.DataSource.objects.create(name="Belgium draft")
+        cls.draft = m.DataSource.objects.create(name="Belgium draft", organization=cls.account.organization)
         cls.draft.projects.set([cls.project_health])
         cls.draft_v1 = m.SourceVersion.objects.create(data_source=cls.draft, number=1)
 
         # No version at all: hidden by filter_empty_versions=true.
-        cls.empty = m.DataSource.objects.create(name="Belgium empty")
+        cls.empty = m.DataSource.objects.create(name="Belgium empty", organization=cls.account.organization)
         cls.empty.projects.set([cls.project_health])
 
         # Another account: never listed.
         cls.other_account = m.Account.objects.create(name="France")
         cls.other_project = m.Project.objects.create(name="Health", app_id="fr.health", account=cls.other_account)
-        cls.other_source = m.DataSource.objects.create(name="France pyramid")
+        cls.other_source = m.DataSource.objects.create(
+            name="France pyramid", organization=cls.other_account.organization
+        )
         cls.other_source.projects.set([cls.other_project])
         cls.other_version = m.SourceVersion.objects.create(data_source=cls.other_source, number=1)
         m.OrgUnit.objects.create(name="Paris", version=cls.other_version)

@@ -30,7 +30,7 @@ class OrgUnitAPITestCase(BaseAPITransactionTestCase):
             app_id="stars.empire.agriculture.hydroponics",
             account=star_wars,
         )
-        sw_source = m.DataSource.objects.create(name="Evil Empire")
+        sw_source = m.DataSource.objects.create(name="Evil Empire", organization=star_wars.organization)
         sw_source.projects.add(project)
         self.sw_source = sw_source
         self.sw_version_1 = sw_version_1 = m.SourceVersion.objects.create(data_source=sw_source, number=1)
@@ -38,7 +38,9 @@ class OrgUnitAPITestCase(BaseAPITransactionTestCase):
         star_wars.default_version = sw_version_1
         star_wars.save()
 
-        self.jedi_squad = jedi_squad = m.OrgUnitType.objects.create(name="Jedi Squad", short_name="Jds")
+        self.jedi_squad = jedi_squad = m.OrgUnitType.objects.create(
+            name="Jedi Squad", short_name="Jds", organization=star_wars.organization
+        )
         jedi_squad.projects.add(project)
         jedi_squad.save()
         self.reference_form = reference_form = m.Form.objects.create(
@@ -50,6 +52,7 @@ class OrgUnitAPITestCase(BaseAPITransactionTestCase):
         self.jedi_council = jedi_council = m.OrgUnitType.objects.create(
             name="Jedi Council",
             short_name="Cnc",
+            organization=star_wars.organization,
         )
         jedi_council.sub_unit_types.add(jedi_squad)
         self.jedi_council.reference_forms.add(self.reference_form)

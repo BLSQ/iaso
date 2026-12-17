@@ -170,9 +170,10 @@ class IasoTestCaseMixin:
         source_name, account_name, project_name, app_id=None
     ) -> tuple[m.Account, m.DataSource, m.SourceVersion, m.Project]:
         """Create a project and all related data: account, data source, source version"""
-        data_source = m.DataSource.objects.create(name=source_name)
+        organization = m.Organization.objects.create_with_unique_name(account_name)
+        data_source = m.DataSource.objects.create(name=source_name, organization=organization)
         source_version = m.SourceVersion.objects.create(data_source=data_source, number=1)
-        account = m.Account.objects.create(name=account_name, default_version=source_version)
+        account = m.Account.objects.create(name=account_name, default_version=source_version, organization=organization)
         app_id = app_id or f"{project_name}.app"
         project = m.Project.objects.create(name=project_name, app_id=app_id, account=account)
         data_source.projects.set([project])
@@ -182,7 +183,9 @@ class IasoTestCaseMixin:
     @staticmethod
     def create_org_unit_type(name, projects, category=None):
         type_category = category if category else name
-        org_unit_type = m.OrgUnitType.objects.create(name=name, category=type_category)
+        org_unit_type = m.OrgUnitType.objects.create(
+            name=name, category=type_category, organization=projects[0].account.organization
+        )
         org_unit_type.projects.set(projects)
         org_unit_type.save()
         return org_unit_type

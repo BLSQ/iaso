@@ -157,9 +157,12 @@ class DurationsDiscoverRunnerTestCase(SimpleTestCase):
                 result = DurationsDiscoverRunner(durations=1, verbosity=0).run_suite(build_suite())
 
             self.assertTrue(result.wasSuccessful())
+            # The report follows the run's own "Ran 2 tests ... OK" output.
+            output = stderr.getvalue()
+            report = output[output.index("\nTotal:") :]
             # Total: 3 + 11 = 14 s, all in one class; test_b alone is 4 s.
             self.assertEqual(
-                stderr.getvalue(),
+                report,
                 "\n"
                 "Total: 2 tests, 14.00s summed over all processes (30.00s elapsed)\n"
                 "\n"
@@ -178,6 +181,8 @@ class DurationsDiscoverRunnerTestCase(SimpleTestCase):
             DurationsDiscoverRunner(durations=0, verbosity=0).run_suite(build_suite())
 
         self.assertNotIn("Slowest", stderr.getvalue())
+        # The inner run's output is captured, not mixed into the output of the real test run
+        self.assertIn("Ran 2 tests", stderr.getvalue())
 
     def test_run_suite_lets_parallel_workers_time_the_tests(self):
         """The main process only collects worker durations: timing the replayed events would record ~0 s."""

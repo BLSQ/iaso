@@ -1,9 +1,10 @@
 from iaso.api.profiles.serializers import ProfileUpdateSerializer
 from iaso.models import Account
 from iaso.test import TestCase
+from iaso.tests.api.profiles.mixins import DistinctProfileAndUserIdsMixin
 
 
-class ProfileUpdateSerializerTestCase(TestCase):
+class ProfileUpdateSerializerTestCase(DistinctProfileAndUserIdsMixin, TestCase):
     @classmethod
     def setUpTestData(cls) -> None:
         cls.account = Account.objects.create(name="Test Account")

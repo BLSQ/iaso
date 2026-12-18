@@ -1,6 +1,6 @@
 from django.shortcuts import get_object_or_404
 from rest_framework import permissions
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied
 
 from iaso.api.profiles.constants import PK_ME
 from iaso.models import OrgUnit, Profile
@@ -36,7 +36,11 @@ class HasProfilePermission(permissions.BasePermission):
                     f"User with '{CORE_USERS_MANAGED_PERMISSION}' can not create a new user without a location."
                 )
 
-        if pk == request.user.id:
+        if pk and not str(pk).isdigit():
+            raise NotFound()
+
+        # compare numbers: the profile lookup reads "0123" as 123
+        if pk and int(pk) == request.user.iaso_profile.id:
             raise PermissionDenied(f"User with '{CORE_USERS_MANAGED_PERMISSION}' cannot edit their own permissions.")
 
         requester_org_units = OrgUnit.objects.hierarchy(request.user.iaso_profile.org_units.all()).values_list(

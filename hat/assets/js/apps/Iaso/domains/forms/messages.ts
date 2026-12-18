@@ -22,6 +22,10 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
         defaultMessage: 'Create form',
         id: 'iaso.forms.create',
     },
+    newForm: {
+        defaultMessage: 'New form',
+        id: 'iaso.forms.newForm',
+    },
     periodDeadlineTab: {
         defaultMessage: 'Period & Deadline',
         id: 'iaso.forms.label.period_deadline',

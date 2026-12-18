@@ -4,7 +4,7 @@ from .exceptions import Custom403Exception
 from .filter_backends import DeletionFilterBackend
 from .filters import CharInFilter, NumberInFilter
 from .mixin import CSVExportMixin
-from .pagination import CursorPaginatorSchemaMixin, EtlPaginator, Paginator
+from .pagination import CursorPaginatorSchemaMixin, EtlPaginator, Paginator, WithCountPaginatorMixin
 from .permissions import (
     GenericReadWritePerm,
     HasAccountAndProfile,
@@ -53,6 +53,7 @@ __all__ = [
     "ReadOnlyOrHasPermission",
     "TimestampField",
     "UserSerializer",
+    "WithCountPaginatorMixin",
     "is_field_referenced",
     "parse_comma_separated_numeric_values",
     "safe_api_import",

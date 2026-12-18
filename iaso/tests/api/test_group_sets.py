@@ -13,12 +13,15 @@ class GroupSetsAPITestCase(APITestCase):
     def setUpTestData(cls):
         cls.now = now()
 
-        cls.data_source = m.DataSource.objects.create(name="Default source")
-        cls.data_source_2 = m.DataSource.objects.create(name="Source 2")
+        organization = m.Organization.objects.create(name="Star Wars")
+        cls.data_source = m.DataSource.objects.create(name="Default source", organization=organization)
+        cls.data_source_2 = m.DataSource.objects.create(name="Source 2", organization=organization)
         cls.source_version_1 = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
         cls.source_version_2 = m.SourceVersion.objects.create(data_source=cls.data_source_2, number=2)
 
-        star_wars = m.Account.objects.create(name="Star Wars", default_version=cls.source_version_1)
+        star_wars = m.Account.objects.create(
+            name="Star Wars", default_version=cls.source_version_1, organization=organization
+        )
         marvel = m.Account.objects.create(name="Marvel")
 
         cls.acccount_1 = star_wars
@@ -292,7 +295,9 @@ class GroupSetsAPITestCase(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_patch_groupset_with_invalid_version_id_other_account(self):
-        data_source_other_account = m.DataSource.objects.create(name="Source 3")
+        data_source_other_account = m.DataSource.objects.create(
+            name="Source 3", organization=self.acccount_3_user_1.iaso_profile.account.organization
+        )
         source_version_other_account = m.SourceVersion.objects.create(data_source=data_source_other_account, number=1)
 
         groupset = self.seed_a_group_set()

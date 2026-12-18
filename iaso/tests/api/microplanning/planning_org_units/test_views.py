@@ -42,7 +42,7 @@ class PlanningOrgUnitsViewAPITestCase(APITestCase):
         cls.other_user = cls.create_user_with_profile(username="user", account=other_account)
         cls.other_project = other_account.project_set.create(name="other_project")
         cls.other_team = Team.objects.create(name="other team", project=cls.other_project, manager=cls.other_user)
-        source = DataSource.objects.create(name="Evil Empire")
+        source = DataSource.objects.create(name="Evil Empire", organization=cls.account.organization)
         source.projects.add(project1)
         version = SourceVersion.objects.create(data_source=source, number=1)
         cls.org_unit = org_unit = OrgUnit.objects.create(version=version)
@@ -103,9 +103,9 @@ class PlanningOrgUnitsViewAPITestCase(APITestCase):
 
     def test_planning_orgunits_children_with_target_org_unit_type(self):
         self.client.force_authenticate(self.user)
-        parent_type = OrgUnitType.objects.create(name="Parent type")
+        parent_type = OrgUnitType.objects.create(name="Parent type", organization=self.account.organization)
         parent_type.projects.add(self.project1)
-        child_type = OrgUnitType.objects.create(name="Child type")
+        child_type = OrgUnitType.objects.create(name="Child type", organization=self.account.organization)
         child_type.projects.add(self.project1)
 
         polygon = Polygon(((0, 0), (0, 1), (1, 1), (0, 0)), srid=4326)
@@ -146,11 +146,11 @@ class PlanningOrgUnitsViewAPITestCase(APITestCase):
     def test_planning_orgunits_children_filter_by_org_unit_parent_id(self):
         """orgUnitParentId returns planning org units that are direct or indirect descendants of the parent."""
         self.client.force_authenticate(self.user)
-        parent_type = OrgUnitType.objects.create(name="Region type")
+        parent_type = OrgUnitType.objects.create(name="Region type", organization=self.account.organization)
         parent_type.projects.add(self.project1)
-        district_type = OrgUnitType.objects.create(name="District type")
+        district_type = OrgUnitType.objects.create(name="District type", organization=self.account.organization)
         district_type.projects.add(self.project1)
-        child_type = OrgUnitType.objects.create(name="Health post type")
+        child_type = OrgUnitType.objects.create(name="Health post type", organization=self.account.organization)
         child_type.projects.add(self.project1)
 
         polygon = Polygon(((0, 0), (0, 1), (1, 1), (0, 0)), srid=4326)
@@ -245,11 +245,11 @@ class PlanningOrgUnitsViewAPITestCase(APITestCase):
 
     def test_planning_orgunits_children_filter_by_org_unit_type_ids(self):
         self.client.force_authenticate(self.user)
-        parent_type = OrgUnitType.objects.create(name="Region type multi")
+        parent_type = OrgUnitType.objects.create(name="Region type multi", organization=self.account.organization)
         parent_type.projects.add(self.project1)
-        aire_type = OrgUnitType.objects.create(name="Aire type")
+        aire_type = OrgUnitType.objects.create(name="Aire type", organization=self.account.organization)
         aire_type.projects.add(self.project1)
-        centre_type = OrgUnitType.objects.create(name="Centre type")
+        centre_type = OrgUnitType.objects.create(name="Centre type", organization=self.account.organization)
         centre_type.projects.add(self.project1)
 
         polygon = Polygon(((0, 0), (0, 1), (1, 1), (0, 0)), srid=4326)
@@ -341,9 +341,9 @@ class PlanningOrgUnitsViewAPITestCase(APITestCase):
 
     def test_planning_orgunits_children_search_by_name(self):
         self.client.force_authenticate(self.user)
-        parent_type = OrgUnitType.objects.create(name="Parent type search")
+        parent_type = OrgUnitType.objects.create(name="Parent type search", organization=self.account.organization)
         parent_type.projects.add(self.project1)
-        child_type = OrgUnitType.objects.create(name="Child type search")
+        child_type = OrgUnitType.objects.create(name="Child type search", organization=self.account.organization)
         child_type.projects.add(self.project1)
 
         polygon = Polygon(((0, 0), (0, 1), (1, 1), (0, 0)), srid=4326)
@@ -398,9 +398,11 @@ class PlanningOrgUnitsViewAPITestCase(APITestCase):
     def test_planning_orgunits_children_only_validation_valid_descendants(self):
         """children and children-paginated must not return NEW or REJECTED org units (descendants scope)."""
         self.client.force_authenticate(self.user)
-        parent_type = OrgUnitType.objects.create(name="Parent validation filter")
+        parent_type = OrgUnitType.objects.create(
+            name="Parent validation filter", organization=self.account.organization
+        )
         parent_type.projects.add(self.project1)
-        child_type = OrgUnitType.objects.create(name="Child validation filter")
+        child_type = OrgUnitType.objects.create(name="Child validation filter", organization=self.account.organization)
         child_type.projects.add(self.project1)
 
         polygon = Polygon(((0, 0), (0, 1), (1, 1), (0, 0)), srid=4326)
@@ -467,9 +469,13 @@ class PlanningOrgUnitsViewAPITestCase(APITestCase):
     def test_planning_orgunits_children_only_validation_valid_sampling_group(self):
         """children and children-paginated must not return NEW org units linked via sampling group."""
         self.client.force_authenticate(self.user)
-        parent_type = OrgUnitType.objects.create(name="Parent sampling validation")
+        parent_type = OrgUnitType.objects.create(
+            name="Parent sampling validation", organization=self.account.organization
+        )
         parent_type.projects.add(self.project1)
-        child_type = OrgUnitType.objects.create(name="Child sampling validation")
+        child_type = OrgUnitType.objects.create(
+            name="Child sampling validation", organization=self.account.organization
+        )
         child_type.projects.add(self.project1)
 
         polygon = Polygon(((0, 0), (0, 1), (1, 1), (0, 0)), srid=4326)
@@ -538,9 +544,9 @@ class PlanningOrgUnitsViewAPITestCase(APITestCase):
 
     def test_planning_orgunits_children_with_sampling_group(self):
         self.client.force_authenticate(self.user)
-        parent_type = OrgUnitType.objects.create(name="Parent type sampling")
+        parent_type = OrgUnitType.objects.create(name="Parent type sampling", organization=self.account.organization)
         parent_type.projects.add(self.project1)
-        child_type = OrgUnitType.objects.create(name="Child type sampling")
+        child_type = OrgUnitType.objects.create(name="Child type sampling", organization=self.account.organization)
         child_type.projects.add(self.project1)
 
         polygon = Polygon(((0, 0), (0, 1), (1, 1), (0, 0)), srid=4326)
@@ -592,9 +598,9 @@ class PlanningOrgUnitsViewAPITestCase(APITestCase):
 
     def test_planning_orgunits_children_paginated(self):
         self.client.force_authenticate(self.user)
-        parent_type = OrgUnitType.objects.create(name="Parent type paginated")
+        parent_type = OrgUnitType.objects.create(name="Parent type paginated", organization=self.account.organization)
         parent_type.projects.add(self.project1)
-        child_type = OrgUnitType.objects.create(name="Child type paginated")
+        child_type = OrgUnitType.objects.create(name="Child type paginated", organization=self.account.organization)
         child_type.projects.add(self.project1)
 
         polygon = Polygon(((0, 0), (0, 1), (1, 1), (0, 0)), srid=4326)
@@ -692,9 +698,9 @@ class PlanningOrgUnitsViewAPITestCase(APITestCase):
 
     def test_planning_orgunits_root_with_target_org_unit_type(self):
         self.client.force_authenticate(self.user)
-        parent_type = OrgUnitType.objects.create(name="Parent type")
+        parent_type = OrgUnitType.objects.create(name="Parent type", organization=self.account.organization)
         parent_type.projects.add(self.project1)
-        child_type = OrgUnitType.objects.create(name="Child type")
+        child_type = OrgUnitType.objects.create(name="Child type", organization=self.account.organization)
         child_type.projects.add(self.project1)
 
         polygon = Polygon(((0, 0), (0, 1), (1, 1), (0, 0)), srid=4326)
@@ -733,9 +739,9 @@ class PlanningOrgUnitsViewAPITestCase(APITestCase):
 
     def test_planning_orgunits_root_with_sampling_group(self):
         self.client.force_authenticate(self.user)
-        parent_type = OrgUnitType.objects.create(name="Parent type sampling")
+        parent_type = OrgUnitType.objects.create(name="Parent type sampling", organization=self.account.organization)
         parent_type.projects.add(self.project1)
-        child_type = OrgUnitType.objects.create(name="Child type sampling")
+        child_type = OrgUnitType.objects.create(name="Child type sampling", organization=self.account.organization)
         child_type.projects.add(self.project1)
 
         polygon = Polygon(((0, 0), (0, 1), (1, 1), (0, 0)), srid=4326)

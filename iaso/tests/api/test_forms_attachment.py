@@ -60,8 +60,12 @@ class FormAttachmentsAPITestCase(APITestCase):
         star_wars = m.Account.objects.create(name="Star Wars")
         cls.yoda = cls.create_user_with_profile(username="yoda", account=star_wars, permissions=[CORE_FORMS_PERMISSION])
 
-        jedi_council = cls.jedi_council = m.OrgUnitType.objects.create(name="Jedi Council", short_name="Cnc")
-        jedi_academy = cls.jedi_academy = m.OrgUnitType.objects.create(name="Jedi Academy", short_name="Aca")
+        jedi_council = cls.jedi_council = m.OrgUnitType.objects.create(
+            name="Jedi Council", short_name="Cnc", organization=star_wars.organization
+        )
+        jedi_academy = cls.jedi_academy = m.OrgUnitType.objects.create(
+            name="Jedi Academy", short_name="Aca", organization=star_wars.organization
+        )
 
         project_1 = cls.project_1 = m.Project.objects.create(
             name="Hydroponic gardens", app_id="stars.empire.agriculture.hydroponics", account=star_wars

@@ -203,11 +203,13 @@ class ProfileLogsTestCase(APITestCase):
         cls.other_account = m.Account.objects.create(name="Other account")
         cls.project_1 = m.Project.objects.create(name="Project 1", account=cls.account, app_id="project_1")
         cls.project_2 = m.Project.objects.create(name="Project 2", account=cls.account, app_id="project_2")
-        source = m.DataSource.objects.create(name="Main data source")
+        source = m.DataSource.objects.create(name="Main data source", organization=cls.account.organization)
         source.projects.add(cls.project_1)
         source.projects.add(cls.project_2)
         cls.source = source
-        cls.org_unit_type = m.OrgUnitType.objects.create(name="Org Unit Type", short_name="outype")
+        cls.org_unit_type = m.OrgUnitType.objects.create(
+            name="Org Unit Type", short_name="outype", organization=cls.account.organization
+        )
         cls.version_1 = m.SourceVersion.objects.create(data_source=cls.source, number=1)
         cls.account.default_version = cls.version_1
         cls.account.save()

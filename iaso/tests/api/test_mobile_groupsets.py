@@ -14,15 +14,21 @@ class MobileGroupSetsAPITestCase(APITestCase):
     def setUpTestData(cls):
         cls.now = now()
 
-        cls.data_source_nig = m.DataSource.objects.create(name="Default source nig")
-        cls.data_source_cam = m.DataSource.objects.create(name="Default source cam")
+        organization_nigeria = m.Organization.objects.create(name="Nigeria")
+        cls.data_source_nig = m.DataSource.objects.create(name="Default source nig", organization=organization_nigeria)
+        organization_cameroon = m.Organization.objects.create(name="Cameroon")
+        cls.data_source_cam = m.DataSource.objects.create(name="Default source cam", organization=organization_cameroon)
         cls.source_version_1_cam = m.SourceVersion.objects.create(data_source=cls.data_source_cam, number=1)
 
         cls.source_version_2_nig = m.SourceVersion.objects.create(data_source=cls.data_source_nig, number=2)
         cls.source_version_3_nig = m.SourceVersion.objects.create(data_source=cls.data_source_nig, number=3)
 
-        account_cameroon = m.Account.objects.create(name="Cameroon", default_version=cls.source_version_1_cam)
-        account_nigeria = m.Account.objects.create(name="Nigeria", default_version=cls.source_version_2_nig)
+        account_cameroon = m.Account.objects.create(
+            name="Cameroon", default_version=cls.source_version_1_cam, organization=organization_cameroon
+        )
+        account_nigeria = m.Account.objects.create(
+            name="Nigeria", default_version=cls.source_version_2_nig, organization=organization_nigeria
+        )
 
         cls.user_nigeria = cls.create_user_with_profile(
             username="user_nigeria",

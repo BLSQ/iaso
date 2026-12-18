@@ -161,7 +161,9 @@ class FieldTypeRenderCheckChainTest(TaskAPITestCase):
             account=cls.account,
             permissions=[CORE_FORMS_PERMISSION, CORE_SUBMISSIONS_PERMISSION],
         )
-        cls.org_unit_type = m.OrgUnitType.objects.create(name="Facility", short_name="HF")
+        cls.org_unit_type = m.OrgUnitType.objects.create(
+            name="Facility", short_name="HF", organization=cls.account.organization
+        )
         cls.project.unit_types.set([cls.org_unit_type])
         cls.org_unit = m.OrgUnit.objects.create(name="Clinic", org_unit_type=cls.org_unit_type)
         cls.form = m.Form.objects.create(name="Field type render check")

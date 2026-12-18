@@ -50,13 +50,15 @@ class ProfileBulkUpdateAPITestCase(APITestCase):
         cls.user_role_admin = m.UserRole.objects.create(group=cls.group_admin, account=cls.account1)
         cls.user_role_different_account = m.UserRole.objects.create(group=cls.group_4, account=cls.account2)
 
-        source1 = m.DataSource.objects.create(name="Evil Empire")
+        source1 = m.DataSource.objects.create(name="Evil Empire", organization=cls.account1.organization)
         source1.projects.add(cls.project_0)
         cls.source1 = source1
         source1_version1 = m.SourceVersion.objects.create(data_source=source1, number=1)
         cls.account1.default_version = source1_version1
         cls.account1.save()
-        cls.org_unit_type1 = m.OrgUnitType.objects.create(name="Jedi Council", short_name="Cnc")
+        cls.org_unit_type1 = m.OrgUnitType.objects.create(
+            name="Jedi Council", short_name="Cnc", organization=cls.account1.organization
+        )
         cls.org_unit1 = m.OrgUnit.objects.create(
             org_unit_type=cls.org_unit_type1,
             version=source1_version1,
@@ -794,7 +796,7 @@ class ProfileBulkUpdateAPITestCase(APITestCase):
         self.assertNotEqual(self.user_admin_no_task2.iaso_profile.language, "fr")
 
     def create_org_unit_of_another_account(self):
-        source = m.DataSource.objects.create(name="Belgium source")
+        source = m.DataSource.objects.create(name="Belgium source", organization=self.account2.organization)
         source.projects.add(self.project_3)
         version = m.SourceVersion.objects.create(data_source=source, number=1)
         return m.OrgUnit.objects.create(org_unit_type=self.org_unit_type1, version=version, name="Belgium")

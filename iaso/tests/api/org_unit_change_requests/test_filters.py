@@ -17,9 +17,10 @@ class FilterOrgUnitChangeRequestAPITestCase(APITestCase):
 
     @classmethod
     def setUpTestData(cls):
-        data_source = m.DataSource.objects.create(name="Data source")
+        organization = m.Organization.objects.create(name="Organization")
+        data_source = m.DataSource.objects.create(name="Data source", organization=organization)
         version = m.SourceVersion.objects.create(number=1, data_source=data_source)
-        org_unit_type = m.OrgUnitType.objects.create(name="Org unit type")
+        org_unit_type = m.OrgUnitType.objects.create(name="Org unit type", organization=organization)
         org_unit = m.OrgUnit.objects.create(
             org_unit_type=org_unit_type,
             version=version,
@@ -27,7 +28,7 @@ class FilterOrgUnitChangeRequestAPITestCase(APITestCase):
             validation_status=m.OrgUnit.VALIDATION_VALID,
         )
 
-        account = m.Account.objects.create(name="Account", default_version=version)
+        account = m.Account.objects.create(name="Account", default_version=version, organization=organization)
         project = m.Project.objects.create(name="Project", account=account, app_id="foo.bar.baz")
         user = cls.create_user_with_profile(username="user", account=account)
         user_with_review_perm = cls.create_user_with_profile(
@@ -163,7 +164,7 @@ class FilterOrgUnitChangeRequestAPITestCase(APITestCase):
         self.assertIn(change_request2.id, [change["id"] for change in response.data["results"]])
 
     def test_filter_on_org_unit_type_id(self):
-        org_unit_type = m.OrgUnitType.objects.create(name="New Org Unit Type")
+        org_unit_type = m.OrgUnitType.objects.create(name="New Org Unit Type", organization=self.account.organization)
         change_request1 = m.OrgUnitChangeRequest.objects_include_deleted.create(
             org_unit=self.org_unit, new_name="Foo", new_org_unit_type=org_unit_type
         )

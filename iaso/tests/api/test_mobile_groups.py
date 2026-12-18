@@ -12,12 +12,17 @@ class MobileGroupsAPITestCase(APITestCase):
     def setUpTestData(cls):
         cls.now = now()
 
-        cls.data_source = m.DataSource.objects.create(name="Default source")
+        organization = m.Organization.objects.create(name="Organization")
+        cls.data_source = m.DataSource.objects.create(name="Default source", organization=organization)
         cls.source_version_1 = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
         cls.source_version_2 = m.SourceVersion.objects.create(data_source=cls.data_source, number=2)
 
-        account_nigeria = m.Account.objects.create(name="Nigeria", default_version=cls.source_version_2)
-        account_cameroon = m.Account.objects.create(name="Cameroon", default_version=cls.source_version_1)
+        account_nigeria = m.Account.objects.create(
+            name="Nigeria", default_version=cls.source_version_2, organization=organization
+        )
+        account_cameroon = m.Account.objects.create(
+            name="Cameroon", default_version=cls.source_version_1, organization=organization
+        )
 
         cls.user_nigeria = cls.create_user_with_profile(
             username="user_nigeria",

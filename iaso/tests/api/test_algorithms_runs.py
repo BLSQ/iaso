@@ -10,13 +10,16 @@ class AlgorithmsRunsAPITestCase(APITestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.data_source_destination = m.DataSource.objects.create(name="Destination source")
-        cls.data_source_origin = m.DataSource.objects.create(name="Origin source")
+        organization = m.Organization.objects.create(name="Organization")
+        cls.data_source_destination = m.DataSource.objects.create(name="Destination source", organization=organization)
+        cls.data_source_origin = m.DataSource.objects.create(name="Origin source", organization=organization)
         cls.version_destination = m.SourceVersion.objects.create(number=1, data_source=cls.data_source_destination)
         cls.version_origin = m.SourceVersion.objects.create(number=1, data_source=cls.data_source_origin)
         cls.version_destination_2 = m.SourceVersion.objects.create(number=2, data_source=cls.data_source_destination)
 
-        cls.account = m.Account.objects.create(name="Account", default_version=cls.version_destination)
+        cls.account = m.Account.objects.create(
+            name="Account", default_version=cls.version_destination, organization=organization
+        )
         cls.project = m.Project.objects.create(name="Project", account=cls.account, app_id="foo.bar.baz")
         cls.data_source_destination.projects.add(cls.project)
         cls.data_source_origin.projects.add(cls.project)
@@ -58,7 +61,9 @@ class AlgorithmsRunsAPITestCase(APITestCase):
             launcher=cls.user_other_account,
         )
 
-        cls.org_unit_type = m.OrgUnitType.objects.create(name="District", category="district")
+        cls.org_unit_type = m.OrgUnitType.objects.create(
+            name="District", category="district", organization=organization
+        )
         cls.org_unit_type.projects.add(cls.project)
 
     def test_list_unauthenticated(self):

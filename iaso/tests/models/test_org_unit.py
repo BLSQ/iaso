@@ -13,29 +13,30 @@ class OrgUnitTypeModelTestCase(TestCase):
     def setUpTestData(cls):
         cls.account = m.Account.objects.create(name="a")
         cls.project = m.Project.objects.create(name="Project 1", account=cls.account, app_id="test_app_id")
-        cls.setup_out = m.OrgUnitType.objects.create(name="AS", depth=4)
+        cls.setup_out = m.OrgUnitType.objects.create(name="AS", depth=4, organization=cls.account.organization)
         cls.setup_out.projects.add(cls.project)
 
 
 class OrgUnitManagerTestCase(TestCase):
     def test_parents_q(self):
+        organization = m.Organization.objects.create(name="Organization")
         country = m.OrgUnit.objects.create(
             name="ANGOLA",
-            org_unit_type=m.OrgUnitType.objects.create(category="COUNTRY"),
+            org_unit_type=m.OrgUnitType.objects.create(category="COUNTRY", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["foo"],
         )
         region = m.OrgUnit.objects.create(
             name="HUILA",
             parent=country,
-            org_unit_type=m.OrgUnitType.objects.create(category="REGION"),
+            org_unit_type=m.OrgUnitType.objects.create(category="REGION", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["foo", "bar"],
         )
         district = m.OrgUnit.objects.create(
             name="CUVANGO",
             parent=region,
-            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT"),
+            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["foo", "bar", "baz"],
         )
@@ -56,10 +57,15 @@ class OrgUnitModelTestCase(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.sector = m.OrgUnitType.objects.create(name="Sector", short_name="Sec")
-        cls.system = m.OrgUnitType.objects.create(name="System", short_name="Sys")
-        cls.jedi_council = m.OrgUnitType.objects.create(name="Jedi Council", short_name="Cnc")
-        cls.jedi_task_force = m.OrgUnitType.objects.create(name="Jedi Task Force", short_name="Jtf")
+        cls.organization = m.Organization.objects.create(name="Organization")
+        cls.sector = m.OrgUnitType.objects.create(name="Sector", short_name="Sec", organization=cls.organization)
+        cls.system = m.OrgUnitType.objects.create(name="System", short_name="Sys", organization=cls.organization)
+        cls.jedi_council = m.OrgUnitType.objects.create(
+            name="Jedi Council", short_name="Cnc", organization=cls.organization
+        )
+        cls.jedi_task_force = m.OrgUnitType.objects.create(
+            name="Jedi Task Force", short_name="Jtf", organization=cls.organization
+        )
 
     def test_org_unit_creation_no_parent_or_parent_has_path(self):
         """Newly created org unit without parents should have a path, and so do new org units
@@ -212,7 +218,7 @@ class OrgUnitModelTestCase(TestCase):
     def test_same_code_different_versions_valid_status(self):
         # Checks that the same code can be used multiple times in different source versions
         code = "chuck norris is stronger than database constraints"
-        source = m.DataSource.objects.create(name="source")
+        source = m.DataSource.objects.create(name="source", organization=self.organization)
         version1 = m.SourceVersion.objects.create(data_source=source, number=1)
         version2 = m.SourceVersion.objects.create(data_source=source, number=2)
 
@@ -235,7 +241,7 @@ class OrgUnitModelTestCase(TestCase):
 
     def test_same_code_different_versions_various_statuses(self):
         code = "chuck norris is stronger than database constraints"
-        source = m.DataSource.objects.create(name="source")
+        source = m.DataSource.objects.create(name="source", organization=self.organization)
         version1 = m.SourceVersion.objects.create(data_source=source, number=1)
         version2 = m.SourceVersion.objects.create(data_source=source, number=2)
 
@@ -297,11 +303,12 @@ class OrgUnitModelDbTestCase(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.sector = m.OrgUnitType.objects.create(name="Sector", short_name="Sec")
-        cls.source = m.DataSource.objects.create(name="source")
+        organization = m.Organization.objects.create(name="Organization")
+        cls.sector = m.OrgUnitType.objects.create(name="Sector", short_name="Sec", organization=organization)
+        cls.source = m.DataSource.objects.create(name="source", organization=organization)
         cls.version1 = m.SourceVersion.objects.create(data_source=cls.source, number=1)
         cls.version2 = m.SourceVersion.objects.create(data_source=cls.source, number=2)
-        cls.account = m.Account.objects.create(name="a", default_version=cls.version1)
+        cls.account = m.Account.objects.create(name="a", default_version=cls.version1, organization=organization)
 
     def activate_constraints(self):
         """Active constraints inside the test, so that it raise in real time

@@ -35,9 +35,10 @@ class OrgUnitChangeRequestAPITestCase(TaskAPITestCase):
 
     @classmethod
     def setUpTestData(cls):
-        data_source = m.DataSource.objects.create(name="Data source")
+        organization = m.Organization.objects.create(name="Organization")
+        data_source = m.DataSource.objects.create(name="Data source", organization=organization)
         version = m.SourceVersion.objects.create(number=1, data_source=data_source)
-        org_unit_type = m.OrgUnitType.objects.create(name="Org unit type")
+        org_unit_type = m.OrgUnitType.objects.create(name="Org unit type", organization=organization)
         org_unit = m.OrgUnit.objects.create(
             org_unit_type=org_unit_type,
             version=version,
@@ -62,7 +63,7 @@ class OrgUnitChangeRequestAPITestCase(TaskAPITestCase):
         m.OrgUnitReferenceInstance.objects.create(org_unit=org_unit, form=form_2, instance=instance_2)
         m.OrgUnitReferenceInstance.objects.create(org_unit=org_unit, form=form_3, instance=instance_3)
 
-        account = m.Account.objects.create(name="Account", default_version=version)
+        account = m.Account.objects.create(name="Account", default_version=version, organization=organization)
         project = m.Project.objects.create(name="Project", account=account, app_id="foo.bar.baz")
         user = cls.create_user_with_profile(username="user", account=account)
         user_with_review_perm = cls.create_user_with_profile(

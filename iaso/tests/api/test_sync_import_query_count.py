@@ -23,7 +23,9 @@ class SyncImportQueryCountTest(APITestCase):
         cls.project = m.Project.objects.create(
             name="Sync perf project", app_id="sync.perf.project", account=cls.account
         )
-        cls.org_unit_type = m.OrgUnitType.objects.create(name="Health facility", short_name="HF")
+        cls.org_unit_type = m.OrgUnitType.objects.create(
+            name="Health facility", short_name="HF", organization=cls.account.organization
+        )
         cls.org_unit = m.OrgUnit.objects.create(name="Facility A", org_unit_type=cls.org_unit_type)
         cls.form = m.Form.objects.create(name="Land Speeder", form_id="sample1")
         # Matches the `version=` attribute in iaso/tests/fixtures/land_speeder.xml, so the

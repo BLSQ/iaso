@@ -116,7 +116,7 @@ class ValidationWorkflowInstanceAPIListTestCase(SwaggerTestCaseMixin, APITestCas
         self.project = Project.objects.create(account=self.account, app_id="1.1")
         self.project.forms.add(self.form)
 
-        data_source = DataSource.objects.create(name="Data Source")
+        data_source = DataSource.objects.create(name="Data Source", organization=self.account.organization)
         source_version = SourceVersion.objects.create(data_source=data_source, number=1)
         self.org_unit_type = self.create_org_unit_type(name="OrgUnit Type", projects=[self.project], category="COUNTRY")
         self.org_unit_root = self.create_valid_org_unit(name="Root", type=self.org_unit_type, version=source_version)

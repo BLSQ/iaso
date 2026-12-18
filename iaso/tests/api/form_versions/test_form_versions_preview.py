@@ -56,7 +56,7 @@ class FormVersionPreviewAPITestCase(SwaggerTestCaseMixin, APITestCase):
         star_wars = m.Account.objects.create(name="Star Wars")
         dc = m.Account.objects.create(name="DC Comics")
 
-        sw_source = m.DataSource.objects.create(name="SW Source")
+        sw_source = m.DataSource.objects.create(name="SW Source", organization=star_wars.organization)
         sw_version = m.SourceVersion.objects.create(data_source=sw_source, number=1)
         star_wars.default_version = sw_version
         star_wars.save()
@@ -458,7 +458,7 @@ class FormVersionPreviewAPITestCase(SwaggerTestCaseMixin, APITestCase):
         m.StockItemRule.objects.create(version=rules_version, sku=sku, form=form, question="full_name")
         deleted_version = m.StockRulesVersion.objects.create(account=account, name="Old", deleted_at=timezone.now())
         m.StockItemRule.objects.create(version=deleted_version, sku=sku, form=form, question="age")
-        data_source = m.DataSource.objects.create(name="DHIS2")
+        data_source = m.DataSource.objects.create(name="DHIS2", organization=account.organization)
         aggregate = m.MappingVersion.objects.create(
             form_version=form.form_versions.get(),
             name="v1",
@@ -526,7 +526,7 @@ class FormVersionPreviewAPITestCase(SwaggerTestCaseMixin, APITestCase):
             name="v1",
             mapping=m.Mapping.objects.create(
                 form=other_form,
-                data_source=m.DataSource.objects.create(name="DHIS2"),
+                data_source=m.DataSource.objects.create(name="DHIS2", organization=account.organization),
                 name="HMIS",
                 mapping_type="AGGREGATE",
             ),
@@ -631,7 +631,7 @@ class FormVersionPreviewAPITestCase(SwaggerTestCaseMixin, APITestCase):
         """Same number of queries with two of each configuration reading the changed questions: no N+1."""
         account = self.yoda.iaso_profile.account
         form = self.form_with_version
-        data_source = m.DataSource.objects.create(name="DHIS2")
+        data_source = m.DataSource.objects.create(name="DHIS2", organization=account.organization)
         sku = m.StockKeepingUnit.objects.create(name="Vaccine", short_name="vac", account=account)
         for country in ("Belgium", "France"):
             m.FormPredefinedFilter.objects.create(

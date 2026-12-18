@@ -26,9 +26,13 @@ class StockKeepingUnitAPITestCase(APITestCase):
             account_1, [CORE_STOCK_MANAGEMENT_PERMISSION]
         )
         cls.account_2 = account_2 = m.Account.objects.create(name="Account 2")
-        cls.org_unit_type_1 = org_unit_type_1 = m.OrgUnitType.objects.create(name="Org unit type 1")
-        cls.org_unit_type_2 = org_unit_type_2 = m.OrgUnitType.objects.create(name="Org unit type 2")
-        cls.org_unit_type_3 = m.OrgUnitType.objects.create(name="Org unit type 3")
+        cls.org_unit_type_1 = org_unit_type_1 = m.OrgUnitType.objects.create(
+            name="Org unit type 1", organization=account_1.organization
+        )
+        cls.org_unit_type_2 = org_unit_type_2 = m.OrgUnitType.objects.create(
+            name="Org unit type 2", organization=account_1.organization
+        )
+        cls.org_unit_type_3 = m.OrgUnitType.objects.create(name="Org unit type 3", organization=account_2.organization)
         cls.org_unit_1 = org_unit_1 = m.OrgUnit.objects.create(name="OrgUnit 1", org_unit_type=org_unit_type_1)
         cls.org_unit_2 = org_unit_2 = m.OrgUnit.objects.create(name="OrgUnit 2", org_unit_type=org_unit_type_1)
         cls.project_1 = project_1 = m.Project.objects.create(name="Project 1", account=account_1)
@@ -202,9 +206,15 @@ class StockItemAPITestCase(APITestCase):
             account_1, [CORE_STOCK_MANAGEMENT_PERMISSION]
         )
         cls.account_2 = account_2 = m.Account.objects.create(name="Account 2")
-        cls.org_unit_type_1 = org_unit_type_1 = m.OrgUnitType.objects.create(name="Org unit type 1")
-        cls.org_unit_type_2 = org_unit_type_2 = m.OrgUnitType.objects.create(name="Org unit type 2")
-        cls.org_unit_type_3 = org_unit_type_3 = m.OrgUnitType.objects.create(name="Org unit type 3")
+        cls.org_unit_type_1 = org_unit_type_1 = m.OrgUnitType.objects.create(
+            name="Org unit type 1", organization=account_1.organization
+        )
+        cls.org_unit_type_2 = org_unit_type_2 = m.OrgUnitType.objects.create(
+            name="Org unit type 2", organization=account_1.organization
+        )
+        cls.org_unit_type_3 = org_unit_type_3 = m.OrgUnitType.objects.create(
+            name="Org unit type 3", organization=account_2.organization
+        )
         cls.org_unit_1 = org_unit_1 = m.OrgUnit.objects.create(name="OrgUnit 1", org_unit_type=org_unit_type_1)
         cls.org_unit_2 = org_unit_2 = m.OrgUnit.objects.create(name="OrgUnit 2", org_unit_type=org_unit_type_1)
         cls.project_1 = project_1 = m.Project.objects.create(name="Project 1", account=account_1)
@@ -378,9 +388,13 @@ class StockLedgerItemAPITestCase(APITestCase):
             account_1, [CORE_STOCK_MANAGEMENT_PERMISSION]
         )
         cls.account_2 = account_2 = m.Account.objects.create(name="Account 2")
-        cls.org_unit_type_1 = org_unit_type_1 = m.OrgUnitType.objects.create(name="Org unit type 1")
-        cls.org_unit_type_2 = org_unit_type_2 = m.OrgUnitType.objects.create(name="Org unit type 2")
-        cls.org_unit_type_3 = m.OrgUnitType.objects.create(name="Org unit type 3")
+        cls.org_unit_type_1 = org_unit_type_1 = m.OrgUnitType.objects.create(
+            name="Org unit type 1", organization=account_1.organization
+        )
+        cls.org_unit_type_2 = org_unit_type_2 = m.OrgUnitType.objects.create(
+            name="Org unit type 2", organization=account_1.organization
+        )
+        cls.org_unit_type_3 = m.OrgUnitType.objects.create(name="Org unit type 3", organization=account_2.organization)
         cls.org_unit_1 = org_unit_1 = m.OrgUnit.objects.create(name="OrgUnit 1", org_unit_type=org_unit_type_1)
         cls.org_unit_2 = m.OrgUnit.objects.create(name="OrgUnit 2", org_unit_type=org_unit_type_1)
         cls.project_1 = project_1 = m.Project.objects.create(name="Project 1", account=account_1)
@@ -669,9 +683,13 @@ class StockItemRuleAPITestCase(APITestCase):
             account_1, [CORE_STOCK_MANAGEMENT_PERMISSION]
         )
         cls.account_2 = account_2 = m.Account.objects.create(name="Account 2")
-        cls.org_unit_type_1 = org_unit_type_1 = m.OrgUnitType.objects.create(name="Org unit type 1")
-        cls.org_unit_type_2 = org_unit_type_2 = m.OrgUnitType.objects.create(name="Org unit type 2")
-        cls.org_unit_type_3 = m.OrgUnitType.objects.create(name="Org unit type 3")
+        cls.org_unit_type_1 = org_unit_type_1 = m.OrgUnitType.objects.create(
+            name="Org unit type 1", organization=account_1.organization
+        )
+        cls.org_unit_type_2 = org_unit_type_2 = m.OrgUnitType.objects.create(
+            name="Org unit type 2", organization=account_1.organization
+        )
+        cls.org_unit_type_3 = m.OrgUnitType.objects.create(name="Org unit type 3", organization=account_2.organization)
         cls.form_1 = form_1 = m.Form.objects.create(name="Form 1")
         cls.form_2 = form_2 = m.Form.objects.create(name="Form 2")
         cls.project_1 = project_1 = m.Project.objects.create(name="Project 1", account=account_1)
@@ -907,9 +925,13 @@ class StockRulesVersionAPITestCase(APITestCase):
             account_1, [CORE_STOCK_MANAGEMENT_PERMISSION]
         )
         cls.account_2 = account_2 = m.Account.objects.create(name="Account 2")
-        cls.org_unit_type_1 = org_unit_type_1 = m.OrgUnitType.objects.create(name="Org unit type 1")
-        cls.org_unit_type_2 = org_unit_type_2 = m.OrgUnitType.objects.create(name="Org unit type 2")
-        cls.org_unit_type_3 = m.OrgUnitType.objects.create(name="Org unit type 3")
+        cls.org_unit_type_1 = org_unit_type_1 = m.OrgUnitType.objects.create(
+            name="Org unit type 1", organization=account_1.organization
+        )
+        cls.org_unit_type_2 = org_unit_type_2 = m.OrgUnitType.objects.create(
+            name="Org unit type 2", organization=account_1.organization
+        )
+        cls.org_unit_type_3 = m.OrgUnitType.objects.create(name="Org unit type 3", organization=account_2.organization)
         cls.form_1 = form_1 = m.Form.objects.create(name="Form 1")
         cls.form_2 = form_2 = m.Form.objects.create(name="Form 2")
         cls.project_1 = project_1 = m.Project.objects.create(name="Project 1", account=account_1)

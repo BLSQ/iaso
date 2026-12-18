@@ -11,9 +11,10 @@ class CompletenessAPITestCase(APITestCase):
     @classmethod
     def setUpTestData(cls):
         cls.maxDiff = None
-        account = m.Account(name="Zelda")
+        organization = m.Organization.objects.create(name="Zelda")
+        account = m.Account(name="Zelda", organization=organization)
 
-        source = m.DataSource.objects.create(name="Korogu")
+        source = m.DataSource.objects.create(name="Korogu", organization=organization)
         version = m.SourceVersion.objects.create(data_source=source, number=1)
         account.default_version = version
         account.save()
@@ -23,7 +24,7 @@ class CompletenessAPITestCase(APITestCase):
 
         source.projects.add(cls.project)
 
-        unit_type = m.OrgUnitType(name="Village", short_name="Vil")
+        unit_type = m.OrgUnitType(name="Village", short_name="Vil", organization=organization)
         unit_type.save()
         cls.project.unit_types.add(unit_type)
         cls.village_unit_type = unit_type

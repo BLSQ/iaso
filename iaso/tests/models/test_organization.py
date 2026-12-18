@@ -31,18 +31,6 @@ class OrganizationModelTestCase(TestCase):
 
         self.assertEqual(account.organization.name, "Account (2)")
 
-    def test_account_save_with_update_fields_persists_the_created_organization(self):
-        """An account left without organization (before the backfill) gets one on its next partial save."""
-        account = Account.objects.create(name="Account")
-        Account.objects.filter(pk=account.pk).update(organization=None)
-        account.refresh_from_db()
-
-        account.name = "Renamed"
-        account.save(update_fields=["name"])
-        account.refresh_from_db()
-
-        self.assertEqual(account.organization.name, "Renamed")
-
     def test_failed_account_creation_does_not_leave_an_organization(self):
         Account.objects.create(name="Account")
 

@@ -39,7 +39,7 @@ class InstancesAPITestCase(BaseAPITransactionTestCase):
         cls.maxDiff = None
         cls.star_wars = star_wars = m.Account.objects.create(name="Star Wars")
 
-        sw_source = m.DataSource.objects.create(name="Galactic Empire")
+        sw_source = m.DataSource.objects.create(name="Galactic Empire", organization=star_wars.organization)
         cls.sw_source = sw_source
         sw_version = m.SourceVersion.objects.create(data_source=sw_source, number=1)
         star_wars.default_version = sw_version
@@ -60,7 +60,9 @@ class InstancesAPITestCase(BaseAPITransactionTestCase):
             username="supervisor", account=star_wars, permissions=[CORE_SUBMISSIONS_PERMISSION, CORE_FORMS_PERMISSION]
         )
 
-        cls.jedi_council = m.OrgUnitType.objects.create(name="Jedi Council", short_name="Cnc")
+        cls.jedi_council = m.OrgUnitType.objects.create(
+            name="Jedi Council", short_name="Cnc", organization=star_wars.organization
+        )
 
         cls.jedi_council_corruscant_uuid = str(uuid4())
         cls.jedi_council_corruscant = m.OrgUnit.objects.create(

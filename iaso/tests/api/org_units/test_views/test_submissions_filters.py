@@ -23,14 +23,14 @@ class SubmissionsFilterData:
     def create_data(self):
         belgium = m.Account.objects.create(name="Belgium")
         project = m.Project.objects.create(name="Health", app_id="be.health", account=belgium)
-        source = m.DataSource.objects.create(name="Belgium pyramid")
+        source = m.DataSource.objects.create(name="Belgium pyramid", organization=belgium.organization)
         source.projects.add(project)
         version = m.SourceVersion.objects.create(data_source=source, number=1)
         belgium.default_version = version
         belgium.save()
         form = m.Form.objects.create(name="Household visit")
         form.projects.add(project)
-        city = m.OrgUnitType.objects.create(name="City")
+        city = m.OrgUnitType.objects.create(name="City", organization=belgium.organization)
         city.projects.add(project)
 
         def org_unit(name):

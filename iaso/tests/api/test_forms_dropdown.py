@@ -22,7 +22,9 @@ class FormsDropdownAPITestCase(SwaggerTestCaseMixin, APITestCase):
         # Authenticated but without the forms permission, and in another account.
         cls.user2 = cls.create_user_with_profile(username="user2", account=cls.account2)
 
-        cls.orgType1 = m.OrgUnitType.objects.create(name="Jedi Council", short_name="Cnc")
+        cls.orgType1 = m.OrgUnitType.objects.create(
+            name="Jedi Council", short_name="Cnc", organization=cls.account1.organization
+        )
 
         cls.project = m.Project.objects.create(name="Hydroponics", app_id="sw.hydroponics", account=cls.account1)
         cls.account2_project = m.Project.objects.create(

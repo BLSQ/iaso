@@ -145,7 +145,7 @@ class FilterOrgUnitChangeRequestAPITestCase(OUCRCAPIBase):
         self.assertEqual(result[0]["id"], new_oucrc_1.id)
 
         # Filtering on a project and type -> no result
-        new_type = m.OrgUnitType.objects.create(name="New Type")
+        new_type = m.OrgUnitType.objects.create(name="New Type", organization=self.account_pokemon.organization)
         response = self.client.get(f"{self.OUCRC_API_URL}?project_id={new_project_3.id}&org_unit_type_id={new_type.id}")
         self.assertJSONResponse(response, status.HTTP_200_OK)
         result = response.json()["results"]

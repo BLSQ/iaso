@@ -50,7 +50,7 @@ The main points:
   * A production check on 2026-11-27 found no data source shared between accounts.
   * Accounts that hold org units of the same org-unit type share one organization: DI-Niger with niger, and IHP with Riposte.
   * The `trash` account is never grouped.
-  * Orphan sources and types keep a null organization until they are reviewed.
+  * Orphan sources and types keep a null organization during phase A, then move to an "Unassigned" organization so that the organization can be required.
 * **Rollout.** Expand and contract:
   * Phase A adds the model, nullable FKs, a backfill, write-path fixes and read helpers, without breaking anything.
   * Phase B switches one contract per PR, then drops the old fields in a later deploy.

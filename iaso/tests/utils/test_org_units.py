@@ -10,10 +10,13 @@ from iaso.utils.org_units import get_valid_org_units_with_geography
 class OrgUnitUtilsTest(APITestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.data_source = m.DataSource.objects.create(name="Data source")
+        organization = m.Organization.objects.create(name="Organization")
+        cls.data_source = m.DataSource.objects.create(name="Data source", organization=organization)
         cls.source_version = m.SourceVersion.objects.create(number=1, data_source=cls.data_source)
 
-        cls.account = Account.objects.create(name="Account", default_version=cls.source_version)
+        cls.account = Account.objects.create(
+            name="Account", default_version=cls.source_version, organization=organization
+        )
         cls.user = cls.create_user_with_profile(
             username="jane_doe",
             last_name="Doe",
@@ -22,7 +25,8 @@ class OrgUnitUtilsTest(APITestCase):
             permissions=[CORE_ORG_UNITS_PERMISSION],
         )
 
-        cls.data_source2 = m.DataSource.objects.create(name="Data source 2")
+        other_organization = m.Organization.objects.create(name="Other organization")
+        cls.data_source2 = m.DataSource.objects.create(name="Data source 2", organization=other_organization)
         cls.source_version2 = m.SourceVersion.objects.create(number=1, data_source=cls.data_source2)
 
         # Angola.
@@ -30,7 +34,7 @@ class OrgUnitUtilsTest(APITestCase):
 
         cls.angola_district = m.OrgUnit.objects.create(
             name="Cuvango",
-            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT"),
+            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["1", "2", "3"],
             version=cls.source_version,
@@ -39,7 +43,7 @@ class OrgUnitUtilsTest(APITestCase):
         )
         cls.angola_district_new = m.OrgUnit.objects.create(
             name="Cuvango NEW",
-            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT"),
+            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_NEW,
             path=["1", "2", "4"],
             version=cls.source_version,
@@ -48,14 +52,14 @@ class OrgUnitUtilsTest(APITestCase):
         )
         cls.angola_district_rejected = m.OrgUnit.objects.create(
             name="Cuvango REJECTED",
-            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT"),
+            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_REJECTED,
             path=["1", "2", "5"],
             version=cls.source_version,
         )
         cls.angola_district_wrong_user = m.OrgUnit.objects.create(
             name="Cuvango Wrong user",
-            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT"),
+            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT", organization=other_organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["1", "2", "6"],
             version=cls.source_version2,
@@ -65,7 +69,7 @@ class OrgUnitUtilsTest(APITestCase):
 
         cls.angola_district_missing_geom = m.OrgUnit.objects.create(
             name="Cuvango Missing Geom",
-            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT"),
+            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT", organization=other_organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["1", "2", "7"],
             version=cls.source_version2,
@@ -74,7 +78,7 @@ class OrgUnitUtilsTest(APITestCase):
 
         cls.angola_district_missing_location = m.OrgUnit.objects.create(
             name="Cuvango Missing Location",
-            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT"),
+            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT", organization=other_organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["1", "2", "8"],
             version=cls.source_version2,

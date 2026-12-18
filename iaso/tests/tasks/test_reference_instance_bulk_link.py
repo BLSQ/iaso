@@ -24,7 +24,9 @@ class ReferenceInstanceBulkLinkAPITestCase(TaskAPITestCase):
         # Preparing form, org unit type & org units
         cls.first_reference_form = m.Form.objects.create(name="first reference form")
         cls.second_reference_form = m.Form.objects.create(name="second reference form")
-        cls.org_unit_type = m.OrgUnitType.objects.create(name="Org unit type", short_name="OUT")
+        cls.org_unit_type = m.OrgUnitType.objects.create(
+            name="Org unit type", short_name="OUT", organization=cls.account.organization
+        )
         cls.org_unit_type.reference_forms.add(cls.first_reference_form, cls.second_reference_form)
         cls.org_unit_type.projects.add(cls.project)
         cls.not_linked_org_unit = m.OrgUnit.objects.create(
@@ -133,7 +135,9 @@ class ReferenceInstanceBulkLinkAPITestCase(TaskAPITestCase):
         )
         new_first_form = m.Form.objects.create(name="new first form", period_type=m.MONTH, single_per_period=True)
         new_second_form = m.Form.objects.create(name="new second form", period_type=m.MONTH, single_per_period=True)
-        new_org_unit_type = m.OrgUnitType.objects.create(name="Org unit type", short_name="OUT")
+        new_org_unit_type = m.OrgUnitType.objects.create(
+            name="Org unit type", short_name="OUT", organization=new_account.organization
+        )
         new_org_unit_type.reference_forms.add(new_first_form, new_second_form)
         new_not_linked_org_unit = m.OrgUnit.objects.create(
             name="New not linked Org Unit",
@@ -260,7 +264,9 @@ class ReferenceInstanceBulkLinkAPITestCase(TaskAPITestCase):
             permissions=[CORE_SUBMISSIONS_PERMISSION, CORE_ORG_UNITS_PERMISSION],
         )
         new_first_form = m.Form.objects.create(name="new first form", period_type=m.MONTH, single_per_period=True)
-        new_org_unit_type = m.OrgUnitType.objects.create(name="Org unit type 2", short_name="OUT 2")
+        new_org_unit_type = m.OrgUnitType.objects.create(
+            name="Org unit type 2", short_name="OUT 2", organization=self.account.organization
+        )
         new_org_unit_type.reference_forms.add(new_first_form)
         new_org_unit_type.projects.add(self.project)
         org_unit_new_type = m.OrgUnit.objects.create(

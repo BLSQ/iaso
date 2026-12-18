@@ -27,7 +27,7 @@ class DataSourceVersionsSynchronizationSerializerTestCase(TestCase):
         cls.account = m.Account.objects.create(name="Account")
         cls.user = cls.create_user_with_profile(username="user", first_name="Foo", last_name="Bar", account=cls.account)
 
-        cls.data_source = m.DataSource.objects.create(name="Data source")
+        cls.data_source = m.DataSource.objects.create(name="Data source", organization=cls.account.organization)
 
         cls.source_version_to_update = m.SourceVersion.objects.create(
             data_source=cls.data_source, number=2, description="Source A"
@@ -104,7 +104,9 @@ class DataSourceVersionsSynchronizationSerializerTestCase(TestCase):
         self.assertEqual(data_source_versions_sync.created_by, self.user)
 
     def test_validate_that_cross_datasource_versions_are_allowed(self):
-        other_data_source = m.DataSource.objects.create(name="Other data source")
+        other_data_source = m.DataSource.objects.create(
+            name="Other data source", organization=self.account.organization
+        )
         other_source_version = m.SourceVersion.objects.create(
             data_source=other_data_source, number=3, description="Source X"
         )
@@ -120,7 +122,9 @@ class DataSourceVersionsSynchronizationSerializerTestCase(TestCase):
     def test_validate_rejects_cross_account_datasource_with_request_context(self):
         other_account = m.Account.objects.create(name="Other account")
         other_project = m.Project.objects.create(name="Other project", account=other_account, app_id="other.app")
-        foreign_datasource = m.DataSource.objects.create(name="Foreign data source")
+        foreign_datasource = m.DataSource.objects.create(
+            name="Foreign data source", organization=other_account.organization
+        )
         foreign_datasource.projects.add(other_project)
         foreign_version = m.SourceVersion.objects.create(data_source=foreign_datasource, number=1)
 
@@ -136,7 +140,8 @@ class DataSourceVersionsSynchronizationSerializerTestCase(TestCase):
         self.assertIn("The data sources are not linked to the account of this synchronization.", str(serializer.errors))
 
     def test_validate_rejects_cross_account_datasource_with_request_context_one_orphan_datasource(self):
-        foreign_datasource = m.DataSource.objects.create(name="Foreign data source")
+        organization = m.Organization.objects.create(name="Other organization")
+        foreign_datasource = m.DataSource.objects.create(name="Foreign data source", organization=organization)
         foreign_version = m.SourceVersion.objects.create(data_source=foreign_datasource, number=1)
 
         data = {
@@ -175,7 +180,7 @@ class CreateJsonDiffParametersSerializerTestCase(TestCase):
         cls.account = m.Account.objects.create(name="Account")
         cls.user = cls.create_user_with_profile(username="user", first_name="Foo", last_name="Bar", account=cls.account)
 
-        cls.data_source = m.DataSource.objects.create(name="Data source")
+        cls.data_source = m.DataSource.objects.create(name="Data source", organization=cls.account.organization)
 
         cls.source_version_to_update = m.SourceVersion.objects.create(
             data_source=cls.data_source, number=2, description="Source A"
@@ -199,8 +204,12 @@ class CreateJsonDiffParametersSerializerTestCase(TestCase):
             source_version=cls.source_version_to_compare_with,
         )
 
-        cls.org_unit_type_country = m.OrgUnitType.objects.create(category="COUNTRY")
-        cls.org_unit_type_region = m.OrgUnitType.objects.create(category="REGION")
+        cls.org_unit_type_country = m.OrgUnitType.objects.create(
+            category="COUNTRY", organization=cls.account.organization
+        )
+        cls.org_unit_type_region = m.OrgUnitType.objects.create(
+            category="REGION", organization=cls.account.organization
+        )
 
         cls.data_source_sync = m.DataSourceVersionsSynchronization.objects.create(
             name="New synchronization",

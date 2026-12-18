@@ -86,12 +86,13 @@ class ChangeRequestPiiTestCase(APITestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.data_source = m.DataSource.objects.create(name="Data source")
+        organization = m.Organization.objects.create(name="Organization")
+        cls.data_source = m.DataSource.objects.create(name="Data source", organization=organization)
         cls.version = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
-        cls.account = m.Account.objects.create(name="Account", default_version=cls.version)
+        cls.account = m.Account.objects.create(name="Account", default_version=cls.version, organization=organization)
         cls.project = m.Project.objects.create(name="Project", app_id="foo.bar.baz", account=cls.account)
         cls.data_source.projects.set([cls.project])
-        cls.org_unit_type = m.OrgUnitType.objects.create(name="Org unit type")
+        cls.org_unit_type = m.OrgUnitType.objects.create(name="Org unit type", organization=organization)
         cls.org_unit_type.projects.set([cls.project])
         # Both users can review: approving a change request returns a change request payload too.
         cls.users = {

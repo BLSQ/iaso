@@ -28,10 +28,10 @@ class ProfileModelTestCase(TestCase):
         self.assertFalse(self.profile2.has_a_team())
 
     def test_has_org_unit_write_permission(self):
-        org_unit_type_country = m.OrgUnitType.objects.create(name="Country")
-        org_unit_type_region = m.OrgUnitType.objects.create(name="Region")
-        org_unit_type_district = m.OrgUnitType.objects.create(name="District")
-        org_unit_type_town = m.OrgUnitType.objects.create(name="Town")
+        org_unit_type_country = m.OrgUnitType.objects.create(name="Country", organization=self.account.organization)
+        org_unit_type_region = m.OrgUnitType.objects.create(name="Region", organization=self.account.organization)
+        org_unit_type_district = m.OrgUnitType.objects.create(name="District", organization=self.account.organization)
+        org_unit_type_town = m.OrgUnitType.objects.create(name="Town", organization=self.account.organization)
 
         group_1 = Group.objects.create(name="Group 1")
         user_role_1 = UserRole.objects.create(group=group_1, account=self.account)
@@ -80,9 +80,9 @@ class ProfileModelTestCase(TestCase):
     def test_with_editable_org_unit_types(self):
         self.assertEqual(self.profile1.get_editable_org_unit_type_ids(), set())
 
-        org_unit_type_country = m.OrgUnitType.objects.create(name="Country")
-        org_unit_type_region = m.OrgUnitType.objects.create(name="Region")
-        org_unit_type_district = m.OrgUnitType.objects.create(name="District")
+        org_unit_type_country = m.OrgUnitType.objects.create(name="Country", organization=self.account.organization)
+        org_unit_type_region = m.OrgUnitType.objects.create(name="Region", organization=self.account.organization)
+        org_unit_type_district = m.OrgUnitType.objects.create(name="District", organization=self.account.organization)
 
         group_1 = Group.objects.create(name="Group 1")
         user_role_1 = UserRole.objects.create(group=group_1, account=self.account)

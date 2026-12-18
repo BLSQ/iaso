@@ -23,7 +23,7 @@ class MobileFormsAPITestCase(APITestCase):
         )
         cls.iron_man = cls.create_user_with_profile(username="iron_man", account=marvel)
 
-        sw_source = m.DataSource.objects.create(name="Galactic Empire")
+        sw_source = m.DataSource.objects.create(name="Galactic Empire", organization=star_wars.organization)
         sw_version = m.SourceVersion.objects.create(data_source=sw_source, number=1)
         star_wars.default_version = sw_version
         star_wars.save()
@@ -33,9 +33,15 @@ class MobileFormsAPITestCase(APITestCase):
         cls.health_facilities_group = m.Group.objects.create(name="Health facilities", source_version=sw_version)
         cls.empty_group = m.Group.objects.create(name="Empty group", source_version=sw_version)
 
-        cls.jedi_council = m.OrgUnitType.objects.create(name="Jedi Council", short_name="Cnc")
-        cls.jedi_academy = m.OrgUnitType.objects.create(name="Jedi Academy", short_name="Aca")
-        cls.sith_guild = m.OrgUnitType.objects.create(name="Sith guild", short_name="Sith")
+        cls.jedi_council = m.OrgUnitType.objects.create(
+            name="Jedi Council", short_name="Cnc", organization=star_wars.organization
+        )
+        cls.jedi_academy = m.OrgUnitType.objects.create(
+            name="Jedi Academy", short_name="Aca", organization=star_wars.organization
+        )
+        cls.sith_guild = m.OrgUnitType.objects.create(
+            name="Sith guild", short_name="Sith", organization=star_wars.organization
+        )
 
         cls.project_1 = m.Project.objects.create(
             name="Hydroponic gardens", app_id="stars.empire.agriculture.hydroponics", account=star_wars

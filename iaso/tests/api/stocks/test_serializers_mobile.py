@@ -24,9 +24,13 @@ class StockKeepingUnitMobileSerializerTestCase(TestCase):
         super().setUp()
         self.account_1 = account_1 = m.Account.objects.create(name="Test Account")
         self.account_2 = account_2 = m.Account.objects.create(name="Forbidden Account")
-        self.org_unit_type_1 = org_unit_type_1 = m.OrgUnitType.objects.create(name="Org unit type 1")
-        self.org_unit_type_2 = org_unit_type_2 = m.OrgUnitType.objects.create(name="Org unit type 2")
-        self.org_unit_type_3 = m.OrgUnitType.objects.create(name="Org unit type 3")
+        self.org_unit_type_1 = org_unit_type_1 = m.OrgUnitType.objects.create(
+            name="Org unit type 1", organization=account_1.organization
+        )
+        self.org_unit_type_2 = org_unit_type_2 = m.OrgUnitType.objects.create(
+            name="Org unit type 2", organization=account_1.organization
+        )
+        self.org_unit_type_3 = m.OrgUnitType.objects.create(name="Org unit type 3", organization=account_2.organization)
         self.project_1 = project_1 = m.Project.objects.create(name="Project 1", account=account_1)
         self.project_2 = project_2 = m.Project.objects.create(name="Project 2", account=account_1)
         self.project_3 = project_3 = m.Project.objects.create(name="Project 3", account=account_2)
@@ -95,7 +99,9 @@ class StockItemRuleMobileSerializerTestCase(TestCase):
         super().setUp()
         self.account_1 = account_1 = m.Account.objects.create(name="Test Account")
         self.account_2 = account_2 = m.Account.objects.create(name="Forbidden Account")
-        self.org_unit_type_1 = org_unit_type_1 = m.OrgUnitType.objects.create(name="Org unit type 1")
+        self.org_unit_type_1 = org_unit_type_1 = m.OrgUnitType.objects.create(
+            name="Org unit type 1", organization=account_1.organization
+        )
         self.form_1 = form_1 = m.Form.objects.create(name="Form 1")
         self.project_1 = project_1 = m.Project.objects.create(name="Project 1", account=account_1)
 
@@ -152,7 +158,9 @@ class StockRulesVersionMobileSerializerTestCase(TestCase):
         super().setUp()
         self.account_1 = account_1 = m.Account.objects.create(name="Test Account")
         self.account_2 = account_2 = m.Account.objects.create(name="Forbidden Account")
-        self.org_unit_type_1 = org_unit_type_1 = m.OrgUnitType.objects.create(name="Org unit type 1")
+        self.org_unit_type_1 = org_unit_type_1 = m.OrgUnitType.objects.create(
+            name="Org unit type 1", organization=account_1.organization
+        )
         self.form_1 = form_1 = m.Form.objects.create(name="Form 1")
         self.project_1 = project_1 = m.Project.objects.create(name="Project 1", account=account_1)
 
@@ -243,7 +251,9 @@ class StockLedgerItemMobileSerializerTestCase(TestCase):
         super().setUp()
         self.account_1 = account_1 = m.Account.objects.create(name="Test Account")
         self.account_2 = account_2 = m.Account.objects.create(name="Forbidden Account")
-        self.org_unit_type_1 = org_unit_type_1 = m.OrgUnitType.objects.create(name="Org unit type 1")
+        self.org_unit_type_1 = org_unit_type_1 = m.OrgUnitType.objects.create(
+            name="Org unit type 1", organization=account_1.organization
+        )
         self.org_unit_1 = org_unit_1 = m.OrgUnit.objects.create(name="Org unit 1")
         self.project_1 = project_1 = m.Project.objects.create(name="Project 1", account=account_1)
 

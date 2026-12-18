@@ -14,9 +14,10 @@ from iaso.test import APITestCase
 class DisableLoginTokenAPITestCase(APITestCase):
     @classmethod
     def setUpTestData(cls):
-        data_source = m.DataSource.objects.create(name="ds")
+        organization = m.Organization.objects.create(name="Organization")
+        data_source = m.DataSource.objects.create(name="ds", organization=organization)
         version = m.SourceVersion.objects.create(data_source=data_source, number=1)
-        test_account = m.Account.objects.create(name="test_account", default_version=version)
+        test_account = m.Account.objects.create(name="test_account", default_version=version, organization=organization)
         cls.test_user = cls.create_user_with_profile(username="test_user", account=test_account)
 
         cls.test_user.set_password("IMomLove")
@@ -44,15 +45,20 @@ class DisableLoginTokenAPITestCase(APITestCase):
 class TokenAPITestCase(APITestCase):
     @classmethod
     def setUpTestData(cls):
-        data_source = m.DataSource.objects.create(name="counsil")
+        organization = m.Organization.objects.create(name="Star Wars")
+        data_source = m.DataSource.objects.create(name="counsil", organization=organization)
         version = m.SourceVersion.objects.create(data_source=data_source, number=1)
-        cls.default_account = m.Account.objects.create(name="Star Wars", default_version=version)
+        cls.default_account = m.Account.objects.create(
+            name="Star Wars", default_version=version, organization=organization
+        )
         cls.yoda = cls.create_user_with_profile(username="yoda", account=cls.default_account)
 
         cls.yoda.set_password("IMomLove")
         cls.yoda.save()
 
-        cls.jedi_council = m.OrgUnitType.objects.create(name="Jedi Council", short_name="Cnc")
+        cls.jedi_council = m.OrgUnitType.objects.create(
+            name="Jedi Council", short_name="Cnc", organization=organization
+        )
 
         cls.jedi_council_corruscant = m.OrgUnit.objects.create(name="Corruscant Jedi Council")
 
@@ -299,9 +305,10 @@ class TokenAPITestCase(APITestCase):
         account_user_a = self.create_user_with_profile(username="User_A", account=account_a)
         m.TenantUser.objects.create(main_user=main_user, account_user=account_user_a)
 
-        data_source_b = m.DataSource.objects.create(name="Source B")
+        organization = m.Organization.objects.create(name="Account B")
+        data_source_b = m.DataSource.objects.create(name="Source B", organization=organization)
         version_b = m.SourceVersion.objects.create(data_source=data_source_b, number=1)
-        account_b = m.Account.objects.create(name="Account B", default_version=version_b)
+        account_b = m.Account.objects.create(name="Account B", default_version=version_b, organization=organization)
         m.Project.objects.create(app_id="account.b", account=account_b)
         account_user_b = self.create_user_with_profile(username="User_B", account=account_b)
         m.TenantUser.objects.create(main_user=main_user, account_user=account_user_b)
@@ -335,9 +342,10 @@ class TokenAPITestCase(APITestCase):
         m.TenantUser.objects.create(main_user=main_user, account_user=account_user_a)
 
         # Create account B with project, but without link to main user
-        data_source_b = m.DataSource.objects.create(name="Source B")
+        organization = m.Organization.objects.create(name="Account B")
+        data_source_b = m.DataSource.objects.create(name="Source B", organization=organization)
         version_b = m.SourceVersion.objects.create(data_source=data_source_b, number=1)
-        account_b = m.Account.objects.create(name="Account B", default_version=version_b)
+        account_b = m.Account.objects.create(name="Account B", default_version=version_b, organization=organization)
         m.Project.objects.create(app_id="account.b", account=account_b)
 
         login = {"username": "main_user", "password": "MainPass1"}
@@ -387,9 +395,10 @@ class TokenAPITestCase(APITestCase):
         self.assertJSONResponse(response, status.HTTP_200_OK)
 
         # A project of an account the user has no project in.
-        data_source_b = m.DataSource.objects.create(name="Source B")
+        organization = m.Organization.objects.create(name="Account B")
+        data_source_b = m.DataSource.objects.create(name="Source B", organization=organization)
         version_b = m.SourceVersion.objects.create(data_source=data_source_b, number=1)
-        account_b = m.Account.objects.create(name="Account B", default_version=version_b)
+        account_b = m.Account.objects.create(name="Account B", default_version=version_b, organization=organization)
         other_account_project = m.Project.objects.create(
             name="Other account project",
             app_id="other.account.project",

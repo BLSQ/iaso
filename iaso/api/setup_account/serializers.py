@@ -20,6 +20,7 @@ from iaso.models import (
     FeatureFlag,
     Form,
     FormVersion,
+    Organization,
     OrgUnit,
     OrgUnitType,
     Profile,
@@ -132,7 +133,10 @@ class SetupAccountSerializer(serializers.Serializer):
 
     @transaction.atomic
     def create(self, validated_data):
-        data_source = DataSource.objects.create(name=validated_data["account_name"], description="via setup_account")
+        organization = Organization.objects.create_with_unique_name(validated_data["account_name"])
+        data_source = DataSource.objects.create(
+            name=validated_data["account_name"], description="via setup_account", organization=organization
+        )
         source_version = SourceVersion.objects.create(data_source=data_source, number=1)
 
         # Create user with or without password based on email invitation
@@ -172,6 +176,7 @@ class SetupAccountSerializer(serializers.Serializer):
 
         account = Account.objects.create(
             name=validated_data["account_name"],
+            organization=organization,
             default_version=source_version,
             user_manual_path=validated_data.get("user_manual_path"),
             modules=account_modules,
@@ -203,7 +208,6 @@ class SetupAccountSerializer(serializers.Serializer):
         # Link data source to projects and source version
         data_source.projects.set([initial_project])
         data_source.default_version = source_version
-        data_source.organization = account.organization
         data_source.save()
 
         # Create a main org unit type and org unit if requested

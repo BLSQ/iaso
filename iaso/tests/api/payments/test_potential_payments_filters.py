@@ -11,9 +11,10 @@ from iaso.test import APITestCase
 class FilterPotentialPaymentsAPITestCase(APITestCase):
     @classmethod
     def setUpTestData(cls):
-        data_source = m.DataSource.objects.create(name="Data source")
+        organization = m.Organization.objects.create(name="Organization")
+        data_source = m.DataSource.objects.create(name="Data source", organization=organization)
         version = m.SourceVersion.objects.create(number=1, data_source=data_source)
-        org_unit_type = m.OrgUnitType.objects.create(name="Org unit type")
+        org_unit_type = m.OrgUnitType.objects.create(name="Org unit type", organization=organization)
         parent_org_unit = m.OrgUnit.objects.create(name="Parent Org Unit")
         org_unit = m.OrgUnit.objects.create(
             org_unit_type=org_unit_type,
@@ -22,7 +23,7 @@ class FilterPotentialPaymentsAPITestCase(APITestCase):
             parent=parent_org_unit,
         )
 
-        account = m.Account.objects.create(name="Account", default_version=version)
+        account = m.Account.objects.create(name="Account", default_version=version, organization=organization)
         group = Group.objects.create(name="Group")
         user_role = m.UserRole.objects.create(account=account, group=group)
         project = m.Project.objects.create(name="Project", account=account, app_id="foo.bar.baz")

@@ -2,7 +2,7 @@ import tempfile
 
 from iaso.exports import parquet
 from iaso.exports.pyramid import _safe_group_name, build_group_annotations
-from iaso.models import DataSource, Group, OrgUnit, SourceVersion
+from iaso.models import DataSource, Group, Organization, OrgUnit, SourceVersion
 from iaso.test import TestCase
 
 from .parquet_helper import get_columns_from_parquet
@@ -45,7 +45,8 @@ class GroupNameNormalizationTest(TestCase):
 class GroupsExplodedCollisionTest(TestCase):
     @classmethod
     def setUpTestData(cls):
-        source = DataSource.objects.create(name="Test source")
+        organization = Organization.objects.create(name="Organization")
+        source = DataSource.objects.create(name="Test source", organization=organization)
         version = SourceVersion.objects.create(data_source=source, number=1)
         cls.org_unit = OrgUnit.objects.create(name="Test OU", version=version)
         cls.group_sante = Group.objects.create(name="Santé", source_version=version)
@@ -72,7 +73,8 @@ class GroupsExplodedCollisionTest(TestCase):
 class GroupsJsonTest(TestCase):
     @classmethod
     def setUpTestData(cls):
-        source = DataSource.objects.create(name="Test source")
+        organization = Organization.objects.create(name="Organization")
+        source = DataSource.objects.create(name="Test source", organization=organization)
         version = SourceVersion.objects.create(data_source=source, number=1)
         cls.ou_no_groups = OrgUnit.objects.create(name="No groups", version=version)
         cls.ou_with_groups = OrgUnit.objects.create(name="With groups", version=version)

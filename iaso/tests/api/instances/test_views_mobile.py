@@ -12,7 +12,9 @@ class InstancesMobileAPITestCase(TaskAPITestCase):
     @classmethod
     def setUpTestData(cls):
         cls.account = account = m.Account.objects.create(name="Account")
-        cls.data_source = data_source = m.DataSource.objects.create(name="Data Source")
+        cls.data_source = data_source = m.DataSource.objects.create(
+            name="Data Source", organization=account.organization
+        )
         cls.source_version = source_version = m.SourceVersion.objects.create(data_source=data_source, number=1)
 
         account.default_version = source_version
@@ -26,7 +28,9 @@ class InstancesMobileAPITestCase(TaskAPITestCase):
             permissions=[CORE_SUBMISSIONS_PERMISSION, CORE_ORG_UNITS_PERMISSION],
         )
 
-        cls.org_unit_type = m.OrgUnitType.objects.create(name="Org Unit Type", short_name="Cnc")
+        cls.org_unit_type = m.OrgUnitType.objects.create(
+            name="Org Unit Type", short_name="Cnc", organization=account.organization
+        )
 
         cls.org_unit = m.OrgUnit.objects.create(
             name="Org Unit",

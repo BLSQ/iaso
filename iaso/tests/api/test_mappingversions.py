@@ -23,13 +23,13 @@ class FormsVersionAPITestCase(SwaggerTestCaseMixin, APITestCase):
         cls.star_wars = star_wars
         dc = m.Account.objects.create(name="DC Comics")
         cls.dc = dc
-        dc_source = m.DataSource.objects.create(name="Batcave")
+        dc_source = m.DataSource.objects.create(name="Batcave", organization=dc.organization)
         cls.dc_source = dc_source
         dc_version = m.SourceVersion.objects.create(data_source=dc_source, number=1)
         dc.default_version = dc_version
         dc.save()
 
-        sw_source = m.DataSource.objects.create(name="Evil Empire")
+        sw_source = m.DataSource.objects.create(name="Evil Empire", organization=star_wars.organization)
         sw_version = m.SourceVersion.objects.create(data_source=sw_source, number=1)
         star_wars.default_version = sw_version
         cls.sw_source = sw_source
@@ -39,7 +39,9 @@ class FormsVersionAPITestCase(SwaggerTestCaseMixin, APITestCase):
         )
         cls.batman = cls.create_user_with_profile(username="batman", account=dc, permissions=[CORE_MAPPINGS_PERMISSION])
 
-        cls.sith_council = m.OrgUnitType.objects.create(name="Sith Council", short_name="Cnc")
+        cls.sith_council = m.OrgUnitType.objects.create(
+            name="Sith Council", short_name="Cnc", organization=star_wars.organization
+        )
 
         cls.project = m.Project.objects.create(
             name="Hydroponic gardens", app_id="stars.empire.agriculture.hydroponics", account=star_wars
@@ -294,7 +296,9 @@ class FormsVersionAPITestCase(SwaggerTestCaseMixin, APITestCase):
         self.client.force_authenticate(self.yoda)
         form_version = self.create_form_version()
 
-        other_org_unit_type = m.OrgUnitType.objects.create(name="Sith Council", short_name="Cnc")
+        other_org_unit_type = m.OrgUnitType.objects.create(
+            name="Sith Council", short_name="Cnc", organization=self.star_wars.organization
+        )
 
         self.create_mapping_version(form_version, self.sw_source)
 

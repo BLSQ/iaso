@@ -16,13 +16,19 @@ class MetadataLastUpdatesTestCase(APITestCase):
     def setUpTestData(cls):
         n = cls.now = now()
         star_wars = m.Account.objects.create(name="Star Wars")
-        sw_source = cls.sw_source = m.DataSource.objects.create(name="Galactic Empire")
+        sw_source = cls.sw_source = m.DataSource.objects.create(
+            name="Galactic Empire", organization=star_wars.organization
+        )
         sw_version = m.SourceVersion.objects.create(data_source=sw_source, number=1)
         star_wars.default_version = sw_version
         star_wars.save()
         with patch("django.utils.timezone.now", lambda: datetime(1970, 1, 1, 0, 0, 7, tzinfo=timezone.utc)):
-            jedi_council = cls.jedi_council = m.OrgUnitType.objects.create(name="Jedi Council", short_name="Cnc")
-        jedi_academy = cls.jedi_academy = m.OrgUnitType.objects.create(name="Jedi Academy", short_name="Aca")
+            jedi_council = cls.jedi_council = m.OrgUnitType.objects.create(
+                name="Jedi Council", short_name="Cnc", organization=star_wars.organization
+            )
+        jedi_academy = cls.jedi_academy = m.OrgUnitType.objects.create(
+            name="Jedi Academy", short_name="Aca", organization=star_wars.organization
+        )
         project_1 = cls.project_1 = m.Project.objects.create(
             name="Hydroponic gardens", app_id="stars.empire.agriculture.hydroponics", account=star_wars
         )

@@ -19,9 +19,10 @@ class SetupAccountApiTestCase(APITestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.account = m.Account(name="Zelda")
+        organization = m.Organization.objects.create(name="Zelda")
+        cls.account = m.Account(name="Zelda", organization=organization)
         cls.modules = [module.codename for module in MODULES]
-        cls.source = m.DataSource.objects.create(name="Korogu")
+        cls.source = m.DataSource.objects.create(name="Korogu", organization=organization)
         version = m.SourceVersion.objects.create(data_source=cls.source, number=1)
         cls.account.default_version = version
         cls.account.save()

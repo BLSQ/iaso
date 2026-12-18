@@ -6,7 +6,7 @@ from rest_framework.test import APIClient
 
 from iaso.test import APITestCase
 
-from ..models import Account, DataSource, Form, Instance, OrgUnit, OrgUnitType, Project, SourceVersion
+from ..models import Account, DataSource, Form, Instance, Organization, OrgUnit, OrgUnitType, Project, SourceVersion
 from ..permissions.core_permissions import (
     CORE_FORMS_PERMISSION,
     CORE_MAPPINGS_PERMISSION,
@@ -17,9 +17,10 @@ from ..permissions.core_permissions import (
 
 class MultiTenantTestCase(APITestCase):
     def setUp(self):
-        source = DataSource.objects.create(name="Jedi Academy")
+        organization = Organization.objects.create(name="Star Wars")
+        source = DataSource.objects.create(name="Jedi Academy", organization=organization)
         version = SourceVersion.objects.create(data_source=source, number=1)
-        account = Account.objects.create(name="Star Wars", default_version=version)
+        account = Account.objects.create(name="Star Wars", default_version=version, organization=organization)
 
         self.project = Project(
             name="Hydroponic gardens", app_id="stars.empire.agriculture.hydroponics", account=account
@@ -28,13 +29,13 @@ class MultiTenantTestCase(APITestCase):
 
         source.projects.add(self.project)
 
-        unit_type = OrgUnitType(name="Empire", short_name="Emp")
+        unit_type = OrgUnitType(name="Empire", short_name="Emp", organization=organization)
         unit_type.save()
         self.project.unit_types.add(unit_type)
 
         self.empire_unit_type = unit_type
 
-        unit_type_2 = OrgUnitType(name="Planet", short_name="Plan")
+        unit_type_2 = OrgUnitType(name="Planet", short_name="Plan", organization=organization)
         unit_type_2.save()
 
         self.project.unit_types.add(unit_type_2)

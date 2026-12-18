@@ -39,7 +39,7 @@ class PlanningSamplingViewAPITestCase(APITestCase):
         cls.other_user = cls.create_user_with_profile(username="user", account=other_account)
         cls.other_project = other_account.project_set.create(name="other_project")
         cls.other_team = Team.objects.create(name="other team", project=cls.other_project, manager=cls.other_user)
-        source = DataSource.objects.create(name="Evil Empire")
+        source = DataSource.objects.create(name="Evil Empire", organization=cls.account.organization)
         source.projects.add(project1)
         version = SourceVersion.objects.create(data_source=source, number=1)
         cls.org_unit = org_unit = OrgUnit.objects.create(version=version)

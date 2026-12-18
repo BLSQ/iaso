@@ -20,13 +20,17 @@ class Test(SwaggerTestCaseMixin, APITestCase):
         self.project_1 = Project.objects.create(name="Project", account=self.account, app_id="foo.bar.baz")
         self.project_2 = Project.objects.create(name="Project", account=self.other_account, app_id="foo.bar.baz2")
 
-        self.data_source_1 = DataSource.objects.create(name="Data source")
+        self.data_source_1 = DataSource.objects.create(name="Data source", organization=self.account.organization)
         self.version_1 = SourceVersion.objects.create(number=1, data_source=self.data_source_1)
-        self.org_unit_type_1 = OrgUnitType.objects.create(name="Org unit type")
+        self.org_unit_type_1 = OrgUnitType.objects.create(name="Org unit type", organization=self.account.organization)
 
-        self.data_source_2 = DataSource.objects.create(name="Data source 2")
+        self.data_source_2 = DataSource.objects.create(
+            name="Data source 2", organization=self.other_account.organization
+        )
         self.version_2 = SourceVersion.objects.create(number=2, data_source=self.data_source_2)
-        self.org_unit_type_2 = OrgUnitType.objects.create(name="Org unit type 2")
+        self.org_unit_type_2 = OrgUnitType.objects.create(
+            name="Org unit type 2", organization=self.other_account.organization
+        )
 
         self.ou_1 = OrgUnit.objects.create(
             org_unit_type=self.org_unit_type_1,

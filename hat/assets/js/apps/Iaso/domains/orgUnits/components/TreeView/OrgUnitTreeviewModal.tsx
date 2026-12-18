@@ -21,7 +21,12 @@ import { OrgUnit } from '../../types/orgUnit';
 import { orgUnitLabelString } from '../../utils';
 import { MESSAGES } from './messages';
 import { OrgUnitTreeviewPicker } from './OrgUnitTreeviewPicker';
-import { getChildrenData, getRootData, searchOrgUnits } from './requests';
+import {
+    getChildrenData,
+    getRootData,
+    ORG_UNITS_API_URL,
+    searchOrgUnits,
+} from './requests';
 import { Settings, SettingsPopper } from './SettingsPopper';
 import { SourceDescription } from './SourceDescription';
 import { TreeViewLabel } from './TreeViewLabel';
@@ -53,6 +58,8 @@ type Props = {
     defaultOpen?: boolean;
     useIcon?: boolean;
     appId?: string;
+    // base of the org unit endpoints (tree/, tree/search, <id>/), e.g. token-scoped ones on the web-forms page
+    apiUrl?: string;
 };
 
 const OrgUnitTreeviewModal: FunctionComponent<Props> = ({
@@ -75,11 +82,14 @@ const OrgUnitTreeviewModal: FunctionComponent<Props> = ({
     defaultOpen = false,
     useIcon = false,
     appId,
+    apiUrl = ORG_UNITS_API_URL,
 }) => {
     const theme = useTheme();
     const { formatMessage } = useSafeIntl();
-    const { fetchOrgUnit, isFetching: isFetchingOrgUnit } =
-        useFetchOrgUnits(appId);
+    const { fetchOrgUnit, isFetching: isFetchingOrgUnit } = useFetchOrgUnits(
+        appId,
+        apiUrl,
+    );
     const [settings, setSettings] = useState<Settings>({
         displayTypes: true,
         statusSettings: DEFAULT_CONFIG,
@@ -158,14 +168,14 @@ const OrgUnitTreeviewModal: FunctionComponent<Props> = ({
     const getRootDataWithSource = useCallback(async () => {
         const key = version ? 'version' : 'source';
         const value = version || source;
-        return getRootData(value, key, statusSettings);
-    }, [source, version, statusSettings]);
+        return getRootData(value, key, statusSettings, apiUrl);
+    }, [source, version, statusSettings, apiUrl]);
 
     const getChildrenWithSource = useCallback(
         async id => {
-            return getChildrenData(id, statusSettings, version, source);
+            return getChildrenData(id, statusSettings, version, source, apiUrl);
         },
-        [source, version, statusSettings],
+        [source, version, statusSettings, apiUrl],
     );
     const searchOrgUnitsWithSource = useCallback(
         async (value, count) => {
@@ -175,9 +185,10 @@ const OrgUnitTreeviewModal: FunctionComponent<Props> = ({
                 source,
                 version,
                 statusSettings,
+                apiUrl,
             });
         },
-        [source, version, statusSettings],
+        [source, version, statusSettings, apiUrl],
     );
 
     const resetSelection = useCallback(() => {

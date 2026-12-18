@@ -1,3 +1,4 @@
+import datetime
 import tempfile
 import typing
 
@@ -198,6 +199,67 @@ class FormsVersionAPITestCase(APITestCase):
         response = self.client.get("/api/formversions/?form_ids=999999")
         data = self.assertJSONResponse(response, status.HTTP_200_OK)
         self.assertEqual(data["form_versions"], [])
+
+    def _create_dated_versions(self):
+        """Two versions of form_1: one created by yoda in January, one created by vader in March and updated in May."""
+        vader = self.create_user_with_profile(username="vader", account=self.yoda.iaso_profile.account)
+        january = self.form_1.form_versions.create(
+            file=ContentFile(b"<xml></xml>", name="january.xml"), version_id="2025011501", created_by=self.yoda
+        )
+        march = self.form_1.form_versions.create(
+            file=ContentFile(b"<xml></xml>", name="march.xml"), version_id="2025031501", created_by=vader
+        )
+        m.FormVersion.objects.filter(pk=january.pk).update(
+            created_at=datetime.datetime(2025, 1, 15, 10, tzinfo=datetime.timezone.utc),
+            updated_at=datetime.datetime(2025, 1, 15, 10, tzinfo=datetime.timezone.utc),
+        )
+        m.FormVersion.objects.filter(pk=march.pk).update(
+            created_at=datetime.datetime(2025, 3, 15, 23, 59, tzinfo=datetime.timezone.utc),
+            updated_at=datetime.datetime(2025, 5, 1, 8, tzinfo=datetime.timezone.utc),
+        )
+        return january, march, vader
+
+    def _list_form_1_version_ids(self, query):
+        response = self.client.get(f"/api/formversions/?form_id={self.form_1.id}&{query}")
+        data = self.assertJSONResponse(response, status.HTTP_200_OK)
+        return sorted(fv["id"] for fv in data["form_versions"])
+
+    def test_form_versions_list_filtered_by_created_by(self):
+        self.client.force_authenticate(self.yoda)
+        january, march, vader = self._create_dated_versions()
+
+        self.assertEqual(self._list_form_1_version_ids(f"created_by_ids={vader.id}"), [march.id])
+        self.assertEqual(
+            self._list_form_1_version_ids(f"created_by_ids={vader.id},{self.yoda.id}"), sorted([january.id, march.id])
+        )
+
+    def test_form_versions_list_filtered_by_created_by_invalid(self):
+        self.client.force_authenticate(self.yoda)
+        response = self.client.get("/api/formversions/?created_by_ids=1,abc")
+        self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+
+    def test_form_versions_list_filtered_by_created_in(self):
+        self.client.force_authenticate(self.yoda)
+        january, march, _ = self._create_dated_versions()
+
+        self.assertEqual(self._list_form_1_version_ids("created_in=2025-01-15"), [january.id])
+        self.assertEqual(self._list_form_1_version_ids("created_in=2025-03-15"), [march.id])
+        self.assertEqual(self._list_form_1_version_ids("created_in=2025-05-01"), [march.id])
+        self.assertEqual(self._list_form_1_version_ids("created_in=2025-04-01"), [])
+
+    def test_form_versions_list_filtered_by_created_in_and_created_by(self):
+        self.client.force_authenticate(self.yoda)
+        january, _, vader = self._create_dated_versions()
+
+        self.assertEqual(
+            self._list_form_1_version_ids(f"created_in=2025-01-15&created_by_ids={self.yoda.id}"), [january.id]
+        )
+        self.assertEqual(self._list_form_1_version_ids(f"created_in=2025-01-15&created_by_ids={vader.id}"), [])
+
+    def test_form_versions_list_filtered_by_invalid_date(self):
+        self.client.force_authenticate(self.yoda)
+        response = self.client.get("/api/formversions/?created_in=15-01-2025")
+        self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
 
     def test_form_versions_retrieve(self):
         """GET /formversions/<form_id>: allowed"""

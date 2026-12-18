@@ -159,6 +159,24 @@ class AlgorithmsRunsAPITestCase(APITestCase):
         self.assertEqual(self.user.id, data["launcher"]["user_id"])
         self.assertEqual(0, data["links_count"])
 
+    def test_retrieve_other_account_run_not_found(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.get(f"{self.BASE_URL}{self.run_other_account.id}/")
+        self.assertJSONResponse(response, status.HTTP_404_NOT_FOUND)
+
+    def test_retrieve_run_with_one_other_account_source_not_found(self):
+        for version_1, version_2 in [
+            (self.version_destination, self.version_2),
+            (self.version_2, self.version_origin),
+        ]:
+            with self.subTest(version_1=version_1, version_2=version_2):
+                mixed_run = m.AlgorithmRun.objects.create(
+                    algorithm=self.algorithm, version_1=version_1, version_2=version_2, launcher=self.user
+                )
+                self.client.force_authenticate(self.user)
+                response = self.client.get(f"{self.BASE_URL}{mixed_run.id}/")
+                self.assertJSONResponse(response, status.HTTP_404_NOT_FOUND)
+
     def test_create_unauthenticated(self):
         response = self.client.post(
             self.BASE_URL,
@@ -231,6 +249,39 @@ class AlgorithmsRunsAPITestCase(APITestCase):
         data = self.assertJSONResponse(response, status.HTTP_200_OK)
         self.assertTrue(data)
         self.assertFalse(m.AlgorithmRun.objects.filter(id=self.algorithm_run.id).exists())
+
+    def test_delete_other_account_run_not_found(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.delete(f"{self.BASE_URL}{self.run_other_account.id}/")
+        self.assertJSONResponse(response, status.HTTP_404_NOT_FOUND)
+        self.assertTrue(m.AlgorithmRun.objects.filter(id=self.run_other_account.id).exists())
+
+    def assert_update_with_other_account_source_not_found(self, sources):
+        payload = {
+            "algoId": self.algorithm.id,
+            "sourceOriginId": self.data_source_origin.id,
+            "versionOrigin": self.version_origin.number,
+            "sourceDestinationId": self.data_source_destination.id,
+            "versionDestination": self.version_destination.number,
+            **sources,
+        }
+        runs_before = m.AlgorithmRun.objects.count()
+
+        self.client.force_authenticate(self.user)
+        response = self.client.put(f"{self.BASE_URL}0/", payload, format="json")
+
+        self.assertJSONResponse(response, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(runs_before, m.AlgorithmRun.objects.count(), "no matching must be launched")
+
+    def test_update_other_account_origin_source_not_found(self):
+        self.assert_update_with_other_account_source_not_found(
+            {"sourceOriginId": self.data_source_2.id, "versionOrigin": self.version_2.number}
+        )
+
+    def test_update_other_account_destination_source_not_found(self):
+        self.assert_update_with_other_account_source_not_found(
+            {"sourceDestinationId": self.data_source_2.id, "versionDestination": self.version_2.number}
+        )
 
     def test_update_unauthenticated(self):
         response = self.client.put(

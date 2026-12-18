@@ -1,4 +1,5 @@
 import React, { FunctionComponent } from 'react';
+import FileDownload from '@mui/icons-material/FileDownload';
 import Box from '@mui/material/Box/Box';
 import Button from '@mui/material/Button/Button';
 import {
@@ -10,6 +11,7 @@ import { baseUrls } from '../../../constants/urls';
 import { PERIOD_TYPE_DAY } from '../../periods/constants';
 import MESSAGES from '../messages';
 import FormVersionsDialog from './FormVersionsDialogComponent';
+import { FormVersionsFilters } from './FormVersionsFilters';
 import { FormVersionsTable } from './FormVersionsTable';
 
 const baseUrl = baseUrls.formDetail;
@@ -30,15 +32,14 @@ const FormVersionsComponent: FunctionComponent<Props> = ({
     const templateUrl = djangoStaticUrl('templates/XLSForm_Template.xlsx');
     return (
         <Box>
-            <Box
-                mb={2}
-                justifyContent="flex-end"
-                alignItems="center"
-                display="flex"
-            >
+            <Box mb={2} display="flex" alignItems="center" gap={2}>
+                <Box flexGrow={1} minWidth={0}>
+                    <FormVersionsFilters baseUrl={baseUrl} params={params} />
+                </Box>
                 <Button
-                    sx={{ mr: 2 }}
                     variant="outlined"
+                    size="small"
+                    startIcon={<FileDownload />}
                     href={templateUrl}
                     target="_blank"
                     download
@@ -54,6 +55,7 @@ const FormVersionsComponent: FunctionComponent<Props> = ({
                             onClick={openDialog}
                             message={MESSAGES.createFormVersion}
                             dataTestId="open-dialog-button"
+                            size="small"
                         />
                     )}
                 />

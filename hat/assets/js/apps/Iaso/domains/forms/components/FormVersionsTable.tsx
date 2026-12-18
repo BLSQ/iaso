@@ -1,6 +1,11 @@
 import React, { FunctionComponent } from 'react';
+import Paper from '@mui/material/Paper/Paper';
+import { TableToolbar } from 'bluesquare-components';
+import { ColumnsSelectDrawer } from '../../../components/tables/ColumnSelectDrawer';
 import { TableWithDeepLink } from '../../../components/tables/TableWithDeepLink';
 import { useFormVersionsTableColumns } from '../config';
+import { FORM_VERSIONS_COLUMNS_SELECT_CONFIG } from '../constants';
+import { useColumnsSelectDrawer } from '../hooks/useColumnsSelectDrawer';
 import { useGetFormVersions } from '../hooks/useGetFormVersions';
 
 type Props = {
@@ -26,21 +31,47 @@ export const FormVersionsTable: FunctionComponent<Props> = ({
         formId,
         params,
     });
+    const { visibleColumns, ...columnsSelect } = useColumnsSelectDrawer(
+        columns,
+        params,
+        baseUrl,
+        undefined,
+        FORM_VERSIONS_COLUMNS_SELECT_CONFIG,
+    );
 
     return (
-        <TableWithDeepLink
-            baseUrl={baseUrl}
-            params={params}
-            data={data?.form_versions ?? []}
-            count={data?.count ?? 0}
-            pages={data?.pages ?? 0}
-            columns={columns}
-            defaultSorted={[{ id: 'version_id', desc: true }]}
-            extraProps={{
-                defaultPageSize: data?.limit ?? defaultPageSize,
-                periodType,
-                loading,
-            }}
-        />
+        <Paper>
+            <TableToolbar
+                count={data?.count ?? 0}
+                columnsSelect={
+                    <ColumnsSelectDrawer
+                        options={columnsSelect.options}
+                        setOptions={columnsSelect.setOptions}
+                        handleApplyOptions={columnsSelect.handleApplyOptions}
+                        isDisabled={columnsSelect.isDisabled}
+                        minColumns={1}
+                        disabled={loading}
+                        buttonType="icon"
+                    />
+                }
+            />
+            <TableWithDeepLink
+                marginTop={false}
+                elevation={0}
+                baseUrl={baseUrl}
+                params={params}
+                data={data?.form_versions ?? []}
+                count={data?.count ?? 0}
+                showCount={false}
+                pages={data?.pages ?? 0}
+                columns={visibleColumns}
+                defaultSorted={[{ id: 'created_at', desc: true }]}
+                extraProps={{
+                    defaultPageSize: data?.limit ?? defaultPageSize,
+                    periodType,
+                    loading,
+                }}
+            />
+        </Paper>
     );
 };

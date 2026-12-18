@@ -671,9 +671,32 @@ class OrgUnitChangeRequestWriteSerializerTestCase(TestCase):
         self.assertFalse(serializer.is_valid())
         self.assertIn("new_reference_instances", serializer.errors)
 
+    def test_validate_new_groups_of_another_account(self):
+        france_source = m.DataSource.objects.create(name="France data source")
+        france_version = m.SourceVersion.objects.create(number=1, data_source=france_source)
+        france_source.projects.set([self.france_project])
+        france_group = m.Group.objects.create(name="France group", source_version=france_version)
+
+        request = APIRequestFactory().post("/")
+        request.user = self.belgium_user
+
+        data = {"org_unit_id": self.org_unit.id, "new_groups": [france_group.id]}
+        serializer = OrgUnitChangeRequestWriteSerializer(data=data, context={"request": request})
+
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("new_groups", serializer.errors)
+
     def test_deserialize_ok_with_all_data(self):
-        group1 = m.Group.objects.create(name="Group 1")
-        group2 = m.Group.objects.create(name="Group 2")
+        # `new_parent` and `new_groups` are now scoped to the user account, so they must
+        # belong to the same account as `belgium_user` (via a data source linked to its project).
+        data_source = m.DataSource.objects.create(name="Belgium data source")
+        version = m.SourceVersion.objects.create(number=1, data_source=data_source)
+        data_source.projects.set([self.belgium_project])
+        self.org_unit.version = version
+        self.org_unit.save()
+
+        group1 = m.Group.objects.create(name="Group 1", source_version=version)
+        group2 = m.Group.objects.create(name="Group 2", source_version=version)
 
         form1 = m.Form.objects.create(name="Vaccine form 1")
         instance1 = m.Instance.objects.create(
@@ -684,7 +707,7 @@ class OrgUnitChangeRequestWriteSerializerTestCase(TestCase):
             form=form2, org_unit=self.org_unit, project=self.belgium_project, uuid=uuid.uuid4()
         )
 
-        parent_org_unit = m.OrgUnit.objects.create(org_unit_type=self.org_unit_type)
+        parent_org_unit = m.OrgUnit.objects.create(org_unit_type=self.org_unit_type, version=version)
 
         data = {
             "uuid": "e05933f4-8370-4329-8cf5-197941785a24",

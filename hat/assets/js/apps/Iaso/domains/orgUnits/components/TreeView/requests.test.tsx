@@ -32,6 +32,8 @@ const createWrapper = () => {
 
 const orgUnitResponse = { id: 1, name: 'OU 1' };
 
+type OrgUnitIdProps = { orgUnitId?: string };
+
 describe('useGetOrgUnit', () => {
     beforeEach(() => {
         mockGetRequest.mockReset();
@@ -113,5 +115,47 @@ describe('useGetOrgUnit', () => {
             '/api/orgunits/1/?fields=id,name',
         );
         expect(mockGetRequest).toHaveBeenCalledTimes(2);
+    });
+
+    it('returns no org unit once the id is cleared', async () => {
+        mockGetRequest.mockResolvedValue(orgUnitResponse);
+        const initialProps: OrgUnitIdProps = { orgUnitId: '1' };
+        const { result, rerender } = renderHook(
+            ({ orgUnitId }: OrgUnitIdProps) => useGetOrgUnit(orgUnitId),
+            { wrapper: createWrapper(), initialProps },
+        );
+        await waitFor(() =>
+            expect(result.current.data).toEqual(orgUnitResponse),
+        );
+
+        rerender({ orgUnitId: undefined });
+
+        expect(result.current.data).toBeUndefined();
+    });
+
+    it('keeps the previous org unit while the next one loads', async () => {
+        let resolveNext: (value: unknown) => void = () => {};
+        mockGetRequest
+            .mockResolvedValueOnce(orgUnitResponse)
+            .mockReturnValueOnce(
+                new Promise(resolve => {
+                    resolveNext = resolve;
+                }),
+            );
+        const initialProps: OrgUnitIdProps = { orgUnitId: '1' };
+        const { result, rerender } = renderHook(
+            ({ orgUnitId }: OrgUnitIdProps) => useGetOrgUnit(orgUnitId),
+            { wrapper: createWrapper(), initialProps },
+        );
+        await waitFor(() =>
+            expect(result.current.data).toEqual(orgUnitResponse),
+        );
+
+        rerender({ orgUnitId: '2' });
+
+        expect(result.current.data).toEqual(orgUnitResponse);
+        const nextOrgUnit = { id: 2, name: 'OU 2' };
+        await act(async () => resolveNext(nextOrgUnit));
+        await waitFor(() => expect(result.current.data).toEqual(nextOrgUnit));
     });
 });

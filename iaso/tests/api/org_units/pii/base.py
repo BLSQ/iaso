@@ -235,9 +235,9 @@ class OrgUnitPiiTestCase(APITestCase):
         request.user = user
         return request
 
-    @staticmethod
-    def find_instance(reference_instances, instance):
-        return next(row for row in reference_instances if row["id"] == instance.pk)
+    def find_instance(self, reference_instances, instance):
+        [row] = [row for row in reference_instances if row["id"] == instance.pk]
+        return row
 
     def assert_answers(self, file_content, scenario, has_perm):
         """Check the answers of the submission of the form of a scenario, as returned in its `file_content`."""

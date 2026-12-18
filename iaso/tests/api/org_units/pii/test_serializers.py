@@ -38,11 +38,9 @@ class OrgUnitPiiSerializersTestCase(OrgUnitPiiTestCase):
     def test_hidden_questions_are_absent_rather_than_emptied(self):
         """A hidden question is dropped from the answers: it is not returned as `None` or as an empty string."""
         scenario = self.scenarios[MARKED_WITH_WHITELIST]
-        [payload] = [
-            row
-            for row in scenario.org_unit.get_reference_instances_details_for_api(self.users[False])
-            if row["id"] == scenario.instance.pk
-        ]
+        payload = self.find_instance(
+            scenario.org_unit.get_reference_instances_details_for_api(self.users[False]), scenario.instance
+        )
         self.assertEqual(
             set(payload["file_content"]),
             {"_version", "muac", "district", "plan", GROUP},
@@ -53,11 +51,9 @@ class OrgUnitPiiSerializersTestCase(OrgUnitPiiTestCase):
     def test_group_is_dropped_when_nothing_remains_in_it(self):
         """`filter_pii` removes a group left without any visible question rather than returning an empty object."""
         scenario = self.scenarios[MARKED_NO_WHITELIST]
-        [payload] = [
-            row
-            for row in scenario.org_unit.get_reference_instances_details_for_api(self.users[False])
-            if row["id"] == scenario.instance.pk
-        ]
+        payload = self.find_instance(
+            scenario.org_unit.get_reference_instances_details_for_api(self.users[False]), scenario.instance
+        )
         self.assertEqual(payload["file_content"], {"_version": "1"})
         self.assertEqual(payload["files"], [])
         self.assertIsNone(payload["file_url"])

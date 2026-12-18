@@ -9,7 +9,7 @@ from time import gmtime, strftime
 from typing import Union
 
 from django.conf import settings
-from django.contrib.gis.geos import GEOSGeometry, MultiPolygon, Point, Polygon
+from django.contrib.gis.geos import MultiPolygon, Point, Polygon
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError
@@ -40,7 +40,7 @@ from iaso.permissions.core_permissions import (
     CORE_SUBMISSIONS_PERMISSION,
 )
 from iaso.utils import geojson_queryset
-from iaso.utils.gis import simplify_geom
+from iaso.utils.gis import parse_geom, simplify_geom
 
 from ...utils.doc import format_doc
 from ...utils.models.common import get_creator_name, get_org_unit_parents_ref
@@ -622,20 +622,27 @@ class OrgUnitViewSet(viewsets.ViewSet):
             org_unit.code = request.data["code"]
 
         if "geom" in request.data:
-            geom = request.data["geom"]
-            if geom:
+            parsed = parse_geom(request.data["geom"])
+            if not parsed.is_valid:
+                errors.append({"errorKey": "geom", "errorMessage": _("Can't parse geom")})
+            elif parsed.geom is None:
+                # Empty value clears the shape; keep geom and simplified geom consistent.
+                org_unit.geom = None
+                org_unit.simplified_geom = None
+            else:
                 try:
                     # Keep geom and simplified geom consistent.
-                    org_unit.geom = GEOSGeometry(geom)
-                    org_unit.simplified_geom = simplify_geom(org_unit.geom)
+                    org_unit.geom = parsed.geom
+                    org_unit.simplified_geom = simplify_geom(parsed.geom)
                 except Exception:
                     errors.append({"errorKey": "geom", "errorMessage": _("Can't parse geom")})
-            else:
-                # Keep geom and simplified geom consistent.
-                org_unit.simplified_geom = None
-                org_unit.geom = None
         elif "simplified_geom" in request.data:
-            org_unit.simplified_geom = request.data["simplified_geom"]
+            # Parse and validate; an empty value clears the geometry (parsed to None).
+            parsed = parse_geom(request.data["simplified_geom"])
+            if parsed.is_valid:
+                org_unit.simplified_geom = parsed.geom
+            else:
+                errors.append({"errorKey": "simplified_geom", "errorMessage": _("Can't parse simplified_geom")})
 
         geo_json = request.data.get("geo_json")
         if geo_json and can_edit_shape:
@@ -652,16 +659,19 @@ class OrgUnitViewSet(viewsets.ViewSet):
 
         if "catchment" in request.data:
             catchment = request.data["catchment"]
-            if (
-                catchment
-                and catchment["features"][0]["geometry"]
-                and catchment["features"][0]["geometry"]["coordinates"]
-            ):
-                org_unit.catchment = MultiPolygon(
-                    *[Polygon(*coord) for coord in catchment["features"][0]["geometry"]["coordinates"]]
-                )
-            else:
-                org_unit.catchment = None
+            try:
+                if (
+                    catchment
+                    and catchment["features"][0]["geometry"]
+                    and catchment["features"][0]["geometry"]["coordinates"]
+                ):
+                    org_unit.catchment = MultiPolygon(
+                        *[Polygon(*coord) for coord in catchment["features"][0]["geometry"]["coordinates"]]
+                    )
+                else:
+                    org_unit.catchment = None
+            except Exception:
+                errors.append({"errorKey": "catchment", "errorMessage": _("Can't parse catchment")})
 
         if "latitude" in request.data and "longitude" in request.data:
             latitude = request.data["latitude"]
@@ -900,11 +910,13 @@ class OrgUnitViewSet(viewsets.ViewSet):
 
         org_unit.aliases = list(filter(lambda x: x != "", request.data.get("aliases", [])))
 
-        geom = request.data.get("geom")
-        if geom:
+        parsed = parse_geom(request.data.get("geom"))
+        if not parsed.is_valid:
+            errors.append({"errorKey": "geom", "errorMessage": _("Can't parse geom")})
+        elif parsed.geom is not None:
             try:
-                org_unit.geom = GEOSGeometry(json.dumps(geom))
-                org_unit.simplified_geom = simplify_geom(org_unit.geom)
+                org_unit.geom = parsed.geom
+                org_unit.simplified_geom = simplify_geom(parsed.geom)
             except Exception:
                 errors.append({"errorKey": "geom", "errorMessage": _("Can't parse geom")})
 

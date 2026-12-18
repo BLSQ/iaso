@@ -5,11 +5,15 @@ import React, {
     useMemo,
     useState,
 } from 'react';
+import AttachFileIcon from '@mui/icons-material/AttachFile';
 import EventNoteOutlinedIcon from '@mui/icons-material/EventNoteOutlined';
+import FilterListIcon from '@mui/icons-material/FilterList';
+import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
 import TuneIcon from '@mui/icons-material/Tune';
 import Tab from '@mui/material/Tab/Tab';
 import Tabs from '@mui/material/Tabs/Tabs';
 import {
+    IntlMessage,
     LoadingSpinner,
     useGoBack,
     useRedirectToReplace,
@@ -65,6 +69,34 @@ type Tab =
     | 'versions'
     | 'attachments'
     | 'filters';
+
+type TabConfig = {
+    value: Tab;
+    label: IntlMessage;
+    Icon: typeof TuneIcon;
+};
+
+const DETAILS_TAB: TabConfig = {
+    value: 'details',
+    label: MESSAGES.details,
+    Icon: TuneIcon,
+};
+
+// These tabs need a saved form to be attached to.
+const SAVED_FORM_TABS: TabConfig[] = [
+    {
+        value: 'period_deadline',
+        label: MESSAGES.periodDeadlineTab,
+        Icon: EventNoteOutlinedIcon,
+    },
+    { value: 'versions', label: MESSAGES.versions, Icon: LayersOutlinedIcon },
+    { value: 'attachments', label: MESSAGES.attachments, Icon: AttachFileIcon },
+    {
+        value: 'filters',
+        label: MESSAGES.predefinedFilters,
+        Icon: FilterListIcon,
+    },
+];
 
 const defaultForm = {
     id: null,
@@ -237,26 +269,7 @@ const FormDetail: FunctionComponent = () => {
         [handleChangeTab],
     );
 
-    // Periods and deadlines can only be set on a saved form.
-    const tabs = useMemo(
-        () => [
-            {
-                value: 'details' as const,
-                label: MESSAGES.details,
-                Icon: TuneIcon,
-            },
-            ...(isNew
-                ? []
-                : [
-                      {
-                          value: 'period_deadline' as const,
-                          label: MESSAGES.periodDeadlineTab,
-                          Icon: EventNoteOutlinedIcon,
-                      },
-                  ]),
-        ],
-        [isNew],
-    );
+    const tabs = isNew ? [DETAILS_TAB] : [DETAILS_TAB, ...SAVED_FORM_TABS];
     const formId = parseInt(params.formId, 10);
     return (
         <>

@@ -17,7 +17,11 @@ from django.utils.timezone import now
 from rest_framework import status
 
 from iaso import models as m
-from iaso.api.form_attachments import FormAttachmentSerializer
+from iaso.api.form_attachments import (
+    ATTACHMENT_FILE_TYPE_EXTENSIONS,
+    FormAttachmentsCountsSerializer,
+    FormAttachmentSerializer,
+)
 from iaso.api.query_params import APP_ID
 from iaso.enketo.enketo_url import generate_signed_url
 from iaso.models.forms import form_attachment_upload_to
@@ -363,6 +367,19 @@ class FormAttachmentsAPITestCase(APITestCase):
         names = [a["name"] for a in self.assertJSONResponse(response, status.HTTP_200_OK)["results"]]
         self.assertEqual(["second attachment", "first attachment"], names)
 
+    def test_attachment_list_order_by_several_fields(self):
+        self.client.force_authenticate(self.yoda)
+        response = self.client.get(BASE_URL, data={"form_id": self.form_2.id, "order": "-created_at, name"})
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+
+    def test_attachment_list_order_by_unknown_field(self):
+        self.client.force_authenticate(self.yoda)
+        for order in ["unknown", "name,-unknown", "form__projects__account__name", "file_scan_status"]:
+            with self.subTest(order=order):
+                response = self.client.get(BASE_URL, data={"form_id": self.form_2.id, "order": order})
+                self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+                self.assertIn("Parameter 'order' must use the fields", response.content.decode())
+
     def _list_form_2_attachment_names(self, **params):
         self.client.force_authenticate(self.yoda)
         response = self.client.get(BASE_URL, data={"form_id": self.form_2.id, "order": "name", **params})
@@ -470,6 +487,13 @@ class FormAttachmentsAPITestCase(APITestCase):
         self.client.force_authenticate(self.yoda)
         with self.assertNumQueries(2):
             self.client.get(f"{BASE_URL}counts/", data={"form_id": self.form_1.id})
+
+    def test_attachment_counts_serializer_lists_every_file_type(self):
+        """The counts schema must follow ATTACHMENT_FILE_TYPE_EXTENSIONS when a file type is added."""
+        self.assertEqual(
+            set(FormAttachmentsCountsSerializer().fields),
+            {"all", *ATTACHMENT_FILE_TYPE_EXTENSIONS},
+        )
 
     def test_attachment_counts_without_auth(self):
         self._create_form_1_attachments("chart.png")

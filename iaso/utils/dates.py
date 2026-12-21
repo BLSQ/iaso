@@ -23,6 +23,10 @@ def get_end_of_day(date_str: str, parameter_name: str) -> Optional[datetime.date
 
 
 def created_or_updated_on_day(date_str: str, parameter_name: str) -> Q:
+    """Filter on the rows created or updated on the given day (yyyy-MM-dd, UTC).
+
+    Raises a ValidationError (400) naming `parameter_name` when the date is invalid.
+    """
     day_range = (get_beginning_of_day(date_str, parameter_name), get_end_of_day(date_str, parameter_name))
     return Q(created_at__range=day_range) | Q(updated_at__range=day_range)
 

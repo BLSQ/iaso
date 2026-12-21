@@ -1,7 +1,6 @@
 import mimetypes
 
 
-
 IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "gif", "bmp", "tiff", "webp"]
 VIDEO_EXTENSIONS = ["mp4", "mov"]
 DOCUMENT_EXTENSIONS = ["pdf", "doc", "docx", "xls", "xlsx", "csv", "txt"]

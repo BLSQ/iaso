@@ -32,6 +32,11 @@ ATTACHMENT_FILE_TYPE_EXTENSIONS = {
 }
 
 
+# Fields the list can be sorted on with `order` (prefix with "-" for descending, comma separated).
+ATTACHMENT_ORDER_FIELDS = ["id", "name", "md5", "file_size", "created_at", "updated_at"]
+ATTACHMENT_DEFAULT_ORDER = "updated_at"
+
+
 def file_type_filter(file_type: str) -> Q:
     """Matches the attachments whose name ends with one of the extensions of the file type, case insensitive."""
     query = Q()
@@ -123,6 +128,16 @@ class FormAttachmentSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"file": [e]}) from e
 
 
+class FormAttachmentsCountsSerializer(serializers.Serializer):
+    """Response of `counts`: the number of attachments in total and per file type."""
+
+    all = serializers.IntegerField()
+    image = serializers.IntegerField()
+    document = serializers.IntegerField()
+    audio = serializers.IntegerField()
+    video = serializers.IntegerField()
+
+
 class HasFormAttachmentPermission(HasFormPermission):
     def has_object_permission(self, request, view, obj) -> bool:
         if not self.has_permission(request, view):
@@ -147,6 +162,7 @@ class FormAttachmentsViewSet(ModelViewSet):
     GET /api/formattachments/?form_id=<form_id>&created_in=<yyyy-MM-dd>
     GET /api/formattachments/?form_id=<form_id>&search=<text>
     GET /api/formattachments/?form_id=<form_id>&file_type=<image|document|audio|video>
+    GET /api/formattachments/?form_id=<form_id>&order=<-updated_at|name|...>
     GET /api/formattachments/counts/?form_id=<form_id>
     GET /api/formattachments/<id>/
     POST /api/formattachments/
@@ -156,7 +172,6 @@ class FormAttachmentsViewSet(ModelViewSet):
     permission_classes = [AuthenticationEnforcedPermission, HasFormAttachmentPermission]
     serializer_class = FormAttachmentSerializer
     queryset = FormAttachment.objects.all()
-    ordering_fields = ["order"]
     parser_classes = (parsers.MultiPartParser, parsers.JSONParser)
     http_method_names = ["get", "post", "head", "delete", "options", "trace"]
 
@@ -171,10 +186,22 @@ class FormAttachmentsViewSet(ModelViewSet):
                 )
             queryset = queryset.filter(file_type_filter(file_type))
 
-        orders = self.request.query_params.get("order", "updated_at").split(",")
-        queryset = queryset.order_by(*orders)
+        queryset = queryset.order_by(*self._get_order())
         return queryset.distinct()
 
+    def _get_order(self) -> list[str]:
+        """The `order` param as a list of fields, restricted to ATTACHMENT_ORDER_FIELDS (400 otherwise)."""
+        order_param = self.request.query_params.get("order") or ATTACHMENT_DEFAULT_ORDER
+        orders = [order.strip() for order in order_param.split(",") if order.strip()]
+        invalid_orders = [order for order in orders if order.removeprefix("-") not in ATTACHMENT_ORDER_FIELDS]
+        if invalid_orders:
+            raise ValidationError(
+                f"Parameter 'order' must use the fields {', '.join(ATTACHMENT_ORDER_FIELDS)}, "
+                f"received '{', '.join(invalid_orders)}'"
+            )
+        return orders or [ATTACHMENT_DEFAULT_ORDER]
+
+    @extend_schema(responses={200: FormAttachmentsCountsSerializer})
     @action(detail=False, methods=["get"])
     def counts(self, request):
         """Number of attachments in total and per file type, in one query. Used by the file type tiles."""
@@ -186,7 +213,7 @@ class FormAttachmentsViewSet(ModelViewSet):
                 for file_type in ATTACHMENT_FILE_TYPE_EXTENSIONS
             },
         )
-        return Response(counts)
+        return Response(FormAttachmentsCountsSerializer(counts).data)
 
     def _get_filtered_queryset(self):
         """The user's attachments, with every filter but `file_type` (form, search, created_in).

@@ -42,7 +42,8 @@ def _fill_injectables(data_root, org_unit: OrgUnit | None) -> None:
         _find_by_local_name(data_root, question_name)[0].text = str(value)
 
 
-# ex:org.bluesquare.iaso.action.pick_ou(map='id:ou_id;name:ou_name',ou_type='ESS',limit_root='true')
+# ex:iaso.action.pick_ou(map='id:ou_id;name:ou_name',ou_type='ESS',limit_root='true')
+# The prefix is the mobile app's (archivesBaseName: iaso, canevas, coda2bangladesh...): match on the suffix only
 INTENT_PATTERN = re.compile(r"^(?:ex:)?(?P<action>[\w.]+)\s*(?:\((?P<parameters>.*)\))?\s*$", re.DOTALL)
 INTENT_PARAMETER_PATTERN = re.compile(r"(\w+)\s*=\s*'([^']*)'")
 PICK_ORG_UNIT_ACTION_SUFFIX = ".action.pick_ou"

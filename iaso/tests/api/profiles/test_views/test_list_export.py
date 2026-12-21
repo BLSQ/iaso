@@ -207,8 +207,8 @@ class ProfileListExportAPITestCase(BaseProfileAPITestCase):
         Each multi-valued column lists its items by id, whatever the order they were added in
         (and, for teams, whatever their name), and skips soft-deleted teams.
         """
-        belgium_type = m.OrgUnitType.objects.create(name="Belgium type")
-        france_type = m.OrgUnitType.objects.create(name="France type")
+        belgium_type = m.OrgUnitType.objects.create(name="Belgium type", organization=self.account.organization)
+        france_type = m.OrgUnitType.objects.create(name="France type", organization=self.account.organization)
         belgium = m.OrgUnit.objects.create(name="Belgium", org_unit_type=belgium_type, source_ref="BE")
         france = m.OrgUnit.objects.create(name="France", org_unit_type=france_type, source_ref="FR")
         project_belgium = m.Project.objects.create(name="Project Belgium", app_id="belgium", account=self.account)

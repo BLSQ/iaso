@@ -58,9 +58,13 @@ class ApplyStockRulesTaskTestCase(TestCase):
         )
         cls.submitter = cls.create_user_with_profile(username="submitter", account=cls.account)
 
-        cls.ou_type_target = m.OrgUnitType.objects.create(name="Clinic", short_name="CL")
+        cls.ou_type_target = m.OrgUnitType.objects.create(
+            name="Clinic", short_name="CL", organization=cls.account.organization
+        )
         cls.ou_type_target.projects.add(cls.project, cls.other_project)
-        cls.ou_type_other = m.OrgUnitType.objects.create(name="District", short_name="DS")
+        cls.ou_type_other = m.OrgUnitType.objects.create(
+            name="District", short_name="DS", organization=cls.account.organization
+        )
         cls.ou_type_other.projects.add(cls.project)
 
         cls.ou_1 = m.OrgUnit.objects.create(
@@ -529,7 +533,9 @@ class ApplyStockRulesAPITestCase(TaskAPITestCase):
             cls.account, [CORE_STOCK_MANAGEMENT_PERMISSION]
         )
 
-        cls.ou_type = m.OrgUnitType.objects.create(name="Clinic", short_name="CL")
+        cls.ou_type = m.OrgUnitType.objects.create(
+            name="Clinic", short_name="CL", organization=cls.account.organization
+        )
         cls.ou_type.projects.add(cls.project)
         cls.org_unit = m.OrgUnit.objects.create(
             name="Clinic A",
@@ -764,7 +770,9 @@ class ApplyStockRulesConcurrencyTestCase(TestCase):
             "source", "account", "project"
         )
         cls.user, _, _ = cls.create_base_users(cls.account, [CORE_STOCK_MANAGEMENT_PERMISSION])
-        cls.ou_type = m.OrgUnitType.objects.create(name="Clinic", short_name="CL")
+        cls.ou_type = m.OrgUnitType.objects.create(
+            name="Clinic", short_name="CL", organization=cls.account.organization
+        )
         cls.ou_type.projects.add(cls.project)
         cls.org_unit = m.OrgUnit.objects.create(
             name="Clinic 1",

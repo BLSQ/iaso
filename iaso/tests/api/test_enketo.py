@@ -73,7 +73,9 @@ class EnketoAPITestCase(APITestCase):
             name="Test export api", url="https://dhis2.com", login="admin", password="whocares", account=star_wars
         )
 
-        sw_source = m.DataSource.objects.create(name="Evil Empire", credentials=credentials)
+        sw_source = m.DataSource.objects.create(
+            name="Evil Empire", credentials=credentials, organization=star_wars.organization
+        )
         cls.sw_source = sw_source
         sw_version = m.SourceVersion.objects.create(data_source=sw_source, number=1)
         star_wars.default_version = sw_version
@@ -86,7 +88,9 @@ class EnketoAPITestCase(APITestCase):
             username="gunther", account=star_wars, permissions=[CORE_FORMS_PERMISSION]
         )
 
-        cls.jedi_council = m.OrgUnitType.objects.create(name="Jedi Council", short_name="Cnc")
+        cls.jedi_council = m.OrgUnitType.objects.create(
+            name="Jedi Council", short_name="Cnc", organization=star_wars.organization
+        )
 
         cls.jedi_council_corruscant = m.OrgUnit.objects.create(
             name="Corruscant Jedi Council", source_ref="dw234q", version=sw_version
@@ -1311,9 +1315,9 @@ class EnketoAPITestCase(APITestCase):
     def test_enketo_xml_substitutions_num_queries_baseline(self):
         # only the questions of the form are computed, and the parents walked up to the deepest one it uses
         version = self.jedi_council_corruscant.version
-        country_type = m.OrgUnitType.objects.create(name="Country")
-        region_type = m.OrgUnitType.objects.create(name="Region")
-        district_type = m.OrgUnitType.objects.create(name="District")
+        country_type = m.OrgUnitType.objects.create(name="Country", organization=version.data_source.organization)
+        region_type = m.OrgUnitType.objects.create(name="Region", organization=version.data_source.organization)
+        district_type = m.OrgUnitType.objects.create(name="District", organization=version.data_source.organization)
         belgium = m.OrgUnit.objects.create(name="Belgium", org_unit_type=country_type, version=version)
         wallonia = m.OrgUnit.objects.create(name="Wallonia", org_unit_type=region_type, parent=belgium, version=version)
         namur = m.OrgUnit.objects.create(name="Namur", org_unit_type=district_type, parent=wallonia, version=version)

@@ -45,7 +45,7 @@ class PlanningTestCase(APITestCase):
         cls.other_user = cls.create_user_with_profile(username="user", account=other_account)
         cls.other_project = other_account.project_set.create(name="other_project")
         cls.other_team = Team.objects.create(name="other team", project=cls.other_project, manager=cls.other_user)
-        source = DataSource.objects.create(name="Evil Empire")
+        source = DataSource.objects.create(name="Evil Empire", organization=cls.account.organization)
         source.projects.add(project1)
         version = SourceVersion.objects.create(data_source=source, number=1)
         cls.org_unit = org_unit = OrgUnit.objects.create(version=version)
@@ -441,11 +441,11 @@ class PlanningTestCase(APITestCase):
 
     def test_planning_with_target_org_unit_type(self):
         """Test creating and retrieving planning with target_org_unit_type."""
-        source = DataSource.objects.create(name="Test Source")
+        source = DataSource.objects.create(name="Test Source", organization=self.account.organization)
         source.projects.add(self.project1)
         version = SourceVersion.objects.create(data_source=source, number=1)
 
-        org_unit_type = OrgUnitType.objects.create(name="Health Post")
+        org_unit_type = OrgUnitType.objects.create(name="Health Post", organization=self.account.organization)
         org_unit_type.projects.add(self.project1)
 
         root_org_unit = OrgUnit.objects.create(version=version, name="Root")
@@ -487,11 +487,11 @@ class PlanningTestCase(APITestCase):
         user = User.objects.get(username="test")
         request = mock.Mock(user=user)
 
-        source = DataSource.objects.create(name="Test Source 2")
+        source = DataSource.objects.create(name="Test Source 2", organization=self.account.organization)
         source.projects.add(self.project1)
         version = SourceVersion.objects.create(data_source=source, number=2)
 
-        org_unit_type = OrgUnitType.objects.create(name="Health Center")
+        org_unit_type = OrgUnitType.objects.create(name="Health Center", organization=self.account.organization)
         org_unit_type.projects.add(self.project1)
 
         root_org_unit = OrgUnit.objects.create(version=version, name="Root 2")
@@ -516,11 +516,11 @@ class PlanningTestCase(APITestCase):
 
     def test_planning_api_patch_with_target_org_unit_type(self):
         """Test updating planning with target_org_unit_type via API."""
-        source = DataSource.objects.create(name="Test Source 3")
+        source = DataSource.objects.create(name="Test Source 3", organization=self.account.organization)
         source.projects.add(self.project1)
         version = SourceVersion.objects.create(data_source=source, number=3)
 
-        org_unit_type = OrgUnitType.objects.create(name="Clinic")
+        org_unit_type = OrgUnitType.objects.create(name="Clinic", organization=self.account.organization)
         org_unit_type.projects.add(self.project1)
 
         root_org_unit = OrgUnit.objects.create(version=version, name="Root 3")
@@ -550,7 +550,7 @@ class PlanningTestCase(APITestCase):
 
     def test_planning_with_target_org_unit_type_wrong_project(self):
         """Test that creating planning with target_org_unit_type from wrong project fails."""
-        org_unit_type = OrgUnitType.objects.create(name="Wrong Project Type")
+        org_unit_type = OrgUnitType.objects.create(name="Wrong Project Type", organization=self.account.organization)
         org_unit_type.projects.add(self.project2)
 
         self.client.force_authenticate(self.user_with_perms)
@@ -696,7 +696,7 @@ class PlanningTestCase(APITestCase):
         user = User.objects.get(username="test")
         request = mock.Mock(user=user)
 
-        org_unit_type = OrgUnitType.objects.create(name="Wrong Type")
+        org_unit_type = OrgUnitType.objects.create(name="Wrong Type", organization=self.account.organization)
         org_unit_type.projects.add(self.project2)
 
         serializer = PlanningWriteSerializer(
@@ -715,7 +715,7 @@ class PlanningTestCase(APITestCase):
 
     def test_planning_patch_target_org_unit_type_wrong_project(self):
         """Test that patching planning with target_org_unit_type from wrong project fails."""
-        org_unit_type = OrgUnitType.objects.create(name="Wrong Patch Type")
+        org_unit_type = OrgUnitType.objects.create(name="Wrong Patch Type", organization=self.account.organization)
         org_unit_type.projects.add(self.project2)
 
         self.client.force_authenticate(self.user_with_perms)
@@ -731,11 +731,13 @@ class PlanningTestCase(APITestCase):
 
     def test_planning_target_org_unit_type_no_descendants(self):
         """Test that creating planning with target_org_unit_type but no descendant org units fails."""
-        source = DataSource.objects.create(name="Test Source")
+        source = DataSource.objects.create(name="Test Source", organization=self.account.organization)
         source.projects.add(self.project1)
         version = SourceVersion.objects.create(data_source=source, number=1)
 
-        org_unit_type_no_descendants = OrgUnitType.objects.create(name="Type With No Descendants")
+        org_unit_type_no_descendants = OrgUnitType.objects.create(
+            name="Type With No Descendants", organization=self.account.organization
+        )
         org_unit_type_no_descendants.projects.add(self.project1)
 
         root_org_unit = OrgUnit.objects.create(version=version, name="Root", org_unit_type=self.org_unit.org_unit_type)
@@ -758,14 +760,14 @@ class PlanningTestCase(APITestCase):
 
     def test_planning_target_org_unit_type_with_valid_descendants(self):
         """Test that creating planning with target_org_unit_type and valid descendants succeeds."""
-        source = DataSource.objects.create(name="Test Source 2")
+        source = DataSource.objects.create(name="Test Source 2", organization=self.account.organization)
         source.projects.add(self.project1)
         version = SourceVersion.objects.create(data_source=source, number=2)
 
-        target_type = OrgUnitType.objects.create(name="Health Post")
+        target_type = OrgUnitType.objects.create(name="Health Post", organization=self.account.organization)
         target_type.projects.add(self.project1)
 
-        parent_type = OrgUnitType.objects.create(name="District")
+        parent_type = OrgUnitType.objects.create(name="District", organization=self.account.organization)
         parent_type.projects.add(self.project1)
 
         root_org_unit = OrgUnit.objects.create(version=version, name="District 1", org_unit_type=parent_type)

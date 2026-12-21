@@ -29,10 +29,12 @@ class V2MobilePlanningListAPITestCase(APITestCase):
         cls.user = user = cls.create_user_with_profile(username="test", account=cls.account)
         cls.project1 = project1 = account.project_set.create(name="project1")
         cls.team1 = team1 = Team.objects.create(project=project1, name="team1", manager=user)
-        source = DataSource.objects.create(name="Source de test")
+        source = DataSource.objects.create(name="Source de test", organization=cls.account.organization)
         source.projects.add(project1)
         version = SourceVersion.objects.create(data_source=source, number=1)
-        cls.org_unit_type = org_unit_type = OrgUnitType.objects.create(name="test type")
+        cls.org_unit_type = org_unit_type = OrgUnitType.objects.create(
+            name="test type", organization=cls.account.organization
+        )
         cls.root_org_unit = root_org_unit = OrgUnit.objects.create(
             version=version,
             org_unit_type=org_unit_type,

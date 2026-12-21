@@ -843,6 +843,7 @@ class Command(BaseCommand):
 
         # OpenHEXAWorkspace are deleted after Accounts are deleted (CASCADE), so any OHInstance without any workspace has to be deleted
         self._delete_qs(OpenHEXAInstance.objects.filter(openhexa_workspaces__isnull=True), label="OpenHEXAInstance")
+        self._clean_up_org_unit_types_of_organizations_without_account(account_to_keep)
         self._delete_qs(Organization.objects.filter(accounts__isnull=True), label="Organization[no account]")
 
         # the following models have no link at all with Account
@@ -852,6 +853,23 @@ class Command(BaseCommand):
         self._delete_qs(Session.objects.all(), label="Session")
 
         self._log("finished post-deletion cleanup")
+
+    def _clean_up_org_unit_types_of_organizations_without_account(self, account_to_keep):
+        """
+        OrgUnitType.organization is PROTECT: an organization without account can only be deleted once
+        it has no types. The types `account_to_keep` uses move to its organization, the others are deleted.
+        """
+        types_without_account = OrgUnitType.objects.filter(organization__in=Organization.objects.filter(accounts=None))
+        used_types = types_without_account.filter(
+            Q(pk__in=OrgUnit.objects.exclude(org_unit_type=None).values("org_unit_type_id"))
+            | Q(pk__in=OrgUnitType.objects.filter(projects__account=account_to_keep).values("pk"))
+        )
+        self._update_qs(
+            used_types,
+            label=f"OrgUnitType[used, organization without account].organization={account_to_keep.organization_id}",
+            organization_id=account_to_keep.organization_id,
+        )
+        self._delete_qs(types_without_account, label="OrgUnitType[organization without account]")
 
     def _delete_form_without_project(self, form):
         """Clear a project-less Form's M2M/version data and hard-delete it."""
@@ -1166,9 +1184,7 @@ class Command(BaseCommand):
         organization) that no other account uses: none of their projects belongs to another
         account and their organization has no other account.
         """
-        used_by_account = Q(projects__account=account)
-        if account.organization_id:
-            used_by_account |= Q(organization_id=account.organization_id)
+        used_by_account = Q(projects__account=account) | Q(organization_id=account.organization_id)
         other_accounts = Account.objects.exclude(pk=account.pk)
         shared = model.objects.filter(
             Q(projects__account__in=other_accounts) | Q(organization__accounts__in=other_accounts)
@@ -1179,7 +1195,7 @@ class Command(BaseCommand):
         """
         Returns the ids of the org unit types to delete: the ones no other account uses, minus the
         ones still used by org units of a source that is kept (OrgUnit.org_unit_type is CASCADE,
-        deleting the type would delete them). Those kept types are given an organization.
+        deleting the type would delete them). Those kept types move to the organization using them.
         """
         candidate_ids = list(self._not_shared_with_other_accounts(OrgUnitType, account).values_list("pk", flat=True))
         kept_usages = (
@@ -1191,21 +1207,22 @@ class Command(BaseCommand):
         organizations_by_kept_type = defaultdict(set)
         for type_id, organization_id in kept_usages:
             organizations_by_kept_type[type_id].add(organization_id)
-        self._give_kept_types_an_organization(organizations_by_kept_type)
+        self._move_kept_types_to_the_organization_using_them(organizations_by_kept_type)
         return [pk for pk in candidate_ids if pk not in organizations_by_kept_type]
 
-    def _give_kept_types_an_organization(self, organizations_by_kept_type):
+    def _move_kept_types_to_the_organization_using_them(self, organizations_by_kept_type):
         """
-        A kept type without organization loses this account's project links: nothing would tie it to
-        the accounts still using it, and deleting the last of them would leave it behind. It takes
-        the organization of the sources whose org units use it, when they all have the same one.
+        The organization of a kept type has no account left after this deletion, and the type
+        loses this account's project links: nothing would tie it to the accounts still using it, and
+        deleting the last of them would leave it behind. It takes the organization of the sources
+        whose org units use it, when they all have the same one.
         """
         for type_id, organization_ids in organizations_by_kept_type.items():
             if len(organization_ids) != 1 or None in organization_ids:
                 continue
             (organization_id,) = organization_ids
             self._update_qs(
-                OrgUnitType.objects.filter(pk=type_id, organization=None),
+                OrgUnitType.objects.filter(pk=type_id),
                 label=f"OrgUnitType[{type_id}].organization={organization_id}",
                 organization_id=organization_id,
             )

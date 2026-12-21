@@ -32,8 +32,8 @@ class LogsAPITestCase(APITestCase):
         cls.reference_form_wrong_project = m.Form.objects.create(
             name="Reference form with wrong project", period_type=m.MONTH, single_per_period=True
         )
-        cls.org_unit_type_1 = m.OrgUnitType.objects.create(name="Plop", short_name="Pl")
-        cls.org_unit_type_2 = m.OrgUnitType.objects.create(name="Boom", short_name="Bo")
+        cls.org_unit_type_1 = m.OrgUnitType.objects.create(name="Plop", short_name="Pl", organization=ghi.organization)
+        cls.org_unit_type_2 = m.OrgUnitType.objects.create(name="Boom", short_name="Bo", organization=ghi.organization)
         cls.ead.unit_types.set([cls.org_unit_type_1, cls.org_unit_type_2])
 
         cls.ead.forms.add(cls.reference_form)
@@ -207,7 +207,7 @@ class LogsAPITestCase(APITestCase):
         form_file_mock = mock.MagicMock(spec=File)
         form_file_mock.name = "test.xml"
         form_version = self.reference_form.form_versions.create(file=form_file_mock, version_id="2020022401")
-        data_source = m.DataSource.objects.create(name="DHIS2")
+        data_source = m.DataSource.objects.create(name="DHIS2", organization=self.ghi.organization)
         mapping = m.Mapping.objects.create(form=self.reference_form, data_source=data_source, mapping_type=m.AGGREGATE)
         mapping_version = m.MappingVersion.objects.create(
             mapping=mapping, form_version=form_version, json={"question_mappings": {}}

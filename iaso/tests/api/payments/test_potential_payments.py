@@ -14,9 +14,10 @@ class PotentialPaymentsViewSetAPITestCase(APITestCase):
 
     @classmethod
     def setUpTestData(cls):
-        data_source = m.DataSource.objects.create(name="Data source")
+        organization = m.Organization.objects.create(name="Organization")
+        data_source = m.DataSource.objects.create(name="Data source", organization=organization)
         version = m.SourceVersion.objects.create(number=1, data_source=data_source)
-        org_unit_type = m.OrgUnitType.objects.create(name="Org unit type")
+        org_unit_type = m.OrgUnitType.objects.create(name="Org unit type", organization=organization)
         org_unit = m.OrgUnit.objects.create(
             org_unit_type=org_unit_type, version=version, uuid="1539f174-4c53-499c-85de-7a58458c49ef"
         )
@@ -24,8 +25,10 @@ class PotentialPaymentsViewSetAPITestCase(APITestCase):
             org_unit_type=org_unit_type, version=version, uuid="1539f174-4c53-499c-85de-7a58458c21gh"
         )
 
-        account = m.Account.objects.create(name="Account", default_version=version)
-        another_account = m.Account.objects.create(name="another_account", default_version=version)
+        account = m.Account.objects.create(name="Account", default_version=version, organization=organization)
+        another_account = m.Account.objects.create(
+            name="another_account", default_version=version, organization=organization
+        )
         user_from_another_account = cls.create_user_with_profile(
             username="user_from_another_account", account=another_account
         )

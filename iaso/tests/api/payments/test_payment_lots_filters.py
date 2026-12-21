@@ -1,6 +1,6 @@
 from rest_framework import status
 
-from iaso.models import Account, DataSource, OrgUnit, OrgUnitType, Payment, PaymentLot, SourceVersion
+from iaso.models import Account, DataSource, Organization, OrgUnit, OrgUnitType, Payment, PaymentLot, SourceVersion
 from iaso.models.payments import PaymentStatuses
 from iaso.permissions.core_permissions import CORE_ORG_UNITS_CHANGE_REQUEST_REVIEW_PERMISSION, CORE_PAYMENTS_PERMISSION
 from iaso.test import APITestCase
@@ -10,11 +10,12 @@ class TestPaymentLotsFilters(APITestCase):
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
-        data_source = DataSource.objects.create(name="Data source")
+        organization = Organization.objects.create(name="Organization")
+        data_source = DataSource.objects.create(name="Data source", organization=organization)
         version = SourceVersion.objects.create(number=1, data_source=data_source)
-        account = Account.objects.create(name="Account", default_version=version)
+        account = Account.objects.create(name="Account", default_version=version, organization=organization)
         cls.user = cls.create_user_with_profile(username="user", account=account)
-        cls.org_unit_type = OrgUnitType.objects.create(name="Hospital")
+        cls.org_unit_type = OrgUnitType.objects.create(name="Hospital", organization=organization)
         cls.org_unit = OrgUnit.objects.create(name="Test Hospital", org_unit_type=cls.org_unit_type)
         cls.payment_lot = PaymentLot.objects.create(name="Test Payment Lot", created_by=cls.user)
         cls.payment = Payment.objects.create(

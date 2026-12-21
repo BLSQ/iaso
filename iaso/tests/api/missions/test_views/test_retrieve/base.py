@@ -56,10 +56,12 @@ class MissionAPIRetrieveBaseTestCase(SwaggerTestCaseMixin, APITestCase):
 
         # out
 
-        cls.out = OrgUnitType.objects.create(name="out")
-        cls.out_2 = OrgUnitType.objects.create(name="out2")
-        cls.out_3 = OrgUnitType.objects.create(name="out2")
-        cls.out_other_account = OrgUnitType.objects.create(name="out_other_account")
+        cls.out = OrgUnitType.objects.create(name="out", organization=cls.account.organization)
+        cls.out_2 = OrgUnitType.objects.create(name="out2", organization=cls.account.organization)
+        cls.out_3 = OrgUnitType.objects.create(name="out2", organization=cls.account.organization)
+        cls.out_other_account = OrgUnitType.objects.create(
+            name="out_other_account", organization=cls.other_account.organization
+        )
 
         cls.out.projects.add(cls.project)
         cls.out_2.projects.add(cls.project)

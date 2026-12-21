@@ -35,7 +35,7 @@ class InstanceImportMissionTestCase(APITestCase):
     def setUpTestData(cls):
         cls.account = m.Account.objects.create(name="Account")
         cls.project = m.Project.objects.create(name="Project", app_id=APP_ID, account=cls.account)
-        source = m.DataSource.objects.create(name="Source")
+        source = m.DataSource.objects.create(name="Source", organization=cls.account.organization)
         source.projects.add(cls.project)
         cls.version = m.SourceVersion.objects.create(data_source=source, number=1)
         cls.account.default_version = cls.version
@@ -43,8 +43,8 @@ class InstanceImportMissionTestCase(APITestCase):
 
         cls.user = cls.create_user_with_profile(username="user", account=cls.account)
 
-        cls.org_unit_type = m.OrgUnitType.objects.create(name="Health facility")
-        cls.sub_org_unit_type = m.OrgUnitType.objects.create(name="Health post")
+        cls.org_unit_type = m.OrgUnitType.objects.create(name="Health facility", organization=cls.account.organization)
+        cls.sub_org_unit_type = m.OrgUnitType.objects.create(name="Health post", organization=cls.account.organization)
         cls.org_unit_type.sub_unit_types.add(cls.sub_org_unit_type)
 
         cls.org_unit = m.OrgUnit.objects.create(
@@ -225,7 +225,7 @@ class InstanceImportMissionTestCase(APITestCase):
 
     def test_org_unit_type_mission_unrelated_type_is_still_linked(self):
         """The mission targets an org unit type unrelated to the submission's, and that is fine."""
-        unrelated_type = m.OrgUnitType.objects.create(name="Unrelated type")
+        unrelated_type = m.OrgUnitType.objects.create(name="Unrelated type", organization=self.account.organization)
         unrelated_mission = m.MissionOrgUnitType.objects.create(
             name="unrelated mission", account=self.account, org_unit_type=unrelated_type
         )
@@ -304,7 +304,7 @@ class InstanceMissionReadTestCase(APITestCase):
     def setUpTestData(cls):
         cls.account = m.Account.objects.create(name="Account")
         cls.project = m.Project.objects.create(name="Project", app_id=APP_ID, account=cls.account)
-        source = m.DataSource.objects.create(name="Source")
+        source = m.DataSource.objects.create(name="Source", organization=cls.account.organization)
         source.projects.add(cls.project)
         cls.version = m.SourceVersion.objects.create(data_source=source, number=1)
         cls.account.default_version = cls.version
@@ -314,7 +314,7 @@ class InstanceMissionReadTestCase(APITestCase):
             username="user", account=cls.account, permissions=[CORE_SUBMISSIONS_PERMISSION]
         )
 
-        org_unit_type = m.OrgUnitType.objects.create(name="Health facility")
+        org_unit_type = m.OrgUnitType.objects.create(name="Health facility", organization=cls.account.organization)
         org_unit_type.projects.add(cls.project)
         cls.org_unit = m.OrgUnit.objects.create(
             name="OU",

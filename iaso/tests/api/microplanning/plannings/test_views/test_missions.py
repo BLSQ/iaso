@@ -55,7 +55,7 @@ class PlanningMissionAPITestCase(SwaggerTestCaseMixin, APITestCase):
         )
 
         # Create test org unit type
-        cls.org_unit_type = OrgUnitType.objects.create(name="Test Country Type")
+        cls.org_unit_type = OrgUnitType.objects.create(name="Test Country Type", organization=cls.account.organization)
         cls.org_unit_type.projects.set([cls.project, cls.project_other_account])
 
         # Create test org unit
@@ -88,9 +88,9 @@ class PlanningMissionAPITestCase(SwaggerTestCaseMixin, APITestCase):
 
         # out
 
-        cls.out = OrgUnitType.objects.create(name="out")
-        cls.out_2 = OrgUnitType.objects.create(name="out2")
-        cls.out_3 = OrgUnitType.objects.create(name="out2")
+        cls.out = OrgUnitType.objects.create(name="out", organization=cls.account.organization)
+        cls.out_2 = OrgUnitType.objects.create(name="out2", organization=cls.account.organization)
+        cls.out_3 = OrgUnitType.objects.create(name="out2", organization=cls.account.organization)
 
         cls.out.projects.add(cls.project)
         cls.out_2.projects.add(cls.project)

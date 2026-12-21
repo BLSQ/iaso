@@ -20,11 +20,13 @@ class PlanningPipelineIntegrationTestCase(APITestCase):
         self.project.save()
 
         # Create test org unit type
-        self.org_unit_type = OrgUnitType.objects.create(name="Test Country Type")
+        self.org_unit_type = OrgUnitType.objects.create(
+            name="Test Country Type", organization=self.account.organization
+        )
         self.org_unit_type.projects.add(self.project)
 
         # Create test data source and version
-        self.data_source = DataSource.objects.create(name="Test Source")
+        self.data_source = DataSource.objects.create(name="Test Source", organization=self.account.organization)
         self.data_source.projects.add(self.project)
         self.version = SourceVersion.objects.create(data_source=self.data_source, number=1)
 
@@ -137,7 +139,7 @@ class PlanningPipelineIntegrationTestCase(APITestCase):
 
     def test_target_org_unit_types_assignment(self):
         """Test assigning target_org_unit_types to planning."""
-        target_type = OrgUnitType.objects.create(name="Health Post")
+        target_type = OrgUnitType.objects.create(name="Health Post", organization=self.account.organization)
         target_type.projects.add(self.project)
 
         self.planning.target_org_unit_types.set([target_type])
@@ -148,9 +150,9 @@ class PlanningPipelineIntegrationTestCase(APITestCase):
 
     def test_target_org_unit_types_multiple(self):
         """Test assigning multiple target_org_unit_types to planning."""
-        type1 = OrgUnitType.objects.create(name="Health Post")
+        type1 = OrgUnitType.objects.create(name="Health Post", organization=self.account.organization)
         type1.projects.add(self.project)
-        type2 = OrgUnitType.objects.create(name="Clinic")
+        type2 = OrgUnitType.objects.create(name="Clinic", organization=self.account.organization)
         type2.projects.add(self.project)
 
         self.planning.target_org_unit_types.set([type1, type2])
@@ -162,7 +164,7 @@ class PlanningPipelineIntegrationTestCase(APITestCase):
 
     def test_target_org_unit_types_reverse_relation(self):
         """Test the reverse relation from OrgUnitType to Planning."""
-        target_type = OrgUnitType.objects.create(name="Clinic")
+        target_type = OrgUnitType.objects.create(name="Clinic", organization=self.account.organization)
         target_type.projects.add(self.project)
 
         planning1 = Planning.objects.create(
@@ -190,7 +192,7 @@ class PlanningPipelineIntegrationTestCase(APITestCase):
 
     def test_target_org_unit_types_cleared_on_org_unit_type_delete(self):
         """Test that M2M relation is cleared when OrgUnitType is deleted."""
-        target_type = OrgUnitType.objects.create(name="Hospital")
+        target_type = OrgUnitType.objects.create(name="Hospital", organization=self.account.organization)
         target_type.projects.add(self.project)
 
         self.planning.target_org_unit_types.set([target_type])

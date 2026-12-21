@@ -12,8 +12,9 @@ User = get_user_model()
 class CommentApiTestCase(APITestCase):
     @classmethod
     def setUpTestData(cls):
-        account = m.Account(name="test account")
-        source = m.DataSource.objects.create(name="test source")
+        organization = m.Organization.objects.create(name="Organization")
+        account = m.Account(name="test account", organization=organization)
+        source = m.DataSource.objects.create(name="test source", organization=organization)
         cls.source = source
 
         version = m.SourceVersion.objects.create(data_source=source, number=1)

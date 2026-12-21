@@ -20,12 +20,13 @@ class ModificationModelTestCase(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.org_unit_type = m.OrgUnitType.objects.create(name="Org unit type")
+        organization = m.Organization.objects.create(name="Organization")
+        cls.org_unit_type = m.OrgUnitType.objects.create(name="Org unit type", organization=organization)
         cls.org_unit = m.OrgUnit.objects.create(
             org_unit_type=cls.org_unit_type,
             name="Hôpital Général",
         )
-        cls.account = m.Account.objects.create(name="Account")
+        cls.account = m.Account.objects.create(name="Account", organization=organization)
         cls.user = cls.create_user_with_profile(username="user", account=cls.account)
 
     @time_machine.travel(DT, tick=False)
@@ -105,12 +106,13 @@ class AuditMethodsTestCase(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.org_unit_type = m.OrgUnitType.objects.create(name="Org unit type")
+        organization = m.Organization.objects.create(name="Organization")
+        cls.org_unit_type = m.OrgUnitType.objects.create(name="Org unit type", organization=organization)
         cls.org_unit = m.OrgUnit.objects.create(
             org_unit_type=cls.org_unit_type,
             name="Hôpital Général",
         )
-        cls.account = m.Account.objects.create(name="Account")
+        cls.account = m.Account.objects.create(name="Account", organization=organization)
         cls.user = cls.create_user_with_profile(username="user", account=cls.account)
 
     def test_serialize_instance(self):

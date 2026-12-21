@@ -16,16 +16,17 @@ from iaso.test import APITestCase
 class EntitiesDuplicationFiltersAPITestCase(APITestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.data_source = m.DataSource.objects.create(name="Data Source")
+        organization = m.Organization.objects.create(name="Organization")
+        cls.data_source = m.DataSource.objects.create(name="Data Source", organization=organization)
         cls.source_version = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
 
-        cls.account = m.Account.objects.create(name="Account")
+        cls.account = m.Account.objects.create(name="Account", organization=organization)
         cls.account.default_version = cls.source_version
         cls.account.save()
 
         cls.project = m.Project.objects.create(name="Project", app_id="test.project", account=cls.account)
 
-        cls.orgunit_type = m.OrgUnitType.objects.create(name="Org Unit Type")
+        cls.orgunit_type = m.OrgUnitType.objects.create(name="Org Unit Type", organization=organization)
         cls.org_unit = m.OrgUnit.objects.create(
             name="Org Unit", version=cls.source_version, org_unit_type=cls.orgunit_type
         )
@@ -126,16 +127,17 @@ class EntitiesDuplicationFiltersAPITestCase(APITestCase):
 class StaleEntitiesDuplicationAPITestCase(APITestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.data_source = m.DataSource.objects.create(name="Data Source")
+        organization = m.Organization.objects.create(name="Organization")
+        cls.data_source = m.DataSource.objects.create(name="Data Source", organization=organization)
         cls.source_version = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
 
-        cls.account = m.Account.objects.create(name="Account")
+        cls.account = m.Account.objects.create(name="Account", organization=organization)
         cls.account.default_version = cls.source_version
         cls.account.save()
 
         cls.project = m.Project.objects.create(name="Project", app_id="test.project", account=cls.account)
 
-        cls.orgunit_type = m.OrgUnitType.objects.create(name="Org Unit Type")
+        cls.orgunit_type = m.OrgUnitType.objects.create(name="Org Unit Type", organization=organization)
         cls.org_unit = m.OrgUnit.objects.create(
             name="Org Unit", version=cls.source_version, org_unit_type=cls.orgunit_type
         )

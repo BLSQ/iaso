@@ -6,14 +6,15 @@ from django.test import TestCase
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from ..models import Account, DataSource, OrgUnit, OrgUnitType, Profile, Project, SourceVersion
+from ..models import Account, DataSource, Organization, OrgUnit, OrgUnitType, Profile, Project, SourceVersion
 
 
 class MultiSearchTestCase(TestCase):
     def setUp(self):
-        account = Account(name="Zelda")
+        organization = Organization.objects.create(name="Zelda")
+        account = Account(name="Zelda", organization=organization)
 
-        source = DataSource.objects.create(name="Korogu")
+        source = DataSource.objects.create(name="Korogu", organization=organization)
         default_version = SourceVersion.objects.create(data_source=source, number=1)
         account.default_version = default_version
         account.save()
@@ -21,14 +22,14 @@ class MultiSearchTestCase(TestCase):
         self.project.save()
         source.projects.add(self.project)
 
-        source_2 = DataSource.objects.create(name="Goron")
+        source_2 = DataSource.objects.create(name="Goron", organization=organization)
         other_version = SourceVersion.objects.create(data_source=source_2, number=1)
         self.project_2 = Project(name="Lorule", app_id="magic.countries.lorule.collect", account=account)
         self.project_2.save()
 
         source_2.projects.add(self.project_2)
 
-        unit_type = OrgUnitType(name="Village", short_name="Vil")
+        unit_type = OrgUnitType(name="Village", short_name="Vil", organization=organization)
         unit_type.save()
         self.project.unit_types.add(unit_type)
         self.project_2.unit_types.add(unit_type)

@@ -23,10 +23,11 @@ class SourceVersionAPITestCase(APITestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.data_source = m.DataSource.objects.create(name="Data source")
+        organization = m.Organization.objects.create(name="Organization")
+        cls.data_source = m.DataSource.objects.create(name="Data source", organization=organization)
         cls.version = m.SourceVersion.objects.create(number=1, data_source=cls.data_source)
 
-        cls.account = m.Account.objects.create(name="Account", default_version=cls.version)
+        cls.account = m.Account.objects.create(name="Account", default_version=cls.version, organization=organization)
         cls.user = cls.create_user_with_profile(username="user", account=cls.account)
         cls.user_with_perms = cls.create_user_with_profile(
             account=cls.account,
@@ -179,7 +180,9 @@ class SourceVersionPyramidsAPITestCase(PyramidBaseTest, TaskAPITestCase):
 
     def setUp(self):
         # Other fields are defined in PyramidBaseTest, so I'm using setUp instead of setUpTestData
-        self.account = m.Account.objects.create(name="Account", default_version=self.source_version_to_update)
+        self.account = m.Account.objects.create(
+            name="Account", default_version=self.source_version_to_update, organization=self.data_source.organization
+        )
         self.user = self.create_user_with_profile(username="user", account=self.account)
         self.user_with_perms = self.create_user_with_profile(
             account=self.account, username="user_with_perms", permissions=[CORE_ORG_UNITS_PERMISSION]

@@ -14,15 +14,16 @@ class PaymentViewSetAPITestCase(APITestCase):
 
     @classmethod
     def setUpTestData(cls):
-        data_source = m.DataSource.objects.create(name="Data source")
+        organization = m.Organization.objects.create(name="Organization")
+        data_source = m.DataSource.objects.create(name="Data source", organization=organization)
         version = m.SourceVersion.objects.create(number=1, data_source=data_source)
-        account = m.Account.objects.create(name="Account", default_version=version)
+        account = m.Account.objects.create(name="Account", default_version=version, organization=organization)
         project = m.Project.objects.create(name="Project", app_id="app.id", account=account)
         data_source.projects.add(project)
         data_source.save()
         account.default_version = version
         account.save()
-        org_unit_type = m.OrgUnitType.objects.create(name="Stable", short_name="Cnc")
+        org_unit_type = m.OrgUnitType.objects.create(name="Stable", short_name="Cnc", organization=organization)
         org_unit = m.OrgUnit.objects.create(
             name="Woodland",
             org_unit_type=org_unit_type,

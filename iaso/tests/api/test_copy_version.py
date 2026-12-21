@@ -3,24 +3,25 @@ from rest_framework import status
 from beanstalk_worker.services import TestTaskService
 from iaso.test import APITestCase
 
-from ...models import Account, DataSource, OrgUnit, OrgUnitType, Project, SourceVersion, Task
+from ...models import Account, DataSource, Organization, OrgUnit, OrgUnitType, Project, SourceVersion, Task
 from ...permissions.core_permissions import CORE_DATA_TASKS_PERMISSION, CORE_SOURCE_PERMISSION
 
 
 class CopyVersionTestCase(APITestCase):
     @classmethod
     def setUp(cls):
-        source = DataSource.objects.create(name="Valley Championship")
+        organization = Organization.objects.create(name="Cobra Kai")
+        source = DataSource.objects.create(name="Valley Championship", organization=organization)
         old_version = SourceVersion.objects.create(number=1, data_source=source)
         cls.new_version = SourceVersion.objects.create(number=2, data_source=source)
 
-        account = Account(name="Cobra Kai", default_version=cls.new_version)
+        account = Account(name="Cobra Kai", default_version=cls.new_version, organization=organization)
         account.save()
 
         cls.project = Project(name="The Show", app_id="com.cobrakai.show", account=account)
         cls.project.save()
 
-        unit_type = OrgUnitType(name="Dojo", short_name="dojo")
+        unit_type = OrgUnitType(name="Dojo", short_name="dojo", organization=organization)
         unit_type.save()
         cls.project.unit_types.add(unit_type)
         source.projects.add(cls.project)

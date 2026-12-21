@@ -28,12 +28,12 @@ class OrgUnitChangeRequestModelTestCase(TestCase):
         cls.project_1 = m.Project.objects.create(name="Project 1", app_id="org.ghi.p1", account=cls.account)
         cls.project_2 = m.Project.objects.create(name="Project 2", app_id="org.ghi.p2", account=cls.account)
 
-        cls.data_source = m.DataSource.objects.create(name="Data source")
+        cls.data_source = m.DataSource.objects.create(name="Data source", organization=cls.account.organization)
         cls.data_source.projects.set([cls.project_1])
 
         cls.version = m.SourceVersion.objects.create(number=1, data_source=cls.data_source)
 
-        cls.org_unit_type = m.OrgUnitType.objects.create(name="Org unit type")
+        cls.org_unit_type = m.OrgUnitType.objects.create(name="Org unit type", organization=cls.account.organization)
         cls.parent = m.OrgUnit.objects.create(org_unit_type=cls.org_unit_type)
         cls.org_unit = m.OrgUnit.objects.create(
             version=cls.version,
@@ -52,7 +52,9 @@ class OrgUnitChangeRequestModelTestCase(TestCase):
         cls.other_form_version = m.FormVersion.objects.create(form=cls.other_form, version_id=1)
 
         cls.new_parent = m.OrgUnit.objects.create(org_unit_type=cls.org_unit_type)
-        cls.new_org_unit_type = m.OrgUnitType.objects.create(name="New org unit type")
+        cls.new_org_unit_type = m.OrgUnitType.objects.create(
+            name="New org unit type", organization=cls.account.organization
+        )
         cls.new_group1 = m.Group.objects.create(name="Group 1")
         cls.new_group2 = m.Group.objects.create(name="Group 2")
         cls.org_unit.groups.set([cls.new_group1])

@@ -48,9 +48,8 @@ class Account(CreatedAndUpdatedModel):
     """Account represent a tenant (=roughly a client organization or a country)"""
 
     name = models.TextField(unique=True, validators=[MinLengthValidator(1)])
-    organization = models.ForeignKey(
-        "Organization", null=True, blank=True, on_delete=models.PROTECT, related_name="accounts"
-    )
+    # Blank allowed: save() creates an organization named after the account when none is given.
+    organization = models.ForeignKey("Organization", blank=True, on_delete=models.PROTECT, related_name="accounts")
     default_version = models.ForeignKey("SourceVersion", null=True, blank=True, on_delete=models.SET_NULL)
     feature_flags = models.ManyToManyField(AccountFeatureFlag)
     user_manual_path = models.TextField(null=True, blank=True)
@@ -68,15 +67,11 @@ class Account(CreatedAndUpdatedModel):
     objects = models.Manager.from_queryset(AccountQuerySet)()
 
     def save(self, *args, **kwargs):
-        organization_not_loaded = "organization_id" in self.get_deferred_fields()
-        if organization_not_loaded or self.organization_id is not None:
+        if not self._state.adding or self.organization_id is not None:
             return super().save(*args, **kwargs)
 
         with transaction.atomic():
             self.organization = Organization.objects.create_with_unique_name(self.name)
-            update_fields = kwargs.get("update_fields")
-            if update_fields is not None:
-                kwargs["update_fields"] = {*update_fields, "organization"}
             return super().save(*args, **kwargs)
 
     @property

@@ -26,9 +26,15 @@ class OrgUnitChangeRequestConfigurationModelTestCase(TestCase):
         cls.user_misty = cls.create_user_with_profile(username="Misty", account=cls.account_pokemon)
         cls.user_brock = cls.create_user_with_profile(username="Brock", account=cls.account_pokemon)
 
-        cls.ou_type_fire_pokemons = m.OrgUnitType.objects.create(name="Fire Pokemons")
-        cls.ou_type_rock_pokemons = m.OrgUnitType.objects.create(name="Rock Pokemons")
-        cls.ou_type_water_pokemons = m.OrgUnitType.objects.create(name="Water Pokemons")
+        cls.ou_type_fire_pokemons = m.OrgUnitType.objects.create(
+            name="Fire Pokemons", organization=cls.account_pokemon.organization
+        )
+        cls.ou_type_rock_pokemons = m.OrgUnitType.objects.create(
+            name="Rock Pokemons", organization=cls.account_pokemon.organization
+        )
+        cls.ou_type_water_pokemons = m.OrgUnitType.objects.create(
+            name="Water Pokemons", organization=cls.account_pokemon.organization
+        )
 
         cls.group_set_ash_pokemons = m.GroupSet.objects.create(name="Ash's Pokemons")
         cls.group_set_misty_pokemons = m.GroupSet.objects.create(name="Misty's Pokemons")
@@ -211,7 +217,9 @@ class OrgUnitChangeRequestConfigurationModelTestCase(TestCase):
             name="Digital World", account=new_account_digimon, app_id="digimon"
         )
         new_user_tai_kamiya = self.create_user_with_profile(username="Tai Kamiya", account=new_account_digimon)
-        new_ou_type_dinosaur_digimons = m.OrgUnitType.objects.create(name="Dinosaur Digimons")
+        new_ou_type_dinosaur_digimons = m.OrgUnitType.objects.create(
+            name="Dinosaur Digimons", organization=new_account_digimon.organization
+        )
 
         # Preparing a second OUCRC on second account
         new_kwargs = {

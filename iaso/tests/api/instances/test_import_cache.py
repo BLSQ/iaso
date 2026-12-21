@@ -11,7 +11,7 @@ class InstanceImportCacheTestCase(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.account = m.Account.objects.create(name="Account")
-        cls.data_source = m.DataSource.objects.create(name="Source")
+        cls.data_source = m.DataSource.objects.create(name="Source", organization=cls.account.organization)
         cls.version = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
         cls.org_unit = m.OrgUnit.objects.create(name="Facility", uuid="facility-uuid", version=cls.version)
         cls.instance = m.Instance.objects.create(uuid="instance-uuid", file_name="instance.xml")

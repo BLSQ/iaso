@@ -10,9 +10,10 @@ class AlgorithmsAPITestCase(APITestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.data_source = m.DataSource.objects.create(name="Data source")
+        organization = m.Organization.objects.create(name="Organization")
+        cls.data_source = m.DataSource.objects.create(name="Data source", organization=organization)
         cls.version = m.SourceVersion.objects.create(number=1, data_source=cls.data_source)
-        cls.account = m.Account.objects.create(name="Account", default_version=cls.version)
+        cls.account = m.Account.objects.create(name="Account", default_version=cls.version, organization=organization)
         cls.project = m.Project.objects.create(name="Project", account=cls.account, app_id="foo.bar.baz")
         cls.data_source.projects.add(cls.project)
 

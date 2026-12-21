@@ -32,7 +32,9 @@ class ExportDHIS2TaskTestCase(TestCase, PyramidBaseTest):
 
     def setUp(self):
         # Other fields are defined in PyramidBaseTest, so I'm using setUp instead of setUpTestData
-        self.account = m.Account.objects.create(name="Account", default_version=self.source_version_to_update)
+        self.account = m.Account.objects.create(
+            name="Account", default_version=self.source_version_to_update, organization=self.data_source.organization
+        )
         self.user = self.create_user_with_profile(username="user", account=self.account)
         self.user_with_perms = self.create_user_with_profile(
             account=self.account, username="user_with_perms", permissions=[CORE_ORG_UNITS_PERMISSION]

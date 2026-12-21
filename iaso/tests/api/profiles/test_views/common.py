@@ -31,11 +31,15 @@ class BaseProfileAPITestCase(DistinctProfileAndUserIdsMixin, SwaggerTestCaseMixi
             app_id="stars.empire.agriculture.hydroponics",
             account=self.account,
         )
-        datasource = m.DataSource.objects.create(name="Evil Empire")
+        datasource = m.DataSource.objects.create(name="Evil Empire", organization=self.account.organization)
         datasource.projects.add(self.project)
         self.datasource = datasource
-        self.sub_unit_type = m.OrgUnitType.objects.create(name="Jedi Squad", short_name="Jds")
-        self.parent_org_unit_type = m.OrgUnitType.objects.create(name="Jedi Council", short_name="Cnc")
+        self.sub_unit_type = m.OrgUnitType.objects.create(
+            name="Jedi Squad", short_name="Jds", organization=self.account.organization
+        )
+        self.parent_org_unit_type = m.OrgUnitType.objects.create(
+            name="Jedi Council", short_name="Cnc", organization=self.account.organization
+        )
         self.parent_org_unit_type.sub_unit_types.add(self.sub_unit_type)
 
         self.mock_multipolygon = None
@@ -57,7 +61,7 @@ class BaseProfileAPITestCase(DistinctProfileAndUserIdsMixin, SwaggerTestCaseMixi
             validation_status=m.OrgUnit.VALIDATION_VALID,
             source_ref=None,
         )
-        self.org_unit_type = m.OrgUnitType.objects.create(name="Org unit type")
+        self.org_unit_type = m.OrgUnitType.objects.create(name="Org unit type", organization=self.account.organization)
         self.another_org_unit = m.OrgUnit.objects.create(
             org_unit_type=self.org_unit_type,
             version=source_version_1,
@@ -146,7 +150,7 @@ class BaseProfileAPITestCase(DistinctProfileAndUserIdsMixin, SwaggerTestCaseMixi
 
     def create_org_unit_of_another_account(self):
         project = m.Project.objects.create(name="Belgium", app_id="belgium.app", account=self.another_account)
-        source = m.DataSource.objects.create(name="Belgium source")
+        source = m.DataSource.objects.create(name="Belgium source", organization=self.another_account.organization)
         source.projects.add(project)
         version = m.SourceVersion.objects.create(data_source=source, number=1)
         return m.OrgUnit.objects.create(org_unit_type=self.org_unit_type, version=version, name="Belgium")

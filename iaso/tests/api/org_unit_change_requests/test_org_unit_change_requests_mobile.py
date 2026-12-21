@@ -13,17 +13,18 @@ class MobileOrgUnitChangeRequestAPITestCase(APITestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.data_source = m.DataSource.objects.create(name="Data source")
+        organization = m.Organization.objects.create(name="Organization")
+        cls.data_source = m.DataSource.objects.create(name="Data source", organization=organization)
         cls.version = m.SourceVersion.objects.create(number=1, data_source=cls.data_source)
-        cls.account = m.Account.objects.create(name="Account", default_version=cls.version)
+        cls.account = m.Account.objects.create(name="Account", default_version=cls.version, organization=organization)
         cls.project_a = m.Project.objects.create(name="Project A", account=cls.account, app_id="project.a")
         cls.project_b = m.Project.objects.create(name="Project B", account=cls.account, app_id="project.b")
         cls.data_source.projects.set([cls.project_a, cls.project_b])
 
-        org_unit_type_a = m.OrgUnitType.objects.create(name="Org unit type A")
+        org_unit_type_a = m.OrgUnitType.objects.create(name="Org unit type A", organization=organization)
         org_unit_type_a.projects.set([cls.project_a])
 
-        org_unit_type_b = m.OrgUnitType.objects.create(name="Org unit type B")
+        org_unit_type_b = m.OrgUnitType.objects.create(name="Org unit type B", organization=organization)
         org_unit_type_b.projects.set([cls.project_b])
 
         cls.org_unit_a = m.OrgUnit.objects.create(name="A", org_unit_type=org_unit_type_a, version=cls.version)

@@ -473,16 +473,16 @@ class ImportMetricValuesSerializerTestCase(TestCase):
             app_id="APP_ID",
             account=cls.account,
         )
-        sw_source = DataSource.objects.create(name="data_source")
+        sw_source = DataSource.objects.create(name="data_source", organization=cls.account.organization)
         sw_source.projects.add(project)
         cls.sw_source = sw_source
         cls.sw_version_1 = sw_version_1 = SourceVersion.objects.create(data_source=sw_source, number=1)
         cls.account.default_version = sw_version_1
         cls.account.save()
-        cls.out_district = OrgUnitType.objects.create(name="DISTRICT")
+        cls.out_district = OrgUnitType.objects.create(name="DISTRICT", organization=cls.account.organization)
         cls.mock_multipolygon = MultiPolygon(Polygon([[-1.3, 2.5], [-1.7, 2.8], [-1.1, 4.1], [-1.3, 2.5]]))
 
-        cls.out_district = OrgUnitType.objects.create(name="DISTRICT")
+        cls.out_district = OrgUnitType.objects.create(name="DISTRICT", organization=cls.account.organization)
         cls.district1 = OrgUnit.objects.create(
             org_unit_type=cls.out_district,
             name="District 1",
@@ -802,12 +802,12 @@ class ExportMetricValuesSerializerTestCase(TestCase):
         )
 
         cls.project = Project.objects.create(name="Project", app_id="APP_ID", account=cls.account)
-        sw_source = DataSource.objects.create(name="data_source")
+        sw_source = DataSource.objects.create(name="data_source", organization=cls.account.organization)
         sw_source.projects.add(cls.project)
         cls.sw_version_1 = sw_version_1 = SourceVersion.objects.create(data_source=sw_source, number=1)
         cls.account.default_version = sw_version_1
         cls.account.save()
-        cls.out_district = OrgUnitType.objects.create(name="DISTRICT")
+        cls.out_district = OrgUnitType.objects.create(name="DISTRICT", organization=cls.account.organization)
         cls.mock_multipolygon = MultiPolygon(Polygon([[-1.3, 2.5], [-1.7, 2.8], [-1.1, 4.1], [-1.3, 2.5]]))
 
         cls.region = OrgUnit.objects.create(

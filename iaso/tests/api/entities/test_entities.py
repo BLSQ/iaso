@@ -1657,9 +1657,15 @@ class WebEntityAPITestCase(EntityAPITestCase):
 
     def test_retrieve_entities_user_geo_restrictions(self):
         version = self.account.default_version
-        province_type = m.OrgUnitType.objects.create(name="Province", short_name="province", depth=1)
-        district_type = m.OrgUnitType.objects.create(name="District", short_name="district", depth=2)
-        village_type = m.OrgUnitType.objects.create(name="Village", short_name="village", depth=3)
+        province_type = m.OrgUnitType.objects.create(
+            name="Province", short_name="province", depth=1, organization=self.account.organization
+        )
+        district_type = m.OrgUnitType.objects.create(
+            name="District", short_name="district", depth=2, organization=self.account.organization
+        )
+        village_type = m.OrgUnitType.objects.create(
+            name="Village", short_name="village", depth=3, organization=self.account.organization
+        )
         province = m.OrgUnit.objects.create(name="Province", org_unit_type=province_type, version=version)
         district_1 = m.OrgUnit.objects.create(
             name="District 1",

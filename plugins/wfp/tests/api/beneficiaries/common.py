@@ -124,7 +124,7 @@ class OrgUnitScopeTestData(ExportTestData):
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
-        data_source = m.DataSource.objects.create(name="South Sudan")
+        data_source = m.DataSource.objects.create(name="South Sudan", organization=cls.account.organization)
         version = m.SourceVersion.objects.create(data_source=data_source, number=1)
         data_source.projects.set([m.Project.objects.create(name="CODA", app_id="coda", account=cls.account)])
         m.OrgUnit.objects.update(version=version)
@@ -179,7 +179,7 @@ class BeneficiariesTestData(OrgUnitScopeTestData):
         cls.rubkona_group = m.Group.objects.create(name="Rubkona", source_version=cls.group.source_version)
         cls.rubkona_group.org_units.set([cls.other_facility])
 
-        other_source = m.DataSource.objects.create(name="Other source")
+        other_source = m.DataSource.objects.create(name="Other source", organization=cls.other_account.organization)
         other_version = m.SourceVersion.objects.create(data_source=other_source, number=1)
         other_project = m.Project.objects.create(name="Other", app_id="other", account=cls.other_account)
         other_source.projects.set([other_project])

@@ -18,7 +18,7 @@ class OrgUnitImportFromGPKG(APITestCase):
 
     def test_minimal_import_with_sub_org_unit_type(self):
         # Ensure the DataSource is created with the project
-        source = DataSource.objects.create(name="test")
+        source = DataSource.objects.create(name="test", organization=self.account.organization)
         source.projects.add(self.project)
 
         import_gpkg_file(

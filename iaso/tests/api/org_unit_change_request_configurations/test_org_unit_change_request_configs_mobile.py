@@ -69,11 +69,17 @@ class MobileOrgUnitChangeRequestConfigurationAPITestCase(OUCRCAPIBase):
 
     def test_list_ok_with_restricted_write_permission_for_user(self):
         # Add new Org Unit Types.
-        new_org_unit_type_1 = m.OrgUnitType.objects.create(name="Hospital")
+        new_org_unit_type_1 = m.OrgUnitType.objects.create(
+            name="Hospital", organization=self.account_pokemon.organization
+        )
         new_org_unit_type_1.projects.add(self.project_johto)
-        new_org_unit_type_2 = m.OrgUnitType.objects.create(name="Health facility")
+        new_org_unit_type_2 = m.OrgUnitType.objects.create(
+            name="Health facility", organization=self.account_pokemon.organization
+        )
         new_org_unit_type_2.projects.add(self.project_johto)
-        new_org_unit_type_3 = m.OrgUnitType.objects.create(name="District")
+        new_org_unit_type_3 = m.OrgUnitType.objects.create(
+            name="District", organization=self.account_pokemon.organization
+        )
         new_org_unit_type_3.projects.add(self.project_johto)
         self.assertEqual(self.project_johto.unit_types.count(), 6)
 

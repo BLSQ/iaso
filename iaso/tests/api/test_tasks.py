@@ -28,9 +28,10 @@ class TaskSerializerSerializerTestCase(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        data_source = m.DataSource.objects.create(name="Data source")
+        organization = m.Organization.objects.create(name="Organization")
+        data_source = m.DataSource.objects.create(name="Data source", organization=organization)
         version = m.SourceVersion.objects.create(number=1, data_source=data_source)
-        account = m.Account.objects.create(name="Account", default_version=version)
+        account = m.Account.objects.create(name="Account", default_version=version, organization=organization)
         cls.user = cls.create_user_with_profile(
             username="user", account=account, permissions=[CORE_DATA_TASKS_PERMISSION]
         )
@@ -86,17 +87,18 @@ class TaskSerializerSerializerTestCase(TestCase):
 class IasoTasksTestCase(APITestCase):
     @classmethod
     def setUp(cls):
-        source = m.DataSource.objects.create(name="Valley Championship")
+        organization = m.Organization.objects.create(name="Cobra Kai")
+        source = m.DataSource.objects.create(name="Valley Championship", organization=organization)
         old_version = m.SourceVersion.objects.create(number=1, data_source=source)
         cls.new_version = m.SourceVersion.objects.create(number=2, data_source=source)
 
-        cls.account = m.Account(name="Cobra Kai", default_version=cls.new_version)
+        cls.account = m.Account(name="Cobra Kai", default_version=cls.new_version, organization=organization)
         cls.account.save()
 
         cls.project = m.Project(name="The Show", app_id="com.cobrakai.show", account=cls.account)
         cls.project.save()
 
-        org_unit_type = m.OrgUnitType(name="Dojo", short_name="dojo")
+        org_unit_type = m.OrgUnitType(name="Dojo", short_name="dojo", organization=organization)
         org_unit_type.save()
         cls.project.unit_types.add(org_unit_type)
         source.projects.add(cls.project)

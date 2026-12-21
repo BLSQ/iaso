@@ -25,7 +25,8 @@ class OrgUnitChangeRequestConfigurationAPITestCase(OUCRCAPIBase):
         Creates a new OrgUnitType and returns it.
         If a Project is given, this method also links the new OrgUnitType to the Project.
         """
-        new_org_unit = m.OrgUnitType.objects.create(name=name)
+        account = project.account if project else self.account_pokemon
+        new_org_unit = m.OrgUnitType.objects.create(name=name, organization=account.organization)
         if project:
             new_org_unit.projects.add(project)
         return new_org_unit

@@ -24,7 +24,7 @@ class FormsVersionAPITestCase(APITestCase):
         star_wars = m.Account.objects.create(name="Star Wars")
         dc = m.Account.objects.create(name="DC Comics")
 
-        sw_source = m.DataSource.objects.create(name="Evil Empire")
+        sw_source = m.DataSource.objects.create(name="Evil Empire", organization=star_wars.organization)
         cls.sw_source = sw_source
         sw_version = m.SourceVersion.objects.create(data_source=sw_source, number=1)
         star_wars.default_version = sw_version
@@ -34,7 +34,9 @@ class FormsVersionAPITestCase(APITestCase):
         cls.batman = cls.create_user_with_profile(username="batman", account=dc, permissions=[CORE_FORMS_PERMISSION])
         cls.superman = cls.create_user_with_profile(username="superman", account=dc)
 
-        cls.sith_council = m.OrgUnitType.objects.create(name="Sith Council", short_name="Cnc")
+        cls.sith_council = m.OrgUnitType.objects.create(
+            name="Sith Council", short_name="Cnc", organization=star_wars.organization
+        )
 
         cls.project = m.Project.objects.create(
             name="Hydroponic gardens",
@@ -577,7 +579,7 @@ class FormVersionsMultiProjectTest(APITestCase):
     @classmethod
     def setUpTestData(cls):
         account = m.Account.objects.create(name="Rebel Alliance")
-        source = m.DataSource.objects.create(name="Rebel Source")
+        source = m.DataSource.objects.create(name="Rebel Source", organization=account.organization)
         version = m.SourceVersion.objects.create(data_source=source, number=1)
         account.default_version = version
         account.save()

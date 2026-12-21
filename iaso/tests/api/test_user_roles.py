@@ -9,13 +9,16 @@ from iaso.test import APITestCase
 class UserRoleAPITestCase(APITestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.org_unit_type = m.OrgUnitType.objects.create(name="Org unit type", short_name="OUT")
+        organization = m.Organization.objects.create(name="Organization")
+        cls.org_unit_type = m.OrgUnitType.objects.create(
+            name="Org unit type", short_name="OUT", organization=organization
+        )
 
-        cls.account = account = m.Account.objects.create(name="Account")
+        cls.account = account = m.Account.objects.create(name="Account", organization=organization)
         cls.project = project = m.Project.objects.create(name="Project", account=account, app_id="foo.bar.baz")
         project.unit_types.set([cls.org_unit_type])
 
-        cls.sw_source = sw_source = m.DataSource.objects.create(name="Galactic Empire")
+        cls.sw_source = sw_source = m.DataSource.objects.create(name="Galactic Empire", organization=organization)
         sw_source.projects.set([project])
 
         sw_version = m.SourceVersion.objects.create(data_source=sw_source, number=1)
@@ -133,8 +136,9 @@ class UserRoleAPITestCase(APITestCase):
         )
 
     def test_partial_update_invalid_org_unit_type(self):
+        organization = m.Organization.objects.create(name="Other organization")
         invalid_org_unit_type = m.OrgUnitType.objects.create(
-            name="This org unit type is not linked to the account", short_name="Invalid"
+            name="This org unit type is not linked to the account", short_name="Invalid", organization=organization
         )
 
         self.client.force_authenticate(self.user)
@@ -154,7 +158,9 @@ class UserRoleAPITestCase(APITestCase):
         )
 
     def test_partial_update_no_modification(self):
-        new_org_unit_type = m.OrgUnitType.objects.create(name="New org unit type", short_name="NOUT")
+        new_org_unit_type = m.OrgUnitType.objects.create(
+            name="New org unit type", short_name="NOUT", organization=self.account.organization
+        )
         self.project.unit_types.add(new_org_unit_type.pk)
 
         self.client.force_authenticate(self.user)

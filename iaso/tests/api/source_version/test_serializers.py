@@ -22,10 +22,12 @@ class BaseSourceVersionSerializerTestCase(TestCase):
         cls.group_2 = m.Group.objects.create(name="Group 2", source_version=cls.source_version)
 
         cls.org_unit_type_1 = m.OrgUnitType.objects.create(
-            name="Hellooooooooooo", short_name="is it me you're looking for?"
+            name="Hellooooooooooo", short_name="is it me you're looking for?", organization=cls.account.organization
         )
         cls.org_unit_type_2 = m.OrgUnitType.objects.create(
-            name="I can see it in your eyes", short_name="I can see it in your smile"
+            name="I can see it in your eyes",
+            short_name="I can see it in your smile",
+            organization=cls.account.organization,
         )
 
         cls.org_unit_1 = m.OrgUnit.objects.create(

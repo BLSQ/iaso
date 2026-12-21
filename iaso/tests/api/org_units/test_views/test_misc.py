@@ -57,7 +57,7 @@ class OrgUnitAPITestCase(APITestCase):
             app_id="stars.empire.agriculture.hydroponics",
             account=star_wars,
         )
-        sw_source = m.DataSource.objects.create(name="Evil Empire")
+        sw_source = m.DataSource.objects.create(name="Evil Empire", organization=star_wars.organization)
         sw_source.projects.add(project)
         cls.sw_source = sw_source
         cls.sw_version_1 = sw_version_1 = m.SourceVersion.objects.create(data_source=sw_source, number=1)
@@ -65,7 +65,9 @@ class OrgUnitAPITestCase(APITestCase):
         star_wars.default_version = sw_version_1
         star_wars.save()
 
-        cls.jedi_squad = jedi_squad = m.OrgUnitType.objects.create(name="Jedi Squad", short_name="Jds")
+        cls.jedi_squad = jedi_squad = m.OrgUnitType.objects.create(
+            name="Jedi Squad", short_name="Jds", organization=star_wars.organization
+        )
         jedi_squad.projects.add(project)
         jedi_squad.save()
         cls.reference_form = reference_form = m.Form.objects.create(
@@ -77,6 +79,7 @@ class OrgUnitAPITestCase(APITestCase):
         cls.jedi_council = jedi_council = m.OrgUnitType.objects.create(
             name="Jedi Council",
             short_name="Cnc",
+            organization=star_wars.organization,
         )
         jedi_council.sub_unit_types.add(jedi_squad)
         cls.jedi_council.reference_forms.add(cls.reference_form)
@@ -2534,7 +2537,8 @@ class OrgUnitAPITestCase(APITestCase):
         pyramid = self.create_belgium_pyramid()
         france_account = m.Account.objects.create(name="France")
         france_version = m.SourceVersion.objects.create(
-            data_source=m.DataSource.objects.create(name="France pyramid"), number=1
+            data_source=m.DataSource.objects.create(name="France pyramid", organization=france_account.organization),
+            number=1,
         )
         france_account.default_version = france_version
         france_account.save()

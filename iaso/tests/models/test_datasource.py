@@ -11,9 +11,11 @@ class DataSourceModelTestCase(TestCase):
 
     @classmethod
     def setUpTestData(cls):
+        organization = m.Organization.objects.create(name="Organization")
         cls.data_source = m.DataSource.objects.create(
             name="DataSource 1",
             description="Description 1",
+            organization=organization,
         )
 
     def test_full_clean_should_raise_for_invalid_choice(self):

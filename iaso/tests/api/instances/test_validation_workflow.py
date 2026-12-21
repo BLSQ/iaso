@@ -42,7 +42,7 @@ class InstancesAPITestCase(APITestCase):
 
         self.validation_workflow = ValidationWorkflow.objects.create(name="validation-workflow", account=self.account)
 
-        self.data_source = DataSource.objects.create(name="Data source")
+        self.data_source = DataSource.objects.create(name="Data source", organization=self.account.organization)
         self.source_version = SourceVersion.objects.create(data_source=self.data_source, number=1)
 
         self.org_unit_uuid = str(uuid4())

@@ -63,14 +63,17 @@ class EntityPiiTestCase(APITestCase):
 
     @classmethod
     def setUpTestData(cls):
-        source = m.DataSource.objects.create(name="Source")
+        cls.organization = m.Organization.objects.create(name="Organization")
+        source = m.DataSource.objects.create(name="Source", organization=cls.organization)
         cls.version = m.SourceVersion.objects.create(data_source=source, number=1)
         cls.org_unit = m.OrgUnit.objects.create(name="Clinic", version=cls.version, validation_status="VALID")
         cls.scenarios = {key: cls.create_scenario(key, non_pii_fields) for key, non_pii_fields in FORM_CONFIGS.items()}
 
     @classmethod
     def create_scenario(cls, key, non_pii_fields):
-        account = m.Account.objects.create(name=f"Account {key}", default_version=cls.version)
+        account = m.Account.objects.create(
+            name=f"Account {key}", default_version=cls.version, organization=cls.organization
+        )
         project = m.Project.objects.create(name=f"Project {key}", app_id=f"app.{key}", account=account)
         form = m.Form.objects.create(
             name=f"Child {key}",

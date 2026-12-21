@@ -22,12 +22,12 @@ class TestAccountAPISetDefaultVersion(APITestCase):
         self.jim = self.create_user_with_profile(username="jim", account=self.account)
 
         ghi_project = Project.objects.create(name="ghi_project", account=self.account)
-        ghi_datasource = DataSource.objects.create()
+        ghi_datasource = DataSource.objects.create(organization=self.account.organization)
         ghi_datasource.projects.set([ghi_project])
         self.ghi_version = SourceVersion.objects.create(data_source=ghi_datasource, number=1)
 
         wha_project = Project.objects.create(name="wha_project", account=self.other_account)
-        wha_datasource = DataSource.objects.create(name="wha datasource")
+        wha_datasource = DataSource.objects.create(name="wha datasource", organization=self.other_account.organization)
         wha_datasource.projects.set([wha_project])
         self.wha_version = SourceVersion.objects.create(data_source=wha_datasource, number=1)
 

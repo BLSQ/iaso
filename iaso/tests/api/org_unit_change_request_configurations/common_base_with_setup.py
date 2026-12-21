@@ -12,9 +12,12 @@ class OUCRCAPIBase(APITestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.data_source_pokemon = m.DataSource.objects.create(name="DataSource Pokémon")
+        organization = m.Organization.objects.create(name="Pokemon")
+        cls.data_source_pokemon = m.DataSource.objects.create(name="DataSource Pokémon", organization=organization)
         cls.source_version_1_pokemon = m.SourceVersion.objects.create(data_source=cls.data_source_pokemon, number=1)
-        cls.account_pokemon = m.Account.objects.create(name="Pokemon", default_version=cls.source_version_1_pokemon)
+        cls.account_pokemon = m.Account.objects.create(
+            name="Pokemon", default_version=cls.source_version_1_pokemon, organization=organization
+        )
         cls.app_id = "pokemon"
         cls.project_johto = m.Project.objects.create(
             name="Project Johto", account=cls.account_pokemon, app_id=cls.app_id
@@ -40,11 +43,11 @@ class OUCRCAPIBase(APITestCase):
         )
         cls.user_without_perms_giovanni = cls.create_user_with_profile(username="Giovanni", account=cls.account_pokemon)
 
-        cls.ou_type_fire_pokemons = m.OrgUnitType.objects.create(name="Fire Pokemons")
+        cls.ou_type_fire_pokemons = m.OrgUnitType.objects.create(name="Fire Pokemons", organization=organization)
         cls.ou_type_fire_pokemons.projects.add(cls.project_johto)
-        cls.ou_type_rock_pokemons = m.OrgUnitType.objects.create(name="Rock Pokemons")
+        cls.ou_type_rock_pokemons = m.OrgUnitType.objects.create(name="Rock Pokemons", organization=organization)
         cls.ou_type_rock_pokemons.projects.add(cls.project_johto)
-        cls.ou_type_water_pokemons = m.OrgUnitType.objects.create(name="Water Pokemons")
+        cls.ou_type_water_pokemons = m.OrgUnitType.objects.create(name="Water Pokemons", organization=organization)
         cls.ou_type_water_pokemons.projects.add(cls.project_johto)
 
         cls.group_set_ash_pokemons = m.GroupSet.objects.create(

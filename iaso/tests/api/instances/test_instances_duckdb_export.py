@@ -146,7 +146,7 @@ class InstancesExportSpecialValuesTestCase(BaseAPITransactionTestCase):
     def setUp(self):
         super().setUp()
         self.account = m.Account.objects.create(name="Belgium")
-        source = m.DataSource.objects.create(name="Belgium pyramid")
+        source = m.DataSource.objects.create(name="Belgium pyramid", organization=self.account.organization)
         version = m.SourceVersion.objects.create(data_source=source, number=1)
         self.account.default_version = version
         self.account.save()
@@ -437,7 +437,7 @@ class InstancesExportContentTestCase(BaseAPITransactionTestCase):
 
     def create_fixtures(self):
         self.account = m.Account.objects.create(name="Belgium")
-        source = m.DataSource.objects.create(name="Belgium pyramid")
+        source = m.DataSource.objects.create(name="Belgium pyramid", organization=self.account.organization)
         version = m.SourceVersion.objects.create(data_source=source, number=1)
         self.account.default_version = version
         self.account.save()
@@ -451,7 +451,9 @@ class InstancesExportContentTestCase(BaseAPITransactionTestCase):
         )
         guest = self.create_user_with_profile(username="guest", account=self.account)
 
-        org_unit_type = m.OrgUnitType.objects.create(name="Health facility", short_name="HF")
+        org_unit_type = m.OrgUnitType.objects.create(
+            name="Health facility", short_name="HF", organization=self.account.organization
+        )
         self.org_units = {}
         parent = None
         for name in ["Belgium", "Namur province", "Namur district", "Gembloux zone", "Gembloux area", "Sauvenière"]:

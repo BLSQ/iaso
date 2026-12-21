@@ -56,7 +56,7 @@ class FormsAPITestCase(APITestCase):
         )
         cls.iron_man = cls.create_user_with_profile(username="iron_man", account=marvel)
 
-        sw_source = m.DataSource.objects.create(name="Galactic Empire")
+        sw_source = m.DataSource.objects.create(name="Galactic Empire", organization=star_wars.organization)
         cls.sw_source = sw_source
         sw_version = m.SourceVersion.objects.create(data_source=sw_source, number=1)
         star_wars.default_version = sw_version
@@ -68,13 +68,19 @@ class FormsAPITestCase(APITestCase):
         )
         cls.health_facilities_group = m.Group.objects.create(name="Health facilities", source_version=sw_version)
         cls.empty_group = m.Group.objects.create(name="Empty group", source_version=sw_version)
-        other_source = m.DataSource.objects.create(name="Other source")
+        other_source = m.DataSource.objects.create(name="Other source", organization=marvel.organization)
         other_version = m.SourceVersion.objects.create(data_source=other_source, number=1)
         cls.unrelated_group = m.Group.objects.create(name="Unrelated group", source_version=other_version)
 
-        cls.jedi_council = m.OrgUnitType.objects.create(name="Jedi Council", short_name="Cnc")
-        cls.jedi_academy = m.OrgUnitType.objects.create(name="Jedi Academy", short_name="Aca")
-        cls.sith_guild = m.OrgUnitType.objects.create(name="Sith guild", short_name="Sith")
+        cls.jedi_council = m.OrgUnitType.objects.create(
+            name="Jedi Council", short_name="Cnc", organization=star_wars.organization
+        )
+        cls.jedi_academy = m.OrgUnitType.objects.create(
+            name="Jedi Academy", short_name="Aca", organization=star_wars.organization
+        )
+        cls.sith_guild = m.OrgUnitType.objects.create(
+            name="Sith guild", short_name="Sith", organization=star_wars.organization
+        )
 
         cls.project_1 = m.Project.objects.create(
             name="Hydroponic gardens",

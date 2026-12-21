@@ -20,10 +20,12 @@ class ValidateReferenceFormsTestCase(TestCase):
         cls.ref_form_2 = m.Form.objects.create(name="Form 2")
         cls.other_form = m.Form.objects.create(name="Form 3")
 
-        cls.org_unit_type = m.OrgUnitType.objects.create(name="Plop", short_name="Pl")
+        cls.account = m.Account.objects.create(name="Global Health Initiative")
+        cls.org_unit_type = m.OrgUnitType.objects.create(
+            name="Plop", short_name="Pl", organization=cls.account.organization
+        )
         cls.org_unit_type.reference_forms.set([cls.ref_form_1, cls.ref_form_2])
 
-        cls.account = m.Account.objects.create(name="Global Health Initiative")
         cls.project = m.Project.objects.create(name="End All Diseases", account=cls.account)
         cls.project.forms.set([cls.ref_form_1, cls.ref_form_2])
 
@@ -48,17 +50,27 @@ class OrgUnitTypesAPITestCase(APITestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.data_source_1 = data_source_1 = m.DataSource.objects.create(name="DataSource1")
+        ghi_organization = m.Organization.objects.create(name="Global Health Initiative")
+        cls.data_source_1 = data_source_1 = m.DataSource.objects.create(
+            name="DataSource1", organization=ghi_organization
+        )
         cls.version_1 = m.SourceVersion.objects.create(number=1, data_source=data_source_1)
-        ghi = m.Account.objects.create(name="Global Health Initiative", default_version=cls.version_1)
+        ghi = m.Account.objects.create(
+            name="Global Health Initiative", default_version=cls.version_1, organization=ghi_organization
+        )
         cls.ead = ead = m.Project.objects.create(name="End All Diseases", account=ghi)
         cls.esd = esd = m.Project.objects.create(name="End Some Diseases", account=ghi)
         data_source_1.projects.set([ead, esd])
         cls.version_1_2 = m.SourceVersion.objects.create(number=2, data_source=data_source_1)
-        cls.data_source_2 = data_source_2 = m.DataSource.objects.create(name="DataSource2")
+        wha_organization = m.Organization.objects.create(name="Worldwide Health Aid")
+        cls.data_source_2 = data_source_2 = m.DataSource.objects.create(
+            name="DataSource2", organization=wha_organization
+        )
         cls.version_2 = m.SourceVersion.objects.create(number=1, data_source=data_source_2)
 
-        wha = m.Account.objects.create(name="Worldwide Health Aid", default_version=cls.version_2)
+        wha = m.Account.objects.create(
+            name="Worldwide Health Aid", default_version=cls.version_2, organization=wha_organization
+        )
         cls.wrong_project = wrong_project = m.Project.objects.create(name="End No Diseases", account=wha)
         data_source_2.projects.set([wrong_project])
 
@@ -76,19 +88,29 @@ class OrgUnitTypesAPITestCase(APITestCase):
         cls.reference_form_wrong_project = reference_form_wrong_project = m.Form.objects.create(
             name="Reference form with wrong project", period_type=m.MONTH, single_per_period=True
         )
-        cls.org_unit_type_1 = org_unit_type_1 = m.OrgUnitType.objects.create(name="Plop", short_name="Pl")
+        cls.org_unit_type_1 = org_unit_type_1 = m.OrgUnitType.objects.create(
+            name="Plop", short_name="Pl", organization=ghi_organization
+        )
         cls.org_unit_type_1.reference_forms.add(cls.reference_form_update)
         cls.org_unit_type_1.save()
-        cls.org_unit_type_2 = org_unit_type_2 = m.OrgUnitType.objects.create(name="Boom", short_name="Bo")
+        cls.org_unit_type_2 = org_unit_type_2 = m.OrgUnitType.objects.create(
+            name="Boom", short_name="Bo", organization=ghi_organization
+        )
         ead.unit_types.set([org_unit_type_1, org_unit_type_2])
 
         ead.forms.add(reference_form)
         ead.forms.add(reference_form_update)
         ead.save()
 
-        cls.org_unit_type_3 = org_unit_type_3 = m.OrgUnitType.objects.create(name="3", short_name="3")
-        cls.org_unit_type_4 = org_unit_type_4 = m.OrgUnitType.objects.create(name="4", short_name="4")
-        cls.org_unit_type_5 = org_unit_type_5 = m.OrgUnitType.objects.create(name="5", short_name="5")
+        cls.org_unit_type_3 = org_unit_type_3 = m.OrgUnitType.objects.create(
+            name="3", short_name="3", organization=ghi_organization
+        )
+        cls.org_unit_type_4 = org_unit_type_4 = m.OrgUnitType.objects.create(
+            name="4", short_name="4", organization=ghi_organization
+        )
+        cls.org_unit_type_5 = org_unit_type_5 = m.OrgUnitType.objects.create(
+            name="5", short_name="5", organization=ghi_organization
+        )
         esd.unit_types.set([org_unit_type_3, org_unit_type_4, org_unit_type_5])
         esd.save()
 
@@ -589,8 +611,12 @@ class OrgUnitTypesAPITestCase(APITestCase):
         new_user = self.create_user_with_profile(
             username="new user", account=new_account, permissions=[CORE_FORMS_PERMISSION]
         )
-        new_out_1 = m.OrgUnitType.objects.create(name="new out 1", short_name="new out 1")
-        new_out_2 = m.OrgUnitType.objects.create(name="new out 2", short_name="new out 2")
+        new_out_1 = m.OrgUnitType.objects.create(
+            name="new out 1", short_name="new out 1", organization=new_account.organization
+        )
+        new_out_2 = m.OrgUnitType.objects.create(
+            name="new out 2", short_name="new out 2", organization=new_account.organization
+        )
         new_project.unit_types.set([new_out_1, new_out_2])
         m.OrgUnit.objects.create(
             name="new OUT 1",
@@ -642,7 +668,9 @@ class OrgUnitTypesAPITestCase(APITestCase):
         """A type shared by 2 projects of the user's account: joining the projects gives it 2 rows."""
         belgium = m.Project.objects.create(name="Belgium", account=self.ead.account)
         burundi = m.Project.objects.create(name="Burundi", account=self.ead.account)
-        health_center = m.OrgUnitType.objects.create(name="Health Center", short_name="HC")
+        health_center = m.OrgUnitType.objects.create(
+            name="Health Center", short_name="HC", organization=self.ead.account.organization
+        )
         health_center.projects.set([belgium, burundi])
         return health_center
 
@@ -741,10 +769,26 @@ class OrgUnitTypesAPITestCase(APITestCase):
         """Test GET /orgunittypes/{id}/hierarchy/ returns complete hierarchy"""
 
         # Create a hierarchy: Country -> Region -> District -> Health Facility
-        country = m.OrgUnitType.objects.create(name="Country", short_name="COUNTRY", depth=1, category="COUNTRY")
-        region = m.OrgUnitType.objects.create(name="Region", short_name="REGION", depth=2, category="REGION")
-        district = m.OrgUnitType.objects.create(name="District", short_name="DISTRICT", depth=3, category="DISTRICT")
-        health_facility = m.OrgUnitType.objects.create(name="Health Facility", short_name="HF", depth=4, category="HF")
+        country = m.OrgUnitType.objects.create(
+            name="Country",
+            short_name="COUNTRY",
+            depth=1,
+            category="COUNTRY",
+            organization=self.ead.account.organization,
+        )
+        region = m.OrgUnitType.objects.create(
+            name="Region", short_name="REGION", depth=2, category="REGION", organization=self.ead.account.organization
+        )
+        district = m.OrgUnitType.objects.create(
+            name="District",
+            short_name="DISTRICT",
+            depth=3,
+            category="DISTRICT",
+            organization=self.ead.account.organization,
+        )
+        health_facility = m.OrgUnitType.objects.create(
+            name="Health Facility", short_name="HF", depth=4, category="HF", organization=self.ead.account.organization
+        )
 
         country.sub_unit_types.set([region])
         region.sub_unit_types.set([district])
@@ -807,10 +851,18 @@ class OrgUnitTypesAPITestCase(APITestCase):
     def test_org_unit_type_hierarchy_multiple_children(self):
         """Test hierarchy with multiple children at same level"""
 
-        parent = m.OrgUnitType.objects.create(name="Parent", short_name="PARENT", depth=1)
-        child1 = m.OrgUnitType.objects.create(name="Child 1", short_name="CHILD1", depth=2)
-        child2 = m.OrgUnitType.objects.create(name="Child 2", short_name="CHILD2", depth=2)
-        child3 = m.OrgUnitType.objects.create(name="Child 3", short_name="CHILD3", depth=2)
+        parent = m.OrgUnitType.objects.create(
+            name="Parent", short_name="PARENT", depth=1, organization=self.ead.account.organization
+        )
+        child1 = m.OrgUnitType.objects.create(
+            name="Child 1", short_name="CHILD1", depth=2, organization=self.ead.account.organization
+        )
+        child2 = m.OrgUnitType.objects.create(
+            name="Child 2", short_name="CHILD2", depth=2, organization=self.ead.account.organization
+        )
+        child3 = m.OrgUnitType.objects.create(
+            name="Child 3", short_name="CHILD3", depth=2, organization=self.ead.account.organization
+        )
 
         parent.sub_unit_types.set([child1, child2, child3])
         parent.projects.set([self.ead])
@@ -834,7 +886,9 @@ class OrgUnitTypesAPITestCase(APITestCase):
     def test_org_unit_type_hierarchy_empty_children(self):
         """Test hierarchy with no children (leaf node)"""
 
-        leaf = m.OrgUnitType.objects.create(name="Leaf Node", short_name="LEAF", depth=1)
+        leaf = m.OrgUnitType.objects.create(
+            name="Leaf Node", short_name="LEAF", depth=1, organization=self.ead.account.organization
+        )
         leaf.projects.set([self.ead])
 
         self.client.force_authenticate(self.jane)
@@ -850,8 +904,12 @@ class OrgUnitTypesAPITestCase(APITestCase):
     def test_org_unit_type_hierarchy_serializer_fields(self):
         """Test that hierarchy serializer returns correct fields"""
 
-        parent = m.OrgUnitType.objects.create(name="Parent", short_name="PARENT", depth=1, category="COUNTRY")
-        child = m.OrgUnitType.objects.create(name="Child", short_name="CHILD", depth=2, category="REGION")
+        parent = m.OrgUnitType.objects.create(
+            name="Parent", short_name="PARENT", depth=1, category="COUNTRY", organization=self.ead.account.organization
+        )
+        child = m.OrgUnitType.objects.create(
+            name="Child", short_name="CHILD", depth=2, category="REGION", organization=self.ead.account.organization
+        )
 
         parent.sub_unit_types.set([child])
         parent.projects.set([self.ead])
@@ -1048,18 +1106,19 @@ class OrgUnitTypeDescendantsAPITestCase(APITestCase):
 
     @classmethod
     def setUpTestData(cls):
-        data_source = m.DataSource.objects.create(name="Source")
+        organization = m.Organization.objects.create(name="Organization")
+        data_source = m.DataSource.objects.create(name="Source", organization=organization)
         version = m.SourceVersion.objects.create(number=1, data_source=data_source)
-        account = m.Account.objects.create(name="Account", default_version=version)
+        account = m.Account.objects.create(name="Account", default_version=version, organization=organization)
         project = m.Project.objects.create(name="Project", account=account)
         project.data_sources.add(data_source)
         cls.user = cls.create_user_with_profile(username="user", account=account)
 
-        province_type = m.OrgUnitType.objects.create(name="Province")
-        cls.zone_type = m.OrgUnitType.objects.create(name="Zone")
-        cls.area_type = m.OrgUnitType.objects.create(name="Area")
-        cls.hospital_type = m.OrgUnitType.objects.create(name="Hospital")
-        rejected_type = m.OrgUnitType.objects.create(name="Rejected type")
+        province_type = m.OrgUnitType.objects.create(name="Province", organization=organization)
+        cls.zone_type = m.OrgUnitType.objects.create(name="Zone", organization=organization)
+        cls.area_type = m.OrgUnitType.objects.create(name="Area", organization=organization)
+        cls.hospital_type = m.OrgUnitType.objects.create(name="Hospital", organization=organization)
+        rejected_type = m.OrgUnitType.objects.create(name="Rejected type", organization=organization)
 
         def create(name, org_unit_type, parent=None, status=m.OrgUnit.VALIDATION_VALID):
             return m.OrgUnit.objects.create(

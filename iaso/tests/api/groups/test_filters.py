@@ -63,6 +63,7 @@ class GroupListFilterTestCase(APITestCase):
         # Preparing another data source and version in the same account
         cls.data_source_2 = m.DataSource.objects.create(
             name="data_source_2",
+            organization=cls.account_1.organization,
         )
         cls.data_source_2.projects.add(cls.project_1)
         cls.source_version_3 = m.SourceVersion.objects.create(
@@ -136,6 +137,7 @@ class GroupListFilterTestCase(APITestCase):
         )
         new_data_source = m.DataSource.objects.create(
             name="new_data_source",
+            organization=self.account_1.organization,
         )
         new_data_source.projects.add(new_project)
         new_source_version = m.SourceVersion.objects.create(

@@ -23,7 +23,7 @@ class ListToolTestCase(TestCase):
         cls.account, cls.source, cls.version, cls.project = cls.create_account_datasource_version_project(
             "Belgium source", "Belgium", "Belgium project"
         )
-        cls.other_source = m.DataSource.objects.create(name="France source")
+        cls.other_source = m.DataSource.objects.create(name="France source", organization=cls.account.organization)
         cls.other_source.projects.set([cls.project])
         cls.other_version = m.SourceVersion.objects.create(data_source=cls.other_source, number=1)
 

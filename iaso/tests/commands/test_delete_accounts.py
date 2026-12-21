@@ -454,7 +454,9 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
             "session": Session.objects.create(
                 session_key="orphansessionkey", session_data="", expire_date=timezone.now()
             ),
-            "data_source_no_project": m.DataSource.objects.create(name="orphan_data_source"),
+            "data_source_no_project": m.DataSource.objects.create(
+                name="orphan_data_source", organization=m.Organization.objects.create(name="orphan_organization")
+            ),
             "api_import_no_app_id": APIImport.objects.create(json_body={}, headers={"QUERY_STRING": "foo=bar"}),
             "project_no_account": m.Project.objects.create(
                 name="orphan_project_no_account", app_id="orphan.project.no.account"
@@ -911,10 +913,14 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         self.assertExists(self.data_source_to_delete, self.version_to_delete, organization_type)
 
     def test_delete_account_keeps_sources_and_types_linked_to_another_account_project(self):
-        # No organization: only the project of the other account, in another organization, keeps them.
+        # Owned by the organization of the deleted account: only the project of the other account keeps them.
+        organization = self.account_to_delete.organization
+        self.data_source_to_keep.organization = organization
+        self.data_source_to_keep.save()
         self.data_source_to_keep.projects.add(self.project_to_delete)
         shared_type = self.create_org_unit_type("shared", [self.project_to_keep, self.project_to_delete])
-        self.assertIsNone(self.data_source_to_keep.organization_id)
+        shared_type.organization = organization
+        shared_type.save()
         self.assertNotEqual(self.account_to_keep.organization_id, self.account_to_delete.organization_id)
 
         management.call_command("delete_accounts", accounts_to_delete=[self.account_to_delete.pk], verbosity=0)
@@ -956,6 +962,53 @@ class DeleteAccountsCommandTestCase(FastFlushTransactionTestCase):
         management.call_command("delete_accounts", accounts_to_delete=[self.account_to_keep.pk], verbosity=0)
 
         self.assertDeleted(type_used_elsewhere)
+
+    def test_delete_account_moves_its_types_used_by_a_kept_source_to_the_organization_of_the_source(self):
+        self.data_source_to_keep.organization = self.account_to_keep.organization
+        self.data_source_to_keep.save()
+        used_type = m.OrgUnitType.objects.create(name="used", organization=self.account_to_delete.organization)
+        org_unit_to_keep = self.create_valid_org_unit("kept ou", used_type, self.version_to_keep)
+
+        management.call_command("delete_accounts", accounts_to_delete=[self.account_to_delete.pk], verbosity=0)
+
+        self.assertExists(org_unit_to_keep)
+        used_type.refresh_from_db()
+        self.assertEqual(used_type.organization, self.account_to_keep.organization)
+
+    def test_keep_single_account_cleans_up_types_of_organizations_without_account(self):
+        unassigned = m.Organization.objects.create(name="Unassigned")
+        unused_type = m.OrgUnitType.objects.create(name="unused", organization=unassigned)
+        type_with_org_unit = m.OrgUnitType.objects.create(name="with org unit", organization=unassigned)
+        org_unit_to_keep = self.create_valid_org_unit("kept ou", type_with_org_unit, self.version_to_keep)
+        type_in_project = m.OrgUnitType.objects.create(name="in project", organization=unassigned)
+        type_in_project.projects.set([self.project_to_keep])
+
+        management.call_command("delete_accounts", account_to_keep=self.account_to_keep.pk, verbosity=0)
+
+        self.assertDeleted(unassigned, unused_type)
+        self.assertExists(org_unit_to_keep)
+        for used_type in [type_with_org_unit, type_in_project]:
+            used_type.refresh_from_db()
+            self.assertEqual(used_type.organization, self.account_to_keep.organization)
+
+    def test_keep_single_account_keeps_a_type_used_by_sources_of_several_accounts(self):
+        """The type can't follow one source while the other accounts are deleted one by one."""
+        _, other_source, other_version, _ = self.create_account_datasource_version_project("other", "other", "other")
+        for source, account in [
+            (self.data_source_to_keep, self.account_to_keep),
+            (other_source, other_source.projects.get().account),
+        ]:
+            source.organization = account.organization
+            source.save()
+        used_type = m.OrgUnitType.objects.create(name="used", organization=self.account_to_delete.organization)
+        org_unit_to_keep = self.create_valid_org_unit("kept ou", used_type, self.version_to_keep)
+        self.create_valid_org_unit("other ou", used_type, other_version)
+
+        management.call_command("delete_accounts", account_to_keep=self.account_to_keep.pk, verbosity=0)
+
+        self.assertExists(org_unit_to_keep)
+        used_type.refresh_from_db()
+        self.assertEqual(used_type.organization, self.account_to_keep.organization)
 
     def test_list_accounts_mode(self):
         management.call_command("delete_accounts", list_accounts=True, verbosity=0)

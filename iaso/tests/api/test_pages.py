@@ -64,7 +64,7 @@ class PagesAPITestCase(APITestCase):
         )
         cls.read_user_multi.groups.add(cls.manager_group, cls.viewer_group)
 
-        cls.sayen = m.OrgUnitType.objects.create(name="Sayen", short_name="Sy")
+        cls.sayen = m.OrgUnitType.objects.create(name="Sayen", short_name="Sy", organization=first_account.organization)
 
     def create_page(self, name, slug, needs_authentication, users=None, account=None):
         """Helper method to create a Page and associate it with users."""

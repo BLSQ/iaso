@@ -12,6 +12,7 @@ import {
     useSafeIntl,
     LoadingSpinner,
 } from 'bluesquare-components';
+import { useCanValidateLinks } from '../hooks/useCanValidateLinks';
 import { useGetLinkDetails } from '../hooks/useGetLinkDetails';
 import { useValidateLink } from '../hooks/useValidateLink';
 import MESSAGES from '../messages';
@@ -40,6 +41,7 @@ export const LinksDetails: FunctionComponent<Props> = ({
     const { id: linkId, validated = false } = parentLink;
     const { data: link, isFetching } = useGetLinkDetails(linkId);
     const { mutateAsync: validateLink } = useValidateLink();
+    const canValidate = useCanValidateLinks();
 
     return (
         <>
@@ -71,6 +73,7 @@ export const LinksDetails: FunctionComponent<Props> = ({
                                 className={classes.marginTop}
                                 variant="contained"
                                 color={validated ? 'primary' : 'secondary'}
+                                disabled={!canValidate}
                                 onClick={() => validateLink(link)}
                             >
                                 {validated && (

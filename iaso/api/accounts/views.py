@@ -41,7 +41,7 @@ class AccountViewSet(CustomPaginationListModelMixin, RetrieveModelMixin, UpdateM
                 IsAuthenticated,
                 HasPermission(CORE_SOURCE_PERMISSION),
             ]
-        if self.action in ["switch", "me"]:
+        if self.action in ["switch", "me", "custom_translations"]:
             return [IsAuthenticated]
         if self.action in ["ai_api_key", "update_ai_api_key", "delete_ai_api_key"]:
             return [

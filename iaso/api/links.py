@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from hat.api.export_utils import Echo, generate_xlsx, iter_items
 from hat.audit.models import ORG_UNIT_API, log_modification
 from iaso.api.common import CONTENT_TYPE_CSV, CONTENT_TYPE_XLSX
+from iaso.api.common.permissions import ReadOnlyOrHasPermission
 from iaso.models import DataSource, Link, OrgUnit
 from iaso.permissions.core_permissions import CORE_LINKS_PERMISSION
 from iaso.utils import geojson_queryset
@@ -25,8 +26,7 @@ class LinkSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         validated_data = super().validate(attrs)
-        account = self.context["request"].user.iaso_profile.account
-        sources = DataSource.objects.filter(projects__account=account)
+        sources = DataSource.objects.filter_for_user(self.context["request"].user)
         run = attrs["algorithm_run"]
 
         if not (run.version_1.data_source in sources and run.version_2.data_source in sources):
@@ -46,7 +46,8 @@ class LinkSerializer(serializers.ModelSerializer):
 class LinkViewSet(viewsets.ViewSet):
     """Links API
 
-    This API is restricted to authenticated users having the "{CORE_LINKS_PERMISSION}" permission
+    Reading is open to authenticated users (org unit details page, links tab). Creating and validating
+    links require the "{CORE_LINKS_PERMISSION}" permission.
 
     GET /api/links/
     POST /api/links/
@@ -54,7 +55,7 @@ class LinkViewSet(viewsets.ViewSet):
     PATCH /api/links/<id>
     """
 
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, ReadOnlyOrHasPermission(CORE_LINKS_PERMISSION)]
 
     def list(self, request):
         limit = request.GET.get("limit", None)
@@ -76,11 +77,7 @@ class LinkViewSet(viewsets.ViewSet):
         score = request.GET.get("score", None)
         csv_format = request.GET.get("csv", None)
         xlsx_format = request.GET.get("xlsx", None)
-        queryset = Link.objects.order_by(*order)
-
-        if not request.user.is_anonymous:
-            profile = request.user.iaso_profile
-            queryset = queryset.filter(source__version__data_source__projects__account=profile.account)
+        queryset = Link.objects.filter_for_user(request.user).order_by(*order)
 
         if search:
             queryset = queryset.filter(
@@ -133,7 +130,6 @@ class LinkViewSet(viewsets.ViewSet):
                 Q(destination__org_unit_type_id__in=org_unit_type_id.split(","))
                 | Q(source__org_unit_type_id__in=org_unit_type_id.split(","))
             )
-        queryset = queryset.distinct()
         if csv_format is None and xlsx_format is None:
             if limit:
                 limit = int(limit)
@@ -197,7 +193,7 @@ class LinkViewSet(viewsets.ViewSet):
         return response
 
     def partial_update(self, request, pk=None):
-        link = get_object_or_404(Link, id=pk)
+        link = get_object_or_404(Link.objects.filter_for_user(request.user), id=pk)
         original_copy = deepcopy(link)
         validated = request.data.get("validated", None)
         if validated is not None:
@@ -215,7 +211,7 @@ class LinkViewSet(viewsets.ViewSet):
         return Response(res)
 
     def retrieve(self, request, pk=None):
-        link = get_object_or_404(Link, id=pk)
+        link = get_object_or_404(Link.objects.filter_for_user(request.user), id=pk)
         res = link.as_full_dict()
         res["source"]["geo_json"] = None
         res["destination"]["geo_json"] = None

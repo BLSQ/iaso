@@ -13,7 +13,9 @@ const useStyles = makeStyles(theme => ({
     ...commonStyles(theme),
 }));
 
-type Props = Omit<ButtonProps, 'children' | 'size' | 'variant'> & {
+type Props = Omit<ButtonProps, 'children' | 'size' | 'variant' | 'onClick'> & {
+    // required, as makeFullModal expects of the button opening its modal
+    onClick: () => void;
     size?: OverridableStringUnion<
         'small' | 'medium' | 'large',
         ButtonPropsSizeOverrides

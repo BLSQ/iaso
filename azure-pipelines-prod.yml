@@ -18,161 +18,175 @@ resources:
 variables:
   tag: '$(Build.BuildId)'
 
+# Hosted agents stop a job at 60 minutes. JS tests, Python tests, and the
+# image build each run as their own job so that limit is not shared.
 pool:
   vmImage: ubuntu-24.04
 
-services:
-  postgres: postgis
+jobs:
+- job: js_tests
+  displayName: JS tests
+  steps:
+  - task: NodeTool@0
+    inputs:
+      versionSpec: '22.23.4'
+    displayName: 'Install Node.js'
 
-steps:
-- task: NodeTool@0
-  inputs:
-    versionSpec: '22.23.4'
-  displayName: 'Install Node.js'
+  - script: |
+      npm install -g npm@11.19.0
+      node -v
+      npm -v
+      npm ci
+      npm test -- --reporter=junit --outputFile=npm-test.xml
+    displayName: 'npm install and run test'
 
-- script: |
-    npm install -g npm@11.19.0
-    node -v
-    npm -v
-    npm ci
-    npm test -- --reporter=junit --outputFile=npm-test.xml
-  displayName: 'npm install and run test'
+  - task: PublishTestResults@2
+    condition: succeededOrFailed()
+    inputs:
+      testResultsFiles: "**/npm-test.xml"
+      testRunTitle: 'Npm test results'
 
-- task: PublishTestResults@2
-  condition: succeededOrFailed()
-  inputs:
-    testResultsFiles: "**/npm-test.xml"
-    testRunTitle: 'Npm test results'
+- job: python_tests
+  displayName: Python tests
+  services:
+    postgres: postgis
+  steps:
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: '3.9'
+      addToPath: true
+      architecture: 'x64'
 
-- task: UsePythonVersion@0
-  inputs:
-   versionSpec: '3.9'
-   addToPath: true
-   architecture: 'x64'
+  - script: |
+      sudo apt update
+    displayName: 'apt update'
 
-- script: |
-    sudo apt update
-  displayName: 'apt update'
+  - script: |
+      sudo apt install gdal-bin gettext
+    displayName: 'install gdal and gettext'
 
-- script: |
-    sudo apt install gdal-bin gettext
-  displayName: 'install gdal and gettext'
+  - script: |
+      python --version
+      curl -LsSf https://astral.sh/uv/install.sh | sh
+    displayName: 'install uv'
 
-- script: |
-    python --version
-    curl -LsSf https://astral.sh/uv/install.sh | sh
-  displayName: 'install uv'
+  - script: |
+      uv sync --locked
+      uv add unittest-xml-reporting==3.2.0
+    displayName: 'install requirements'
 
-- script: |
-    uv sync --locked
-    uv add unittest-xml-reporting==3.2.0
-  displayName: 'install requirements'
+  - script: uv tree --depth 1
+    displayName: 'Environment info'
 
-- script: uv tree --depth 1
-  displayName: 'Environment info'
+  - script: |
+      uv run ruff check . && uv run ruff format .
+    displayName: 'Check formatting with ruff'
 
-- script: |
-    uv run ruff check . && uv run ruff format .
-  displayName: 'Check formatting with ruff'
+  # The secret key is done with an export because Azure pipelines will
+  # remove all env variables that start with SECRET_
+  - script: |
+      set -euo pipefail
+      export SECRET_KEY=${SECRETKEY}
+      export DJANGO_SUPERUSER_PASSWORD=${DJANGO_SUPERUSER_PASSWORD}
+      export DJANGO_SUPERUSER_USERNAME=${DJANGO_SUPERUSER_USERNAME}
+      export DJANGO_SUPERUSER_EMAIL=${DJANGO_SUPERUSER_EMAIL}
+      uv run python manage.py compile_translations
+      uv run python manage.py migrate
+      uv run python manage.py createcachetable
+      uv run python manage.py createsuperuser --noinput
+      uv run python manage.py makemigrations --check
+      uv run python manage.py test --testrunner xmlrunner.extra.djangotestrunner.XMLTestRunner --no-input
+    displayName: 'Django tests'
+    condition: succeededOrFailed()
+    env:
+      DEBUG: true
+      DISABLE_PASSWORD_LOGINS: true
+      DJANGO_SETTINGS_MODULE: hat.settings
+      DJANGO_SUPERUSER_EMAIL: adm@example.com
+      DJANGO_SUPERUSER_PASSWORD: $(DJANGO_SUPERUSER_PASSWORD)
+      DJANGO_SUPERUSER_USERNAME: adm
+      PLUGINS: wfp,wfp_auth
+      RDS_DB_NAME: does_not_matter
+      RDS_HOSTNAME: localhost
+      RDS_PASSWORD: postgres
+      RDS_PORT: 5432
+      RDS_USERNAME: postgres
+      SECRETKEY: secret-only-used-in-azure-pipeline
+      USE_CELERY: true
 
-# The secret key is done with an export because Azure pipelines will
-# remove all env variables that start with SECRET_
-- script: |
-    set -euo pipefail
-    export SECRET_KEY=${SECRETKEY}
-    export DJANGO_SUPERUSER_PASSWORD=${DJANGO_SUPERUSER_PASSWORD}
-    export DJANGO_SUPERUSER_USERNAME=${DJANGO_SUPERUSER_USERNAME}
-    export DJANGO_SUPERUSER_EMAIL=${DJANGO_SUPERUSER_EMAIL}
-    uv run python manage.py compile_translations
-    uv run python manage.py migrate
-    uv run python manage.py createcachetable
-    uv run python manage.py createsuperuser --noinput
-    uv run python manage.py makemigrations --check
-    uv run python manage.py test --testrunner xmlrunner.extra.djangotestrunner.XMLTestRunner --no-input
-  displayName: 'Django tests'
-  condition: succeededOrFailed()
-  env:
-    DEBUG: true
-    DISABLE_PASSWORD_LOGINS: true
-    DJANGO_SETTINGS_MODULE: hat.settings
-    DJANGO_SUPERUSER_EMAIL: adm@example.com
-    DJANGO_SUPERUSER_PASSWORD: $(DJANGO_SUPERUSER_PASSWORD)
-    DJANGO_SUPERUSER_USERNAME: adm
-    PLUGINS: wfp,wfp_auth
-    RDS_DB_NAME: does_not_matter
-    RDS_HOSTNAME: localhost
-    RDS_PASSWORD: postgres
-    RDS_PORT: 5432
-    RDS_USERNAME: postgres
-    SECRETKEY: secret-only-used-in-azure-pipeline
-    USE_CELERY: true
+  - task: PublishTestResults@2
+    condition: succeededOrFailed()
+    inputs:
+      testResultsFiles: "**/TEST-*.xml"
+      testRunTitle: 'Python $(PYTHON_VERSION)'
 
-- task: PublishTestResults@2
-  condition: succeededOrFailed()
-  inputs:
-    testResultsFiles: "**/TEST-*.xml"
-    testRunTitle: 'Python $(PYTHON_VERSION)'
+- job: docker_image
+  displayName: Docker image
+  dependsOn:
+  - js_tests
+  - python_tests
+  condition: succeeded()
+  steps:
+  # --- Free disk on / (dev/root) BEFORE docker build ---
+  - script: |
+      echo "Before cleanup:" && df -h
+      echo "Removing large preinstalled SDKs..."
+      sudo rm -rf /usr/local/lib/android || true
+      sudo rm -rf /usr/share/dotnet      || true
+      sudo rm -rf /usr/lib/jvm           || true
+      sudo rm -rf /opt/ghc               || true
+      sudo rm -rf /opt/hostedtoolcache   || true
+      sudo apt-get clean
+      sudo rm -rf /var/lib/apt/lists/*
+      echo "After cleanup:" && df -h
+    displayName: 'Free disk space on hosted agent'
 
-# --- Free disk on / (dev/root) BEFORE docker build ---
-- script: |
-    echo "Before cleanup:" && df -h
-    echo "Removing large preinstalled SDKs..."
-    sudo rm -rf /usr/local/lib/android || true
-    sudo rm -rf /usr/share/dotnet      || true
-    sudo rm -rf /usr/lib/jvm           || true
-    sudo rm -rf /opt/ghc               || true
-    sudo rm -rf /opt/hostedtoolcache   || true
-    sudo apt-get clean
-    sudo rm -rf /var/lib/apt/lists/*
-    echo "After cleanup:" && df -h
-  displayName: 'Free disk space on hosted agent'
+  - script: |
+      echo "Disk space before Docker cleanup:" && df -h
+      echo "Cleaning up Docker system to free space..."
+      docker system prune -af --volumes || true
+      echo "Disk space after Docker cleanup:" && df -h
+    displayName: 'Clean up Docker system'
 
-- script: |
-    echo "Disk space before Docker cleanup:" && df -h
-    echo "Cleaning up Docker system to free space..."
-    docker system prune -af --volumes || true
-    echo "Disk space after Docker cleanup:" && df -h
-  displayName: 'Clean up Docker system'
+  - script: |
+      docker build -t prod-coda2 --target prod \
+        --build-arg DEPLOYED_ON="$(date --rfc-3339=seconds)" \
+        --build-arg DEPLOYED_BY="$(Build.RequestedFor)" \
+        --build-arg IASO_VERSION="$(Build.SourceBranchName)-$(git rev-parse --short HEAD)" \
+        -f $(Build.SourcesDirectory)/docker/prod/Dockerfile .
+    displayName: 'Build docker image'
 
-- script: |
-    docker build -t prod-coda2 --target prod \
-      --build-arg DEPLOYED_ON="$(date --rfc-3339=seconds)" \
-      --build-arg DEPLOYED_BY="$(Build.RequestedFor)" \
-      --build-arg IASO_VERSION="$(Build.SourceBranchName)-$(git rev-parse --short HEAD)" \
-      -f $(Build.SourcesDirectory)/docker/prod/Dockerfile .
-  displayName: 'Build docker image'
+  # Save the Docker image compressed, in a dedicated folder for the artifact
+  - script: |
+      mkdir -p $(Build.ArtifactStagingDirectory)/image
+      docker save prod-coda2 | gzip > $(Build.ArtifactStagingDirectory)/image/prod-coda2.tar.gz
+      ls -lh $(Build.ArtifactStagingDirectory)/image/prod-coda2.tar.gz
+    displayName: 'Save docker image (compressed)'
 
-# Save the Docker image compressed, in a dedicated folder for the artifact
-- script: |
-    mkdir -p $(Build.ArtifactStagingDirectory)/image
-    docker save prod-coda2 | gzip > $(Build.ArtifactStagingDirectory)/image/prod-coda2.tar.gz
-    ls -lh $(Build.ArtifactStagingDirectory)/image/prod-coda2.tar.gz
-  displayName: 'Save docker image (compressed)'
+  # Copy static files into a separate artifact folder
+  - script: |
+      cid=$(docker create prod-coda2)
+      mkdir -p $(Build.ArtifactStagingDirectory)/static_artifact
+      docker cp "$cid":/opt/app/static $(Build.ArtifactStagingDirectory)/static_artifact/
+      docker rm "$cid" || true
+    displayName: 'Copy static files from docker'
 
-# Copy static files into a separate artifact folder
-- script: |
-    cid=$(docker create prod-coda2)
-    mkdir -p $(Build.ArtifactStagingDirectory)/static_artifact
-    docker cp "$cid":/opt/app/static $(Build.ArtifactStagingDirectory)/static_artifact/
-    docker rm "$cid" || true
-  displayName: 'Copy static files from docker'
+  - script: |
+      echo "Disk space before cleanup:" && df -h
+      echo "Removing Docker image to free space..."
+      docker rmi prod-coda2 || true
+      docker system prune -af --volumes || true
+      echo "Disk space after cleanup:" && df -h
+    displayName: 'Clean up Docker image'
 
-- script: |
-    echo "Disk space before cleanup:" && df -h
-    echo "Removing Docker image to free space..."
-    docker rmi prod-coda2 || true
-    docker system prune -af --volumes || true
-    echo "Disk space after cleanup:" && df -h
-  displayName: 'Clean up Docker image'
+  # --- Publish artifacts (same layout as dev) ---
+  - task: PublishBuildArtifacts@1
+    inputs:
+      pathtoPublish: '$(Build.ArtifactStagingDirectory)/image'
+      artifactName: prod-coda2
 
-# --- Publish artifacts (same layout as dev) ---
-- task: PublishBuildArtifacts@1
-  inputs:
-    pathtoPublish: '$(Build.ArtifactStagingDirectory)/image'
-    artifactName: prod-coda2
-
-- task: PublishBuildArtifacts@1
-  inputs:
-    pathtoPublish: '$(Build.ArtifactStagingDirectory)/static_artifact'
-    artifactName: prod-coda2-static
-  displayName: 'Publish static files'
+  - task: PublishBuildArtifacts@1
+    inputs:
+      pathtoPublish: '$(Build.ArtifactStagingDirectory)/static_artifact'
+      artifactName: prod-coda2-static
+    displayName: 'Publish static files'

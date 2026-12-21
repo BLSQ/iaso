@@ -5,7 +5,9 @@ import {
     filterSubmissionTree,
     getFieldKind,
     getSectionFields,
+    hasCalculatedFields,
     keepSummaryFields,
+    removeCalculatedFields,
     removeHiddenFields,
 } from './useSubmissionSections';
 
@@ -349,5 +351,36 @@ describe('keepSummaryFields / removeHiddenFields', () => {
 
     it('keeps an empty root when nothing is left', () => {
         expect(keepSummaryFields(tree, ['unknown'])?.items).to.eql([]);
+    });
+});
+
+describe('removeCalculatedFields / hasCalculatedFields', () => {
+    const descriptor: Descriptor = {
+        name: 'survey',
+        type: 'survey',
+        children: [
+            { name: 'weight', type: 'decimal', label: 'Weight' },
+            {
+                name: 'scores',
+                type: 'group',
+                label: 'Scores',
+                children: [{ name: 'bmi', type: 'calculate', label: 'BMI' }],
+            },
+        ],
+    };
+    const tree = buildSubmissionTree(
+        descriptor,
+        { weight: '60', bmi: '21.4' },
+        'en',
+    );
+
+    it('finds a calculated field nested in a group', () => {
+        expect(hasCalculatedFields(tree)).to.equal(true);
+    });
+
+    it('removes the calculated fields and the groups left empty', () => {
+        const result = removeCalculatedFields(tree);
+        expect(result?.items).to.have.length(1);
+        expect(hasCalculatedFields(result)).to.equal(false);
     });
 });

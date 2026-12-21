@@ -9,7 +9,7 @@ from rest_framework import serializers
 from hat.audit.audit_logger import AuditLogger
 from hat.audit.models import ORG_UNIT_CHANGE_REQUEST_API
 from iaso.api.common import TimestampField
-from iaso.models import Instance, OrgUnit, OrgUnitChangeRequest, OrgUnitType
+from iaso.models import Group, Instance, OrgUnit, OrgUnitChangeRequest, OrgUnitType
 from iaso.models.payments import PaymentStatuses
 from iaso.utils import geojson_queryset
 from iaso.utils.pii import filter_submission_json
@@ -285,7 +285,7 @@ class OrgUnitChangeRequestWriteSerializer(serializers.ModelSerializer):
     )
     new_reference_instances = IdOrUuidRelatedField(
         many=True,
-        queryset=Instance.objects.all(),
+        queryset=Instance.objects.none(),
         required=False,
     )
 
@@ -311,6 +311,22 @@ class OrgUnitChangeRequestWriteSerializer(serializers.ModelSerializer):
             "new_reference_instances": {"write_only": True},
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get("request")
+        user = request.user if request else self.context.get("user")
+        if user and user.is_authenticated:
+            self.fields["new_reference_instances"].child_relation.queryset = Instance.objects.filter_for_account(
+                user.iaso_profile.account_id
+            )
+
+    def _account_from_context(self):
+        request = self.context.get("request")
+        user = request.user if request else self.context.get("user")
+        if user and user.is_authenticated:
+            return getattr(getattr(user, "iaso_profile", None), "account", None)
+        return None
+
     def validate_new_reference_instances(self, new_reference_instances):
         seen = []
         for instance in new_reference_instances:
@@ -329,6 +345,18 @@ class OrgUnitChangeRequestWriteSerializer(serializers.ModelSerializer):
         ):
             raise serializers.ValidationError("`new_org_unit_type_id` is not part of the user account.")
         return new_org_unit_type
+
+    def validate_new_groups(self, new_groups):
+        account = self._account_from_context()
+        if account and new_groups:
+            allowed_group_ids = set(
+                Group.objects.filter(source_version__data_source__projects__account=account).values_list(
+                    "id", flat=True
+                )
+            )
+            if any(group.pk not in allowed_group_ids for group in new_groups):
+                raise serializers.ValidationError("`new_groups` are not part of the user account.")
+        return new_groups
 
     def validate(self, validated_data):
         # Fields names are different between API and model, e.g. `new_parent_id` VS `new_parent`.

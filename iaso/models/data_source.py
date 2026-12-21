@@ -7,13 +7,28 @@ from django.contrib.auth.models import AnonymousUser, User
 from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import Exists, OuterRef
 from django.utils.translation import gettext_lazy as _
+
+from iaso.models.project import Project
 
 
 if typing.TYPE_CHECKING:
     from iaso.models import Group, OrgUnit, OrgUnitType
 
 logger = logging.getLogger(__name__)
+
+
+class DataSourceQuerySet(models.QuerySet):
+    def filter_for_user(self, user: User | AnonymousUser):
+        """Data sources of the projects of the user's account."""
+        if user.is_anonymous:
+            return self.none()
+        account_projects = Project.objects.filter(account=user.iaso_profile.account, data_sources=OuterRef("pk"))
+        return self.filter(Exists(account_projects))
+
+
+DataSourceManager = models.Manager.from_queryset(DataSourceQuerySet)
 
 
 class DataSource(models.Model):
@@ -44,6 +59,8 @@ class DataSource(models.Model):
         help_text="List of statuses used for display configuration of the OrgUnit tree.",
     )
     public = models.BooleanField(default=False)
+
+    objects = DataSourceManager()
 
     def __str__(self):
         return f"#{self.pk} {self.name}"
@@ -148,14 +165,18 @@ class SourceVersion(models.Model):
             "id": self.id,
         }
 
-    def as_dict_without_data_source(self, org_units_count=None):
+    def as_dict_without_data_source(self, org_units_count=None, with_org_units_count=True):
+        if not with_org_units_count:
+            org_units_count = None
+        elif org_units_count is None:
+            org_units_count = self.orgunit_set.count()
         return {
             "number": self.number,
             "description": self.description,
             "id": self.id,
             "created_at": self.created_at.timestamp() if self.created_at else None,
             "updated_at": self.updated_at.timestamp() if self.updated_at else None,
-            "org_units_count": org_units_count or self.orgunit_set.count(),
+            "org_units_count": org_units_count,
         }
 
     def as_report_dict(self):

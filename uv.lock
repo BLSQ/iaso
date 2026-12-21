@@ -1882,7 +1882,7 @@ wheels = [
 
 [[package]]
 name = "iaso"
-version = "2026.12.29.dev0"
+version = "2026.12.21"
 source = { virtual = "." }
 dependencies = [
     { name = "anthropic" },

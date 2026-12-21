@@ -80,7 +80,6 @@ const ItemsFilters: FunctionComponent<Props> = ({ params }) => {
                         handleChange('orgUnit', orgUnit?.id);
                     }}
                     initialSelection={orgUnit}
-                    resetTrigger={true}
                 />
             </Grid>
             <Grid

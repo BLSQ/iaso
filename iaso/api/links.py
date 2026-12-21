@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from hat.api.export_utils import Echo, generate_xlsx, iter_items
 from hat.audit.models import ORG_UNIT_API, log_modification
 from iaso.api.common import CONTENT_TYPE_CSV, CONTENT_TYPE_XLSX
+from iaso.api.common.permissions import ReadOnlyOrHasPermission
 from iaso.models import DataSource, Link, OrgUnit
 from iaso.permissions.core_permissions import CORE_LINKS_PERMISSION
 from iaso.utils import geojson_queryset
@@ -25,8 +26,7 @@ class LinkSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         validated_data = super().validate(attrs)
-        account = self.context["request"].user.iaso_profile.account
-        sources = DataSource.objects.filter(projects__account=account)
+        sources = DataSource.objects.filter_for_user(self.context["request"].user)
         run = attrs["algorithm_run"]
 
         if not (run.version_1.data_source in sources and run.version_2.data_source in sources):
@@ -46,7 +46,8 @@ class LinkSerializer(serializers.ModelSerializer):
 class LinkViewSet(viewsets.ViewSet):
     """Links API
 
-    This API is restricted to authenticated users having the "{CORE_LINKS_PERMISSION}" permission
+    Reading is open to authenticated users (org unit details page, links tab). Creating and validating
+    links require the "{CORE_LINKS_PERMISSION}" permission.
 
     GET /api/links/
     POST /api/links/
@@ -54,7 +55,7 @@ class LinkViewSet(viewsets.ViewSet):
     PATCH /api/links/<id>
     """
 
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, ReadOnlyOrHasPermission(CORE_LINKS_PERMISSION)]
 
     def list(self, request):
         limit = request.GET.get("limit", None)
@@ -197,7 +198,10 @@ class LinkViewSet(viewsets.ViewSet):
         return response
 
     def partial_update(self, request, pk=None):
-        link = get_object_or_404(Link, id=pk)
+        account_links = Link.objects.filter(
+            source__version__data_source__in=DataSource.objects.filter_for_user(request.user)
+        )
+        link = get_object_or_404(account_links, id=pk)
         original_copy = deepcopy(link)
         validated = request.data.get("validated", None)
         if validated is not None:

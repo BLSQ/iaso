@@ -9,6 +9,7 @@ import time_machine
 from django.conf import settings
 from django.core.files import File
 from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.db import connection, reset_queries
 from django.http import HttpResponse
 from django.test import RequestFactory, override_settings
@@ -327,6 +328,156 @@ class FormAttachmentsAPITestCase(APITestCase):
         self.assertHasField(form_data, "updated_at", float)
         self.assertHasField(form_data, "scan_result", str)
         self.assertHasField(form_data, "scan_timestamp", float, optional=True)
+        self.assertHasField(form_data, "file_size", int, optional=True)
+
+    def _upload_logo(self, user):
+        self.client.force_authenticate(user)
+        with open("iaso/static/images/logo.png", "rb") as file:
+            response = self.client.post(
+                BASE_URL,
+                data={"form_id": self.form_1.id, "file": file},
+                format="multipart",
+                headers={"accept": "application/json"},
+            )
+        data = self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        file_name = m.FormAttachment.objects.get(id=data["id"]).file.name
+        self.addCleanup(default_storage.delete, file_name)
+        return data
+
+    def test_form_attachments_create_returns_file_size(self):
+        data = self._upload_logo(self.yoda)
+
+        attachment = m.FormAttachment.objects.get(id=data["id"])
+        self.assertEqual(attachment.file.size, data["file_size"])
+        self.assertGreater(data["file_size"], 0)
+
+    def test_attachment_list_order_by_name(self):
+        self.client.force_authenticate(self.yoda)
+        params = {"form_id": self.form_2.id}
+
+        response = self.client.get(BASE_URL, data={**params, "order": "name"})
+        names = [a["name"] for a in self.assertJSONResponse(response, status.HTTP_200_OK)["results"]]
+        self.assertEqual(["first attachment", "second attachment"], names)
+
+        response = self.client.get(BASE_URL, data={**params, "order": "-name"})
+        names = [a["name"] for a in self.assertJSONResponse(response, status.HTTP_200_OK)["results"]]
+        self.assertEqual(["second attachment", "first attachment"], names)
+
+    def _list_form_2_attachment_names(self, **params):
+        self.client.force_authenticate(self.yoda)
+        response = self.client.get(BASE_URL, data={"form_id": self.form_2.id, "order": "name", **params})
+        return [a["name"] for a in self.assertJSONResponse(response, status.HTTP_200_OK)["results"]]
+
+    def test_attachment_list_filtered_by_created_in(self):
+        day = datetime.datetime(2026, 10, 14, 7, 18, tzinfo=datetime.timezone.utc)
+        other_day = day - datetime.timedelta(days=3)
+        m.FormAttachment.objects.filter(id=self.attachment1.id).update(created_at=day, updated_at=day)
+        m.FormAttachment.objects.filter(id=self.attachment2.id).update(created_at=other_day, updated_at=day)
+
+        self.assertEqual(
+            ["first attachment", "second attachment"], self._list_form_2_attachment_names(created_in="2026-10-14")
+        )
+        self.assertEqual(["second attachment"], self._list_form_2_attachment_names(created_in="2026-10-11"))
+        self.assertEqual([], self._list_form_2_attachment_names(created_in="2026-10-12"))
+
+    def test_attachment_list_filtered_by_search(self):
+        self.assertEqual(["second attachment"], self._list_form_2_attachment_names(search="SECOND"))
+        self.assertEqual(["first attachment", "second attachment"], self._list_form_2_attachment_names(search="attach"))
+        self.assertEqual([], self._list_form_2_attachment_names(search="logo"))
+
+    def test_attachment_list_filtered_by_search_and_created_in(self):
+        day = datetime.datetime(2026, 10, 14, 7, 18, tzinfo=datetime.timezone.utc)
+        m.FormAttachment.objects.filter(id=self.attachment1.id).update(created_at=day, updated_at=day)
+
+        self.assertEqual(
+            ["first attachment"], self._list_form_2_attachment_names(search="first", created_in="2026-10-14")
+        )
+        self.assertEqual([], self._list_form_2_attachment_names(search="second", created_in="2026-10-14"))
+
+    def test_attachment_list_filtered_by_invalid_created_in(self):
+        self.client.force_authenticate(self.yoda)
+        response = self.client.get(BASE_URL, data={"form_id": self.form_2.id, "created_in": "14-10-2026"})
+        self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+
+    def _create_form_1_attachments(self, *names):
+        for name in names:
+            self.form_1.attachments.create(name=name, file=ContentFile(b"x", name=name), md5="x")
+
+    def _list_form_1(self, **params):
+        self.client.force_authenticate(self.yoda)
+        return self.client.get(BASE_URL, data={"form_id": self.form_1.id, "order": "name", **params})
+
+    def _form_1_counts(self, **params):
+        self.client.force_authenticate(self.yoda)
+        response = self.client.get(f"{BASE_URL}counts/", data={"form_id": self.form_1.id, **params})
+        return self.assertJSONResponse(response, status.HTTP_200_OK)
+
+    def test_attachment_list_filtered_by_file_type(self):
+        self._create_form_1_attachments("chart.PNG", "photo.jpeg", "report.pdf", "jingle.mp3", "clip.mov", "data.xml")
+
+        expected = {
+            "image": ["chart.PNG", "photo.jpeg"],
+            "document": ["report.pdf"],
+            "audio": ["jingle.mp3"],
+            "video": ["clip.mov"],
+        }
+        for file_type, names in expected.items():
+            response = self._list_form_1(file_type=file_type)
+            results = self.assertJSONResponse(response, status.HTTP_200_OK)["results"]
+            self.assertEqual(names, [a["name"] for a in results], file_type)
+
+    def test_attachment_list_filtered_by_invalid_file_type(self):
+        response = self._list_form_1(file_type="spreadsheet")
+        self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+
+    def test_attachment_counts(self):
+        self._create_form_1_attachments("chart.png", "photo.jpg", "report.pdf", "jingle.mp3", "clip.mp4", "data.xml")
+
+        self.assertEqual(
+            {"all": 6, "image": 2, "document": 1, "audio": 1, "video": 1},
+            self._form_1_counts(),
+        )
+
+    def test_attachment_counts_apply_the_other_filters(self):
+        self._create_form_1_attachments("chart.png", "photo.jpg", "report.pdf")
+        day = datetime.datetime(2026, 10, 14, 7, 18, tzinfo=datetime.timezone.utc)
+        self.form_1.attachments.filter(name="chart.png").update(created_at=day, updated_at=day)
+
+        self.assertEqual(
+            {"all": 2, "image": 1, "document": 1, "audio": 0, "video": 0},
+            self._form_1_counts(search="r", file_type="video"),
+        )
+        self.assertEqual(
+            {"all": 1, "image": 1, "document": 0, "audio": 0, "video": 0},
+            self._form_1_counts(created_in="2026-10-14"),
+        )
+
+    def test_attachment_counts_are_not_duplicated_by_projects(self):
+        other_project = m.Project.objects.create(
+            name="Other project", app_id="stars.empire.other", account=self.project_1.account
+        )
+        other_project.forms.add(self.form_1)
+        self._create_form_1_attachments("chart.png", "report.pdf")
+
+        self.assertEqual(
+            {"all": 2, "image": 1, "document": 1, "audio": 0, "video": 0},
+            self._form_1_counts(),
+        )
+        self.assertEqual(1, len(self.assertJSONResponse(self._list_form_1(file_type="image"), 200)["results"]))
+
+    def test_attachment_counts_query_count(self):
+        self._create_form_1_attachments("chart.png", "photo.jpg", "report.pdf", "jingle.mp3")
+        self.client.force_authenticate(self.yoda)
+        with self.assertNumQueries(2):
+            self.client.get(f"{BASE_URL}counts/", data={"form_id": self.form_1.id})
+
+    def test_attachment_counts_without_auth(self):
+        self._create_form_1_attachments("chart.png")
+        response = self.client.get(f"{BASE_URL}counts/", data={"form_id": self.form_1.id})
+        self.assertEqual(
+            {"all": 0, "image": 0, "document": 0, "audio": 0, "video": 0},
+            self.assertJSONResponse(response, status.HTTP_200_OK),
+        )
 
     def test_manifest_without_auth(self):
         f"""GET {BASE_URL} without auth: 0 result"""

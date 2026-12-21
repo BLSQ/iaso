@@ -4,6 +4,7 @@ from typing import Optional
 
 import pytz
 
+from django.db.models import Q
 from rest_framework.exceptions import ValidationError
 
 
@@ -19,6 +20,11 @@ def get_end_of_day(date_str: str, parameter_name: str) -> Optional[datetime.date
         date = _parse_date(date_str, parameter_name)
         return datetime.datetime.combine(date, datetime.time.max).replace(tzinfo=pytz.UTC)
     return None
+
+
+def created_or_updated_on_day(date_str: str, parameter_name: str) -> Q:
+    day_range = (get_beginning_of_day(date_str, parameter_name), get_end_of_day(date_str, parameter_name))
+    return Q(created_at__range=day_range) | Q(updated_at__range=day_range)
 
 
 def _parse_date(date: str, key: str) -> datetime.date:

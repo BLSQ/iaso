@@ -1,9 +1,11 @@
 import typing
 
 from django.core.files.uploadedfile import UploadedFile
+from django.db.models import Count, Q
 from drf_spectacular.utils import extend_schema
 from rest_framework import parsers, serializers, status
-from rest_framework.exceptions import NotFound
+from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.fields import Field
 from rest_framework.response import Response
 
@@ -11,7 +13,9 @@ from iaso.api.permission_checks import AuthenticationEnforcedPermission
 from iaso.models import Form, FormAttachment, Project
 from iaso.models.forms import form_attachment_upload_to
 from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION
+from iaso.utils.dates import created_or_updated_on_day
 from iaso.utils.encryption import calculate_md5
+from iaso.utils.file_utils import AUDIO_EXTENSIONS, DOCUMENT_EXTENSIONS, IMAGE_EXTENSIONS, VIDEO_EXTENSIONS
 from iaso.utils.virus_scan.clamav import scan_uploaded_file_for_virus
 
 from ..utils.doc import format_doc
@@ -20,10 +24,37 @@ from .forms.permissions import HasFormPermission
 from .query_params import APP_ID
 
 
+ATTACHMENT_FILE_TYPE_EXTENSIONS = {
+    "image": IMAGE_EXTENSIONS,
+    "document": DOCUMENT_EXTENSIONS,
+    "audio": AUDIO_EXTENSIONS,
+    "video": VIDEO_EXTENSIONS,
+}
+
+
+def file_type_filter(file_type: str) -> Q:
+    """Matches the attachments whose name ends with one of the extensions of the file type, case insensitive."""
+    query = Q()
+    for extension in ATTACHMENT_FILE_TYPE_EXTENSIONS[file_type]:
+        query |= Q(name__iendswith=f".{extension}")
+    return query
+
+
 class FormAttachmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = FormAttachment
-        fields = ["id", "name", "file", "md5", "form_id", "created_at", "updated_at", "scan_result", "scan_timestamp"]
+        fields = [
+            "id",
+            "name",
+            "file",
+            "file_size",
+            "md5",
+            "form_id",
+            "created_at",
+            "updated_at",
+            "scan_result",
+            "scan_timestamp",
+        ]
 
     form_id: Field = serializers.PrimaryKeyRelatedField(source="form", queryset=Form.objects.all())
     file = serializers.FileField(required=True, allow_empty_file=False)  # field is not required in model
@@ -31,6 +62,7 @@ class FormAttachmentSerializer(serializers.ModelSerializer):
     md5 = serializers.CharField(read_only=True)
     created_at = TimestampField(read_only=True)
     updated_at = TimestampField(read_only=True)
+    file_size = serializers.IntegerField(read_only=True)
     scan_result = serializers.SerializerMethodField()
     scan_timestamp = serializers.SerializerMethodField()
 
@@ -112,6 +144,10 @@ class FormAttachmentsViewSet(ModelViewSet):
     having the "{CORE_FORMS_PERMISSION}" permission.
 
     GET /api/formattachments/?form_id=<form_id>
+    GET /api/formattachments/?form_id=<form_id>&created_in=<yyyy-MM-dd>
+    GET /api/formattachments/?form_id=<form_id>&search=<text>
+    GET /api/formattachments/?form_id=<form_id>&file_type=<image|document|audio|video>
+    GET /api/formattachments/counts/?form_id=<form_id>
     GET /api/formattachments/<id>/
     POST /api/formattachments/
     DELETE /api/formattachments/<id>/
@@ -125,6 +161,39 @@ class FormAttachmentsViewSet(ModelViewSet):
     http_method_names = ["get", "post", "head", "delete", "options", "trace"]
 
     def get_queryset(self):
+        queryset = self._get_filtered_queryset()
+
+        file_type = self.request.query_params.get("file_type")
+        if file_type:
+            if file_type not in ATTACHMENT_FILE_TYPE_EXTENSIONS:
+                raise ValidationError(
+                    f"Parameter 'file_type' must be one of {', '.join(ATTACHMENT_FILE_TYPE_EXTENSIONS)}, received '{file_type}'"
+                )
+            queryset = queryset.filter(file_type_filter(file_type))
+
+        orders = self.request.query_params.get("order", "updated_at").split(",")
+        queryset = queryset.order_by(*orders)
+        return queryset.distinct()
+
+    @action(detail=False, methods=["get"])
+    def counts(self, request):
+        """Number of attachments in total and per file type, in one query. Used by the file type tiles."""
+        queryset = self._get_filtered_queryset()
+        counts = queryset.aggregate(
+            all=Count("id", distinct=True),
+            **{
+                file_type: Count("id", distinct=True, filter=file_type_filter(file_type))
+                for file_type in ATTACHMENT_FILE_TYPE_EXTENSIONS
+            },
+        )
+        return Response(counts)
+
+    def _get_filtered_queryset(self):
+        """The user's attachments, with every filter but `file_type` (form, search, created_in).
+
+        `file_type` is left out because `counts` needs it: each file type tile counts its own
+        type, whichever type is selected. `get_queryset` adds the `file_type` filter on top.
+        """
         app_id = self.request.query_params.get(APP_ID)
         if self.request.user.is_anonymous:
             if app_id is not None:
@@ -142,7 +211,6 @@ class FormAttachmentsViewSet(ModelViewSet):
             if app_id is not None:
                 queryset = queryset.filter(form__projects__app_id=app_id)
 
-        orders = self.request.query_params.get("order", "updated_at").split(",")
         # We don't send attachments for deleted forms
         queryset = queryset.filter(form__deleted_at=None)
         form_id = self.request.query_params.get("form_id", None)
@@ -153,8 +221,14 @@ class FormAttachmentsViewSet(ModelViewSet):
             except Form.DoesNotExist:
                 raise NotFound(f"Form not found for {form_id}") from None
 
-        queryset = queryset.order_by(*orders)
-        return queryset.distinct()
+        search = self.request.query_params.get("search")
+        if search:
+            queryset = queryset.filter(name__icontains=search)
+
+        created_in = self.request.query_params.get("created_in")
+        if created_in:
+            queryset = queryset.filter(created_or_updated_on_day(created_in, "created_in"))
+        return queryset
 
     def delete(self, request, pk=None):
         attachment: FormAttachment = FormAttachment.objects.get(id=pk)

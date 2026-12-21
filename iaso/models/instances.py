@@ -26,7 +26,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from iaso.utils import extract_form_version_id, flat_parse_xml_soup, search_by_ids_refs
+from iaso.utils import extract_form_version_id, file_utils, flat_parse_xml_soup, search_by_ids_refs
 from iaso.utils.dates import get_beginning_of_day, get_end_of_day
 from iaso.utils.emoji import fix_emoji
 from iaso.utils.file_utils import get_file_type
@@ -1096,9 +1096,9 @@ class InstanceFileExtensionManager(models.Manager):
 
 class InstanceFile(models.Model):
     #  According to frontend, we need to filter by file extension, see hat/assets/js/apps/Iaso/utils/filesUtils.ts
-    IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "gif", "bmp", "tiff", "webp"]
-    VIDEO_EXTENSIONS = ["mp4", "mov"]
-    DOCUMENT_EXTENSIONS = ["pdf", "doc", "docx", "xls", "xlsx", "csv", "txt"]
+    IMAGE_EXTENSIONS = file_utils.IMAGE_EXTENSIONS
+    VIDEO_EXTENSIONS = file_utils.VIDEO_EXTENSIONS
+    DOCUMENT_EXTENSIONS = file_utils.DOCUMENT_EXTENSIONS
 
     instance = models.ForeignKey(Instance, on_delete=models.DO_NOTHING, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

@@ -321,6 +321,33 @@ class OrgUnitChangeRequestAPITestCase(TaskAPITestCase):
         self.assertIn("new_reference_instances", result)
         self.assertFalse(m.OrgUnitChangeRequest.objects_include_deleted.filter(org_unit=self.org_unit).exists())
 
+    def test_create_with_new_groups_of_the_account(self):
+        group = m.Group.objects.create(name="Group X", source_version=self.version)
+        self.client.force_authenticate(self.user)
+        data = {"org_unit_id": self.org_unit.id, "new_groups": [group.id]}
+
+        response = self.client.post("/api/orgunits/changes/", data=data, format="json")
+
+        self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        change_request = m.OrgUnitChangeRequest.objects_include_deleted.get(org_unit=self.org_unit)
+        self.assertEqual(list(change_request.new_groups.all()), [group])
+
+    def test_create_with_new_groups_of_another_account(self):
+        france = m.Account.objects.create(name="France")
+        france_source = m.DataSource.objects.create(name="France data source")
+        france_version = m.SourceVersion.objects.create(number=1, data_source=france_source)
+        france_project = m.Project.objects.create(name="France project", account=france, app_id="fr.app")
+        france_source.projects.set([france_project])
+        france_group = m.Group.objects.create(name="France group", source_version=france_version)
+        self.client.force_authenticate(self.user)
+        data = {"org_unit_id": self.org_unit.id, "new_groups": [france_group.id]}
+
+        response = self.client.post("/api/orgunits/changes/", data=data, format="json")
+
+        result = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("new_groups", result)
+        self.assertFalse(m.OrgUnitChangeRequest.objects_include_deleted.filter(org_unit=self.org_unit).exists())
+
     @time_machine.travel(DT, tick=False)
     def test_create_ok_using_uuid_as_for_org_unit_id(self):
         self.client.force_authenticate(self.user)

@@ -1,4 +1,5 @@
 import React, { FunctionComponent, useCallback, useMemo } from 'react';
+import Box from '@mui/material/Box/Box';
 import { FiltersPanel, useRedirectTo } from 'bluesquare-components';
 import type {
     FilterFieldDescriptor,
@@ -8,6 +9,7 @@ import type {
 import { Moment } from 'moment';
 import { UserAsyncSelect } from 'Iaso/components/filters/UserAsyncSelect';
 import { useGetProfilesDropdown } from 'Iaso/domains/users/hooks/useGetProfilesDropdown';
+import { SxStyles } from 'Iaso/types/general';
 import { DropdownOptions } from 'Iaso/types/utils';
 import {
     dateFormat,
@@ -20,6 +22,32 @@ export type FormVersionsFiltersParams = {
     versionsCreatedBy?: string;
     versionsCreatedIn?: string;
 };
+
+const BAR = '& [data-test="active-filters-bar"]';
+const CHIP = '[data-test^="active-filter-"]';
+
+const styles = {
+    root: {
+        minWidth: 0,
+        [BAR]: {
+            flexWrap: 'nowrap',
+            overflow: 'hidden',
+        },
+        [`${BAR} > *`]: {
+            flexShrink: 0,
+        },
+        [`${BAR} > .MuiTypography-root, ${BAR} > ${CHIP}`]: {
+            flexShrink: 1,
+            minWidth: 0,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+        },
+        [`${BAR} .MuiButton-root`]: {
+            whiteSpace: 'nowrap',
+        },
+    },
+} satisfies SxStyles;
 
 const SECTIONS = [{ key: 'version', label: MESSAGES.version }];
 
@@ -120,11 +148,13 @@ export const FormVersionsFilters: FunctionComponent<Props> = ({
     );
 
     return (
-        <FiltersPanel
-            fields={fields}
-            sections={SECTIONS}
-            values={values}
-            onApply={handleApply}
-        />
+        <Box sx={styles.root}>
+            <FiltersPanel
+                fields={fields}
+                sections={SECTIONS}
+                values={values}
+                onApply={handleApply}
+            />
+        </Box>
     );
 };

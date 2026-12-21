@@ -1,6 +1,7 @@
 import { renderHook, act } from '@testing-library/react';
 import { Column } from 'bluesquare-components';
 import { describe, expect, it, vi } from 'vitest';
+import { FORM_VERSIONS_COLUMNS_SELECT_CONFIG } from '../constants';
 import { FormsParams } from '../types/forms';
 import { useColumnsSelectDrawer } from './useColumnsSelectDrawer';
 import { DEFAULT_VISIBLE_COLUMNS } from './useGetForms';
@@ -197,6 +198,37 @@ describe('useColumnsSelectDrawer', () => {
                     versionsFields: 'version_id,created_at,start_period',
                 },
             );
+        });
+    });
+
+    describe('with the form versions config', () => {
+        const versionColumns = [
+            { id: 'version_id', Header: 'Version' },
+            { id: 'created_at', Header: 'Created' },
+            { id: 'updated_at', Header: 'Updated' },
+            { id: 'actions', Header: 'Actions' },
+        ] as Column[];
+
+        it('lets the version column be hidden', () => {
+            const { result } = renderHook(() =>
+                useColumnsSelectDrawer(
+                    versionColumns,
+                    { versionsFields: 'created_at,updated_at' },
+                    '/forms/detail',
+                    undefined,
+                    FORM_VERSIONS_COLUMNS_SELECT_CONFIG,
+                ),
+            );
+            const versionOption = result.current.options.find(
+                option => option.key === 'version_id',
+            );
+            expect(versionOption).toMatchObject({
+                active: false,
+                disabled: false,
+            });
+            expect(
+                result.current.visibleColumns.map(column => column.id),
+            ).toEqual(['created_at', 'updated_at', 'actions']);
         });
     });
 });

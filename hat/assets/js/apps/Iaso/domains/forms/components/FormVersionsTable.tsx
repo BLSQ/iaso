@@ -3,7 +3,10 @@ import Paper from '@mui/material/Paper/Paper';
 import { TableToolbar } from 'bluesquare-components';
 import { ColumnsSelectDrawer } from '../../../components/tables/ColumnSelectDrawer';
 import { TableWithDeepLink } from '../../../components/tables/TableWithDeepLink';
-import { useFormVersionsTableColumns } from '../config';
+import {
+    getFormVersionsCellProps,
+    useFormVersionsTableColumns,
+} from '../config';
 import { FORM_VERSIONS_COLUMNS_SELECT_CONFIG } from '../constants';
 import { useColumnsSelectDrawer } from '../hooks/useColumnsSelectDrawer';
 import { useGetFormVersions } from '../hooks/useGetFormVersions';
@@ -49,7 +52,6 @@ export const FormVersionsTable: FunctionComponent<Props> = ({
                         setOptions={columnsSelect.setOptions}
                         handleApplyOptions={columnsSelect.handleApplyOptions}
                         isDisabled={columnsSelect.isDisabled}
-                        minColumns={1}
                         disabled={loading}
                         buttonType="icon"
                     />
@@ -65,6 +67,7 @@ export const FormVersionsTable: FunctionComponent<Props> = ({
                 showCount={false}
                 pages={data?.pages ?? 0}
                 columns={visibleColumns}
+                cellProps={getFormVersionsCellProps}
                 defaultSorted={[{ id: 'created_at', desc: true }]}
                 extraProps={{
                     defaultPageSize: data?.limit ?? defaultPageSize,

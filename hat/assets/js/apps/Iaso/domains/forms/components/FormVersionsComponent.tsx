@@ -6,6 +6,7 @@ import {
     useSafeIntl,
     AddButton as AddButtonComponent,
 } from 'bluesquare-components';
+import { SxStyles } from 'Iaso/types/general';
 import { djangoStaticUrl } from 'Iaso/utils/djangoStaticUrl';
 import { baseUrls } from '../../../constants/urls';
 import { PERIOD_TYPE_DAY } from '../../periods/constants';
@@ -15,6 +16,29 @@ import { FormVersionsFilters } from './FormVersionsFilters';
 import { FormVersionsTable } from './FormVersionsTable';
 
 const baseUrl = baseUrls.formDetail;
+
+const styles = {
+    toolbar: {
+        mb: 2,
+        display: 'flex',
+        flexDirection: { xs: 'column', sm: 'row' },
+        alignItems: { xs: 'stretch', sm: 'center' },
+        gap: 2,
+    },
+    filters: {
+        flexGrow: 1,
+        minWidth: 0,
+    },
+    actions: {
+        alignSelf: { xs: 'flex-end', sm: 'auto' },
+        display: 'flex',
+        flexWrap: { xs: 'wrap', sm: 'nowrap' },
+        justifyContent: 'flex-end',
+        gap: 2,
+        flexShrink: 0,
+        '& .MuiButton-root': { whiteSpace: 'nowrap' },
+    },
+} satisfies SxStyles;
 
 type Props = {
     params: Record<string, any>;
@@ -32,33 +56,35 @@ const FormVersionsComponent: FunctionComponent<Props> = ({
     const templateUrl = djangoStaticUrl('templates/XLSForm_Template.xlsx');
     return (
         <Box>
-            <Box mb={2} display="flex" alignItems="center" gap={2}>
-                <Box flexGrow={1} minWidth={0}>
+            <Box sx={styles.toolbar}>
+                <Box sx={styles.filters}>
                     <FormVersionsFilters baseUrl={baseUrl} params={params} />
                 </Box>
-                <Button
-                    variant="outlined"
-                    size="small"
-                    startIcon={<FileDownload />}
-                    href={templateUrl}
-                    target="_blank"
-                    download
-                >
-                    {formatMessage(MESSAGES.downloadTemplate)}
-                </Button>
-                <FormVersionsDialog
-                    formId={formId}
-                    periodType={periodType}
-                    titleMessage={MESSAGES.createFormVersion}
-                    renderTrigger={({ openDialog }) => (
-                        <AddButtonComponent
-                            onClick={openDialog}
-                            message={MESSAGES.createFormVersion}
-                            dataTestId="open-dialog-button"
-                            size="small"
-                        />
-                    )}
-                />
+                <Box sx={styles.actions}>
+                    <Button
+                        variant="outlined"
+                        size="small"
+                        startIcon={<FileDownload />}
+                        href={templateUrl}
+                        target="_blank"
+                        download
+                    >
+                        {formatMessage(MESSAGES.downloadTemplate)}
+                    </Button>
+                    <FormVersionsDialog
+                        formId={formId}
+                        periodType={periodType}
+                        titleMessage={MESSAGES.createFormVersion}
+                        renderTrigger={({ openDialog }) => (
+                            <AddButtonComponent
+                                onClick={openDialog}
+                                message={MESSAGES.createFormVersion}
+                                dataTestId="open-dialog-button"
+                                size="small"
+                            />
+                        )}
+                    />
+                </Box>
             </Box>
             <FormVersionsTable
                 baseUrl={baseUrl}

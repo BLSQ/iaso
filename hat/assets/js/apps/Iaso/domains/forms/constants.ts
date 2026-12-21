@@ -17,9 +17,8 @@ export const FORM_VERSIONS_DEFAULT_VISIBLE_COLUMNS = [
     'updated_at',
     'updated_by__username',
 ];
-export const FORM_VERSIONS_LOCKED_COLUMNS = ['version_id'];
+
 export const FORM_VERSIONS_COLUMNS_SELECT_CONFIG = {
     defaultVisibleColumns: FORM_VERSIONS_DEFAULT_VISIBLE_COLUMNS,
-    lockedColumns: FORM_VERSIONS_LOCKED_COLUMNS,
     fieldsParam: 'versionsFields',
 };

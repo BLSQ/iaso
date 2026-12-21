@@ -171,6 +171,12 @@ class LinksAPITestCase(APITestCase):
         data = self.assertJSONResponse(response, status.HTTP_200_OK)
         self.assertEqual(self.other_link.id, data["id"])
 
+    def test_list_unauthenticated(self):
+        response = self.client.get(BASE_URL)
+
+        body = self.assertJSONResponse(response, status.HTTP_401_UNAUTHORIZED)
+        self.assertNotIn("links", body)
+
     def test_list_excludes_other_account_links(self):
         self.client.force_authenticate(self.user)
         response = self.client.get(BASE_URL)

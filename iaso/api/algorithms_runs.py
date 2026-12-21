@@ -6,7 +6,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import exceptions, permissions, viewsets
 from rest_framework.response import Response
 
-from iaso.api.common.permissions import HasPermission
+from iaso.api.common.permissions import ReadOnlyOrHasPermission
 from iaso.models import AlgorithmRun, DataSource, MatchingAlgorithm, SourceVersion
 from iaso.permissions.core_permissions import CORE_LINKS_PERMISSION
 from iaso.utils.doc import format_doc
@@ -17,7 +17,8 @@ from iaso.utils.doc import format_doc
 class AlgorithmsRunsViewSet(viewsets.ViewSet):
     """Algorithms runs API
 
-    This API is restricted to authenticated users having the "{CORE_LINKS_PERMISSION}" permission
+    Reading the runs of the user's account is open to authenticated users (algorithm run pick list of the org unit
+    details links tab). Launching and deleting require the "{CORE_LINKS_PERMISSION}" permission.
 
     GET /api/algorithmsruns/
     GET /api/algorithmsruns/<id>
@@ -25,7 +26,7 @@ class AlgorithmsRunsViewSet(viewsets.ViewSet):
     DELETE /api/algorithmsruns/<id>
     """
 
-    permission_classes = [permissions.IsAuthenticated, HasPermission(CORE_LINKS_PERMISSION)]
+    permission_classes = [permissions.IsAuthenticated, ReadOnlyOrHasPermission(CORE_LINKS_PERMISSION)]
 
     def get_queryset(self):
         sources = DataSource.objects.filter_for_user(self.request.user)

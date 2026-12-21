@@ -77,11 +77,7 @@ class LinkViewSet(viewsets.ViewSet):
         score = request.GET.get("score", None)
         csv_format = request.GET.get("csv", None)
         xlsx_format = request.GET.get("xlsx", None)
-        queryset = Link.objects.order_by(*order)
-
-        if not request.user.is_anonymous:
-            profile = request.user.iaso_profile
-            queryset = queryset.filter(source__version__data_source__projects__account=profile.account)
+        queryset = Link.objects.filter_for_user(request.user).order_by(*order)
 
         if search:
             queryset = queryset.filter(
@@ -134,7 +130,6 @@ class LinkViewSet(viewsets.ViewSet):
                 Q(destination__org_unit_type_id__in=org_unit_type_id.split(","))
                 | Q(source__org_unit_type_id__in=org_unit_type_id.split(","))
             )
-        queryset = queryset.distinct()
         if csv_format is None and xlsx_format is None:
             if limit:
                 limit = int(limit)
@@ -198,10 +193,7 @@ class LinkViewSet(viewsets.ViewSet):
         return response
 
     def partial_update(self, request, pk=None):
-        account_links = Link.objects.filter(
-            source__version__data_source__in=DataSource.objects.filter_for_user(request.user)
-        )
-        link = get_object_or_404(account_links, id=pk)
+        link = get_object_or_404(Link.objects.filter_for_user(request.user), id=pk)
         original_copy = deepcopy(link)
         validated = request.data.get("validated", None)
         if validated is not None:
@@ -219,10 +211,7 @@ class LinkViewSet(viewsets.ViewSet):
         return Response(res)
 
     def retrieve(self, request, pk=None):
-        account_links = Link.objects.filter(
-            source__version__data_source__in=DataSource.objects.filter_for_user(request.user)
-        )
-        link = get_object_or_404(account_links, id=pk)
+        link = get_object_or_404(Link.objects.filter_for_user(request.user), id=pk)
         res = link.as_full_dict()
         res["source"]["geo_json"] = None
         res["destination"]["geo_json"] = None

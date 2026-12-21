@@ -170,3 +170,21 @@ class LinksAPITestCase(APITestCase):
 
         data = self.assertJSONResponse(response, status.HTTP_200_OK)
         self.assertEqual(self.other_link.id, data["id"])
+
+    def test_list_excludes_other_account_links(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.get(BASE_URL)
+
+        data = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual([self.link.id], [link["id"] for link in data["links"]])
+
+    def test_list_link_of_a_data_source_in_two_projects_of_the_account_once(self):
+        second_project = m.Project.objects.create(
+            name="Belgium second project", app_id="be.second", account=self.account
+        )
+        self.source.projects.add(second_project)
+        self.client.force_authenticate(self.user)
+        response = self.client.get(BASE_URL)
+
+        data = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual([self.link.id], [link["id"] for link in data["links"]])

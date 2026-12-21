@@ -219,7 +219,10 @@ class LinkViewSet(viewsets.ViewSet):
         return Response(res)
 
     def retrieve(self, request, pk=None):
-        link = get_object_or_404(Link, id=pk)
+        account_links = Link.objects.filter(
+            source__version__data_source__in=DataSource.objects.filter_for_user(request.user)
+        )
+        link = get_object_or_404(account_links, id=pk)
         res = link.as_full_dict()
         res["source"]["geo_json"] = None
         res["destination"]["geo_json"] = None

@@ -144,3 +144,29 @@ class LinksAPITestCase(APITestCase):
 
         data = self.assertJSONResponse(self.client.get(f"{BASE_URL}{self.link.id}/"), status.HTTP_200_OK)
         self.assertEqual(self.link.id, data["id"])
+
+    def test_retrieve(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.get(f"{BASE_URL}{self.link.id}/")
+
+        data = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual(self.link.id, data["id"])
+        self.assertEqual(self.org_unit_origin.id, data["source"]["id"])
+        self.assertEqual(self.org_unit_destination.id, data["destination"]["id"])
+
+    def test_retrieve_unauthenticated(self):
+        response = self.client.get(f"{BASE_URL}{self.link.id}/")
+        self.assertJSONResponse(response, status.HTTP_401_UNAUTHORIZED)
+
+    def test_retrieve_other_account_link_not_found(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.get(f"{BASE_URL}{self.other_link.id}/")
+        self.assertJSONResponse(response, status.HTTP_404_NOT_FOUND)
+
+    def test_retrieve_link_of_a_data_source_shared_with_the_account(self):
+        self.other_source.projects.add(self.project)
+        self.client.force_authenticate(self.user)
+        response = self.client.get(f"{BASE_URL}{self.other_link.id}/")
+
+        data = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual(self.other_link.id, data["id"])

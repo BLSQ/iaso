@@ -13,9 +13,10 @@ from iaso.permissions.core_permissions import (
     CORE_USERS_MANAGED_PERMISSION,
 )
 from iaso.test import APITestCase, SwaggerTestCaseMixin
+from iaso.tests.api.profiles.mixins import DistinctProfileAndUserIdsMixin
 
 
-class BaseProfileAPITestCase(SwaggerTestCaseMixin, APITestCase):
+class BaseProfileAPITestCase(DistinctProfileAndUserIdsMixin, SwaggerTestCaseMixin, APITestCase):
     def setUp(self):
         super().setUp()
         self.MODULES = [module.codename for module in MODULES]

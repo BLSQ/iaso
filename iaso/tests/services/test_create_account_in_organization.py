@@ -68,6 +68,8 @@ class CreateAccountInOrganizationTestCase(TestCase):
         self.assertQuerySetEqual(project.unit_types.all(), [self.org_unit_type])
         self.assertTrue(project.app_id)
         self.assertTrue(project.feature_flags.exists())
+        self.assertTrue(project.has_feature(m.FeatureFlag.REQUIRE_AUTHENTICATION))
+        self.assertTrue(project.needs_authentication)
 
     def test_single_account_creator_becomes_a_multi_account_user(self):
         account = self.create()

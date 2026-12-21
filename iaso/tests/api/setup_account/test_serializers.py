@@ -349,3 +349,4 @@ class SetupAccountSerializerTestCase(TestCase):
         self.assertTrue(project.has_feature(FeatureFlag.REQUIRE_AUTHENTICATION))
         self.assertTrue(project.has_feature(FeatureFlag.MOBILE_SYNCHRONIZE_WITH_ZIP))
         self.assertTrue(project.has_feature(FeatureFlag.TAKE_GPS_ON_FORM))
+        self.assertTrue(project.needs_authentication)

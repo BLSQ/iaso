@@ -4,7 +4,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import HourglassBottomIcon from '@mui/icons-material/HourglassBottom';
 import RedoIcon from '@mui/icons-material/Redo';
 import Box from '@mui/material/Box/Box';
-import { StepState, ValidationStep } from './validationSteps';
+import { StepState, ValidationStep } from './validationStepsUtils';
 
 export const MARKER_SIZE = 24;
 

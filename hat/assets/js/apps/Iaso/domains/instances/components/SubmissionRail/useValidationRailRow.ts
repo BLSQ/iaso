@@ -5,7 +5,7 @@ import { Instance } from '../../types/instance';
 import {
     getCurrentStepOrder,
     getValidationSteps,
-} from '../ValidationWorkflow/steps/validationSteps';
+} from '../ValidationWorkflow/steps/validationStepsUtils';
 import { useSubmissionValidation } from '../ValidationWorkflow/useSubmissionValidation';
 import { RailRowTone } from './RailRow';
 

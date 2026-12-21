@@ -6,7 +6,7 @@ import requests
 
 from django.test import SimpleTestCase, override_settings
 
-from iaso.dhis2.client import DHIS2_CONNECT_TIMEOUT, configure_dhis2_session
+from iaso.dhis2.client import DHIS2_CONNECT_TIMEOUT_SECONDS, configure_dhis2_session
 from iaso.dhis2.url_safety import (
     Dhis2UrlRejected,
     assert_public_dhis2_url,
@@ -100,5 +100,5 @@ class Dhis2UrlSafetyTests(SimpleTestCase):
         self.assertIsInstance(_session, requests.Session)
         self.assertEqual(method, "GET")
         self.assertIn("8.8.8.8", url)
-        self.assertEqual(timeout, (DHIS2_CONNECT_TIMEOUT, None))
+        self.assertEqual(timeout, (DHIS2_CONNECT_TIMEOUT_SECONDS, None))
         self.assertIs(allow_redirects, False)

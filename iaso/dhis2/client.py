@@ -22,8 +22,9 @@ from iaso.dhis2.url_safety import (
 
 # A filtered or unresponsive port must not hold a gunicorn worker. Read time stays
 # unbounded for imports; the credential check passes its own short read timeout.
-DHIS2_CONNECT_TIMEOUT = 5
-DHIS2_CHECK_TIMEOUT = (DHIS2_CONNECT_TIMEOUT, 10)
+DHIS2_CONNECT_TIMEOUT_SECONDS = 15
+DHIS2_CHECK_READ_TIMEOUT_SECONDS = 10
+DHIS2_CHECK_TIMEOUT = (DHIS2_CONNECT_TIMEOUT_SECONDS, DHIS2_CHECK_READ_TIMEOUT_SECONDS)
 
 
 class _PinnedConnectionMixin:
@@ -83,7 +84,7 @@ def configure_dhis2_session(session: requests.Session, *, follow_redirects: bool
 
     def request(method, url, **kwargs):
         if kwargs.get("timeout") is None:
-            kwargs["timeout"] = (DHIS2_CONNECT_TIMEOUT, None)
+            kwargs["timeout"] = (DHIS2_CONNECT_TIMEOUT_SECONDS, None)
         if not follow_redirects:
             kwargs["allow_redirects"] = False
         return original_request(method, url, **kwargs)

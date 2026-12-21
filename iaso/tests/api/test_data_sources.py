@@ -486,11 +486,11 @@ class CheckDhis2APITestCase(APITestCase):
 
         self.assertJSONResponse(response, status.HTTP_200_OK)
         get_api.assert_called_once_with("https://dhis.example.org/demo", "probe", "probe", follow_redirects=False)
-        api.get.assert_called_once_with("system/info", timeout=(5, 10))
+        api.get.assert_called_once_with("system/info", timeout=(15, 10))
         public_http_get.assert_called_once_with(
             "https://dhis.example.org/demo/api/system/info",
             auth=("probe", "probe"),
-            timeout=(5, 10),
+            timeout=(15, 10),
             follow_redirects=False,
         )
 
@@ -510,6 +510,54 @@ class CheckDhis2APITestCase(APITestCase):
         self.assertIn("data_source", response.json())
         self.assertNotIn(b"secret-password", response.content)
         get_api.assert_not_called()
+
+    def _give_stored_credentials_to_data_source(self):
+        self.data_source.credentials = m.ExternalCredentials.objects.create(
+            account=self.account,
+            name="Belgium DHIS2",
+            login="admin",
+            password="stored-password",
+            url="https://dhis.example.org/demo",
+        )
+        self.data_source.save()
+
+    @patch("iaso.api.data_sources.public_http_get")
+    @patch("iaso.api.data_sources.get_api")
+    @patch(
+        "iaso.dhis2.url_safety.socket.getaddrinfo",
+        return_value=[(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("8.8.8.8", 443))],
+    )
+    def test_check_dhis2_reuses_the_stored_password_for_the_same_url(self, _getaddrinfo, get_api, public_http_get):
+        self._give_stored_credentials_to_data_source()
+        public_http_get.return_value.json.return_value = {
+            "contextPath": "https://dhis.example.org/demo",
+            "version": "2.40",
+        }
+        self.client.force_authenticate(self.writer)
+
+        response = self._post("https://dhis.example.org/demo/", dhis2_password="", data_source=self.data_source.id)
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        get_api.assert_called_once_with(
+            "https://dhis.example.org/demo", "probe", "stored-password", follow_redirects=False
+        )
+
+    @patch("iaso.api.data_sources.public_http_get")
+    @patch("iaso.api.data_sources.get_api")
+    @patch(
+        "iaso.dhis2.url_safety.socket.getaddrinfo",
+        return_value=[(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("8.8.8.8", 443))],
+    )
+    def test_check_dhis2_does_not_send_the_stored_password_to_another_url(self, _getaddrinfo, get_api, public_http_get):
+        self._give_stored_credentials_to_data_source()
+        self.client.force_authenticate(self.writer)
+
+        response = self._post("https://attacker.example.net/dhis", dhis2_password="", data_source=self.data_source.id)
+
+        body = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(body, {"dhis2_password": ["dhis2PasswordBlankError"]})
+        get_api.assert_not_called()
+        public_http_get.assert_not_called()
 
 
 class DataSourcesListAPITestCase(APITestCase):

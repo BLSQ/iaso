@@ -193,11 +193,8 @@ class TestCredentialSerializer(serializers.Serializer):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         request = self.context.get("request")
-        user = getattr(request, "user", None)
-        profile = getattr(user, "iaso_profile", None)
-        account = getattr(profile, "account", None)
-        if account is not None:
-            self.fields["data_source"].queryset = DataSource.objects.filter(projects__account=account).distinct()
+        if request is not None:
+            self.fields["data_source"].queryset = DataSource.objects.filter_for_user(request.user)
 
     def raise_exception(self, field):
         message = "dhis2InvalideUserOrPasswordError" if field == "dhis2_password" else "dhis2ServerConnectionError"

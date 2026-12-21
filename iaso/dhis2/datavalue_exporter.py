@@ -4,13 +4,14 @@ import logging
 
 from timeit import default_timer as timer
 
-from dhis2 import Api, RequestException
+from dhis2 import RequestException
 from django.core.paginator import Paginator
 from django.utils import timezone
 from packaging.version import InvalidVersion, Version
 
 import iaso.models as models
 
+from iaso.dhis2.client import make_dhis2_api
 from iaso.models import ERRORED, EXPORTED, RUNNING, ExportLog, ExportRequest, MappingVersion, OrgUnit, Task
 
 from ..periods import Period
@@ -787,7 +788,9 @@ class DataValueExporter:
     def get_api(self, mapping_version):
         if mapping_version.id not in self.api_cache:
             credentials = mapping_version.mapping.data_source.credentials
-            self.api_cache[mapping_version.id] = Api(credentials.url, credentials.login, credentials.password)
+            self.api_cache[mapping_version.id] = make_dhis2_api(
+                credentials.url, credentials.login, credentials.password
+            )
         return self.api_cache[mapping_version.id]
 
     def export_log_on(self, status, export_status, export_logs):

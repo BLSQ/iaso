@@ -171,6 +171,11 @@ if IN_TESTS:
 # "host.docker.internal:8081" when it runs on the host with docker desktop. Leave unset in deployed environments.
 ENKETO_DEV_IASO_HOST = env.str("ENKETO_DEV_IASO_HOST", default=None)
 
+# Outbound DHIS2 calls reject hosts that are not globally routable: loopback, link-local
+# (cloud metadata), private networks, CGNAT. Set true only when this server must reach a
+# DHIS2 instance on an intranet. Loopback and link-local stay blocked either way.
+DHIS2_ALLOW_PRIVATE_NETWORKS = env.bool("DHIS2_ALLOW_PRIVATE_NETWORKS", default=False)
+
 ENKETO = {
     "ENKETO_DEV": bool(ENKETO_DEV_IASO_HOST),
     "ENKETO_DEV_IASO_HOST": ENKETO_DEV_IASO_HOST,

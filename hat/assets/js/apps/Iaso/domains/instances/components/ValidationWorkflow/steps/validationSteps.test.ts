@@ -3,7 +3,10 @@ import {
     Timeline,
     ValidationNodeRetrieveResponse,
 } from 'Iaso/domains/validationWorkflowsConfiguration/types/validationNodes';
-import { getCurrentStepOrder, getValidationSteps } from './validationSteps';
+import {
+    getCurrentStepOrder,
+    getValidationSteps,
+} from './validationStepsUtils';
 
 const makeItem = (overrides: Partial<Timeline>): Timeline => ({
     id: 1,

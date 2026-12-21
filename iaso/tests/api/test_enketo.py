@@ -454,6 +454,27 @@ class EnketoAPITestCase(APITestCase):
 
     @override_settings(ENKETO=enketo_test_settings)
     @responses.activate
+    def test_enketo_create_url_without_return_url_sends_back_to_the_submission_page(self):
+        self.client.force_authenticate(self.yoda)
+        self.setUpMockEnketo()
+        data = {"form_id": self.form_1.id, "org_unit_id": self.jedi_council_corruscant.id}
+
+        for label, extra in [("missing", {}), ("empty", {"return_url": ""}), ("null", {"return_url": None})]:
+            with self.subTest(return_url=label):
+                old_count = Instance.objects.count()
+
+                response = self.client.post("/api/enketo/create/", data={**data, **extra}, format="json")
+
+                self.assertJSONResponse(response, status.HTTP_201_CREATED)
+                self.assertEqual(Instance.objects.count(), old_count + 1)
+                instance = Instance.objects.latest("id")
+                self.assertIn(
+                    f"return_url=http://testserver/dashboard/forms/submission/instanceId/{instance.id}",
+                    self.enketo_contents[-1],
+                )
+
+    @override_settings(ENKETO=enketo_test_settings)
+    @responses.activate
     def test_enketo_create_url_refuses_a_non_http_return_url(self):
         self.client.force_authenticate(self.yoda)
         old_count = Instance.objects.count()

@@ -3,7 +3,7 @@ import Box from '@mui/material/Box/Box';
 import { SxStyles } from 'Iaso/types/general';
 import { StepContent } from './StepContent';
 import { MARKER_SIZE, StepMarker } from './StepMarker';
-import { ValidationStep } from './validationSteps';
+import { ValidationStep } from './validationStepsUtils';
 
 type Props = {
     instanceId: number;

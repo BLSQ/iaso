@@ -13,6 +13,8 @@ from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
 from dynamic_fields.serializer import DynamicFieldsModelSerializerBackwardCompatible
+from iaso.dhis2.client import DHIS2_CHECK_TIMEOUT, public_http_get
+from iaso.dhis2.url_safety import Dhis2UrlRejected, assert_public_dhis2_url
 from iaso.models import DataSource, ExternalCredentials, OrgUnit, SourceVersion
 from iaso.permissions.core_permissions import (
     CORE_LINKS_PERMISSION,
@@ -184,7 +186,15 @@ class TestCredentialSerializer(serializers.Serializer):
     dhis2_url = serializers.CharField()
     dhis2_login = serializers.CharField()
     dhis2_password = serializers.CharField(required=False, allow_blank=True)
-    data_source = serializers.PrimaryKeyRelatedField(queryset=DataSource.objects.all(), required=False, allow_null=True)
+    data_source = serializers.PrimaryKeyRelatedField(
+        queryset=DataSource.objects.none(), required=False, allow_null=True
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get("request")
+        if request is not None:
+            self.fields["data_source"].queryset = DataSource.objects.filter_for_user(request.user)
 
     def raise_exception(self, field):
         message = "dhis2InvalideUserOrPasswordError" if field == "dhis2_password" else "dhis2ServerConnectionError"
@@ -194,35 +204,35 @@ class TestCredentialSerializer(serializers.Serializer):
         self.is_valid(raise_exception=True)
         data = self.validated_data
 
-        password = data["dhis2_password"]
+        password = data.get("dhis2_password") or ""
         dhis2_login = data["dhis2_login"]
-        dhis2_url = clean_url(data["dhis2_url"])
+        requested_url = clean_url(data["dhis2_url"])
+        try:
+            dhis2_url = assert_public_dhis2_url(requested_url)
+        except Dhis2UrlRejected:
+            self.raise_exception("dhis2_url")
         dhis2_system_info_api = dhis2_url + "/api/system/info"
         # Since we obviously don't send password to front but may want to test an
         # existing setup, if url is same we reuse the current password
-        ds: DataSource = data["data_source"]
-        if not password and ds and ds.credentials and ds.credentials.url == dhis2_url:
+        ds: DataSource = data.get("data_source")
+        if not password and ds and ds.credentials and clean_url(ds.credentials.url) == requested_url:
             password = ds.credentials.password
 
         if not password:
             raise serializers.ValidationError({"dhis2_password": ["dhis2PasswordBlankError"]})
 
-        api = get_api(
-            dhis2_url,
-            dhis2_login,
-            password,
-        )
+        api = get_api(dhis2_url, dhis2_login, password, follow_redirects=False)
 
         # check the authentication on the dhis2
         try:
-            rep = api.get("system/info")
+            rep = api.get("system/info", timeout=DHIS2_CHECK_TIMEOUT)
         except dhis2.exceptions.RequestException as err:
             if err.code == 404:
                 self.raise_exception("dhis2_url")
             if err.code == 401:
                 self.raise_exception("dhis2_password")
-            self.raise_exception("dhis2_url", err.description)
-        except requests.exceptions.ConnectionError:
+            self.raise_exception("dhis2_url")
+        except (requests.exceptions.RequestException, Dhis2UrlRejected):
             self.raise_exception("dhis2_url")
         except Exception as err:
             logging.exception(err)
@@ -230,7 +240,12 @@ class TestCredentialSerializer(serializers.Serializer):
 
         # check the url authenticity throught the dhis2 api
         try:
-            response = requests.get(dhis2_system_info_api, auth=(dhis2_login, password)).json()
+            response = public_http_get(
+                dhis2_system_info_api,
+                auth=(dhis2_login, password),
+                timeout=DHIS2_CHECK_TIMEOUT,
+                follow_redirects=False,
+            ).json()
             # dependending on the version the field url is not always the same
             if "contextPath" in response:
                 if response["contextPath"] != dhis2_url:
@@ -241,7 +256,7 @@ class TestCredentialSerializer(serializers.Serializer):
             if "version" not in response:
                 self.raise_exception("dhis2_url")
 
-        except json.decoder.JSONDecodeError:
+        except (json.decoder.JSONDecodeError, requests.exceptions.RequestException, Dhis2UrlRejected):
             self.raise_exception("dhis2_url")
         return rep
 
@@ -385,7 +400,7 @@ class DataSourceViewSet(ModelViewSet):
 
     @action(methods=["POST"], detail=False, serializer_class=TestCredentialSerializer)
     def check_dhis2(self, request):
-        serializer = TestCredentialSerializer(data=request.data)
+        serializer = TestCredentialSerializer(data=request.data, context=self.get_serializer_context())
         serializer.test_api()
 
         return Response({"test": "ok"})

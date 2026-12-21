@@ -1,13 +1,14 @@
 import json
 
-from dhis2 import Api, RequestException
+from dhis2 import RequestException
 
+from iaso.dhis2.client import make_dhis2_api
 from plugins.wfp.models import Dhis2SyncResults
 
 
 class Dhis2:
     def sync_data(self, external_credential, account, monthly_data):
-        api = Api(external_credential.url, external_credential.login, external_credential.password)
+        api = make_dhis2_api(external_credential.url, external_credential.login, external_credential.password)
 
         results = []
         for dataValueSet in monthly_data:

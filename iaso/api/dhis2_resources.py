@@ -4,12 +4,12 @@ from time import process_time
 
 import requests
 
-from dhis2 import Api
 from dhis2.exceptions import RequestException as Dhis2RequestException
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, status, viewsets
 from rest_framework.response import Response
 
+from iaso.dhis2.client import make_dhis2_api
 from iaso.models import DataSource
 
 
@@ -56,7 +56,7 @@ class Dhis2ViewSet(viewsets.ViewSet):
         credentials = data_source.credentials
 
         t1_start = process_time()
-        api = Api(credentials.url, credentials.login, credentials.password)
+        api = make_dhis2_api(credentials.url, credentials.login, credentials.password)
         params = {
             "fields": request.GET.get("fields", "id,displayName"),
             "pageSize": request.GET.get("pageSize", 50),

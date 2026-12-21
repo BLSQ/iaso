@@ -75,7 +75,13 @@ class IsAllowedReturnUrlTestCase(SimpleTestCase):
                 self.assertTrue(is_allowed_return_url(return_url))
 
     def test_other_schemes_and_urls_without_host_are_refused(self):
-        for return_url in [*INVALID_RETURN_URLS, "/dashboard/forms/", "dhis2.example.org"]:
+        for return_url in [
+            *INVALID_RETURN_URLS,
+            "/dashboard/forms/",
+            "dhis2.example.org",
+            123,
+            ["https://example.org"],
+        ]:
             with self.subTest(return_url=return_url):
                 self.assertFalse(is_allowed_return_url(return_url))
 
@@ -453,6 +459,29 @@ class EnketoAPITestCase(APITestCase):
         old_count = Instance.objects.count()
 
         for return_url in INVALID_RETURN_URLS:
+            with self.subTest(return_url=return_url):
+                response = self.client.post(
+                    "/api/enketo/create/",
+                    data={
+                        "form_id": self.form_1.id,
+                        "org_unit_id": self.jedi_council_corruscant.id,
+                        "return_url": return_url,
+                    },
+                    format="json",
+                )
+
+                r = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(r, {"error": "return_url must be an http(s) url"})
+        self.assertEqual(Instance.objects.count(), old_count, "no instance must be created")
+        self.assertEqual(len(responses.calls), 0, "Enketo must not be called")
+
+    @override_settings(ENKETO=enketo_test_settings)
+    @responses.activate
+    def test_enketo_create_url_refuses_a_return_url_that_is_not_a_string(self):
+        self.client.force_authenticate(self.yoda)
+        old_count = Instance.objects.count()
+
+        for return_url in [123, 0, False, [], ["https://example.org"], {"url": "https://example.org"}]:
             with self.subTest(return_url=return_url):
                 response = self.client.post(
                     "/api/enketo/create/",

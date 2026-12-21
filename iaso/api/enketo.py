@@ -50,10 +50,12 @@ logger = getLogger(__name__)
 User = get_user_model()
 
 
-def is_allowed_return_url(return_url: str) -> bool:
+def is_allowed_return_url(return_url: object) -> bool:
     """The form page sends the browser to return_url after submit: an http(s) url only, never javascript: or data:,
     which would run on the form page's domain. http stays allowed for callers (DHIS2, a self-hosted dashboard)
     served without TLS."""
+    if not isinstance(return_url, str):  # a JSON body can send a number or a list
+        return False
     try:
         url = urlparse(return_url)
     except ValueError:  # e.g. "http://[::1": invalid IPv6 host
@@ -61,8 +63,8 @@ def is_allowed_return_url(return_url: str) -> bool:
     return url.scheme in ("https", "http") and bool(url.netloc)
 
 
-def invalid_return_url_response(return_url: str | None) -> JsonResponse | None:
-    if return_url and not is_allowed_return_url(return_url):
+def invalid_return_url_response(return_url: object) -> JsonResponse | None:
+    if return_url not in (None, "") and not is_allowed_return_url(return_url):
         return JsonResponse({"error": "return_url must be an http(s) url"}, status=400)
     return None
 

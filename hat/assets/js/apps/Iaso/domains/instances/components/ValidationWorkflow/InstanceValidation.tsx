@@ -6,8 +6,8 @@ import { useSafeIntl } from 'bluesquare-components';
 import MESSAGES from 'Iaso/domains/instances/messages';
 import { ValidationNodeRetrieveResponse } from 'Iaso/domains/validationWorkflowsConfiguration/types/validationNodes';
 import { SxStyles } from 'Iaso/types/general';
-import { getValidationSteps } from './steps/validationSteps';
 import { ValidationSteps } from './steps/ValidationSteps';
+import { getValidationSteps } from './steps/validationStepsUtils';
 import { SubmissionAccordion } from './timeline/SubmissionAccordion';
 
 const styles: SxStyles = {

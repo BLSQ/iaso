@@ -4,7 +4,7 @@ import Typography from '@mui/material/Typography/Typography';
 import { useSafeIntl } from 'bluesquare-components';
 import { SxStyles } from 'Iaso/types/general';
 import MESSAGES from '../../../messages';
-import { ValidationStep } from './validationSteps';
+import { ValidationStep } from './validationStepsUtils';
 
 const commentBox = {
     mt: 1,

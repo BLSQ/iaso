@@ -10,6 +10,7 @@ from django.contrib.gis.geos import MultiPolygon, Point, Polygon
 from django.utils.timezone import now
 
 from beanstalk_worker import task_decorator
+from iaso.dhis2.client import make_dhis2_api
 from iaso.models import (
     DataSource,
     Group,
@@ -59,11 +60,16 @@ class DhisOrgunit(TypedDict):
     code: Optional[str]
 
 
-def get_api(options_or_url, login=None, password=None):
+def get_api(options_or_url, login=None, password=None, follow_redirects=True):
     if isinstance(options_or_url, dict):
         options = options_or_url
-        return Api(options["dhis2_url"], options["dhis2_user"], options["dhis2_password"])
-    return Api(options_or_url, login, password)
+        return make_dhis2_api(
+            options["dhis2_url"],
+            options["dhis2_user"],
+            options["dhis2_password"],
+            follow_redirects=follow_redirects,
+        )
+    return make_dhis2_api(options_or_url, login, password, follow_redirects=follow_redirects)
 
 
 def fetch_orgunits(api: Api) -> list[DhisOrgunit]:

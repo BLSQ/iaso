@@ -2,7 +2,7 @@ from django.db.models import Q
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, serializers, viewsets
 
-from iaso.api.common import HasPermission
+from iaso.api.common.permissions import ReadOnlyOrHasPermission
 from iaso.models import MatchingAlgorithm, Project
 from iaso.permissions.core_permissions import CORE_LINKS_PERMISSION
 from iaso.utils.doc import format_doc
@@ -20,12 +20,13 @@ class AlgorithmsSerializer(serializers.ModelSerializer):
 class AlgorithmsViewSet(viewsets.ModelViewSet):
     """Algorithms API
 
-    This API is restricted to authenticated users having the "{CORE_LINKS_PERMISSION}" permission
+    Reading is open to authenticated users (algorithm pick list of the org unit details links tab).
+    Creating, updating and deleting require the "{CORE_LINKS_PERMISSION}" permission.
 
     GET /api/algorithms/
     """
 
-    permission_classes = [permissions.IsAuthenticated, HasPermission(CORE_LINKS_PERMISSION)]
+    permission_classes = [permissions.IsAuthenticated, ReadOnlyOrHasPermission(CORE_LINKS_PERMISSION)]
 
     serializer_class = AlgorithmsSerializer
     http_method_names = ["get", "post", "put", "head", "options", "trace", "delete"]

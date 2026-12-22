@@ -52,10 +52,16 @@ class AlgorithmsAPITestCase(APITestCase):
         response = self.client.get(self.BASE_URL)
         self.assertJSONResponse(response, status.HTTP_401_UNAUTHORIZED)
 
-    def test_list_without_permission(self):
+    def test_list_without_permission_fills_the_pick_list_of_the_account(self):
         self.client.force_authenticate(self.user_no_perms)
         response = self.client.get(self.BASE_URL)
-        self.assertJSONResponse(response, status.HTTP_403_FORBIDDEN)
+        data = self.assertJSONResponse(response, status.HTTP_200_OK)
+
+        self.assertCountEqual(
+            [self.algorithm.id, self.global_algorithm.id],
+            [algorithm["id"] for algorithm in data],
+            "the account's and global algorithms only, not another account's",
+        )
 
     def test_list(self):
         self.client.force_authenticate(self.user)
@@ -79,7 +85,13 @@ class AlgorithmsAPITestCase(APITestCase):
     def test_retrieve_without_permission(self):
         self.client.force_authenticate(self.user_no_perms)
         response = self.client.get(f"{self.BASE_URL}{self.algorithm.id}/")
-        self.assertJSONResponse(response, status.HTTP_403_FORBIDDEN)
+        data = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual(self.algorithm.id, data["id"])
+
+    def test_retrieve_other_account_algorithm_without_permission(self):
+        self.client.force_authenticate(self.user_no_perms)
+        response = self.client.get(f"{self.BASE_URL}{self.algorithm_other_account.id}/")
+        self.assertJSONResponse(response, status.HTTP_404_NOT_FOUND)
 
     def test_retrieve(self):
         self.client.force_authenticate(self.user)

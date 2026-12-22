@@ -7,7 +7,7 @@ import ScheduleIcon from '@mui/icons-material/Schedule';
 import Typography from '@mui/material/Typography/Typography';
 import { IntlMessage, useSafeIntl } from 'bluesquare-components';
 import MESSAGES from '../../../messages';
-import { StepState, ValidationStep } from './validationSteps';
+import { StepState, ValidationStep } from './validationStepsUtils';
 
 const statusStyle = {
     display: 'flex',

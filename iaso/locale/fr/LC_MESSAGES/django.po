@@ -472,8 +472,16 @@ msgid "Can't parse geom"
 msgstr "Impossible d'analyser la géométrie"
 
 #: iaso/api/org_units/views.py
+msgid "Can't parse simplified_geom"
+msgstr "Impossible d'analyser la géométrie simplifiée"
+
+#: iaso/api/org_units/views.py
 msgid "Can't parse geo_json"
 msgstr "Impossible d'analyser le champ geo_json"
+
+#: iaso/api/org_units/views.py
+msgid "Can't parse catchment"
+msgstr "Impossible d'analyser la zone de couverture"
 
 #: iaso/api/org_units/views.py
 msgid "An org unit cannot be moved under itself or one of its descendants"

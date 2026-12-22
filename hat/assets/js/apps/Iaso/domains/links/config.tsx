@@ -5,10 +5,12 @@ import { useSafeIntl, Expander } from 'bluesquare-components';
 import { DateTimeCell } from '../../components/Cells/DateTimeCell';
 import { StarsComponent } from '../../components/stars/StarsComponent';
 import getDisplayName from '../../utils/usersUtils';
+import { useCanValidateLinks } from './hooks/useCanValidateLinks';
 import MESSAGES from './messages';
 
 export const useLinksTableColumns = validateLink => {
     const { formatMessage } = useSafeIntl();
+    const canValidate = useCanValidateLinks();
     return useMemo(
         () => [
             {
@@ -92,6 +94,7 @@ export const useLinksTableColumns = validateLink => {
                     <Checkbox
                         color="primary"
                         checked={settings.row.original.validated}
+                        disabled={!canValidate}
                         onChange={() => validateLink(settings.row.original)}
                         value="checked"
                     />
@@ -104,6 +107,6 @@ export const useLinksTableColumns = validateLink => {
                 Expander,
             },
         ],
-        [formatMessage, validateLink],
+        [formatMessage, validateLink, canValidate],
     );
 };

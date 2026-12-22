@@ -24,6 +24,7 @@ import {
     useSafeIntl,
 } from 'bluesquare-components';
 import { DateTimeCell } from 'Iaso/components/Cells/DateTimeCell';
+import { EllipsisText } from 'Iaso/components/EllipsisText';
 import { SxStyles } from 'Iaso/types/general';
 import {
     tableDefaults,
@@ -32,7 +33,6 @@ import {
 import MESSAGES from '../../messages';
 import { Planning, SamplingResult } from '../../types';
 import { LevelOrgUnitType } from '../orgUnitLevels/types';
-import { EllipsisText } from './EllipsisText';
 import { ViewSamplingResultDialog } from './SamplingResultDialog';
 import { SamplingStatusChip } from './SamplingStatusChip';
 import {

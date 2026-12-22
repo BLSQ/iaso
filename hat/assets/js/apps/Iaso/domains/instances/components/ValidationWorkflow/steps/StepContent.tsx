@@ -8,7 +8,7 @@ import { StepActor } from './StepActor';
 import { StepComment } from './StepComment';
 import { StepRoles } from './StepRoles';
 import { StepStatus } from './StepStatus';
-import { ValidationStep } from './validationSteps';
+import { ValidationStep } from './validationStepsUtils';
 
 const DONE_STATES = ['approved', 'rejected', 'skipped'];
 

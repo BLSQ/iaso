@@ -153,6 +153,74 @@ class DevicesPositionAPITestCase(APITestCase):
             exception_contains_string="device_id",
         )
 
+    def test_post_phone_with_a_device_in_two_accounts(self):
+        """POST /devicespositions/: the position goes to the device of the project's account"""
+        other_account = m.Account.objects.create(name="France")
+        m.Device.objects.create(installation_id=self.device_1.installation_id, account=other_account)
+        body = [
+            {
+                "device_id": self.device_1.installation_id,
+                "transport": "car",
+                "uuid": "0b5c3f4e-6a1d-4f7e-9c2b-8d3e1a2f4b51",
+                "latitude": 50.85,
+                "longitude": 4.35,
+                "altitude": 60.0,
+                "accuracy": 5.0,
+                "captured_at": 120000.0,
+            }
+        ]
+
+        response = self.client.post(f"/api/devicespositions/?app_id={self.project_1.app_id}", body, format="json")
+
+        self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        position = m.DevicePosition.objects.get(uuid=body[0]["uuid"])
+        self.assertEqual(position.device, self.device_1)
+        self.assertEqual(m.Device.objects.filter(installation_id=self.device_1.installation_id).count(), 2)
+
+    def position(self, device_id: str) -> dict:
+        return {
+            "device_id": device_id,
+            "transport": "car",
+            "uuid": str(uuid4()),
+            "latitude": 50.85,
+            "longitude": 4.35,
+            "altitude": 60.0,
+            "accuracy": 5.0,
+            "captured_at": 120000.0,
+        }
+
+    def test_post_with_auth_new_device_is_owned_by_the_user(self):
+        """POST /devicespositions/ authenticated, phone known only in another account: new device, owned by the user"""
+        other_account = m.Account.objects.create(name="France")
+        m.Device.objects.create(installation_id="phone-1", account=other_account)
+        self.client.force_authenticate(self.yoda)
+
+        response = self.client.post(
+            f"/api/devicespositions/?app_id={self.project_2.app_id}", [self.position("phone-1")], format="json"
+        )
+
+        self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        device = m.Device.objects.get(installation_id="phone-1", account=self.project_2.account)
+        self.assertQuerySetEqual(
+            m.DeviceOwnership.objects.filter(device__installation_id="phone-1").values_list(
+                "device", "user", "project"
+            ),
+            [(device.id, self.yoda.id, self.project_2.id)],
+        )
+
+    def test_post_with_auth_existing_device_gets_no_new_owner(self):
+        """POST /devicespositions/ authenticated, device already in the account: ownership unchanged"""
+        self.client.force_authenticate(self.yoda)
+
+        response = self.client.post(
+            f"/api/devicespositions/?app_id={self.project_2.app_id}",
+            [self.position(self.device_2.installation_id)],
+            format="json",
+        )
+
+        self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        self.assertFalse(m.DeviceOwnership.objects.filter(device=self.device_2).exists())
+
     def test_get_details_requires_auth(self):
         response = self.client.get(f"/api/devicespositions/1/?app_id={self.project_1.app_id}")
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)

@@ -1,4 +1,5 @@
 import React, { FunctionComponent } from 'react';
+import Add from '@mui/icons-material/Add';
 import Button from '@mui/material/Button/Button';
 import { useSafeIntl } from 'bluesquare-components';
 
@@ -20,6 +21,8 @@ export const PredefinedFilterModalButton: FunctionComponent<Props> = ({
             data-test={dataTestId}
             onClick={onClick}
             variant="contained"
+            size="small"
+            startIcon={<Add />}
         >
             {formatMessage(MESSAGES.add)}
         </Button>

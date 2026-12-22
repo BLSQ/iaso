@@ -19,7 +19,7 @@ class CopyVersionSerializer(serializers.Serializer):
     source_source_id = serializers.IntegerField(required=True)
     source_version_number = serializers.IntegerField(required=True)
     destination_source_id = serializers.IntegerField(required=False, default=None)
-    destination_version_number = serializers.CharField(max_length=200, required=False, default=None)
+    destination_version_number = serializers.IntegerField(required=False, default=None)
     force = serializers.BooleanField(required=False, default=False)
 
     def validate(self, attrs):
@@ -35,6 +35,12 @@ class CopyVersionSerializer(serializers.Serializer):
         force = attrs["force"]
         source_source_id = attrs["source_source_id"]
         destination_source_id = attrs["destination_source_id"]
+        if source_source_id not in possible_data_sources:
+            raise serializers.ValidationError("Unauthorized source_source_id")
+        # checked even when the destination version does not exist yet: the task then creates it in that source
+        if destination_source_id is not None and destination_source_id not in possible_data_sources:
+            raise serializers.ValidationError("Unauthorized destination_source_id")
+
         source_version = get_object_or_404(
             SourceVersion, data_source_id=source_source_id, number=attrs["source_version_number"]
         )
@@ -42,7 +48,7 @@ class CopyVersionSerializer(serializers.Serializer):
             destination_version = SourceVersion.objects.get(
                 data_source_id=destination_source_id, number=attrs["destination_version_number"]
             )
-        except Exception:
+        except SourceVersion.DoesNotExist:
             destination_version = None
 
         if destination_version and source_version.id == destination_version.id:
@@ -52,11 +58,6 @@ class CopyVersionSerializer(serializers.Serializer):
             raise serializers.ValidationError(
                 f"This is going to delete {version_count} org units records. Use the force parameter to proceed"
             )
-
-        if validated_data["source_source_id"] not in possible_data_sources:
-            raise serializers.ValidationError("Unauthorized source_source_id")
-        if destination_version and validated_data["destination_source_id"] not in possible_data_sources:
-            raise serializers.ValidationError("Unauthorized destination_source_id")
 
         return validated_data
 

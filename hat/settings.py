@@ -171,6 +171,11 @@ if IN_TESTS:
 # "host.docker.internal:8081" when it runs on the host with docker desktop. Leave unset in deployed environments.
 ENKETO_DEV_IASO_HOST = env.str("ENKETO_DEV_IASO_HOST", default=None)
 
+# Outbound DHIS2 calls reject hosts that are not globally routable: loopback, link-local
+# (cloud metadata), private networks, CGNAT. Set true only when this server must reach a
+# DHIS2 instance on an intranet. Loopback and link-local stay blocked either way.
+DHIS2_ALLOW_PRIVATE_NETWORKS = env.bool("DHIS2_ALLOW_PRIVATE_NETWORKS", default=False)
+
 ENKETO = {
     "ENKETO_DEV": bool(ENKETO_DEV_IASO_HOST),
     "ENKETO_DEV_IASO_HOST": ENKETO_DEV_IASO_HOST,
@@ -181,7 +186,7 @@ ENKETO = {
     "ENKETO_API_INSTANCE_PATH": "/api_v2/instance",
 }
 
-TEST_RUNNER = "redgreenunittest.django.runner.RedGreenDiscoverRunner"
+TEST_RUNNER = "iaso.tests.runner.DurationsDiscoverRunner"
 
 LOGGING: dict[str, Any] = {
     "version": 1,
@@ -431,6 +436,10 @@ DATABASE_ROUTERS = [
 # can have a connexion outside of the transaction to report the progress on a Task. see Comments in services.py
 
 if IN_TESTS:
+    # Test tables are tiny and never analyzed, so Postgres overestimates query costs and JIT-compiles
+    # queries with joins and aggregates: ~200 ms of compilation for a few rows (e.g. /api/profiles/).
+    DATABASES["default"]["OPTIONS"] = {"options": "-c jit=off"}
+
     # `task_logs`, `worker` and `dashboard` are separate connection aliases that all use the same
     # physical database as `default`. By default the test runner builds (and, with `--parallel`,
     # clones per worker) one test database per alias, so it would create several test databases for
@@ -1032,3 +1041,7 @@ FORM_AI_MAX_TOKENS = env.int("FORM_AI_MAX_TOKENS", default=32000)
 # TEST MODE
 TEST_MODE = env.bool("TEST_MODE", default=False)
 RUN_BENCHMARK_TESTS = env.bool("RUN_BENCHMARK_TESTS", default=False)
+# Slow tests report of `manage.py test` (iaso/tests/runner.py): printed by default in CI (set by GitHub Actions),
+# and on GitHub also written to the job summary file.
+CI = env.bool("CI", default=False)
+GITHUB_STEP_SUMMARY = env.str("GITHUB_STEP_SUMMARY", default="")

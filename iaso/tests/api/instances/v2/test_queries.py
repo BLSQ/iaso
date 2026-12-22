@@ -140,6 +140,8 @@ class InstancesV2QueriesTestCase(InstancesV2TestCase):
                     # the version, the form's CSVs
                     "iaso_formversion": 2,
                     "iaso_formattachment": 1,
+                    # the files named by the answers changed
+                    "iaso_instancefile": 1,
                     "audit_modification": 1,
                     "vector_control_apiimport": 2,
                 },

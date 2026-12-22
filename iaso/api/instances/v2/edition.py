@@ -278,6 +278,7 @@ def save_patch(patch: PreparedPatch, user: User) -> Instance:
         instance.file = ContentFile(patch.xml, name=f"{instance.uuid or instance.id}.xml")
         instance.get_and_save_json_of_xml(force=True, save=False, xml_content=patch.xml)
         _follow_location_question(instance, original.json)
+        _delete_unnamed_files(instance, original.json)
     if patch.answers_changed:
         # as an Enketo edit: an older edit still on a phone doesn't overwrite this one, and phones download it. Not for
         # the org unit or the period alone: answers waiting on a phone would be lost, for a change they don't touch
@@ -307,6 +308,25 @@ def _follow_location_question(instance: Instance, json_before: Optional[dict]) -
     except ValueError as error:
         # as on upload (`process_instance_file`): a location question that can't be read isn't the edit's fault
         logger.exception(error)
+
+
+def _delete_unnamed_files(instance: Instance, json_before: Optional[dict]) -> None:
+    """The files an answer named and none does any more - replaced, cleared, of a repeat removed - are marked deleted,
+    as after an Enketo edit. A file no answer named before either isn't the edit's to delete."""
+    unnamed = _texts(json_before) - _texts(instance.json)
+    if unnamed:
+        instance.instancefile_set.filter(name__in=unnamed, deleted=False).update(
+            deleted=True, updated_at=timezone.now()
+        )
+
+
+def _texts(content: Any) -> set[str]:
+    """Every text of a flat content, the repeats' included."""
+    if isinstance(content, dict):
+        content = list(content.values())
+    if isinstance(content, list):
+        return {text for item in content for text in _texts(item)}
+    return {content} if isinstance(content, str) and content else set()
 
 
 def _iso(instance: Instance) -> str:

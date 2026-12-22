@@ -1,3 +1,4 @@
+import copy
 import json
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -5,7 +6,13 @@ from rest_framework import status
 
 from hat.api_import.models import APIImport
 from iaso import models as m
-from iaso.tests.api.instances.v2.fixtures import URL, InstancesV2TestCase, requires_odk_cli
+from iaso.tests.api.instances.v2.fixtures import (
+    HOUSEHOLD_SURVEY,
+    URL,
+    InstancesV2TestCase,
+    create_form_version,
+    requires_odk_cli,
+)
 
 
 def jpeg(name):
@@ -90,6 +97,52 @@ class InstancesV2PatchAttachmentsTestCase(InstancesV2TestCase):
         )
 
         self.assertEqual(self.instance.instancefile_set.filter(deleted=False).get().file.read(), b"\xff\xd8\xffnew.jpg")
+
+    def assertFiles(self, expected):
+        """`expected`: the instance's files, name -> deleted."""
+        self.assertEqual(dict(self.instance.instancefile_set.values_list("name", "deleted")), expected)
+
+    def test_a_file_no_answer_names_any_more_is_deleted(self):
+        self.instance.instancefile_set.create(name="audit.csv", file=jpeg("audit.csv"))
+        other = self.create(ref="other", period="202612")
+        other.instancefile_set.create(name="front.jpg", file=jpeg("front.jpg"))
+
+        def patch(body, **files):
+            self.assertJSONResponse(
+                self.patch_multipart(body, {f"{k}.jpg": f for k, f in files.items()}), status.HTTP_200_OK
+            )
+
+        patch({"content": {"photo": "front.jpg"}}, front=jpeg("a.jpg"))
+        patch({"content": {"population": 4}})
+        self.assertFiles({"audit.csv": False, "front.jpg": False})
+        uploaded_at = self.instance.instancefile_set.get(name="front.jpg").updated_at
+
+        patch({"content": {"photo": "back.jpg"}}, back=jpeg("b.jpg"))
+        self.assertFiles({"audit.csv": False, "front.jpg": True, "back.jpg": False})
+        self.assertGreater(self.instance.instancefile_set.get(name="front.jpg").updated_at, uploaded_at)
+
+        self.assertJSONResponse(
+            self.patch_multipart({"content": {"photo": None}}, {}, query="?dry_run=true"), status.HTTP_200_OK
+        )
+        self.assertFiles({"audit.csv": False, "front.jpg": True, "back.jpg": False})
+
+        patch({"content": {"photo": None}})
+        self.assertFiles({"audit.csv": False, "front.jpg": True, "back.jpg": True})
+        self.assertFalse(other.instancefile_set.get().deleted, "another instance's file of the same name")
+
+    def test_the_file_of_a_removed_repeat_is_deleted(self):
+        survey = {**copy.deepcopy(HOUSEHOLD_SURVEY), "version": "2026110901"}
+        child = next(question for question in survey["children"] if question["name"] == "child")
+        child["children"].append({"type": "image", "name": "child_photo", "label": "Photo"})
+        create_form_version(self.form, survey)
+        children = [{"child_name": name, "child_photo": f"{name}.jpg"} for name in ("Bob", "Eve")]
+        self.instance = self.create(period="202612", content={"_version": survey["version"]})
+        files = {f"{name}.jpg": jpeg(f"{name}.jpg") for name in ("Bob", "Eve")}
+        self.assertJSONResponse(self.patch_multipart({"content": {"child": children}}, files), status.HTTP_200_OK)
+
+        self.assertJSONResponse(self.patch_multipart({"content": {"child": [None, {}]}}, {}), status.HTTP_200_OK)
+
+        self.assertFiles({"Bob.jpg": True, "Eve.jpg": False})
 
     def test_refused(self):
         self.assertRefused(

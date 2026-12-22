@@ -168,7 +168,8 @@ curl -X PATCH "$IASO/api/v2/instances/456/" \
   answered in the same `PATCH` (a required one must be), the answers of questions it doesn't have are dropped, each
   reported in `warnings` (`DROPPED`). Repeats are removed in another `PATCH`.
 - Files: multipart as for `POST`. A photo answer can also name a file the instance has (as `GET` returns it); a new
-  file must have a name the instance's files don't (`CONFLICT`). The previous file stays attached.
+  file must have a name the instance's files don't (`CONFLICT`). A file no answer names any more (replaced,
+  cleared, its repeat removed) is marked deleted, as after an edit in Enketo.
 - `?dry_run=true`: answers the instance as it would be, saves nothing.
 - Answers `{"instance": {...}, "warnings": [...]}`, or `400` with `{"errors": [...]}`; `import_id` as for `POST`:
   every `PATCH` is kept too.

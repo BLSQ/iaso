@@ -13,6 +13,7 @@ import pytz
 
 from django.conf import settings
 from django.contrib.gis.geos import Point
+from django.test import override_settings
 from jinja2 import Template
 
 from iaso import models as m
@@ -263,6 +264,19 @@ class InstancesExportSpecialValuesTestCase(BaseAPITransactionTestCase):
     def test_unsupported_language_falls_back_to_english(self):
         self.client.defaults["HTTP_ACCEPT_LANGUAGE"] = "fr"
         self.assertEqual(self.get_header("csv", {"lang": "xx"}), EXPECTED_ENGLISH_HEADER)
+
+    def test_empty_language_keeps_the_default_titles(self):
+        self.assertEqual(self.get_header("csv", {"lang": ""}), EXPECTED_HEADER)
+
+    def test_regional_language_uses_the_base_language(self):
+        self.assertEqual(self.get_header("csv", {"lang": "fr-BE"}), self.get_header("csv", {"lang": "fr"}))
+
+    @override_settings(LANGUAGES=[*settings.LANGUAGES, ("nl", "Dutch")])
+    def test_missing_translation_falls_back_to_english(self):
+        """a supported language, but IASO has no dutch translation of the titles"""
+        header = self.get_header("csv", {"lang": "nl"})
+        self.assertEqual(header[0], "Submission ID")
+        self.assertEqual(len(header), len(EXPECTED_HEADER))
 
     def test_translated_titles_keep_the_rows(self):
         self.assertEqual(csv_rows(self.get("csv", {"lang": "en"}))[1:], csv_rows(self.get("csv"))[1:])

@@ -292,6 +292,29 @@ class InstancesV2CreateTestCase(InstancesV2TestCase):
         self.assertRefused(self.post(self.payload()), [("row-1", "refused", [("UNKNOWN_REFERENCE", "form_id")])])
 
     @requires_odk_cli
+    def test_a_form_shared_with_another_accounts_project(self):
+        self.form.projects.add(self.france_project)
+
+        self.assertRefused(
+            self.post(self.payload(project_id=self.france_project.id)),
+            [("row-1", "refused", [("UNKNOWN_REFERENCE", "project_id")])],
+        )
+
+        # the account's own is the only one to choose from
+        self.assertEqual(self.create().project, self.project)
+
+    def test_an_org_unit_of_another_project(self):
+        malaria = m.Project.objects.create(name="Belgium malaria", app_id="be.malaria", account=self.account)
+        clinic = self.create_org_unit_type("Clinic", [malaria])
+        self.form.org_unit_types.add(clinic)
+        ghent = self.create_valid_org_unit("Ghent clinic", clinic, self.version)
+
+        self.assertRefused(
+            self.post(self.payload(org_unit_id=ghent.id)),
+            [("row-1", "refused", [("UNKNOWN_REFERENCE", "org_unit_id")])],
+        )
+
+    @requires_odk_cli
     def test_dry_run_saves_nothing(self):
         instance_uuid = str(uuid.uuid4())
         response = self.post(self.payload(uuid=instance_uuid), query="?dry_run=true")

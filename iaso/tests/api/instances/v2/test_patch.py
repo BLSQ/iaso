@@ -259,6 +259,45 @@ class InstancesV2PatchTestCase(InstancesV2TestCase):
         logger.warning.assert_called_once()
         logger.error.assert_not_called()
 
+    def test_by_someone_else_than_its_creator(self):
+        editor = self.create_user_with_profile(
+            username="other_editor", account=self.account, permissions=[CORE_SUBMISSIONS_UPDATE_PERMISSION]
+        )
+        self.client.force_authenticate(editor)
+
+        self.assertPatched({"period": "202612"})
+
+        self.assertEqual((self.instance.last_modified_by, self.instance.created_by), (editor, self.user))
+
+    def test_the_answer_of_the_location_question_moves_the_instance(self):
+        m.Form.objects.filter(id=self.form.id).update(location_field="head_name")
+
+        self.assertPatched({"content": {"head_name": "50.8 4.3 10 5"}})
+
+        self.assertEqual((self.instance.location.coords, self.instance.accuracy), ((4.3, 50.8, 10), 5))
+
+        # one that can't be read: saved, the location left as it was
+        with mock.patch("iaso.api.instances.v2.edition.logger") as logger:
+            self.assertPatched({"content": {"head_name": "Alice"}})
+        logger.exception.assert_called_once()
+        self.assertEqual((self.instance.json["head_name"], self.instance.location.coords), ("Alice", (4.3, 50.8, 10)))
+
+    def test_an_instance_of_none_of_the_users_projects(self):
+        malaria = m.Project.objects.create(name="Belgium malaria", app_id="be.malaria", account=self.account)
+        self.client.force_authenticate(
+            self.create_user_with_profile(
+                username="malaria_editor",
+                account=self.account,
+                permissions=[CORE_SUBMISSIONS_UPDATE_PERMISSION],
+                projects=[malaria],
+            )
+        )
+
+        self.assertJSONResponse(self.client.get(f"{URL}{self.instance.id}/"), status.HTTP_404_NOT_FOUND)
+        self.assertJSONResponse(self.patch({"period": "202612"}), status.HTTP_404_NOT_FOUND)
+        self.instance.refresh_from_db()
+        self.assertEqual(self.instance.period, "202611")
+
     def test_who_can_patch(self):
         reader = self.create_user_with_profile(
             username="belgium_reader", account=self.account, permissions=[CORE_SUBMISSIONS_PERMISSION]

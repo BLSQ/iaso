@@ -56,6 +56,16 @@ class InstancesV2PatchAttachmentsTestCase(InstancesV2TestCase):
             APIImport.objects.get(id=data["import_id"]).json_body["attachments"][0]["name"], "front.jpg", "audited"
         )
 
+    def test_a_file_missing_is_attached_with_the_same_answer(self):
+        body, files = {"content": {"photo": "front.jpg"}}, {"front.jpg": jpeg("front.jpg")}
+        self.assertJSONResponse(self.patch_multipart(body, files), status.HTTP_200_OK)
+        # as when its upload failed
+        self.instance.instancefile_set.all().delete()
+
+        self.assertJSONResponse(self.patch_multipart(body, {"front.jpg": jpeg("front.jpg")}), status.HTTP_200_OK)
+
+        self.assertEqual([name for name, _ in self.files()], ["front.jpg"])
+
     def test_a_file_the_instance_has(self):
         self.assertJSONResponse(
             self.patch_multipart({"content": {"photo": "front.jpg"}}, {"front.jpg": jpeg("front.jpg")}),

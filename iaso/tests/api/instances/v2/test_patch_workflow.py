@@ -59,6 +59,16 @@ class InstancesV2PatchWorkflowTestCase(InstancesV2TestCase):
 
         self.assertWorkflow("PENDING", [*approved_once, ("District", "NEW_VERSION"), ("District", "UNKNOWN")])
 
+    def test_not_for_the_same_answers(self):
+        self.validate(approved=False)
+
+        self.patch({"content": {"population": 3}})
+        # with another period: this alone is saved
+        self.patch({"content": {"population": 3}, "period": "202612"})
+
+        self.assertWorkflow("REJECTED", [("District", "SUBMISSION"), ("District", "REJECTED")])
+        self.assertEqual(self.instance.period, "202612")
+
     def test_not_for_the_org_unit_or_the_period_alone_nor_a_dry_run(self):
         self.validate(approved=False)
         rejected = [("District", "SUBMISSION"), ("District", "REJECTED")]

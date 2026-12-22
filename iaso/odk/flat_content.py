@@ -228,6 +228,23 @@ class FlatContent:
                 result,
             )
 
+    def same_answers(self, before: dict[str, Any], after: dict[str, Any]) -> bool:
+        """Whether two flat contents say the same: empty is absent, and what changes each time it's computed (`now()`,
+        metadata) isn't compared."""
+        return self._comparable(self.descriptor, before) == self._comparable(self.descriptor, after)
+
+    def _comparable(self, scope_node, content: dict[str, Any]) -> dict[str, Any]:
+        questions = self.questions(scope_node)
+        comparable = {}
+        for name, value in content.items():
+            question = questions.get(name)
+            if value in (None, "", []) or (question and _is_computed(question.node) and _is_volatile(question.node)):
+                continue
+            if question and question.node.get("type") == REPEAT_TYPE and isinstance(value, list):
+                value = [self._comparable(question.node, item) if isinstance(item, dict) else item for item in value]
+            comparable[name] = value
+        return comparable
+
     def field_of(self, path: Optional[str]) -> Optional[str]:
         """The input field of an odk_cli path: `household/child[2]/age` → `content.child[2].age` (groups dropped,
         repeats kept with their 1-based index)."""

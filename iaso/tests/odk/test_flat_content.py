@@ -273,6 +273,39 @@ class FlatContentToAnswersTestCase(SimpleTestCase):
                 )
                 self.assertEqual(answers.removed, [])
 
+    def test_same_answers(self):
+        repeat = {
+            "name": "visit",
+            "type": "repeat",
+            "children": [
+                {"name": "place", "type": "text"},
+                {"name": "hour", "type": "calculate", "calculation": "format-date-time(now(), '%H')"},
+            ],
+        }
+        content = FlatContent({**DESCRIPTOR, "children": [*DESCRIPTOR["children"], repeat]})
+        before = {"population": "7", "score": "14", "visit_time": "10", "visit": [{"place": "home", "hour": "10"}]}
+
+        same = {
+            "recomputed": {**before, "visit_time": "11", "start": "2026-12-22"},
+            "recomputed in a repeat": {**before, "visit": [{"place": "home", "hour": "11"}]},
+            "empty is absent": {**before, "head_name": "", "photo": None, "child": []},
+        }
+        for name, after in same.items():
+            with self.subTest(name):
+                self.assertTrue(content.same_answers(before, after))
+
+        different = {
+            "answer": {**before, "population": "8"},
+            "calculation": {**before, "score": "15"},
+            "cleared": {**before, "population": ""},
+            "in a repeat": {**before, "visit": [{"place": "school", "hour": "10"}]},
+            "one more repeat": {**before, "visit": [*before["visit"], {}]},
+            "a name the form doesn't have": {**before, "former_question": "x"},
+        }
+        for name, after in different.items():
+            with self.subTest(name):
+                self.assertFalse(content.same_answers(before, after))
+
     def test_field_of_an_odk_cli_path(self):
         self.assertEqual(self.content.field_of("household/population"), "content.population")
         self.assertEqual(self.content.field_of("child/details/child_age"), "content.child[1].child_age")

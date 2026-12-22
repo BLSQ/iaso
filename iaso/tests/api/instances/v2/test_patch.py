@@ -112,6 +112,17 @@ class InstancesV2PatchTestCase(InstancesV2TestCase):
         self.assertEqual(self.instance.json["current_ou_name"], "Brussels")
         self.assertEqual(self.instance.json["district_code"], "BXL")
 
+    def test_change_the_org_unit_of_a_form_without_its_values(self):
+        """The content stays the same: only the org unit is saved."""
+        household_and_meta = [child for child in HOUSEHOLD_SURVEY["children"] if child["name"] in ("household", "meta")]
+        create_form_version(self.form, {**HOUSEHOLD_SURVEY, "version": "2026110901", "children": household_and_meta})
+        self.instance = self.create(content={"_version": "2026110901"})
+        file_name = self.instance.file.name
+
+        self.assertPatched({"org_unit_id": self.brussels.id})
+
+        self.assertEqual((self.instance.org_unit, self.instance.file.name), (self.brussels, file_name))
+
     def test_a_reference_instance_moved_to_another_org_unit_is_no_longer_its_reference(self):
         self.district.reference_forms.add(self.form)
         self.instance.flag_reference_instance(self.antwerp)
@@ -190,6 +201,41 @@ class InstancesV2PatchTestCase(InstancesV2TestCase):
         self.assertPatched({"content": {**read["content"], "head_name": "Alicia"}})
 
         self.assertEqual(self.instance.json["head_name"], "Alicia")
+
+    def test_nothing_is_saved_when_nothing_changes(self):
+        # computed again at another hour: not a change
+        m.Instance.objects.filter(id=self.instance.id).update(json={**self.instance.json, "visit_hour": "99"})
+        self.instance.refresh_from_db()
+        fields = [field.attname for field in m.Instance._meta.concrete_fields]
+        before = m.Instance.objects.filter(id=self.instance.id).values(*fields).get()
+        modifications = Modification.objects.count()
+        read = self.assertJSONResponse(self.client.get(f"{URL}{self.instance.id}/"), status.HTTP_200_OK)
+        self.client.force_authenticate(
+            self.create_user_with_profile(
+                username="other_editor", account=self.account, permissions=[CORE_SUBMISSIONS_UPDATE_PERMISSION]
+            )
+        )
+        bodies = {
+            "empty content": {"content": {}},
+            "same org unit and period": {"org_unit_id": self.antwerp.id, "period": "202611"},
+            "content as read": {"content": read["content"]},
+            "same answer": {"content": {"population": 3}},
+            "same repeat": {"content": {"child": [{"child_age": "2"}]}},
+            "clears an empty answer": {"content": {"photo": None}},
+            "own version": {"content": {"_version": read["content"]["_version"]}},
+        }
+        for name, body in bodies.items():
+            with self.subTest(body=name):
+                data = self.assertPatched(body)
+
+                self.assertEqual(m.Instance.objects.filter(id=self.instance.id).values(*fields).get(), before)
+                self.assertEqual(Modification.objects.count(), modifications, "no audit")
+                self.assertEqual(data["instance"], read)
+
+    def test_a_change_in_a_repeat_is_saved(self):
+        self.assertPatched({"content": {"child": [{"child_age": 3}]}})
+
+        self.assertEqual(self.instance.json["child"], [{"child_name": "Bob", "child_age": "3"}])
 
     def test_volatile_calculates_are_only_reported(self):
         data = self.assertPatched({"content": {"head_name": "Alicia", "visit_hour": "99"}})

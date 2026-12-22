@@ -67,6 +67,10 @@ class PreparedPatch:
     attachments: list[tuple[str, UploadedFile]] = field(default_factory=list)
     warnings: list[InstanceError] = field(default_factory=list)
 
+    @property
+    def changes_nothing(self) -> bool:
+        return self.org_unit is None and not self.period_changed and self.xml is None
+
 
 def prepare_patch(
     user: User, instance: Instance, data: dict[str, Any], files: Optional[dict[str, UploadedFile]] = None
@@ -187,8 +191,12 @@ def prepare_patch(
     )
     if run is None:
         return None, errors
-    patch.xml = run.xml
-    patch.json = run.json
+    if moved or patch.attachments or not flat.same_answers(instance.json, run.json):
+        patch.xml = run.xml
+        patch.json = run.json
+    else:
+        # the answers the instance has already: its content isn't written again
+        patch.answers_changed = False
     patch.warnings = run.warnings
     patch.warnings += [
         InstanceError(
@@ -273,8 +281,10 @@ def preview_patch(patch: PreparedPatch) -> Instance:
 
 def save_patch(patch: PreparedPatch, user: User) -> Instance:
     """In the caller's transaction, the instance locked (`select_for_update`). A new XML file: the previous one stays
-    in the storage, as after an Enketo edit."""
+    in the storage, as after an Enketo edit. Nothing is saved, nor logged, when nothing changes."""
     instance = patch.instance
+    if patch.changes_nothing:
+        return instance
     original = copy(instance)
     if patch.org_unit is not None:
         if original.is_reference_instance:

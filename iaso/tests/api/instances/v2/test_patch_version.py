@@ -88,6 +88,15 @@ class InstancesV2PatchVersionTestCase(InstancesV2TestCase):
         self.assertEqual((self.instance.form_version, self.instance.json["head_name"]), (self.form_version, "Alicia"))
         self.assertEqual([(w["code"], w["field"]) for w in data["warnings"]], [("DROPPED", "content.water_source")])
 
+    def test_an_instance_not_linked_to_its_version(self):
+        """The same content: linking it is a change all the same."""
+        m.Instance.objects.filter(id=self.instance.id).update(form_version=None)
+
+        self.assertJSONResponse(self.patch({"content": {"_version": VERSION}}), status.HTTP_200_OK)
+
+        self.instance.refresh_from_db()
+        self.assertEqual(self.instance.form_version, self.form_version)
+
     def test_a_question_the_version_requires(self):
         self.assertRefused({"content": {"_version": NEXT_VERSION}}, [("REQUIRED", "content.water_source")])
 

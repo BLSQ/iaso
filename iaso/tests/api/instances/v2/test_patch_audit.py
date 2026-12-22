@@ -56,6 +56,13 @@ class InstancesV2PatchAuditTestCase(InstancesV2TestCase):
 
         self.assertAudit(data, has_problem=True, json_body={"instance_id": str(self.instance.id), "content": "x"})
 
+    def test_an_instance_id_in_the_body_does_not_replace_the_one_of_the_url(self):
+        data = self.assertJSONResponse(
+            self.patch({"instance_id": "999999", "period": "202612"}), status.HTTP_400_BAD_REQUEST
+        )
+
+        self.assertAudit(data, has_problem=True, json_body={"instance_id": str(self.instance.id), "period": "202612"})
+
     def test_dry_run_kept_without_problem(self):
         data = self.assertJSONResponse(self.patch({"period": "202612"}, query="?dry_run=true"), status.HTTP_200_OK)
 

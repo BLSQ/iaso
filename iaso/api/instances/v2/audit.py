@@ -28,7 +28,8 @@ def start_audit(
     """`instance_id`: the one a `PATCH` is about (from its URL)."""
     body = data if isinstance(data, dict) else {"body": data}
     if instance_id is not None:
-        body = {"instance_id": instance_id, **body}
+        # last: one sent in the body (refused, not a field) doesn't replace it
+        body = {**body, "instance_id": instance_id}
     if files:
         body = {**body, "attachments": [_describe(name, file) for name, file in files.items()]}
     if unstorable_values(body):

@@ -152,6 +152,12 @@ class AlgorithmRun(models.Model):
         }
 
 
+class LinkQuerySet(models.QuerySet):
+    def filter_for_user(self, user: User | AnonymousUser):
+        """Links whose source is in a data source of the user's account."""
+        return self.filter(source__version__data_source__in=DataSource.objects.filter_for_user(user))
+
+
 class Link(models.Model):
     destination = models.ForeignKey(
         "OrgUnit",
@@ -176,6 +182,8 @@ class Link(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = LinkQuerySet.as_manager()
 
     def __str__(self):
         return f"{self.destination} - {self.source} - {self.algorithm_run} -{self.similarity_score:d}"

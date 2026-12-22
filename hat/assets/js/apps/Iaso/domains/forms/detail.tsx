@@ -1,20 +1,34 @@
 import React, {
     FunctionComponent,
+    SyntheticEvent,
     useCallback,
     useMemo,
     useState,
 } from 'react';
-import Box from '@mui/material/Box/Box';
-import makeStyles from '@mui/styles/makeStyles/makeStyles';
+import AttachFileIcon from '@mui/icons-material/AttachFile';
+import EventNoteOutlinedIcon from '@mui/icons-material/EventNoteOutlined';
+import FilterListIcon from '@mui/icons-material/FilterList';
+import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
+import TuneIcon from '@mui/icons-material/Tune';
+import Tab from '@mui/material/Tab/Tab';
+import Tabs from '@mui/material/Tabs/Tabs';
 import {
+    IntlMessage,
     LoadingSpinner,
     useGoBack,
+    useRedirectTo,
     useRedirectToReplace,
     useSafeIntl,
 } from 'bluesquare-components';
 import { useFormik } from 'formik';
+import {
+    GREY_PAGE_BODY_PADDING_Y,
+    GreyPageWrapper,
+} from 'Iaso/components/GreyPageWrapper';
 import { FormPredefinedFilters } from 'Iaso/domains/forms/components/FormPredefinedFilters';
-import { TopBarWithTabs } from '../../components/nav/TopBarWithTabs';
+import { smallTabsOverrides } from 'Iaso/styles';
+import { SxStyles } from 'Iaso/types/general';
+import TopBar from '../../components/nav/TopBarComponent';
 import { baseUrls } from '../../constants/urls';
 import {
     useApiErrorValidation,
@@ -22,7 +36,10 @@ import {
 } from '../../libs/validation';
 import { useParamsObject } from '../../routing/hooks/useParamsObject';
 import { FormAttachments } from './components/FormAttachments';
-import { FormDetailHeader } from './components/FormDetailHeader';
+import {
+    FormDetailHeaderActions,
+    FormDetailHeaderTitle,
+} from './components/FormDetailHeader';
 import FormForm from './components/FormFormComponent';
 import { FormPeriodDeadline } from './components/FormPeriodDeadline';
 import FormVersions from './components/FormVersionsComponent';
@@ -33,24 +50,19 @@ import { useGetForm } from './requests';
 import { Form, FormParams, FormValues } from './types/forms';
 import { useFormDetailValidation } from './validation';
 
-const TOP_BAR_HEIGHT = 64;
-const TOP_BAR_WITH_TABS_HEIGHT = 112;
-const DETAILS_MAX_WIDTH = 860;
-
-const useStyles = makeStyles(theme => ({
-    page: {
-        height: `calc(100vh - ${TOP_BAR_WITH_TABS_HEIGHT}px)`,
-        overflow: 'auto',
-        backgroundColor: theme.palette.grey[100],
-        padding: theme.spacing(0, 4, 4),
-        [theme.breakpoints.down('md')]: {
-            padding: theme.spacing(0, 2, 2),
-        },
+const styles = {
+    tabs: {
+        ...smallTabsOverrides,
+        flexShrink: 0,
+        marginBottom: 3,
+        position: 'sticky',
+        // Sticky offsets start below the scroll container's padding.
+        top: theme => theme.spacing(-GREY_PAGE_BODY_PADDING_Y),
+        zIndex: 2,
+        // Opaque so the scrolled content doesn't show through.
+        backgroundColor: theme => theme.palette.primary.background,
     },
-    pageWithoutTabs: {
-        height: `calc(100vh - ${TOP_BAR_HEIGHT}px)`,
-    },
-}));
+} satisfies SxStyles;
 
 type Tab =
     | 'details'
@@ -59,13 +71,33 @@ type Tab =
     | 'attachments'
     | 'filters';
 
-const TAB_TITLES: Record<Tab, (typeof MESSAGES)[keyof typeof MESSAGES]> = {
-    details: MESSAGES.details,
-    period_deadline: MESSAGES.periodSubmissionDeadline,
-    versions: MESSAGES.formVersions,
-    attachments: MESSAGES.attachments,
-    filters: MESSAGES.predefinedFilters,
+type TabConfig = {
+    value: Tab;
+    label: IntlMessage;
+    Icon: typeof TuneIcon;
 };
+
+const DETAILS_TAB: TabConfig = {
+    value: 'details',
+    label: MESSAGES.details,
+    Icon: TuneIcon,
+};
+
+// These tabs need a saved form to be attached to.
+const SAVED_FORM_TABS: TabConfig[] = [
+    {
+        value: 'period_deadline',
+        label: MESSAGES.periodDeadlineTab,
+        Icon: EventNoteOutlinedIcon,
+    },
+    { value: 'versions', label: MESSAGES.versions, Icon: LayersOutlinedIcon },
+    { value: 'attachments', label: MESSAGES.attachments, Icon: AttachFileIcon },
+    {
+        value: 'filters',
+        label: MESSAGES.predefinedFilters,
+        Icon: FilterListIcon,
+    },
+];
 
 const defaultForm = {
     id: null,
@@ -162,8 +194,8 @@ const FormDetail: FunctionComponent = () => {
     );
     const [tab, setTab] = useState<Tab>((params.tab as Tab) || 'details');
     const redirectToReplace = useRedirectToReplace();
+    const redirectTo = useRedirectTo();
     const { formatMessage } = useSafeIntl();
-    const classes: Record<string, string> = useStyles();
     const isNew = params.formId === '0';
 
     const { mutateAsync: saveForm } = useSaveForm();
@@ -223,107 +255,107 @@ const FormDetail: FunctionComponent = () => {
         [goBack, resetForm, isNew],
     );
 
-    const handleChangeTab = (newTab: Tab) => {
-        setTab(newTab);
-        const newParams = {
-            ...params,
-            tab: newTab,
-        };
-        redirectToReplace(baseUrls.formDetail, newParams);
-    };
-
-    const topBarTabs = useMemo(
-        () =>
-            isNew
-                ? []
-                : [
-                      {
-                          value: 'details' as const,
-                          label: formatMessage(MESSAGES.details),
-                      },
-                      {
-                          value: 'period_deadline' as const,
-                          label: formatMessage(MESSAGES.periodDeadlineTab),
-                      },
-                  ],
-        [formatMessage, isNew],
+    const handleChangeTab = useCallback(
+        (newTab: Tab) => {
+            setTab(newTab);
+            redirectToReplace(baseUrls.formDetail, { ...params, tab: newTab });
+        },
+        [params, redirectToReplace],
     );
+    const handleTabsChange = useCallback(
+        (_event: SyntheticEvent, newTab: Tab) => handleChangeTab(newTab),
+        [handleChangeTab],
+    );
+    const goToPeriodDeadline = useCallback(
+        () => handleChangeTab('period_deadline'),
+        [handleChangeTab],
+    );
+
+    const tabs = isNew ? [DETAILS_TAB] : [DETAILS_TAB, ...SAVED_FORM_TABS];
     const formId = parseInt(params.formId, 10);
     return (
         <>
-            <TopBarWithTabs<Tab>
-                title={`${formatMessage(MESSAGES.detailTitle)}: ${values.name}`}
-                tabs={topBarTabs}
-                tab={tab}
-                handleChangeTab={handleChangeTab}
+            <TopBar
+                title={formatMessage(
+                    isNew ? MESSAGES.createForm : MESSAGES.detailTitle,
+                )}
                 displayBackButton
-                goBack={() => goBack()}
+                goBack={() => redirectTo(baseUrls.forms)}
             />
             {(isFormLoading || isSubmitting) && <LoadingSpinner />}
-            <Box
-                className={`${classes.page} ${
-                    isNew ? classes.pageWithoutTabs : ''
-                }`}
+            <GreyPageWrapper
+                maxWidth="md"
+                title={
+                    <FormDetailHeaderTitle
+                        name={values.name}
+                        isModified={dirty}
+                    />
+                }
+                actions={
+                    <FormDetailHeaderActions
+                        formId={isNew ? undefined : formId}
+                        cancelDisabled={!isNew && !dirty}
+                        saveDisabled={!dirty || !isValid || isSubmitting}
+                        onCancel={handleCancel}
+                        onSave={handleSubmit}
+                    />
+                }
             >
-                <FormDetailHeader
-                    title={formatMessage(TAB_TITLES[tab])}
-                    formId={isNew ? undefined : formId}
-                    isModified={dirty}
-                    showCancel
-                    cancelDisabled={!isNew && !dirty}
-                    saveDisabled={!dirty || !isValid || isSubmitting}
-                    onCancel={handleCancel}
-                    onSave={() => handleSubmit()}
-                    maxWidth={DETAILS_MAX_WIDTH}
-                />
-                <Box maxWidth={DETAILS_MAX_WIDTH} mx="auto">
-                    {tab === 'details' && (
-                        <FormForm
-                            values={values}
-                            setFieldValue={onChange}
-                            getErrors={getErrors}
-                            onEditPeriodType={
-                                isNew
-                                    ? undefined
-                                    : () => handleChangeTab('period_deadline')
-                            }
+                <Tabs value={tab} onChange={handleTabsChange} sx={styles.tabs}>
+                    {tabs.map(({ value, label, Icon }) => (
+                        <Tab
+                            key={value}
+                            value={value}
+                            label={formatMessage(label)}
+                            iconPosition="start"
+                            icon={<Icon />}
                         />
-                    )}
-                    {!isNew && (
-                        <>
-                            {tab === 'period_deadline' && (
-                                <FormPeriodDeadline
-                                    values={values}
-                                    setFieldValue={onChange}
-                                    getErrors={getErrors}
-                                    originalSinglePerPeriod={Boolean(
-                                        initialValues.single_per_period,
-                                    )}
-                                    formId={formId}
-                                    savedPromptnessPeriodType={
-                                        savedValues.track_promptness
-                                            ? savedValues.period_type
-                                            : undefined
-                                    }
-                                />
-                            )}
-                            {tab === 'versions' && (
-                                <FormVersions
-                                    periodType={values.period_type || undefined}
-                                    formId={formId}
-                                    params={params}
-                                />
-                            )}
-                            {tab === 'attachments' && (
-                                <FormAttachments params={params} />
-                            )}
-                            {tab === 'filters' && (
-                                <FormPredefinedFilters params={params} />
-                            )}
-                        </>
-                    )}
-                </Box>
-            </Box>
+                    ))}
+                </Tabs>
+                {tab === 'details' && (
+                    <FormForm
+                        values={values}
+                        setFieldValue={onChange}
+                        getErrors={getErrors}
+                        onEditPeriodType={
+                            isNew ? undefined : goToPeriodDeadline
+                        }
+                    />
+                )}
+                {!isNew && (
+                    <>
+                        {tab === 'period_deadline' && (
+                            <FormPeriodDeadline
+                                values={values}
+                                setFieldValue={onChange}
+                                getErrors={getErrors}
+                                originalSinglePerPeriod={Boolean(
+                                    initialValues.single_per_period,
+                                )}
+                                formId={formId}
+                                savedPromptnessPeriodType={
+                                    savedValues.track_promptness
+                                        ? savedValues.period_type
+                                        : undefined
+                                }
+                            />
+                        )}
+                        {tab === 'versions' && (
+                            <FormVersions
+                                periodType={values.period_type || undefined}
+                                formId={formId}
+                                params={params}
+                            />
+                        )}
+                        {tab === 'attachments' && (
+                            <FormAttachments params={params} />
+                        )}
+                        {tab === 'filters' && (
+                            <FormPredefinedFilters params={params} />
+                        )}
+                    </>
+                )}
+            </GreyPageWrapper>
         </>
     );
 };

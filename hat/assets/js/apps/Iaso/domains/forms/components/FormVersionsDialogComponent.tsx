@@ -61,6 +61,7 @@ type Props = {
     formId?: number;
     titleMessage: IntlMessage;
     renderTrigger: (props: { openDialog: () => void }) => React.JSX.Element;
+    defaultOpen?: boolean;
 };
 
 const FormVersionsDialogComponent: FunctionComponent<Props> = ({

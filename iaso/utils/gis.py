@@ -1,4 +1,46 @@
-from django.contrib.gis.geos import MultiPolygon, Point, Polygon
+import json
+
+from typing import NamedTuple, Optional
+
+from django.contrib.gis.geos import GEOSGeometry, MultiPolygon, Point, Polygon
+
+
+class ParsedGeom(NamedTuple):
+    geom: Optional[GEOSGeometry]
+    is_valid: bool
+
+
+def parse_geom(value) -> ParsedGeom:
+    """Parse a shape value into the 2D MultiPolygon in SRID 4326 that org unit shape columns take.
+
+    Accepts a WKT / HEX / WKB / GeoJSON string, or a GeoJSON ``dict``. Returns
+    the parsed geometry and whether it is valid. ``None`` or ``""`` is valid
+    and parses to ``None`` (no geometry).
+
+    A Polygon is wrapped in a MultiPolygon. No SRID means 4326. Any other
+    geometry type, a 3D geometry or another SRID is invalid.
+
+    This is the single entry point for turning an external value into a
+    geometry: assign ``geom`` to a geometry field only when ``is_valid``, and
+    never assign the raw value, so the input is always validated first.
+    """
+    if value is None or value == "":
+        return ParsedGeom(None, True)
+    try:
+        if isinstance(value, dict):
+            value = json.dumps(value)
+        geom = GEOSGeometry(value)
+        if isinstance(geom, Polygon):
+            geom = MultiPolygon(geom, srid=geom.srid)
+        if not isinstance(geom, MultiPolygon):
+            return ParsedGeom(None, False)
+        if geom.srid is None:
+            geom.srid = 4326
+        if geom.srid != 4326 or geom.hasz:
+            return ParsedGeom(None, False)
+        return ParsedGeom(geom, True)
+    except Exception:
+        return ParsedGeom(None, False)
 
 
 def convert_2d_point_to_3d(point: Point) -> Point:

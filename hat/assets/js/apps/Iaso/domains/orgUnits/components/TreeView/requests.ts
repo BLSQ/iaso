@@ -178,7 +178,8 @@ export const useGetOrgUnit = (
             enabled: Boolean(orgUnitId),
             staleTime: Infinity,
             cacheTime: 1000 * 60 * 5,
-            keepPreviousData: true,
+            // Only while switching ids: a cleared id must return no org unit.
+            keepPreviousData: Boolean(orgUnitId),
         },
     );
 

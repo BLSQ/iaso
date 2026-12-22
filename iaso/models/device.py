@@ -43,6 +43,16 @@ class DeviceQuerySet(models.QuerySet):
         subquery = (DeviceLog.objects.filter(device_id=OuterRef("pk")).order_by("created_at"))[:1]
         return self.annotate(first_synced_at=Subquery(subquery.values("created_at")))
 
+    def get_or_create_for_account(self, installation_id: str, account) -> tuple["Device", bool]:
+        """
+        A phone has one device per account. Not get_or_create: installation_id isn't unique
+        and prod has duplicates, reuse the oldest one of the account.
+        """
+        device = self.filter(installation_id=installation_id, account=account).order_by("id").first()
+        if device:
+            return device, False
+        return self.create(installation_id=installation_id, account=account), True
+
     def with_instance_count(self) -> Self:
         return self.annotate(instance_count=Count("instance"))
 

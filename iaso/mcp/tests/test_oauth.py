@@ -4,6 +4,7 @@ import json
 
 from datetime import timedelta
 
+from django.contrib.auth.models import User
 from django.test import override_settings
 from django.utils import timezone
 from django.utils.html import escape
@@ -70,6 +71,49 @@ class WellKnownMetadataTest(TestCase):
         self.assertTrue(meta["authorization_endpoint"].endswith("/oauth/authorize/"))
         self.assertTrue(meta["token_endpoint"].endswith("/oauth/token/"))
         self.assertTrue(meta["registration_endpoint"].endswith("/oauth/register/"))
+
+
+class OAuthUrlsTest(TestCase):
+    """Only the OAuth endpoints MCP uses are served, not oauth2_provider's management pages."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="belgium")
+
+    def test_token_and_revoke_endpoints_are_served(self):
+        token = self.client.post("/oauth/token/", {"grant_type": "authorization_code", "code": "unknown"})
+        revoke = self.client.post("/oauth/revoke_token/", {"token": "unknown"})
+
+        self.assertEqual(token.status_code, 401)  # unknown client, answered by oauth2_provider
+        self.assertEqual(token.json()["error"], "invalid_client")
+        self.assertNotEqual(revoke.status_code, 404)
+
+    def test_application_management_pages_are_not_served(self):
+        self.client.force_login(self.user)
+
+        for url in [
+            "/oauth/applications/",
+            "/oauth/applications/register/",
+            "/oauth/applications/1/",
+            "/oauth/applications/1/update/",
+            "/oauth/applications/1/delete/",
+            "/oauth/authorized-tokens/",
+            "/oauth/introspect/",
+        ]:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 404)
+
+        response = self.client.post(
+            "/oauth/applications/register/",
+            {
+                "name": "IASO",
+                "client_type": "public",
+                "authorization_grant_type": "authorization-code",
+                "redirect_uris": "https://example.org/callback",
+            },
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(Application.objects.filter(name="IASO").exists())
 
 
 class DynamicClientRegistrationTest(TestCase):

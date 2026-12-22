@@ -2,8 +2,10 @@
 files, the envelope's checks (org unit, period, one instance per slot), and running an instance through odk_cli."""
 
 import logging
+import math
 import uuid as uuid_module
 
+from collections import deque
 from dataclasses import dataclass
 from io import BytesIO
 from types import SimpleNamespace
@@ -38,6 +40,35 @@ class InstanceError:
 
     def as_json(self) -> dict[str, Any]:
         return {key: value for key, value in self.__dict__.items() if value is not None or key == "field"}
+
+
+def unstorable_values(body: Any) -> dict[str, str]:
+    """What is valid JSON but Postgres can't store: a NUL character, half a surrogate pair, a number too large for a
+    float (`1e999`, read as infinity). The problem by path; a name at fault is reported on the object it's in."""
+    problems = {}
+    # a queue, not a recursion: the body may be nested deeper than Python's stack allows
+    to_check = deque([("", body)])
+    while to_check:
+        path, value = to_check.popleft()
+        if isinstance(value, str) and not _is_storable_text(value):
+            problems[path] = "Null characters and lone surrogates are not allowed."
+        elif isinstance(value, float) and not math.isfinite(value):
+            problems[path] = "A valid number is required."
+        elif isinstance(value, dict):
+            for name, item in value.items():
+                if _is_storable_text(name):
+                    to_check.append((f"{path}.{name}" if path else name, item))
+                else:
+                    problems[path] = "Null characters and lone surrogates are not allowed in names."
+        elif isinstance(value, list):
+            for index, item in enumerate(value):
+                # as the other errors: the serializer's on `instances.0`, the content's on `content.child[1]`
+                to_check.append((f"{path}.{index}" if path == "instances" else f"{path}[{index + 1}]", item))
+    return problems
+
+
+def _is_storable_text(text: str) -> bool:
+    return "\0" not in text and not any("\ud800" <= character <= "\udfff" for character in text)
 
 
 class Batch:

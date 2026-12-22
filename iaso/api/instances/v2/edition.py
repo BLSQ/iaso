@@ -93,9 +93,10 @@ def prepare_patch(
         check_period(form, patch.period, errors)
 
     if form.single_per_period and (patch.org_unit is not None or patch.period_changed) and not errors:
-        org_unit_id = (patch.org_unit or instance.org_unit).id
+        org_unit_id = patch.org_unit.id if patch.org_unit else instance.org_unit_id
         period = patch.period if patch.period_changed else instance.period
-        if period:
+        # an instance without org unit takes no slot
+        if period and org_unit_id:
             lock([slot_key(form.id, org_unit_id, period)])
             # the slot it moves to: never its own
             taken = taken_slot(form, org_unit_id, period)
@@ -139,7 +140,14 @@ def prepare_patch(
                 "Move the instance to another form version and remove repeat instances in two PATCHes",
             )
         ]
-    xml = read_file(instance.file)
+    try:
+        xml = read_file(instance.file)
+    except (ValueError, FileNotFoundError) as error:
+        # no file at all, or not in the storage any more
+        logger.warning("Instance %s can't be edited: %s", instance.id, error)
+        return None, [
+            InstanceError("INVALID_SUBMISSION", None, "This instance's XML file is missing: it can't be edited")
+        ]
     if answers.removed:
         try:
             xml = remove_repeat_instances(xml, [path for _, path in answers.removed])

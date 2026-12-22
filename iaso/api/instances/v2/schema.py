@@ -22,7 +22,7 @@ ERROR_CODES = {
     "CONFLICT": "Already taken (uuid, single-per-period slot, file name) or changed since `expected_updated_at`",
     "UUID_NOT_AVAILABLE": "The uuid is taken by an instance this user can't see",
     "DROPPED": "Warning: moved to another form version, the answer to a question it doesn't have is dropped",
-    "INVALID_SUBMISSION": "The stored XML of the instance isn't one of its form",
+    "INVALID_SUBMISSION": "The stored XML of the instance is missing, or isn't one of its form",
     "NOT_CHECKED": "odk_cli couldn't check the instance (busy, or failing on this form): send it again later",
 }
 ERROR_CODE_CHOICES = [(code, code) for code in ERROR_CODES]

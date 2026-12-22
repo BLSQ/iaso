@@ -81,6 +81,15 @@ class InstancesV2SinglePerPeriodTestCase(InstancesV2TestCase):
             self.client.patch(f"{URL}{other.id}/", {"period": "202610"}, format="json"), status.HTTP_200_OK
         )
 
+    def test_an_instance_without_org_unit_takes_no_slot(self):
+        first, other = self.create(), self.create(period="202612")
+        m.Instance.objects.filter(id__in=[first.id, other.id]).update(org_unit=None)
+
+        response = self.client.patch(f"{URL}{other.id}/", {"period": "202611"}, format="json")
+
+        data = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual((data["instance"]["org_unit_id"], data["instance"]["period"]), (None, "202611"))
+
     def test_other_forms_take_several(self):
         self.form.single_per_period = False
         self.form.save()

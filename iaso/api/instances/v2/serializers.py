@@ -1,6 +1,9 @@
+import math
+
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from iaso.api.instances.v2.common import unstorable_values
 from iaso.api.instances.v2.schema import ERROR_CODE_CHOICES, ERROR_CODES
 from iaso.models import Instance
 
@@ -20,10 +23,30 @@ class StrictSerializer(serializers.Serializer):
         return super().to_internal_value(data)
 
 
+class RequestBodySerializer(StrictSerializer):
+    """A whole request body: checked first for what can't be stored, before any of it is looked up or echoed."""
+
+    def to_internal_value(self, data):
+        problems = unstorable_values(data)
+        if problems:
+            raise serializers.ValidationError({path: [message] for path, message in problems.items()})
+        return super().to_internal_value(data)
+
+
+class FiniteFloatField(serializers.FloatField):
+    """`FloatField` takes "nan" and "inf", which pass `min_value` / `max_value` or can't be rendered back in JSON."""
+
+    def to_internal_value(self, data):
+        value = super().to_internal_value(data)
+        if not math.isfinite(value):
+            self.fail("invalid")
+        return value
+
+
 class InstanceV2LocationInputSerializer(StrictSerializer):
-    latitude = serializers.FloatField(min_value=-90, max_value=90)
-    longitude = serializers.FloatField(min_value=-180, max_value=180)
-    altitude = serializers.FloatField(required=False, allow_null=True)
+    latitude = FiniteFloatField(min_value=-90, max_value=90)
+    longitude = FiniteFloatField(min_value=-180, max_value=180)
+    altitude = FiniteFloatField(required=False, allow_null=True)
     accuracy = serializers.DecimalField(max_digits=7, decimal_places=2, min_value=0, required=False, allow_null=True)
 
 
@@ -53,7 +76,7 @@ class InstanceV2CreateSerializer(StrictSerializer):
     )
 
 
-class InstancesV2CreateSerializer(StrictSerializer):
+class InstancesV2CreateSerializer(RequestBodySerializer):
     """The items are only checked to be objects here: each one is then validated on its own, so that the errors of
     every instance come back together, by `ref`."""
 
@@ -143,7 +166,7 @@ class InstanceV2Serializer(serializers.ModelSerializer):
         return InstanceV2LocationSerializer(instance).data
 
 
-class InstanceV2PatchSerializer(StrictSerializer):
+class InstanceV2PatchSerializer(RequestBodySerializer):
     org_unit_id = serializers.IntegerField(required=False)
     period = serializers.CharField(required=False, allow_null=True, allow_blank=True)
     content = serializers.DictField(

@@ -1,5 +1,7 @@
 import json
 
+from unittest import mock
+
 from rest_framework import status
 
 from hat.api_import.models import APIImport
@@ -64,10 +66,24 @@ class InstancesV2PatchAuditTestCase(InstancesV2TestCase):
         self.assertAudit(data, has_problem=True, json_body={"instance_id": "999999", "period": "202612"})
         APIImport.objects.exclude(id=self.creation_import.id).delete()
 
+        data = self.assertJSONResponse(self.patch({"period": "202612"}, instance_id="abc"), status.HTTP_404_NOT_FOUND)
+        self.assertAudit(data, has_problem=True, json_body={"instance_id": "abc", "period": "202612"})
+        APIImport.objects.exclude(id=self.creation_import.id).delete()
+
         m.InstanceLock.objects.create(instance=self.instance, locked_by=self.user, top_org_unit=self.flanders)
         self.user.iaso_profile.org_units.set([self.antwerp])
         data = self.assertJSONResponse(self.patch({"period": "202612"}), status.HTTP_403_FORBIDDEN)
         self.assertAudit(data, has_problem=True, json_body={"instance_id": str(self.instance.id), "period": "202612"})
+
+    def test_a_crash_is_kept_as_a_problem(self):
+        self.client.raise_request_exception = False
+        with mock.patch("iaso.api.instances.v2.views.prepare_patch", side_effect=RuntimeError("bug")):
+            response = self.patch({"period": "202612"})
+
+        self.assertEqual(response.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
+        api_import = APIImport.objects.exclude(id=self.creation_import.id).get()
+        self.assertTrue(api_import.has_problem)
+        self.assertEqual(api_import.exception, "Not finished: see the server's logs")
 
     def test_app_id_of_the_instances_project(self):
         malaria = m.Project.objects.create(name="Belgium malaria", app_id="be.malaria", account=self.account)

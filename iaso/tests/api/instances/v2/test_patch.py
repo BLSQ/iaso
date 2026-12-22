@@ -206,6 +206,26 @@ class InstancesV2PatchTestCase(InstancesV2TestCase):
                 data = self.assertJSONResponse(self.patch(body), status.HTTP_400_BAD_REQUEST)
                 self.assertEqual({error["code"] for error in data["errors"]}, {"INVALID"})
 
+    def test_what_cant_be_stored_is_refused(self):
+        self.assertRefused({"content": {"head_name": "a\0b"}}, [("INVALID", "content.head_name")])
+        # looked up before the content is checked
+        self.assertRefused({"content": {"_version": "a\0b"}}, [("INVALID", "content._version")])
+        self.assertRefused(
+            {"content": {"child": [{"child_name": "a\0b"}]}}, [("INVALID", "content.child[1].child_name")]
+        )
+
+    def test_an_instance_without_its_xml_file(self):
+        self.instance.file.storage.delete(self.file_name)
+        self.assertRefused({"content": {"population": 5}}, [("INVALID_SUBMISSION", None)])
+
+        # its period isn't in the XML
+        self.assertPatched({"period": "202612"})
+        self.assertEqual(self.instance.period, "202612")
+
+        m.Instance.objects.filter(id=self.instance.id).update(file="")
+        self.file_name = ""
+        self.assertRefused({"content": {"population": 5}}, [("INVALID_SUBMISSION", None)])
+
     def test_odk_cli_unavailable(self):
         with (
             override_settings(ODK_CLI_PATH="/nonexistent/odk_cli"),

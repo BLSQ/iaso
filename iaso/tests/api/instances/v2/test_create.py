@@ -1,3 +1,4 @@
+import json
 import uuid
 
 from unittest import mock
@@ -7,6 +8,7 @@ from django.test import override_settings
 from lxml import etree
 from rest_framework import status
 
+from hat.api_import.models import APIImport
 from hat.audit.models import INSTANCE_API, Modification
 from iaso import models as m
 from iaso.api.instances.v2.creation import recheck_under_lock
@@ -224,6 +226,9 @@ class InstancesV2CreateTestCase(InstancesV2TestCase):
             ({"content": {"instanceID": "uuid:other"}, "uuid": str(uuid.uuid4())}, [("INVALID", "content.instanceID")]),
             ({"orgunit_id": 1}, [("INVALID", "orgunit_id")]),
             ({"location": {"latitude": 91, "longitude": 4}}, [("INVALID", "location.latitude")]),
+            ({"location": {"latitude": "nan", "longitude": 4}}, [("INVALID", "location.latitude")]),
+            ({"location": {"latitude": 51, "longitude": "nan"}}, [("INVALID", "location.longitude")]),
+            ({"location": {"latitude": 51, "longitude": 4, "altitude": "inf"}}, [("INVALID", "location.altitude")]),
         ]
         for overrides, errors in cases:
             with self.subTest(overrides=overrides):
@@ -396,6 +401,39 @@ class InstancesV2CreateTestCase(InstancesV2TestCase):
                 self.assertResponseCompliantToSwagger(data, "InstanceV2ErrorsResponse")
                 self.assertEqual([(e["code"], e["field"]) for e in data["errors"]], expected)
         self.assertFalse(m.Instance.objects.exists())
+
+    def test_what_cant_be_stored_is_refused(self):
+        """Valid JSON that Postgres refuses: a 400 saying where, not a 500."""
+        cases = [
+            ({"content": {"head_name": "a\0b"}}, "instances.0.content.head_name"),
+            ({"content": {"head_name": "\ud800"}}, "instances.0.content.head_name"),
+            ({"content": {"child": [{}, {"child_name": "a\0b"}]}}, "instances.0.content.child[2].child_name"),
+            ({"content": {"a\0b": 1}}, "instances.0.content"),
+            ({"ref": "\ud800"}, "instances.0.ref"),
+            ({"uuid": "a\0b"}, "instances.0.uuid"),
+        ]
+        for overrides, field in cases:
+            with self.subTest(overrides=overrides):
+                self.assertCantBeStored(json.dumps({"instances": [self.payload(**overrides)]}), field)
+        with self.subTest("a number too large for a float"):
+            body = json.dumps({"instances": [self.payload(content={"population": 12345})]})
+            self.assertCantBeStored(body.replace("12345", "1e999"), "instances.0.content.population")
+        self.assertFalse(m.Instance.objects.exists())
+
+    def assertCantBeStored(self, body: str, field: str):
+        response = self.client.post(URL, body, content_type="application/json")
+        data = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertResponseCompliantToSwagger(data, "InstanceV2ErrorsResponse")
+        self.assertEqual([(error["code"], error["field"]) for error in data["errors"]], [("INVALID", field)])
+        api_import = APIImport.objects.get(id=data["import_id"])
+        self.assertTrue(api_import.has_problem)
+        self.assertEqual(json.loads(api_import.json_body["body"]), json.loads(body), "kept whole, as text")
+
+    @requires_odk_cli
+    def test_any_other_character_is_accepted(self):
+        instance = self.create(content={"head_name": "Zoé 👩‍👧 \\u0000"})
+
+        self.assertEqual(instance.json["head_name"], "Zoé 👩‍👧 \\u0000")
 
     @override_settings(ODK_CLI_PATH="/nonexistent/odk_cli")
     def test_odk_cli_unavailable(self):

@@ -4,8 +4,10 @@ from typing import Any, Optional
 
 from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
+from django.http import Http404
 from drf_spectacular.utils import OpenApiResponse, PolymorphicProxySerializer, extend_schema
 from rest_framework import permissions, serializers, status, viewsets
+from rest_framework.generics import get_object_or_404
 from rest_framework.renderers import JSONRenderer
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -128,8 +130,10 @@ class InstancesV2ViewSet(viewsets.GenericViewSet):
 
         with transaction.atomic():
             queryset = self.get_queryset().select_related("form", "form_version", "org_unit", "project")
-            instance = queryset.select_for_update(of=("self",)).filter(pk=pk).first()
-            if instance is None:
+            try:
+                # DRF's: an id that isn't a number is a 404 too
+                instance = get_object_or_404(queryset.select_for_update(of=("self",)), pk=pk)
+            except Http404:
                 return Response({"detail": "No such instance"}, status=status.HTTP_404_NOT_FOUND), None
             if not instance.can_user_modify(request.user):
                 locked = Response(

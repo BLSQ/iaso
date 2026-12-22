@@ -15,6 +15,7 @@ from rest_framework.response import Response
 
 from hat.api_import.models import APIImport
 from iaso.api.common import REQUEST_HEADER_INFO_KEYS
+from iaso.api.instances.v2.common import unstorable_values
 from iaso.models import Project
 
 
@@ -30,10 +31,16 @@ def start_audit(
         body = {"instance_id": instance_id, **body}
     if files:
         body = {**body, "attachments": [_describe(name, file) for name, file in files.items()]}
+    if unstorable_values(body):
+        # about to be refused, kept all the same: as text, where JSON's escapes (`\u0000`) are plain characters
+        body = {"body": json.dumps(body)}
     return APIImport.objects.create(
         user=request.user,
         import_type=IMPORT_TYPE,
         json_body=body,
+        # until `finish_audit`: what stays if the request crashes
+        has_problem=True,
+        exception="Not finished: see the server's logs",
         headers={key: request.META.get(key) for key in REQUEST_HEADER_INFO_KEYS},
         # the import lists show an account the rows of its projects' app ids: the user's first project until an
         # instance's own project is known

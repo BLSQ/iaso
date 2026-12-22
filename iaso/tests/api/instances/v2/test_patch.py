@@ -214,6 +214,16 @@ class InstancesV2PatchTestCase(InstancesV2TestCase):
             {"content": {"child": [{"child_name": "a\0b"}]}}, [("INVALID", "content.child[1].child_name")]
         )
 
+    def test_a_deleted_instance_cant_be_changed(self):
+        self.instance.soft_delete()
+
+        self.assertRefused({"content": {"population": 5}}, [("INVALID", None)])
+        self.assertRefused({"period": "202612"}, [("INVALID", None)])
+        self.assertEqual(self.instance.period, "202611")
+
+        self.instance.restore()
+        self.assertPatched({"period": "202612"})
+
     def test_an_instance_without_its_xml_file(self):
         self.instance.file.storage.delete(self.file_name)
         self.assertRefused({"content": {"population": 5}}, [("INVALID_SUBMISSION", None)])

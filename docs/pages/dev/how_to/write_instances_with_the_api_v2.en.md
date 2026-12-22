@@ -147,6 +147,7 @@ curl -X PATCH "$IASO/api/v2/instances/456/" \
   `null` removes one (`"child": [null, {"child_age": "3"}]`: the first child removed, the age is the second's, now the
   first). `"child": null` removes them all. A repeat following a count (`repeat_count`) changes with its count only.
 - `org_unit_id` and `period` can change too; the org unit's values (`current_ou_name`...) follow.
+- A deleted instance can't be changed (`400`): restore it first.
 - `expected_updated_at` (optional): refused (`CONFLICT`) if the instance changed since it was read.
 - The whole instance must be valid afterwards, but for a problem it already had on a question the `PATCH` doesn't
   answer (saved before its form changed...): reported in `warnings` ("Already in the instance"), left as it is.

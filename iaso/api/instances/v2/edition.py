@@ -73,6 +73,9 @@ def prepare_patch(
     patch = PreparedPatch(instance=instance)
     form = instance.form
 
+    if instance.deleted:
+        return None, [InstanceError("INVALID", None, "This instance is deleted: it can't be changed")]
+
     expected = data.get("expected_updated_at")
     if expected is not None and expected != instance.updated_at:
         errors.append(

@@ -263,11 +263,7 @@ def save_patch(patch: PreparedPatch, user: User) -> Instance:
     if patch.xml is not None:
         instance.file = ContentFile(patch.xml, name=f"{instance.uuid or instance.id}.xml")
         instance.get_and_save_json_of_xml(force=True, save=False, xml_content=patch.xml)
-        try:
-            instance.convert_location_from_field(save=False)
-        except ValueError as error:
-            # as on upload (`process_instance_file`): a location question that can't be read isn't the edit's fault
-            logger.exception(error)
+        _follow_location_question(instance, original.json)
     if patch.answers_changed:
         # as an Enketo edit: an older edit still on a phone doesn't overwrite this one, and phones download it. Not for
         # the org unit or the period alone: answers waiting on a phone would be lost, for a change they don't touch
@@ -278,6 +274,22 @@ def save_patch(patch: PreparedPatch, user: User) -> Instance:
         create_instance_file(instance, name, attachment)
     log_modification(original, instance, INSTANCE_API, user=user)
     return instance
+
+
+def _follow_location_question(instance: Instance, json_before: Optional[dict]) -> None:
+    """The instance is where its form's location question says, nowhere once this answer is cleared. Not answered
+    before either, the location comes from elsewhere (the phone's GPS, `location` in the `POST`): kept."""
+    location_field = instance.form.location_field
+    if not instance.json.get(location_field):
+        if (json_before or {}).get(location_field):
+            instance.location = None
+            instance.accuracy = None
+        return
+    try:
+        instance.convert_location_from_field(save=False)
+    except ValueError as error:
+        # as on upload (`process_instance_file`): a location question that can't be read isn't the edit's fault
+        logger.exception(error)
 
 
 def _iso(instance: Instance) -> str:

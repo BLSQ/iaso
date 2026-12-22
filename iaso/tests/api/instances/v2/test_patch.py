@@ -2,6 +2,7 @@ import copy
 
 from unittest import mock
 
+from django.contrib.gis.geos import Point
 from django.core.files.base import ContentFile
 from django.test import override_settings
 from pyxform.builder import create_survey_element_from_dict
@@ -281,6 +282,19 @@ class InstancesV2PatchTestCase(InstancesV2TestCase):
             self.assertPatched({"content": {"head_name": "Alice"}})
         logger.exception.assert_called_once()
         self.assertEqual((self.instance.json["head_name"], self.instance.location.coords), ("Alice", (4.3, 50.8, 10)))
+
+    def test_clearing_the_location_question_clears_the_location(self):
+        m.Instance.objects.filter(id=self.instance.id).update(location=Point(4.3, 50.8, 10, srid=4326), accuracy=5)
+        m.Form.objects.filter(id=self.form.id).update(location_field="district_code")
+
+        self.assertPatched({"content": {"population": 4}})
+        self.assertEqual(self.instance.location.coords, (4.3, 50.8, 10), "not from the question: kept")
+
+        self.assertPatched({"org_unit_id": self.brussels.id, "content": {"district_code": "50.9 4.4 20 6"}})
+        self.assertEqual((self.instance.location.coords, self.instance.accuracy), ((4.4, 50.9, 20), 6))
+
+        self.assertPatched({"content": {"district_code": None}})
+        self.assertEqual((self.instance.location, self.instance.accuracy), (None, None))
 
     def test_an_instance_of_none_of_the_users_projects(self):
         malaria = m.Project.objects.create(name="Belgium malaria", app_id="be.malaria", account=self.account)

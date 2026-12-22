@@ -9,6 +9,7 @@ import makeStyles from '@mui/styles/makeStyles/makeStyles';
 import {
     LoadingSpinner,
     useGoBack,
+    useRedirectTo,
     useRedirectToReplace,
     useSafeIntl,
 } from 'bluesquare-components';
@@ -162,6 +163,7 @@ const FormDetail: FunctionComponent = () => {
     );
     const [tab, setTab] = useState<Tab>((params.tab as Tab) || 'details');
     const redirectToReplace = useRedirectToReplace();
+    const redirectTo = useRedirectTo();
     const { formatMessage } = useSafeIntl();
     const classes: Record<string, string> = useStyles();
     const isNew = params.formId === '0';
@@ -245,6 +247,10 @@ const FormDetail: FunctionComponent = () => {
                           value: 'period_deadline' as const,
                           label: formatMessage(MESSAGES.periodDeadlineTab),
                       },
+                      {
+                          value: 'versions' as const,
+                          label: formatMessage(MESSAGES.formVersions),
+                      },
                   ],
         [formatMessage, isNew],
     );
@@ -257,7 +263,7 @@ const FormDetail: FunctionComponent = () => {
                 tab={tab}
                 handleChangeTab={handleChangeTab}
                 displayBackButton
-                goBack={() => goBack()}
+                goBack={() => redirectTo(baseUrls.forms)}
             />
             {(isFormLoading || isSubmitting) && <LoadingSpinner />}
             <Box

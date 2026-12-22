@@ -9,3 +9,16 @@ export const changeRequestModeOptions = [
     value: changeRequestMode,
     label: MESSAGES[changeRequestMode.toLowerCase() as keyof typeof MESSAGES],
 }));
+
+export const FORM_VERSIONS_DEFAULT_VISIBLE_COLUMNS = [
+    'version_id',
+    'created_at',
+    'created_by__username',
+    'updated_at',
+    'updated_by__username',
+];
+
+export const FORM_VERSIONS_COLUMNS_SELECT_CONFIG = {
+    defaultVisibleColumns: FORM_VERSIONS_DEFAULT_VISIBLE_COLUMNS,
+    fieldsParam: 'versionsFields',
+};

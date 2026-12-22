@@ -1725,6 +1725,71 @@ msgstr "Parent 4"
 msgid "Correlation ID"
 msgstr "ID de corrélation"
 
+#: iaso/api/org_units/views.py
+msgid "Type"
+msgstr "Type"
+
+#: iaso/api/org_units/views.py
+msgid "Code"
+msgstr "Code"
+
+#: iaso/api/org_units/views.py
+msgid "Opening date"
+msgstr "Date d'ouverture"
+
+#: iaso/api/org_units/views.py
+msgid "Closing date"
+msgstr "Date de fermeture"
+
+#: iaso/api/org_units/views.py
+msgid "Source"
+msgstr "Source"
+
+#: iaso/api/org_units/views.py
+msgid "Parent 1 external reference"
+msgstr "Référence externe du parent 1"
+
+#: iaso/api/org_units/views.py
+msgid "Parent 2 external reference"
+msgstr "Référence externe du parent 2"
+
+#: iaso/api/org_units/views.py
+msgid "Parent 3 external reference"
+msgstr "Référence externe du parent 3"
+
+#: iaso/api/org_units/views.py
+msgid "Parent 4 external reference"
+msgstr "Référence externe du parent 4"
+
+#: iaso/api/org_units/views.py
+#, python-brace-format
+msgid "Total submissions {form_name}"
+msgstr "Total de soumissions {form_name}"
+
+#: iaso/api/org_units/views.py
+msgid "Total submissions"
+msgstr "Total de soumissions"
+
+#: iaso/api/forms/views.py
+msgid "Period type"
+msgstr "Périodicité"
+
+#: iaso/api/forms/views.py
+msgid "Single response per period"
+msgstr "Une seule réponse par période"
+
+#: iaso/api/forms/views.py
+msgid "Projects"
+msgstr "Projets"
+
+#: iaso/api/forms/views.py
+msgid "Submissions"
+msgstr "Soumissions"
+
+#: iaso/api/forms/views.py
+msgid "Last submission"
+msgstr "Dernière soumission"
+
 #, python-format
 #~ msgid "Org units not below the planning target geography: %(ids)s"
 #~ msgstr ""

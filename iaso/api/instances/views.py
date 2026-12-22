@@ -18,7 +18,6 @@ from django.db import connection, transaction
 from django.db.models import Case, Count, Exists, F, OuterRef, Q, QuerySet, TextField, Value, When
 from django.db.models.functions import Cast, Concat, JSONObject, Replace
 from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse
-from django.utils import translation
 from django.utils.timezone import now
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.types import OpenApiTypes
@@ -40,7 +39,7 @@ from iaso.api.common import (
     parse_comma_separated_numeric_values,
     safe_api_import,
 )
-from iaso.api.common.utils import comma_separated_names, get_export_language
+from iaso.api.common.utils import comma_separated_names, translate_export_columns
 from iaso.api.instances.filters import get_form_from_instance_filters, parse_instance_filters
 from iaso.api.instances.import_cache import InstanceImportCache
 from iaso.api.instances.json import JsonbPathQueryFirst, JsonPathField, RegexpReplace
@@ -284,12 +283,11 @@ class InstancesViewSet(viewsets.ViewSet):
         )
 
     @staticmethod
-    def _file_export_columns(form: Form, queryset: "QuerySet[Instance]", user, language: Optional[str] = None):
+    def _file_export_columns(form: Form, queryset: "QuerySet[Instance]", user, lang: Optional[str] = None):
         """Columns, sub columns (question labels) and answers keys shared by the csv/xlsx exports
 
         `user`: the questions hidden from this user as personal data (PII) are left out.
-        `language`: translates the titles. Without it they must never change: API clients (OpenHEXA pipelines,
-        scripts...) read the columns by title.
+        `lang`: language of the titles, see `translate_export_columns`
         """
         columns = [
             {"title": "ID du formulaire", "translated_title": _("Submission ID"), "width": 20},
@@ -325,10 +323,7 @@ class InstancesViewSet(viewsets.ViewSet):
         if form.correlatable:
             columns.append({"title": "correlation id", "translated_title": _("Correlation ID"), "width": 20})
 
-        if language:
-            with translation.override(language):
-                for column in columns:
-                    column["title"] = str(column["translated_title"])
+        columns = translate_export_columns(columns, lang)
 
         sub_columns = ["" for __ in columns]
         allowed_fields = get_allowed_fields(form, user)
@@ -368,9 +363,8 @@ class InstancesViewSet(viewsets.ViewSet):
         if not form:
             return Response({"error": "There is no form"}, status=status.HTTP_400_BAD_REQUEST)
 
-        language = get_export_language(self.request.GET.get("lang"))
         columns, sub_columns, file_content_template = self._file_export_columns(
-            form, queryset, self.request.user, language
+            form, queryset, self.request.user, self.request.GET.get("lang")
         )
         export_queryset = build_submissions_tabular_queryset(queryset, form, file_content_template, columns)
 

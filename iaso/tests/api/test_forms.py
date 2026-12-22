@@ -1,5 +1,8 @@
 import typing
 
+from collections import Counter
+
+from django.conf import settings
 from django.core.files import File
 from django.db import connection
 from django.db.models import Exists, OuterRef
@@ -473,6 +476,34 @@ class FormsAPITestCase(APITestCase):
         headers, _ = self.get_csv_export("")
 
         self.assertEqual(headers, [*EXPORT_BASE_HEADERS, *EXPORT_OPTIONAL_HEADERS])
+
+    def test_forms_list_export_translated_titles(self):
+        expected = [
+            "Form ID",
+            "Name",
+            "Org unit types",
+            "Org unit groups",
+            "Period type",
+            "Single response per period",
+            "Creation date",
+            "Modification date",
+            "Projects",
+            "Submissions",
+            "Last submission",
+        ]
+        with self.subTest(file_format="csv"):
+            self.assertEqual(self.get_csv_export("lang=en")[0], expected)
+        with self.subTest(file_format="xlsx"):
+            response = self.client.get("/api/forms/?xlsx=1&lang=en")
+            self.assertEqual(self.assertXlsxFileResponse(response, expected_name="forms.xlsx")[0], expected)
+        with self.subTest("the default titles are not changed by a translated export"):
+            self.assertEqual(self.get_csv_export("")[0], [*EXPORT_BASE_HEADERS, *EXPORT_OPTIONAL_HEADERS])
+
+    def test_forms_list_export_titles_are_unique_in_each_language(self):
+        for lang in ("", *(code for code, _name in settings.LANGUAGES)):
+            with self.subTest(lang=lang):
+                counts = Counter(title.lower() for title in self.get_csv_export(f"lang={lang}")[0])
+                self.assertEqual([title for title, count in counts.items() if count > 1], [], "duplicate titles")
 
     def test_forms_list_xlsx_optional_columns(self):
         """GET /forms/ xlsx adds the optional columns requested in fields"""

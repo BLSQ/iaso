@@ -25,6 +25,7 @@ import {
 import TopBar from '../../components/nav/TopBarComponent';
 import { baseUrls } from '../../constants/urls';
 import { useParamsObject } from '../../routing/hooks/useParamsObject';
+import { useLocale } from '../app/contexts/LocaleContext';
 import { OrgUnitFiltersContainer } from './components/OrgUnitFiltersContainer';
 import { OrgUnitsMap } from './components/OrgUnitsMap';
 import { TableList } from './components/TableList';
@@ -74,6 +75,7 @@ export const OrgUnits: FunctionComponent = () => {
     const navigate = useNavigate();
     const classes: Record<string, string> = useStyles();
     const { formatMessage } = useSafeIntl();
+    const { locale } = useLocale();
     const downloadOption = useDownloadOption();
     // HOOKS
 
@@ -192,10 +194,13 @@ export const OrgUnits: FunctionComponent = () => {
                         >
                             <DownloadMenuButton
                                 options={[
-                                    downloadOption('csv', getUrl(true, 'csv')),
+                                    downloadOption(
+                                        'csv',
+                                        `${getUrl(true, 'csv')}&lang=${locale}`,
+                                    ),
                                     downloadOption(
                                         'xlsx',
-                                        getUrl(true, 'xlsx'),
+                                        `${getUrl(true, 'xlsx')}&lang=${locale}`,
                                     ),
                                     downloadOption(
                                         'gpkg',

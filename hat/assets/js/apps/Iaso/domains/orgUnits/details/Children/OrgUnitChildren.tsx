@@ -9,6 +9,7 @@ import {
     useDownloadOption,
 } from '../../../../components/DownloadMenuButton';
 import { OU_CHILDREN_PREFIX } from '../../../../constants/urls';
+import { useLocale } from '../../../app/contexts/LocaleContext';
 import { GroupDropdownOption } from '../../configuration/types';
 import { useGetOrgUnitChildren } from '../../hooks/requests/useGetOrgUnitChildren';
 import { useParquetDownloadOption } from '../../hooks/useParquetDownloadOption';
@@ -32,6 +33,7 @@ export const OrgUnitChildren: FunctionComponent<Props> = ({
     groups,
 }) => {
     const { formatMessage } = useSafeIntl();
+    const { locale } = useLocale();
     // Add deafult value "all" for validation status
     const paramsWithDefaultValue = useMemo(() => {
         const copy = { ...params };
@@ -43,8 +45,8 @@ export const OrgUnitChildren: FunctionComponent<Props> = ({
     // Generate the queryString here so it can be used for the download urls
     const queryString = useOrgUnitChildrenQueryString(paramsWithDefaultValue);
     const { data, isFetching: loading } = useGetOrgUnitChildren(queryString);
-    const csvUrl = `${apiUrl}/?${queryString}&csv=true`;
-    const xlsxUrl = `${apiUrl}/?${queryString}&xlsx=true`;
+    const csvUrl = `${apiUrl}/?${queryString}&csv=true&lang=${locale}`;
+    const xlsxUrl = `${apiUrl}/?${queryString}&xlsx=true&lang=${locale}`;
     const gpkgUrl = `${apiUrl}/?${queryString}&gpkg=true`;
     const downloadOption = useDownloadOption();
     const parquetOption = useParquetDownloadOption(extraFields =>

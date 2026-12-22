@@ -224,6 +224,20 @@ class InstancesV2PatchTestCase(InstancesV2TestCase):
         self.instance.restore()
         self.assertPatched({"period": "202612"})
 
+    def test_an_approved_instance_cant_be_changed(self):
+        status_field = "general_validation_status"
+        m.Instance.objects.filter(id=self.instance.id).update(**{status_field: "APPROVED"})
+        for body in ({"content": {"population": 5}}, {"period": "202612"}, {"org_unit_id": self.brussels.id}):
+            with self.subTest(body=body):
+                data = self.assertRefused(body, [("INVALID", None)])
+                self.assertEqual(data["errors"][0]["message"], "This instance is approved: it can't be changed")
+        self.assertEqual((self.instance.period, self.instance.org_unit), ("202611", self.antwerp))
+
+        for validation_status in ("PENDING", "REJECTED", ""):
+            with self.subTest(validation_status=validation_status):
+                m.Instance.objects.filter(id=self.instance.id).update(**{status_field: validation_status})
+                self.assertPatched({"content": {"population": 5}})
+
     def test_an_instance_without_its_xml_file(self):
         self.instance.file.storage.delete(self.file_name)
         self.assertRefused({"content": {"population": 5}}, [("INVALID_SUBMISSION", None)])

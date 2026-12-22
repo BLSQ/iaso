@@ -154,7 +154,8 @@ curl -X PATCH "$IASO/api/v2/instances/456/" \
 - `org_unit_id` and `period` can change too; the org unit's values (`current_ou_name`...) follow.
 - An instance edited on a phone too: the later edit of the answers wins, whenever the phone synchronises. Changing only
   `org_unit_id` or `period` keeps the answers a phone sends afterwards.
-- A deleted instance can't be changed (`400`): restore it first.
+- A deleted instance can't be changed (`400`): restore it first. Nor can an instance approved in its validation
+  workflow.
 - `expected_updated_at` (optional): refused (`CONFLICT`) if the instance changed since it was read.
 - The whole instance must be valid afterwards, but for a problem it already had on a question the `PATCH` doesn't
   answer (saved before its form changed...): reported in `warnings` ("Already in the instance"), left as it is.

@@ -42,6 +42,7 @@ from iaso.api.instances.v2.common import (
     unknown_version,
 )
 from iaso.models import FormVersion, Instance, OrgUnit
+from iaso.models.common import ValidationWorkflowArtefactStatus
 from iaso.odk.flat_content import FlatContent, dropped_answers
 from iaso.odk.form_files import local_copy
 from iaso.odk.instance_editor import EditProblem, edit_instance
@@ -77,6 +78,9 @@ def prepare_patch(
 
     if instance.deleted:
         return None, [InstanceError("INVALID", None, "This instance is deleted: it can't be changed")]
+    if instance.general_validation_status == ValidationWorkflowArtefactStatus.APPROVED:
+        # what was approved would change without anyone approving it: the mobile upload ignores such an edit too
+        return None, [InstanceError("INVALID", None, "This instance is approved: it can't be changed")]
 
     expected = data.get("expected_updated_at")
     if expected is not None and expected != instance.updated_at:

@@ -151,7 +151,8 @@ curl -X PATCH "$IASO/api/v2/instances/456/" \
 ```
 
 - `content` is merged into the instance: a question sent is set, `null` clears it, a question not sent is left as
-  it is. In a repeat, the list gives the repeats by position: `{}` leaves one as it is, a longer list adds repeats,
+  it is. In a repeat, the list gives the repeats by position: `{}` leaves one as it is, a longer list adds repeats
+  (each with at least one answer: a `{}` at the end adds none),
   `null` removes one (`"child": [null, {"child_age": "3"}]`: the first child removed, the age is the second's, now the
   first). `"child": null` removes them all. A repeat following a count (`repeat_count`) changes with its count only.
 - The answer to the form's location question is the instance's `location`: cleared, the instance has none any more.

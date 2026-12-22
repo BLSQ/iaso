@@ -1,6 +1,6 @@
 """Patching an instance: its envelope (org unit, period) and its content, a JSON Merge Patch (RFC 7396) on the flat
 content - a name sent is set, `null` clears it, a name absent is untouched; a repeat's list gives its instances by
-position, `{}` leaves one as it is, a longer list adds instances, `null` removes one (`null` for the whole repeat: all of
+position, `{}` leaves one as it is, a longer list adds instances (an answer in each: `{}` adds none), `null` removes one (`null` for the whole repeat: all of
 them), before the answers.
 
 `content._version` moves the instance to another version of its form: the answers of questions that version doesn't

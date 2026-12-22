@@ -6,7 +6,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import exceptions, permissions, viewsets
 from rest_framework.response import Response
 
-from iaso.api.common.permissions import HasPermission
+from iaso.api.common.permissions import ReadOnlyOrHasPermission
 from iaso.models import AlgorithmRun, DataSource, MatchingAlgorithm, SourceVersion
 from iaso.permissions.core_permissions import CORE_LINKS_PERMISSION
 from iaso.utils.doc import format_doc
@@ -17,7 +17,8 @@ from iaso.utils.doc import format_doc
 class AlgorithmsRunsViewSet(viewsets.ViewSet):
     """Algorithms runs API
 
-    This API is restricted to authenticated users having the "{CORE_LINKS_PERMISSION}" permission
+    Reading the runs of the user's account is open to authenticated users (algorithm run pick list of the org unit
+    details links tab). Launching and deleting require the "{CORE_LINKS_PERMISSION}" permission.
 
     GET /api/algorithmsruns/
     GET /api/algorithmsruns/<id>
@@ -25,7 +26,11 @@ class AlgorithmsRunsViewSet(viewsets.ViewSet):
     DELETE /api/algorithmsruns/<id>
     """
 
-    permission_classes = [permissions.IsAuthenticated, HasPermission(CORE_LINKS_PERMISSION)]
+    permission_classes = [permissions.IsAuthenticated, ReadOnlyOrHasPermission(CORE_LINKS_PERMISSION)]
+
+    def get_queryset(self):
+        sources = DataSource.objects.filter_for_user(self.request.user)
+        return AlgorithmRun.objects.filter(version_1__data_source__in=sources, version_2__data_source__in=sources)
 
     def list(self, request):
         limit = request.GET.get("limit", None)
@@ -38,12 +43,7 @@ class AlgorithmsRunsViewSet(viewsets.ViewSet):
         destination_version = request.GET.get("destinationVersion", None)
         launcher_id = request.GET.get("launcher", None)
 
-        queryset = AlgorithmRun.objects.all()
-
-        profile = request.user.iaso_profile
-        sources = DataSource.objects.filter(projects__account=profile.account).distinct()
-        queryset = queryset.filter(version_1__data_source__in=sources)
-        queryset = queryset.filter(version_2__data_source__in=sources)
+        queryset = self.get_queryset()
 
         if algorithm_id:
             queryset = queryset.filter(algorithm__id=algorithm_id)
@@ -84,8 +84,7 @@ class AlgorithmsRunsViewSet(viewsets.ViewSet):
         version_1 = request.data.get("destination")
         version_2 = request.data.get("source")
         launcher = self.request.user
-        profile = self.request.user.iaso_profile
-        sources = DataSource.objects.filter(projects__account=profile.account).distinct()
+        sources = DataSource.objects.filter_for_user(self.request.user)
 
         v1 = SourceVersion.objects.get(id=version_1)
         v2 = SourceVersion.objects.get(id=version_2)
@@ -98,11 +97,11 @@ class AlgorithmsRunsViewSet(viewsets.ViewSet):
         return Response(run.as_dict())
 
     def retrieve(self, request, pk=None):
-        run_item = get_object_or_404(AlgorithmRun, pk=pk)
+        run_item = get_object_or_404(self.get_queryset(), pk=pk)
         return Response(run_item.as_dict())
 
     def destroy(self, request, pk=None):
-        run_item = get_object_or_404(AlgorithmRun, pk=pk)
+        run_item = get_object_or_404(self.get_queryset(), pk=pk)
         run_item.delete()
         return Response(True)
 
@@ -114,9 +113,10 @@ class AlgorithmsRunsViewSet(viewsets.ViewSet):
         version_destination = request.data.get("versionDestination", -1)
 
         algorithm = MatchingAlgorithm.objects.get(id=algo_id)
-        source_1 = DataSource.objects.get(id=source_origin_id)
+        sources = DataSource.objects.filter_for_user(self.request.user)
+        source_1 = get_object_or_404(sources, id=source_origin_id)
         version_1 = SourceVersion.objects.get(number=version_origin, data_source=source_1)
-        source_2 = DataSource.objects.get(id=source_destination_id)
+        source_2 = get_object_or_404(sources, id=source_destination_id)
         version_2 = SourceVersion.objects.get(number=version_destination, data_source=source_2)
         algo_module = importlib.import_module(algorithm.name)
         algo = algo_module.Algorithm()

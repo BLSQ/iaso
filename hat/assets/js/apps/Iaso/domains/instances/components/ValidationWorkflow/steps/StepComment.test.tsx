@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { Timeline } from 'Iaso/domains/validationWorkflowsConfiguration/types/validationNodes';
 import { renderWithThemeAndIntlProvider } from '../../../../../../../tests/helpers';
 import { StepComment } from './StepComment';
-import { StepState } from './validationSteps';
+import { StepState } from './validationStepsUtils';
 
 const renderComment = (state: StepState, comment?: string) => {
     const item: Timeline = {

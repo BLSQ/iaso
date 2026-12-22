@@ -31,10 +31,7 @@ class DevicePositionCreateSerializer(serializers.Serializer):
 
         device_id = validated_data.pop("device_id")
         p = Project.objects.get_for_user_and_app_id(request.user, request.query_params.get("app_id"))
-        d, created = Device.objects.get_or_create(installation_id=device_id)
-        if created:
-            d.account = p.account
-            d.save()
+        d, created = Device.objects.get_or_create_for_account(device_id, p.account)
 
         if created and not request.user.is_anonymous:
             DeviceOwnership.objects.get_or_create(device=d, project=p, user=request.user)

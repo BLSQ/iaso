@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from iaso.models import DeviceOwnership
+from iaso.models import Device, DeviceOwnership
 
 
 class GetOrCreateDeviceField(serializers.SlugRelatedField):
@@ -15,13 +15,8 @@ class GetOrCreateDeviceField(serializers.SlugRelatedField):
             self.fail("invalid")
 
     def _get_or_create_device(self, project, user, data):
-        queryset = self.get_queryset()
-        lookup = {self.slug_field: data, "account": project.account}
-        # Not get_or_create: installation_id isn't unique and prod has duplicates, reuse the oldest one.
-        device = queryset.filter(**lookup).order_by("id").first()
-        if device is None:
-            device = queryset.create(**lookup)
-            if user.is_authenticated:
-                DeviceOwnership.objects.create(device=device, project=project, user=user)
+        device, created = Device.objects.get_or_create_for_account(installation_id=data, account=project.account)
+        if created and user.is_authenticated:
+            DeviceOwnership.objects.create(device=device, project=project, user=user)
         device.projects.add(project)
         return device

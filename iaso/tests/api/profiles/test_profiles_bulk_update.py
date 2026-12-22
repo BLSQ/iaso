@@ -17,6 +17,7 @@ from iaso.permissions.core_permissions import (
     CORE_USERS_MANAGED_PERMISSION,
 )
 from iaso.test import APITestCase
+from iaso.tests.api.profiles.mixins import DistinctProfileAndUserIdsMixin
 from iaso.tests.api.profiles.test_views.common import PROFILE_LOG_SCHEMA
 
 
@@ -25,7 +26,7 @@ def saveUserProfile(user):
     user.iaso_profile.save()
 
 
-class ProfileBulkUpdateAPITestCase(APITestCase):
+class ProfileBulkUpdateAPITestCase(DistinctProfileAndUserIdsMixin, APITestCase):
     @classmethod
     def setUpTestData(cls):
         cls.account1 = m.Account.objects.create(name="Star Stuff")

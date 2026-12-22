@@ -65,12 +65,19 @@ class TestAccountCustomTranslations(SwaggerTestCaseMixin, APITestCase):
         res = self.client.get(reverse("accounts-custom-translations", kwargs={"pk": self.account.pk}))
         self.assertEqual(res.status_code, status.HTTP_200_OK)
 
+        self.client.force_authenticate(self.account_user_ghi)
+
+        res = self.client.get(reverse("accounts-custom-translations", kwargs={"pk": self.account.pk}))
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+
+        res = self.client.get(reverse("accounts-custom-translations", kwargs={"pk": self.another_account.pk}))
+        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+
     def test_num_queries(self):
         self.client.force_authenticate(self.jane_doe)
 
-        with self.assertNumQueries(3):
-            # 1-2: PERMISSION
-            # 3: SELECT OBJECT
+        with self.assertNumQueries(1):
+            # 1: SELECT OBJECT
             res = self.client.get(reverse("accounts-custom-translations", kwargs={"pk": self.account.pk}))
         self.assertJSONResponse(res, status.HTTP_200_OK)
 
@@ -89,3 +96,10 @@ class TestAccountCustomTranslations(SwaggerTestCaseMixin, APITestCase):
         self.assertValidData(res_data)
 
         self.assertIsNone(res_data["custom_translations"])
+
+        self.client.force_authenticate(self.account_user_ghi)
+
+        res = self.client.get(reverse("accounts-custom-translations", kwargs={"pk": self.account.pk}))
+        res_data = self.assertJSONResponse(res, status.HTTP_200_OK)
+        self.assertValidData(res_data)
+        self.assertEqual(res_data["custom_translations"], {"en": {"custom.key": "Custom value"}})

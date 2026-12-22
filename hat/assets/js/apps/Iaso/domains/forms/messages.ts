@@ -22,6 +22,10 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
         defaultMessage: 'Create form',
         id: 'iaso.forms.create',
     },
+    newForm: {
+        defaultMessage: 'New form',
+        id: 'iaso.forms.newForm',
+    },
     periodDeadlineTab: {
         defaultMessage: 'Period & Deadline',
         id: 'iaso.forms.label.period_deadline',
@@ -333,6 +337,10 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
     formVersions: {
         id: 'iaso.instances.formVersions',
         defaultMessage: 'Form versions',
+    },
+    version: {
+        id: 'iaso.label.version',
+        defaultMessage: 'Version',
     },
     versions: {
         id: 'iaso.label.versions',
@@ -734,7 +742,15 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
     },
     downloadTemplate: {
         id: 'iaso.forms.downloadTemplate',
-        defaultMessage: 'Template for a XLS form',
+        defaultMessage: 'XLSX template',
+    },
+    createdIn: {
+        id: 'iaso.forms.createdIn',
+        defaultMessage: 'Created in',
+    },
+    downloadXlsForm: {
+        id: 'iaso.forms.downloadXlsForm',
+        defaultMessage: 'Download XLSForm',
     },
     cr_mode_none: {
         id: 'iaso.form.cr_mode_none',

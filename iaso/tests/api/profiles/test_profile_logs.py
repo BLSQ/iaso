@@ -18,6 +18,7 @@ from iaso.permissions.core_permissions import (
     CORE_USERS_MANAGED_PERMISSION,
 )
 from iaso.test import APITestCase
+from iaso.tests.api.profiles.mixins import DistinctProfileAndUserIdsMixin
 
 
 user_schema = {
@@ -195,7 +196,7 @@ PROFILE_LOG_DETAIL_SCHEMA = {
 }
 
 
-class ProfileLogsTestCase(APITestCase):
+class ProfileLogsTestCase(DistinctProfileAndUserIdsMixin, APITestCase):
     @classmethod
     def setUpTestData(cls):
         cls.MODULES = [module.codename for module in MODULES]

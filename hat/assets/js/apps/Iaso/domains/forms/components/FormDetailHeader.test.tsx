@@ -2,7 +2,10 @@ import React from 'react';
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithThemeAndIntlProvider } from '../../../../../tests/helpers';
-import { FormDetailHeader } from './FormDetailHeader';
+import {
+    FormDetailHeaderActions,
+    FormDetailHeaderTitle,
+} from './FormDetailHeader';
 
 vi.mock('../../../components/DisplayIfUserHasPerm', () => ({
     DisplayIfUserHasPerm: ({ children }: { children: React.ReactNode }) =>
@@ -26,15 +29,12 @@ vi.mock('../../users/utils', () => ({
     userHasAccessToModule: () => true,
 }));
 
-const renderHeader = (props: Record<string, any> = {}) => {
+const renderActions = (props: Record<string, any> = {}) => {
     const onCancel = vi.fn();
     const onSave = vi.fn();
     renderWithThemeAndIntlProvider(
-        <FormDetailHeader
-            title="Period & submission deadline"
+        <FormDetailHeaderActions
             formId={5}
-            isModified={false}
-            showCancel
             cancelDisabled={false}
             saveDisabled={false}
             onCancel={onCancel}
@@ -45,40 +45,57 @@ const renderHeader = (props: Record<string, any> = {}) => {
     return { onCancel, onSave };
 };
 
-describe('FormDetailHeader', () => {
-    it('displays the title and the links of a saved form', () => {
-        renderHeader();
+describe('FormDetailHeaderTitle', () => {
+    it('displays the name of the form without unsaved changes badge', () => {
+        renderWithThemeAndIntlProvider(
+            <FormDetailHeaderTitle
+                name="Household survey"
+                isModified={false}
+            />,
+        );
         expect(
-            screen.getByRole('heading', {
-                name: 'Period & submission deadline',
-            }),
+            screen.getByRole('heading', { name: 'Household survey' }),
         ).toBeInTheDocument();
-        expect(screen.getByText('Submissions')).toBeInTheDocument();
-        expect(screen.getByText('History')).toBeInTheDocument();
-    });
-
-    it('has no unsaved changes badge when the form is not modified', () => {
-        renderHeader();
         expect(
             screen.queryByTestId('form-detail-unsaved'),
         ).not.toBeInTheDocument();
     });
 
     it('displays the unsaved changes badge when the form is modified', () => {
-        renderHeader({ isModified: true });
+        renderWithThemeAndIntlProvider(
+            <FormDetailHeaderTitle name="Household survey" isModified />,
+        );
         expect(screen.getByTestId('form-detail-unsaved')).toHaveTextContent(
             'Unsaved changes',
         );
     });
 
+    it('falls back to "New form" while the name is empty', () => {
+        renderWithThemeAndIntlProvider(
+            <FormDetailHeaderTitle name="  " isModified={false} />,
+        );
+        expect(
+            screen.getByRole('heading', { name: 'New form' }),
+        ).toBeInTheDocument();
+    });
+});
+
+describe('FormDetailHeaderActions', () => {
+    it('displays the links of a saved form', () => {
+        renderActions();
+        expect(screen.getByText('Form AI')).toBeInTheDocument();
+        expect(screen.getByText('Submissions')).toBeInTheDocument();
+        expect(screen.getByText('History')).toBeInTheDocument();
+    });
+
     it('has no links for a new form', () => {
-        renderHeader({ formId: undefined });
+        renderActions({ formId: undefined });
         expect(screen.queryByText('Submissions')).not.toBeInTheDocument();
         expect(screen.queryByText('History')).not.toBeInTheDocument();
     });
 
     it('cancels and saves', () => {
-        const { onCancel, onSave } = renderHeader();
+        const { onCancel, onSave } = renderActions();
         fireEvent.click(screen.getByText('Cancel'));
         fireEvent.click(screen.getByText('Save'));
         expect(onCancel).toHaveBeenCalledTimes(1);

@@ -1,5 +1,5 @@
 import React, { FunctionComponent } from 'react';
-import Box from '@mui/material/Box/Box';
+import { useSafeIntl } from 'bluesquare-components';
 
 import { TableWithDeepLink } from 'Iaso/components/tables/TableWithDeepLink';
 import { baseUrls } from 'Iaso/constants/urls';
@@ -7,8 +7,10 @@ import { useGetColumns } from '../config/attachments';
 import { useGetAttachments } from '../hooks/useGetAttachments';
 
 import { useUploadAttachment } from '../hooks/useUploadAttachment';
+import MESSAGES from '../messages';
 import { FormParams } from '../types/forms';
 import { AttachmentModal } from './AttachmentModal';
+import { FormSectionCard } from './FormSectionCard';
 
 export const defaultSorted = [{ id: 'updated_at', desc: false }];
 
@@ -24,22 +26,22 @@ export const FormAttachments: FunctionComponent<Props> = ({ params }) => {
         Number(params.formId),
     );
     const columns = useGetColumns(params, attachments?.count ?? 0);
+    const { formatMessage } = useSafeIntl();
     return (
-        <Box>
-            <Box
-                mb={2}
-                justifyContent="flex-end"
-                alignItems="center"
-                display="flex"
-            >
+        <FormSectionCard
+            title={formatMessage(MESSAGES.attachments)}
+            disableContentPadding
+            action={
                 <AttachmentModal
                     iconProps={{}}
                     upload={upload}
                     isUploading={isUploading}
                 />
-            </Box>
+            }
+        >
             <TableWithDeepLink
                 marginTop={false}
+                elevation={0}
                 data={attachments?.results ?? []}
                 pages={attachments?.pages ?? 1}
                 defaultSorted={defaultSorted}
@@ -50,6 +52,6 @@ export const FormAttachments: FunctionComponent<Props> = ({ params }) => {
                 paramsPrefix="attachments"
                 extraProps={{ loading: isFetchingAttachments || isUploading }}
             />
-        </Box>
+        </FormSectionCard>
     );
 };

@@ -36,6 +36,8 @@ export const FormVersionsTable: FunctionComponent<Props> = ({
             pages={data?.pages ?? 0}
             columns={columns}
             defaultSorted={[{ id: 'version_id', desc: true }]}
+            marginTop={false}
+            elevation={0}
             extraProps={{
                 defaultPageSize: data?.limit ?? defaultPageSize,
                 periodType,

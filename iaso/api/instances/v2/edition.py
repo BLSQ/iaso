@@ -247,6 +247,19 @@ def _form_version(instance: Instance, version_id: Any, errors: list) -> Optional
     return form_version
 
 
+def preview_patch(patch: PreparedPatch) -> Instance:
+    """The instance as `save_patch` would save it, nothing saved."""
+    instance = copy(patch.instance)
+    if patch.org_unit is not None:
+        instance.org_unit = patch.org_unit
+    if patch.period_changed:
+        instance.period = patch.period
+    if patch.json is not None:
+        instance.json = patch.json
+        _follow_location_question(instance, patch.instance.json)
+    return instance
+
+
 def save_patch(patch: PreparedPatch, user: User) -> Instance:
     """In the caller's transaction, the instance locked (`select_for_update`). A new XML file: the previous one stays
     in the storage, as after an Enketo edit."""

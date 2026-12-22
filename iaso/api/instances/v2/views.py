@@ -1,5 +1,4 @@
 from collections.abc import Iterable
-from copy import copy
 from typing import Any, Optional
 
 from django.core.files.uploadedfile import UploadedFile
@@ -22,7 +21,7 @@ from iaso.api.instances.v2.creation import (
     save_instances,
     sent_uuids,
 )
-from iaso.api.instances.v2.edition import PreparedPatch, prepare_patch, save_patch
+from iaso.api.instances.v2.edition import prepare_patch, preview_patch, save_patch
 from iaso.api.instances.v2.permissions import HasInstancesReadPermission, HasInstancesUpdatePermission
 from iaso.api.instances.v2.schema import (
     CREATE_EXAMPLES,
@@ -166,7 +165,9 @@ class InstancesV2ViewSet(viewsets.GenericViewSet):
                 return _refused_request(errors), instance
             warnings = [warning.as_json() for warning in patch.warnings]
             if dry_run:
-                return Response({"instance": self.get_serializer(_preview(patch)).data, "warnings": warnings}), instance
+                return Response(
+                    {"instance": self.get_serializer(preview_patch(patch)).data, "warnings": warnings}
+                ), instance
             instance = save_patch(patch, request.user)
         return Response({"instance": self.get_serializer(instance).data, "warnings": warnings}), instance
 
@@ -292,18 +293,6 @@ def _read_request(
 
 def _refused_request(errors: Iterable[InstanceError]) -> Response:
     return Response({"errors": [error.as_json() for error in errors]}, status=status.HTTP_400_BAD_REQUEST)
-
-
-def _preview(patch: PreparedPatch) -> Instance:
-    """The instance as the patch would save it, nothing saved."""
-    instance = copy(patch.instance)
-    if patch.org_unit is not None:
-        instance.org_unit = patch.org_unit
-    if patch.period_changed:
-        instance.period = patch.period
-    if patch.json is not None:
-        instance.json = patch.json
-    return instance
 
 
 def _result(prepared_instance: PreparedInstance) -> dict[str, Any]:

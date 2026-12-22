@@ -192,14 +192,27 @@ class InstancesV2PatchTestCase(InstancesV2TestCase):
 
     def test_dry_run_shows_without_saving(self):
         data = self.assertPatched(
-            {"content": {"population": 5}, "org_unit_id": self.brussels.id}, query="?dry_run=true"
+            {"content": {"population": 5}, "org_unit_id": self.brussels.id, "period": "202612"}, query="?dry_run=true"
         )
 
         self.assertEqual(data["instance"]["content"]["double_population"], "10")
         self.assertEqual(data["instance"]["org_unit_id"], self.brussels.id)
+        self.assertEqual(data["instance"]["period"], "202612")
         self.assertEqual(self.instance.json["population"], "3")
-        self.assertEqual(self.instance.org_unit, self.antwerp)
+        self.assertEqual((self.instance.org_unit, self.instance.period), (self.antwerp, "202611"))
         self.assertEqual(self.instance.file.name, self.file_name)
+
+    def test_dry_run_shows_the_location(self):
+        m.Form.objects.filter(id=self.form.id).update(location_field="head_name")
+        self.assertPatched({"content": {"head_name": "50.8 4.3 10 5"}})
+
+        body = {"content": {"head_name": "50.9 4.4 20 6.5"}}
+        data = self.assertPatched(body, query="?dry_run=true")
+
+        expected = {"latitude": 50.9, "longitude": 4.4, "altitude": 20.0, "accuracy": "6.50"}
+        self.assertEqual(data["instance"]["location"], expected)
+        self.assertEqual(self.instance.location.coords, (4.3, 50.8, 10), "nothing saved")
+        self.assertEqual(self.assertPatched(body)["instance"]["location"], expected, "as saved")
 
     def test_request_shape(self):
         for body in ({}, {"orgunit_id": self.brussels.id}, {"content": "x"}):

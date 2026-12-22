@@ -4,14 +4,19 @@ import Box from '@mui/material/Box/Box';
 import Button from '@mui/material/Button/Button';
 import { useSafeIntl } from 'bluesquare-components';
 import { baseUrls } from 'Iaso/constants/urls';
-import DownloadButtonsComponent from '../../../../components/DownloadButtonsComponent';
+import {
+    DownloadMenuButton,
+    useDownloadOption,
+} from '../../../../components/DownloadMenuButton';
 import { OU_CHILDREN_PREFIX } from '../../../../constants/urls';
 import { GroupDropdownOption } from '../../configuration/types';
 import { useGetOrgUnitChildren } from '../../hooks/requests/useGetOrgUnitChildren';
+import { useParquetDownloadOption } from '../../hooks/useParquetDownloadOption';
 import MESSAGES from '../../messages';
 import { OrgUnitChildrenFilters } from './OrgUnitChildrenFilters';
 import { OrgUnitChildrenTable } from './OrgUnitChildrenTable';
 import { useOrgUnitChildrenQueryString } from './useOrgUnitChildrenQueryString';
+import { getChildrenParquetUrl } from './utils';
 
 const apiUrl = '/api/orgunits';
 
@@ -41,6 +46,10 @@ export const OrgUnitChildren: FunctionComponent<Props> = ({
     const csvUrl = `${apiUrl}/?${queryString}&csv=true`;
     const xlsxUrl = `${apiUrl}/?${queryString}&xlsx=true`;
     const gpkgUrl = `${apiUrl}/?${queryString}&gpkg=true`;
+    const downloadOption = useDownloadOption();
+    const parquetOption = useParquetDownloadOption(extraFields =>
+        getChildrenParquetUrl(queryString, extraFields),
+    );
 
     return (
         <>
@@ -56,10 +65,13 @@ export const OrgUnitChildren: FunctionComponent<Props> = ({
                 style={{ width: '100%' }}
             >
                 {Boolean(data?.orgunits?.length) && (
-                    <DownloadButtonsComponent
-                        csvUrl={csvUrl}
-                        xlsxUrl={xlsxUrl}
-                        gpkgUrl={gpkgUrl}
+                    <DownloadMenuButton
+                        options={[
+                            downloadOption('csv', csvUrl),
+                            downloadOption('xlsx', xlsxUrl),
+                            downloadOption('gpkg', gpkgUrl),
+                            parquetOption,
+                        ]}
                         disabled={loading}
                     />
                 )}

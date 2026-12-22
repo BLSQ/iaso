@@ -1,8 +1,11 @@
+from unittest import skip
+
 from django.utils import timezone
 
 from iaso.test import IasoMigratorTestCase
 
 
+@skip("skipping because this migration was successfully applied on prod - keeping it for future reference")
 class Test0431BackfillMetricTypesAndOpenhexaWorkspacesOrganization(IasoMigratorTestCase):
     migrate_from = ("iaso", "0430_organization_on_metric_types_and_openhexa_workspaces")
     migrate_to = ("iaso", "0431_backfill_metric_types_and_openhexa_workspaces_organization")

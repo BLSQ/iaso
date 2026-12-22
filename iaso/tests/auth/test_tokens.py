@@ -15,9 +15,9 @@ from iaso.models import Account, BlacklistedAccessToken
 from iaso.test import AuthTokenTestCaseMixin, TestCase
 
 
-OLD_KEY = "old-secret-key-for-tests"
-OLDER_KEY = "older-secret-key-for-tests"
-UNKNOWN_KEY = "unknown-secret-key-for-tests"
+OLD_KEY = "old-secret-key-for-tests-0123456789abcdef0123456789abcdef0123456789"
+OLDER_KEY = "older-secret-key-for-tests-0123456789abcdef0123456789abcdef0123456789"
+UNKNOWN_KEY = "unknown-secret-key-for-tests-0123456789abcdef0123456789abcdef0123456789"
 
 
 class FallbackKeysTokenBackendTestCase(TestCase, AuthTokenTestCaseMixin):

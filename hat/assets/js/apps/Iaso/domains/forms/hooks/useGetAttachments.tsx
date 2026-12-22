@@ -66,10 +66,7 @@ export const useGetAttachmentsCounts = (
 ): UseQueryResult<FormAttachmentsCounts, Error> => {
     const apiParams = getFilterApiParams(params);
     const queryKey: any[] = ['formAttachments', 'counts', apiParams];
-    const url = makeUrlWithParams(
-        `${FORM_ATTACHMENTS_URL}/counts/` + '',
-        apiParams,
-    );
+    const url = makeUrlWithParams(`${FORM_ATTACHMENTS_URL}/counts/`, apiParams);
     return useSnackQuery({
         queryKey,
         queryFn: () => getRequest(url),

@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from django.contrib.auth.models import User
+from django.contrib.gis.geos import Point
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import UploadedFile
 from django.utils import timezone
@@ -85,15 +86,17 @@ class PreparedInstance:
         if self.source_created_at:
             data["created_at"] = int(self.source_created_at.timestamp())
         if self.location:
-            data.update(
-                {
-                    "latitude": self.location["latitude"],
-                    "longitude": self.location["longitude"],
-                    "altitude": self.location.get("altitude") or 0,
-                    "accuracy": self.location.get("accuracy"),
-                }
-            )
+            data["accuracy"] = self.location.get("accuracy")
         return data
+
+    @property
+    def point(self) -> Optional[Point]:
+        """Set on the instance after `import_data`, which takes a latitude or a longitude of 0 for no location (as the
+        mobile app does)."""
+        if not self.location:
+            return None
+        altitude = self.location.get("altitude") or 0
+        return Point(x=self.location["longitude"], y=self.location["latitude"], z=altitude, srid=4326)
 
 
 def prepare_instance(batch: Batch, ref: str, data: dict[str, Any]) -> tuple[Optional[PreparedInstance], list]:
@@ -241,6 +244,7 @@ def save_instances(
             instances.append(prepared.existing)
             continue
         instance = cache.instance(prepared.uuid)
+        instance.location = prepared.point
         file = ContentFile(prepared.xml, name=f"{prepared.uuid}.xml")
         process_instance_file(instance, file, user, xml_content=prepared.xml, form_versions_cache=form_versions_cache)
         for name, attachment in prepared.attachments:

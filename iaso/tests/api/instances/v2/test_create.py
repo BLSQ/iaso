@@ -430,6 +430,13 @@ class InstancesV2CreateTestCase(InstancesV2TestCase):
         self.assertEqual(json.loads(api_import.json_body["body"]), json.loads(body), "kept whole, as text")
 
     @requires_odk_cli
+    def test_a_location_on_the_equator_or_the_greenwich_meridian(self):
+        for latitude, longitude in ((0, 30.1), (51.5, 0), (0, 0)):
+            with self.subTest(latitude=latitude, longitude=longitude):
+                instance = self.create(location={"latitude": latitude, "longitude": longitude})
+                self.assertEqual(instance.location.coords, (longitude, latitude, 0))
+
+    @requires_odk_cli
     def test_any_other_character_is_accepted(self):
         instance = self.create(content={"head_name": "Zoé 👩‍👧 \\u0000"})
 

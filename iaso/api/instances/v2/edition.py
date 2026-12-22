@@ -20,6 +20,7 @@ from typing import Any, Optional
 from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import UploadedFile
+from django.utils import timezone
 
 from hat.audit.models import INSTANCE_API, log_modification
 from hat.sync.views import create_instance_file
@@ -56,6 +57,7 @@ class PreparedPatch:
     org_unit: Optional[OrgUnit] = None
     period: Optional[str] = None
     period_changed: bool = False
+    answers_changed: bool = False
     xml: Optional[bytes] = None
     #: the content once saved: what `dry_run` shows
     json: Optional[dict] = None
@@ -113,6 +115,7 @@ def prepare_patch(
         return (None, errors) if errors else (patch, [])
 
     content = content or {}
+    patch.answers_changed = bool(content)
     form_version = _form_version(instance, content.get("_version"), errors)
     if form_version is None:
         return None, errors
@@ -261,6 +264,10 @@ def save_patch(patch: PreparedPatch, user: User) -> Instance:
         except ValueError as error:
             # as on upload (`process_instance_file`): a location question that can't be read isn't the edit's fault
             logger.exception(error)
+    if patch.answers_changed:
+        # as an Enketo edit: an older edit still on a phone doesn't overwrite this one, and phones download it. Not for
+        # the org unit or the period alone: answers waiting on a phone would be lost, for a change they don't touch
+        instance.source_updated_at = timezone.now()
     instance.last_modified_by = user
     instance.save()
     for name, attachment in patch.attachments:

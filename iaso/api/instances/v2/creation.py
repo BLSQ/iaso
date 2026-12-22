@@ -11,6 +11,7 @@ from typing import Any, Optional
 from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import UploadedFile
+from django.utils import timezone
 
 from hat.api_import.models import APIImport
 from hat.audit.models import INSTANCE_API, Modification, log_modification
@@ -76,6 +77,8 @@ class PreparedInstance:
             "formId": self.form.id,
             "orgUnitId": self.org_unit.id,
             "period": self.period,
+            # what a phone's edit is compared with: the later one wins (`update_instance_file_if_needed`)
+            "updated_at": int(timezone.now().timestamp()),
         }
         if self.entity:
             data["entityUuid"], data["entityTypeId"] = self.entity

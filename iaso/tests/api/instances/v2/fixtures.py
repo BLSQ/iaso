@@ -96,6 +96,10 @@ LOOKUP_SURVEY = {
     ],
 }
 
+if settings.CI and not os.path.exists(settings.ODK_CLI_PATH):
+    # skipped, most of these tests would be missing without anyone noticing
+    raise RuntimeError(f"odk_cli isn't installed at {settings.ODK_CLI_PATH}: `uv sync` should have (pyproject.toml)")
+
 requires_odk_cli = skipUnless(
     os.path.exists(settings.ODK_CLI_PATH), f"odk_cli isn't installed at {settings.ODK_CLI_PATH} (ODK_CLI_PATH)"
 )

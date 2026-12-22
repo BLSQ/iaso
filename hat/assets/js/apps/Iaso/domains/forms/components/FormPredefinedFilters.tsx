@@ -1,5 +1,5 @@
 import React, { FunctionComponent, useMemo } from 'react';
-import Box from '@mui/material/Box/Box';
+import { useSafeIntl } from 'bluesquare-components';
 import { TableWithDeepLink } from 'Iaso/components/tables/TableWithDeepLink';
 import { baseUrls } from 'Iaso/constants/urls';
 import { PredefinedFilterModal } from 'Iaso/domains/forms/components/PredefinedFilterModal';
@@ -11,7 +11,9 @@ import {
     useGetActionColumns,
 } from '../config/predefinedFilters';
 
+import MESSAGES from '../messages';
 import { FormParams } from '../types/forms';
+import { FormSectionCard } from './FormSectionCard';
 
 export const defaultSorted = [{ id: 'updated_at', desc: false }];
 
@@ -40,23 +42,23 @@ export const FormPredefinedFilters: FunctionComponent<Props> = ({ params }) => {
         () => [...mainColumns, ...actionColumns],
         [mainColumns, actionColumns],
     );
+    const { formatMessage } = useSafeIntl();
     return (
-        <Box>
-            <Box
-                mb={2}
-                justifyContent="flex-end"
-                alignItems="center"
-                display="flex"
-            >
+        <FormSectionCard
+            title={formatMessage(MESSAGES.predefinedFilters)}
+            disableContentPadding
+            action={
                 <PredefinedFilterModal
                     iconProps={{}}
                     save={save}
                     isSaving={isSaving}
                     form_id={Number(params.formId)}
                 />
-            </Box>
+            }
+        >
             <TableWithDeepLink
                 marginTop={false}
+                elevation={0}
                 data={predefinedFilters?.form_predefined_filters ?? []}
                 pages={predefinedFilters?.pages ?? 1}
                 defaultSorted={defaultSorted}
@@ -70,6 +72,6 @@ export const FormPredefinedFilters: FunctionComponent<Props> = ({ params }) => {
                     getHumanReadableJsonLogic,
                 }}
             />
-        </Box>
+        </FormSectionCard>
     );
 };

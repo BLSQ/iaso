@@ -25,12 +25,14 @@ const styles = {
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
+        gap: 2,
         height: '100%',
     },
     title: {
         display: 'flex',
         alignItems: 'center',
         gap: 2,
+        minWidth: 0,
     },
     bodyContainer: {
         display: 'flex',

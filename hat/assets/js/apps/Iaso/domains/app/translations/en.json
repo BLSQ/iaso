@@ -2553,6 +2553,7 @@
     "iaso.forms.periodEnd": "Period end",
     "iaso.forms.onTimeUntil": "On time until",
     "iaso.forms.lateFrom": "Late from",
+    "iaso.forms.newForm": "New form",
     "iaso.plannings.label.samplings": "Samplings",
     "iaso.plannings.label.samplingsDialogInfos": "Sampling pipelines run in OpenHEXA and create an org unit group. Using a sampling adds its group to the org unit groups of every level.",
     "iaso.plannings.label.samplingLevels": "Levels",

@@ -12,6 +12,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from hat.api_import.models import APIImport
+from iaso.api.common.permissions import HasAccountAndProfile
 from iaso.api.instances.v2.audit import finish_audit, start_audit
 from iaso.api.instances.v2.common import Batch, InstanceError, not_checked
 from iaso.api.instances.v2.creation import (
@@ -60,13 +61,14 @@ class InstancesV2ViewSet(viewsets.GenericViewSet):
     """Instances (form submissions) written from their flat content (`Instance.json` shape) instead of their XML: the
     XML is built and checked by odk_cli, as ODK Collect would. The guide: `write_instances_with_the_api_v2` in the docs."""
 
-    permission_classes = [permissions.IsAuthenticated, HasInstancesUpdatePermission]
+    # a superuser has every permission, but may have no account
+    permission_classes = [permissions.IsAuthenticated, HasAccountAndProfile, HasInstancesUpdatePermission]
     serializer_class = InstanceV2Serializer
     renderer_classes = [JSONRenderer]
 
     def get_permissions(self):
         if self.action == "retrieve":
-            return [permissions.IsAuthenticated(), HasInstancesReadPermission()]
+            return [permissions.IsAuthenticated(), HasAccountAndProfile(), HasInstancesReadPermission()]
         return super().get_permissions()
 
     def get_queryset(self):

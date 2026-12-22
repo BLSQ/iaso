@@ -1310,24 +1310,27 @@ def import_data(instances, user, app_id, api_import=None, cache: Optional[Instan
         rtn_instances.append(instance)
 
     for instance in rtn_instances:
-        validation_workflow = getattr(instance.form, "validation_workflow", None)
-        if (
-            validation_workflow
-            and not validation_workflow.deleted_at
-            and getattr(validation_workflow, "node_templates", None)
-        ):
-            try:
-                ValidationWorkflowEngine.start(
-                    instance.form.validation_workflow, user if user.is_authenticated else None, instance
-                )
-            except Exception as e:
-                # so we avoid the whole instance creation crashing
-                logger.error(e)
-                # `start()` may have set the status before failing: rolled back in the database, but not on this
-                # in-memory instance, which callers keep using and saving (see `InstanceImportCache`).
-                instance.refresh_from_db(fields=["general_validation_status"])
+        start_validation_workflow(instance, user)
 
     return rtn_instances
+
+
+def start_validation_workflow(instance, user):
+    """Starts the validation workflow of the instance's form, if it has one, or starts it again: its answers changed."""
+    validation_workflow = getattr(instance.form, "validation_workflow", None)
+    if (
+        validation_workflow
+        and not validation_workflow.deleted_at
+        and getattr(validation_workflow, "node_templates", None)
+    ):
+        try:
+            ValidationWorkflowEngine.start(validation_workflow, user if user.is_authenticated else None, instance)
+        except Exception as e:
+            # so we avoid the whole instance creation crashing
+            logger.error(e)
+            # `start()` may have set the status before failing: rolled back in the database, but not on this
+            # in-memory instance, which callers keep using and saving (see `InstanceImportCache`).
+            instance.refresh_from_db(fields=["general_validation_status"])
 
 
 def _entity_correctness_score(entity):

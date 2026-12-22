@@ -41,6 +41,7 @@ from iaso.api.instances.v2.common import (
     taken_slot,
     unknown_version,
 )
+from iaso.api.instances.views import start_validation_workflow
 from iaso.models import FormVersion, Instance, OrgUnit
 from iaso.models.common import ValidationWorkflowArtefactStatus
 from iaso.odk.flat_content import FlatContent, dropped_answers
@@ -285,6 +286,9 @@ def save_patch(patch: PreparedPatch, user: User) -> Instance:
     instance.save()
     for name, attachment in patch.attachments:
         create_instance_file(instance, name, attachment)
+    if patch.answers_changed:
+        # as when a phone sends an instance again: what was validated or rejected isn't what it says any more
+        start_validation_workflow(instance, user)
     log_modification(original, instance, INSTANCE_API, user=user)
     return instance
 

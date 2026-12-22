@@ -124,6 +124,20 @@ class InstancesV2PatchTestCase(InstancesV2TestCase):
         self.assertEqual(self.instance.period, "202612")
         self.assertEqual(self.instance.file.name, self.file_name, "the content wasn't touched")
 
+    def test_a_form_without_period(self):
+        m.Form.objects.filter(id=self.form.id).update(period_type=None)
+        self.assertRefused({"period": "202612"}, [("INVALID", "period")])
+
+        self.assertPatched({"period": ""})
+        self.assertIsNone(self.instance.period)
+
+    def test_a_form_version_without_file(self):
+        m.FormVersion.objects.create(form=self.form, version_id="2026110901")
+        self.assertRefused({"content": {"_version": "2026110901"}}, [("UNKNOWN_REFERENCE", "content._version")])
+
+        m.FormVersion.objects.filter(id=self.form_version.id).update(file="")
+        self.assertRefused({"content": {"population": 5}}, [("INVALID", "content")])
+
     def test_content_problems(self):
         self.assertRefused({"content": {"population": -1}}, [("CONSTRAINT", "content.population")])
         self.assertRefused(

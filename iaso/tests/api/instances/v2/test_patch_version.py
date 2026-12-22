@@ -106,6 +106,13 @@ class InstancesV2PatchVersionTestCase(InstancesV2TestCase):
             [("INVALID", "content.child[1]")],
         )
 
+    def test_an_instance_whose_xml_cant_be_read(self):
+        self.replace_xml(self.instance, b"<data><child><child_name>Bob")
+
+        self.assertRefused(
+            {"content": {"_version": NEXT_VERSION, "water_source": "well"}}, [("INVALID_SUBMISSION", None)]
+        )
+
     def test_dry_run(self):
         data = self.assertJSONResponse(
             self.patch({"content": {"_version": NEXT_VERSION, "water_source": "well"}}, query="?dry_run=true"),

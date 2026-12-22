@@ -16,7 +16,7 @@ from typing import Optional
 
 from django.conf import settings
 
-from iaso.utils.emoji import fix_emoji
+from iaso.odk.instance_xml import UnreadableSubmission, readable_submission
 
 
 #: a process stuck on a pathological form doesn't hold the request (and the submission's row lock)
@@ -88,8 +88,12 @@ def edit_instance(
 
     `existing_problems`: when given, the problems the submission already had on questions not answered don't refuse
     the edit: they are added there (odk_cli's `--keep-existing-problems`)."""
-    # numeric entities of emojis written by old devices, which the XML parser refuses
-    files = {"--instance": fix_emoji(submission.decode("utf-8"))}
+    try:
+        files = {"--instance": readable_submission(submission)}
+    except UnreadableSubmission as error:
+        raise InstanceEditError(
+            [EditProblem("INVALID_SUBMISSION", f"The submission can't be read: {error}")]
+        ) from error
     if prefilled:
         files["--prefilled-file"] = json.dumps(prefilled).encode()
     return _run("edit", xform, files, answers, csvs, prefilled=prefilled, warnings=existing_problems)

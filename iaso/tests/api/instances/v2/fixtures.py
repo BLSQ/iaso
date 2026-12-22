@@ -6,6 +6,7 @@ import tempfile
 from unittest import skipUnless
 
 from django.conf import settings
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from pyxform.builder import create_survey_element_from_dict
@@ -170,6 +171,12 @@ class InstancesV2TestCase(SwaggerTestCaseMixin, APITestCase):
 
     def post(self, *payloads, query=""):
         return self.client.post(f"{URL}{query}", {"instances": list(payloads)}, format="json")
+
+    def replace_xml(self, instance: m.Instance, xml: bytes) -> None:
+        """Its stored file, under the same name."""
+        storage, name = instance.file.storage, instance.file.name
+        storage.delete(name)
+        self.assertEqual(storage.save(name, ContentFile(xml)), name)
 
     def create(self, **overrides) -> m.Instance:
         data = self.assertJSONResponse(self.post(self.payload(**overrides)), status.HTTP_201_CREATED)

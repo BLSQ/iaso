@@ -47,7 +47,7 @@ from iaso.models.common import ValidationWorkflowArtefactStatus
 from iaso.odk.flat_content import FlatContent, dropped_answers
 from iaso.odk.form_files import local_copy
 from iaso.odk.instance_editor import EditProblem, edit_instance
-from iaso.odk.instance_xml import NoSuchElement, move_to_version, remove_repeat_instances
+from iaso.odk.instance_xml import NoSuchElement, UnreadableSubmission, move_to_version, remove_repeat_instances
 
 
 logger = logging.getLogger(__name__)
@@ -165,10 +165,15 @@ def prepare_patch(
         except NoSuchElement as missing:
             field_name = next(name for name, path in answers.removed if path == str(missing))
             return None, [InstanceError("INVALID", field_name, "No such repeat instance in this instance")]
+        except UnreadableSubmission as error:
+            return None, [_unreadable(instance, error)]
     xform = local_copy(form_version.file)
     if moved:
         with open(xform, "rb") as local:
-            xml = move_to_version(xml, local.read(), form_version.version_id)
+            try:
+                xml = move_to_version(xml, local.read(), form_version.version_id)
+            except UnreadableSubmission as error:
+                return None, [_unreadable(instance, error)]
 
     org_unit = patch.org_unit or instance.org_unit
     prefilled = org_unit_context(org_unit, flat.names()) if org_unit else {}
@@ -201,6 +206,11 @@ def prepare_patch(
             for name, value in dropped_answers(instance.json or {}, run.json)
         ]
     return patch, []
+
+
+def _unreadable(instance: Instance, error: UnreadableSubmission) -> InstanceError:
+    logger.warning("Instance %s can't be edited: %s", instance.id, error)
+    return InstanceError("INVALID_SUBMISSION", None, f"This instance's XML can't be read: {error}")
 
 
 def _attachments_of_patch(

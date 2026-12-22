@@ -15,12 +15,16 @@ class NoSuchElement(ValueError):
     pass
 
 
+class UnreadableSubmission(ValueError):
+    """The submission isn't XML, or not in UTF-8."""
+
+
 def remove_repeat_instances(xml: bytes, paths: list[str]) -> bytes:
     """`paths`: below the root, every repeat indexed from 1 (`child[2]`, `household/child[1]/toy[3]`), `[*]` last for
     every instance. All are found before any is removed: each index is one of the submission as it is.
 
-    Raises `NoSuchElement` with the path naming nothing."""
-    root = _parse(xml)
+    Raises `NoSuchElement` with the path naming nothing, `UnreadableSubmission`."""
+    root = _parse_submission(xml)
     found = []
     for path in paths:
         elements = _find(root, path)
@@ -37,17 +41,35 @@ def move_to_version(xml: bytes, xform: bytes, version_id: str) -> bytes:
     questions this version doesn't have are dropped then.
 
     The nodes the version adds are added, as in its blank form (default included): JavaRosa takes a node missing from
-    a submission for one not relevant when it was saved, and a question without a `relevant` would stay so."""
-    root = _parse(xml)
+    a submission for one not relevant when it was saved, and a question without a `relevant` would stay so.
+
+    Raises `UnreadableSubmission`."""
+    root = _parse_submission(xml)
     root.set("version", version_id)
-    _add_missing(root, _primary_instance(_parse(xform)))
+    _add_missing(root, _primary_instance(_parse(fix_emoji(xform.decode("utf-8")))))
     return etree.tostring(root, encoding="UTF-8", xml_declaration=False)
+
+
+def readable_submission(xml: bytes) -> bytes:
+    """The submission without the numeric entities of emojis written by old devices, which the XML parsers refuse."""
+    try:
+        return fix_emoji(xml.decode("utf-8"))
+    except (ValueError, OverflowError) as error:
+        # not UTF-8, or an entity that is no character
+        raise UnreadableSubmission(str(error)) from error
+
+
+def _parse_submission(xml: bytes):
+    try:
+        return _parse(readable_submission(xml))
+    except etree.XMLSyntaxError as error:
+        raise UnreadableSubmission(str(error)) from error
 
 
 def _parse(xml: bytes):
     # no entities, no network: the XML was sent by a device
     parser = XMLParser(huge_tree=True, resolve_entities=False, no_network=True)
-    return etree.fromstring(fix_emoji(xml.decode("utf-8")), parser=parser)
+    return etree.fromstring(xml, parser=parser)
 
 
 def _primary_instance(xform):

@@ -278,6 +278,20 @@ class InstancesV2PatchTestCase(InstancesV2TestCase):
         self.file_name = ""
         self.assertRefused({"content": {"population": 5}}, [("INVALID_SUBMISSION", None)])
 
+    def test_an_instance_whose_xml_cant_be_read(self):
+        files = {
+            "truncated": b"<data><child><child_name>Bob",
+            "empty": b"",
+            "not UTF-8": b"<data><head_name>Zo\xeb</head_name></data>",
+            "not a character": b"<data><head_name>&#99999999999999999999;</head_name></data>",
+        }
+        for name, xml in files.items():
+            self.replace_xml(self.instance, xml)
+            # changing an answer, removing a repeat instance
+            for content in ({"population": 5}, {"child": [None]}):
+                with self.subTest(file=name, content=content):
+                    self.assertRefused({"content": content}, [("INVALID_SUBMISSION", None)])
+
     def test_odk_cli_unavailable(self):
         with (
             override_settings(ODK_CLI_PATH="/nonexistent/odk_cli"),

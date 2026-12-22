@@ -11,7 +11,13 @@ from rest_framework import status
 from hat.audit.models import INSTANCE_API, Modification
 from iaso import models as m
 from iaso.permissions.core_permissions import CORE_SUBMISSIONS_PERMISSION, CORE_SUBMISSIONS_UPDATE_PERMISSION
-from iaso.tests.api.instances.v2.fixtures import HOUSEHOLD_SURVEY, URL, InstancesV2TestCase, requires_odk_cli
+from iaso.tests.api.instances.v2.fixtures import (
+    HOUSEHOLD_SURVEY,
+    URL,
+    InstancesV2TestCase,
+    create_form_version,
+    requires_odk_cli,
+)
 
 
 @requires_odk_cli
@@ -277,6 +283,26 @@ class InstancesV2PatchTestCase(InstancesV2TestCase):
         m.Instance.objects.filter(id=self.instance.id).update(file="")
         self.file_name = ""
         self.assertRefused({"content": {"population": 5}}, [("INVALID_SUBMISSION", None)])
+
+    def test_a_question_name_in_two_groups_is_ambiguous(self):
+        survey = copy.deepcopy(HOUSEHOLD_SURVEY)
+        survey["version"] = "2026110901"
+        survey["children"] += [
+            {"type": "group", "name": name, "children": [{"type": "text", "name": "job", "label": "Job"}]}
+            for name in ("mother", "father")
+        ]
+        create_form_version(self.form, survey)
+        self.instance = self.create(content={"_version": "2026110901"})
+        self.file_name = self.instance.file.name
+
+        data = self.assertRefused({"content": {"job": "nurse"}}, [("AMBIGUOUS_QUESTION", "content.job")])
+        self.assertEqual(
+            data["errors"][0]["message"], "Ambiguous: several questions have this name (mother/job, father/job)"
+        )
+
+        # the form's other questions can be answered
+        self.assertPatched({"content": {"population": 5}})
+        self.assertEqual(self.instance.json["population"], "5")
 
     def test_an_instance_whose_xml_cant_be_read(self):
         files = {

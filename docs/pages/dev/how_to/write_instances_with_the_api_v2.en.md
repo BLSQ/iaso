@@ -17,6 +17,8 @@ return it):
 - a repeat group as a list, one object per repeat: `"child": [{"child_name": "Bob"}, {"child_name": "Eve"}]`;
 - a "select multiple" as the instance holds it, its choices in one space-separated text: `"fever cough"`; a list
   (`["fever", "cough"]`) is also accepted and joined with spaces;
+- a question name used in several groups can't be answered: refused (`AMBIGUOUS_QUESTION`), as `content` has one value
+  per name; rename the questions in the form;
 - `_version`: the form version (the latest one if absent); any version of the form can be used.
 
 Values the form computes (calculations, `start`, `deviceid`...) are computed by the server. They can be sent back as

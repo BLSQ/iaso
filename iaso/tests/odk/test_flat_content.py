@@ -164,6 +164,56 @@ class FlatContentToAnswersTestCase(SimpleTestCase):
         )
         self.assertEqual(answers.answers, {"child/child_name": "Bob"})
 
+    def test_a_name_in_two_groups_is_ambiguous(self):
+        def group(name, *children):
+            return {"name": name, "type": "group", "children": list(children)}
+
+        age, computed_age = {"name": "age", "type": "integer"}, {"name": "age", "type": "calculate"}
+        ou_name = {"name": "current_ou_name", "type": "text"}
+        child = {"name": "child", "type": "repeat", "children": [group("a", age), group("b", age)]}
+        content = FlatContent(
+            {
+                "name": "data",
+                "type": "survey",
+                "children": [
+                    group("mother", age, ou_name),
+                    group("father", computed_age, ou_name, {"name": "weight", "type": "calculate"}),
+                    group("other", age, {"name": "job", "type": "text"}, {"name": "weight", "type": "decimal"}),
+                    child,
+                ],
+            }
+        )
+
+        # clearing it is ambiguous too; the same name in a repeat is another scope
+        for value in (30, None):
+            with self.subTest(value=value):
+                answers = content.to_answers({"age": value, "job": "nurse", "child": [{"age": value}]})
+                self.assertEqual(
+                    answers.problems,
+                    [
+                        ContentProblem(
+                            "AMBIGUOUS_QUESTION",
+                            "content.age",
+                            "Ambiguous: several questions have this name (mother/age, father/age, other/age)",
+                        ),
+                        ContentProblem(
+                            "AMBIGUOUS_QUESTION",
+                            "content.child[1].age",
+                            "Ambiguous: several questions have this name (a/age, b/age)",
+                        ),
+                    ],
+                )
+                self.assertEqual(answers.answers, {"other/job": "nurse"})
+
+        # one computed, the other answered
+        answers = content.to_answers({"weight": 60})
+        self.assertEqual([problem.code for problem in answers.problems], ["AMBIGUOUS_QUESTION"])
+
+        # all computed: never written, what was read can be sent back
+        answers = content.to_answers({"current_ou_name": "Antwerp"})
+        self.assertEqual(answers.problems, [])
+        self.assertEqual([held_back.value for held_back in answers.held_back], ["Antwerp"])
+
     def test_a_repeat_must_be_a_list_of_objects(self):
         for value in ({"child_name": "Bob"}, ["Bob"], "Bob"):
             with self.subTest(value=value):

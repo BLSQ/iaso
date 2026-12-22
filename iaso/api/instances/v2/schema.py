@@ -10,6 +10,7 @@ ERROR_CODES = {
     "INVALID": "Not a valid value (type, format, a ref or uuid used twice in the request...)",
     "UNKNOWN_REFERENCE": "No such form, project, org unit, form version or entity type for this user",
     "UNKNOWN_QUESTION": "No question of this name in the form version",
+    "AMBIGUOUS_QUESTION": "Several questions of the form version have this name, in different groups: none can be answered",
     "NOT_A_QUESTION": "A name of the form that takes no answer (a group, a note)",
     "READ_ONLY": "A read-only question can't be answered",
     "UNKNOWN_CHOICE": "Not a choice of this select question",

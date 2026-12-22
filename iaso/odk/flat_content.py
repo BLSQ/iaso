@@ -2,8 +2,8 @@
 turned into the answers odk_cli takes (question path below the root, `child[2]/age` for the 2nd repeat instance), and
 the computed values compared back.
 
-The form version's descriptor (pyxform's JSON) gives each name its path. Names are unique in an XLSForm, within the
-root and within each repeat, so a flat key always finds its question.
+The form version's descriptor (pyxform's JSON) gives each name its path. Two groups can each have a question of the
+same name: the flat content holds only one of them, so an answer to this name is refused (`AMBIGUOUS_QUESTION`).
 
 Values the form computes - calculates, metadata (`start`, `deviceid`...), the org unit context the server injects -
 aren't answers: odk_cli computes them. They are held back, then compared with what odk_cli computed (`mismatches`):
@@ -57,8 +57,8 @@ DECIMAL_TOLERANCE = 1e-9
 
 @dataclass(frozen=True)
 class ContentProblem:
-    """`field`: where in the input (`content.child[2].age`). `code`: as odk_cli's (`UNKNOWN_QUESTION`, `INVALID`), or
-    `CALCULATION_MISMATCH`."""
+    """`field`: where in the input (`content.child[2].age`). `code`: as odk_cli's (`UNKNOWN_QUESTION`, `INVALID`),
+    `AMBIGUOUS_QUESTION` or `CALCULATION_MISMATCH`."""
 
     code: str
     field: str
@@ -96,6 +96,12 @@ class Answers:
 class _Question:
     path: str  # below its scope (the root or its repeat), groups included: `household/age`
     node: dict[str, Any]
+    #: the others of this name in its scope, in other groups
+    namesakes: tuple["_Question", ...] = ()
+
+    def is_ambiguous(self) -> bool:
+        """An answer could be for any of them. Not when all are computed: the value is compared, never written."""
+        return bool(self.namesakes) and not all(_is_computed(q.node) for q in (*self.namesakes, self))
 
 
 class FlatContent:
@@ -120,7 +126,8 @@ class FlatContent:
                 if child.get("type") in GROUP_TYPES:
                     visit(child, child_path)
                     continue
-                questions[name] = _Question(child_path, child)
+                namesake = questions.get(name)
+                questions[name] = _Question(child_path, child, (*namesake.namesakes, namesake) if namesake else ())
                 if child.get("type") == REPEAT_TYPE:
                     full_path = f"{scope_path}/{child_path}" if scope_path else child_path
                     self.repeat_paths.add(full_path)
@@ -162,6 +169,14 @@ class FlatContent:
             question = questions.get(name)
             if question is None:
                 result.problems.append(ContentProblem("UNKNOWN_QUESTION", field_name, "No such question in this form"))
+                continue
+            if question.is_ambiguous():
+                paths = ", ".join(q.path for q in (*question.namesakes, question))
+                result.problems.append(
+                    ContentProblem(
+                        "AMBIGUOUS_QUESTION", field_name, f"Ambiguous: several questions have this name ({paths})"
+                    )
+                )
                 continue
             path = f"{prefix}{question.path}"
             node_type = question.node.get("type")

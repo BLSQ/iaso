@@ -18,7 +18,9 @@ from django.db import connection, transaction
 from django.db.models import Case, Count, Exists, F, OuterRef, Q, QuerySet, TextField, Value, When
 from django.db.models.functions import Cast, Concat, JSONObject, Replace
 from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse
+from django.utils import translation
 from django.utils.timezone import now
+from django.utils.translation import gettext_lazy as _
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import permissions, serializers, status, viewsets
@@ -38,7 +40,7 @@ from iaso.api.common import (
     parse_comma_separated_numeric_values,
     safe_api_import,
 )
-from iaso.api.common.utils import comma_separated_names
+from iaso.api.common.utils import comma_separated_names, get_export_language
 from iaso.api.instances.filters import get_form_from_instance_filters, parse_instance_filters
 from iaso.api.instances.import_cache import InstanceImportCache
 from iaso.api.instances.json import JsonbPathQueryFirst, JsonPathField, RegexpReplace
@@ -282,44 +284,51 @@ class InstancesViewSet(viewsets.ViewSet):
         )
 
     @staticmethod
-    def _file_export_columns(form: Form, queryset: "QuerySet[Instance]", user):
+    def _file_export_columns(form: Form, queryset: "QuerySet[Instance]", user, language: Optional[str] = None):
         """Columns, sub columns (question labels) and answers keys shared by the csv/xlsx exports
 
         `user`: the questions hidden from this user as personal data (PII) are left out.
+        `language`: translates the titles. Without it they must never change: API clients (OpenHEXA pipelines,
+        scripts...) read the columns by title.
         """
         columns = [
-            {"title": "ID du formulaire", "width": 20},
-            {"title": "Soumission de référence", "width": 20},
-            {"title": "Version du formulaire", "width": 20},
-            {"title": "Export id", "width": 20},
-            {"title": "Latitude", "width": 40},
-            {"title": "Longitude", "width": 20},
-            {"title": "Altitude", "width": 20},
-            {"title": "Précision", "width": 20},
-            {"title": "Période", "width": 20},
-            {"title": "Date de création", "width": 20},
-            {"title": "Création dans IASO", "width": 20},
-            {"title": "Date de modification", "width": 20},
-            {"title": "Créé par", "width": 20},
-            {"title": "Créé par id", "width": 20},
-            {"title": "Status", "width": 20},
-            {"title": "Entité", "width": 20},
-            {"title": "Entité id", "width": 20},
-            {"title": "Org unit", "width": 20},
-            {"title": "Org unit id", "width": 20},
-            {"title": "Référence externe", "width": 20},
-            {"title": "OU Code", "width": 20},
-            {"title": "OU Status", "width": 20},
-            {"title": "Workflow", "width": 20},
-            {"title": "Validation Status", "width": 20},
-            {"title": "parent1", "width": 20},
-            {"title": "parent2", "width": 20},
-            {"title": "parent3", "width": 20},
-            {"title": "parent4", "width": 20},
+            {"title": "ID du formulaire", "translated_title": _("Submission ID"), "width": 20},
+            {"title": "Soumission de référence", "translated_title": _("Reference submission"), "width": 20},
+            {"title": "Version du formulaire", "translated_title": _("Form version"), "width": 20},
+            {"title": "Export id", "translated_title": _("Export ID"), "width": 20},
+            {"title": "Latitude", "translated_title": _("Latitude"), "width": 40},
+            {"title": "Longitude", "translated_title": _("Longitude"), "width": 20},
+            {"title": "Altitude", "translated_title": _("Altitude"), "width": 20},
+            {"title": "Précision", "translated_title": _("Accuracy"), "width": 20},
+            {"title": "Période", "translated_title": _("Period"), "width": 20},
+            {"title": "Date de création", "translated_title": _("Creation date"), "width": 20},
+            {"title": "Création dans IASO", "translated_title": _("Created in IASO"), "width": 20},
+            {"title": "Date de modification", "translated_title": _("Modification date"), "width": 20},
+            {"title": "Créé par", "translated_title": _("Created by"), "width": 20},
+            {"title": "Créé par id", "translated_title": _("Created by ID"), "width": 20},
+            {"title": "Status", "translated_title": _("Status"), "width": 20},
+            {"title": "Entité", "translated_title": _("Entity"), "width": 20},
+            {"title": "Entité id", "translated_title": _("Entity ID"), "width": 20},
+            {"title": "Org unit", "translated_title": _("Org unit"), "width": 20},
+            {"title": "Org unit id", "translated_title": _("Org unit ID"), "width": 20},
+            {"title": "Référence externe", "translated_title": _("External reference"), "width": 20},
+            {"title": "OU Code", "translated_title": _("Org unit code"), "width": 20},
+            {"title": "OU Status", "translated_title": _("Org unit status"), "width": 20},
+            {"title": "Workflow", "translated_title": _("Workflow"), "width": 20},
+            {"title": "Validation Status", "translated_title": _("Validation status"), "width": 20},
+            {"title": "parent1", "translated_title": _("Parent 1"), "width": 20},
+            {"title": "parent2", "translated_title": _("Parent 2"), "width": 20},
+            {"title": "parent3", "translated_title": _("Parent 3"), "width": 20},
+            {"title": "parent4", "translated_title": _("Parent 4"), "width": 20},
         ]
 
         if form.correlatable:
-            columns.append({"title": "correlation id", "width": 20})
+            columns.append({"title": "correlation id", "translated_title": _("Correlation ID"), "width": 20})
+
+        if language:
+            with translation.override(language):
+                for column in columns:
+                    column["title"] = str(column["translated_title"])
 
         sub_columns = ["" for __ in columns]
         allowed_fields = get_allowed_fields(form, user)
@@ -359,7 +368,10 @@ class InstancesViewSet(viewsets.ViewSet):
         if not form:
             return Response({"error": "There is no form"}, status=status.HTTP_400_BAD_REQUEST)
 
-        columns, sub_columns, file_content_template = self._file_export_columns(form, queryset, self.request.user)
+        language = get_export_language(self.request.GET.get("lang"))
+        columns, sub_columns, file_content_template = self._file_export_columns(
+            form, queryset, self.request.user, language
+        )
         export_queryset = build_submissions_tabular_queryset(queryset, form, file_content_template, columns)
 
         filename = "instances-{}-{}".format(form.id, strftime("%Y-%m-%d-%H-%M", gmtime()))
@@ -405,6 +417,17 @@ class InstancesViewSet(viewsets.ViewSet):
                     "`fields`, i.e. omitted if `fields` is given and doesn't list `form_descriptor`)."
                 ),
                 type=OpenApiTypes.BOOL,
+            ),
+            OpenApiParameter(
+                name="lang",
+                location=OpenApiParameter.QUERY,
+                description=(
+                    "csv/xlsx exports only: language of the column titles (e.g. `en`, `fr`), English when the "
+                    "language is not supported. Without it the titles are the historical ones (mostly French), "
+                    "whatever the language of the user: they are stable, scripts can rely on them. The question "
+                    "names and labels are never translated."
+                ),
+                type=OpenApiTypes.STR,
             ),
             OpenApiParameter(
                 name="only_question_names",

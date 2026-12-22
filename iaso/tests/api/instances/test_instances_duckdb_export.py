@@ -120,6 +120,40 @@ EXPECTED_HEADER = [
     "not_answered",
     "the_last_column",
 ]
+# the titles of the submission columns with ?lang=en, the question names are not translated
+QUESTIONS_START = EXPECTED_HEADER.index("text")
+EXPECTED_ENGLISH_HEADER = [
+    "Submission ID",
+    "Reference submission",
+    "Form version",
+    "Export ID",
+    "Latitude",
+    "Longitude",
+    "Altitude",
+    "Accuracy",
+    "Period",
+    "Creation date",
+    "Created in IASO",
+    "Modification date",
+    "Created by",
+    "Created by ID",
+    "Status",
+    "Entity",
+    "Entity ID",
+    "Org unit",
+    "Org unit ID",
+    "External reference",
+    "Org unit code",
+    "Org unit status",
+    "Workflow",
+    "Validation status",
+    "Parent 1",
+    "Parent 2",
+    "Parent 3",
+    "Parent 4",
+    "Correlation ID",
+    *EXPECTED_HEADER[QUESTIONS_START:],
+]
 
 
 def csv_rows(content):
@@ -191,6 +225,37 @@ class InstancesExportSpecialValuesTestCase(BaseAPITransactionTestCase):
         for row, expected in zip(rows, EXPECTED_CSV_ANSWERS):
             self.assertEqual([row[index] for index in answer_indexes], expected)
         self.assertEqual({row[header.index("not_answered")] for row in rows}, {""})
+
+    def get_header(self, file_format, params=None):
+        content = self.get(file_format, params)
+        return csv_rows(content)[0] if file_format == "csv" else load_xlsx(content)[0][0]
+
+    def test_default_titles_ignore_the_user_language(self):
+        """API clients (OpenHEXA pipelines...) read the columns by title: only ?lang= can change them"""
+        self.user.iaso_profile.language = "en"
+        self.user.iaso_profile.save()
+        for language in ("en", "fr"):
+            self.client.defaults["HTTP_ACCEPT_LANGUAGE"] = language
+            for file_format in ("csv", "xlsx"):
+                with self.subTest(accept_language=language, file_format=file_format):
+                    self.assertEqual(self.get_header(file_format), EXPECTED_HEADER)
+
+    def test_translated_titles(self):
+        for file_format in ("csv", "xlsx"):
+            with self.subTest(file_format=file_format, lang="en"):
+                self.assertEqual(self.get_header(file_format, {"lang": "en"}), EXPECTED_ENGLISH_HEADER)
+            with self.subTest(file_format=file_format, lang="fr"):
+                header = self.get_header(file_format, {"lang": "fr"})
+                self.assertEqual(header[0], "ID de soumission")
+                self.assertEqual(header[EXPECTED_HEADER.index("Période")], "Période")
+                self.assertEqual(header[QUESTIONS_START:], EXPECTED_HEADER[QUESTIONS_START:])
+
+    def test_unsupported_language_falls_back_to_english(self):
+        self.client.defaults["HTTP_ACCEPT_LANGUAGE"] = "fr"
+        self.assertEqual(self.get_header("csv", {"lang": "xx"}), EXPECTED_ENGLISH_HEADER)
+
+    def test_translated_titles_keep_the_rows(self):
+        self.assertEqual(csv_rows(self.get("csv", {"lang": "en"}))[1:], csv_rows(self.get("csv"))[1:])
 
     def test_csv_quoting(self):
         content = self.get("csv").decode("utf-8")

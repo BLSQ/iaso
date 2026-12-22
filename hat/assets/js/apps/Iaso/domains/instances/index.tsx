@@ -24,6 +24,7 @@ import { baseUrls } from '../../constants/urls';
 import { useSnackQuery } from '../../libs/apiHooks';
 import { useParamsObject } from '../../routing/hooks/useParamsObject';
 import * as Permission from '../../utils/permissions';
+import { useLocale } from '../app/contexts/LocaleContext';
 import { useGetPossibleFields } from '../forms/hooks/useGetPossibleFields';
 import { createInstance } from './actions';
 import { CreateReAssignDialog } from './components/CreateReAssignDialogComponent';
@@ -64,6 +65,7 @@ const Instances = () => {
     const isSearchActive = params?.isSearchActive === 'true';
     const classes: Record<string, string> = useStyles();
     const { formatMessage } = useSafeIntl();
+    const { locale } = useLocale();
     const downloadOption = useDownloadOption();
     const queryClient = useQueryClient();
     const redirectToReplace = useRedirectToReplace();
@@ -226,11 +228,15 @@ const Instances = () => {
                                     options={[
                                         downloadOption(
                                             'csv',
-                                            getExportUrl(params, 'csv'),
+                                            getExportUrl(params, 'csv', locale),
                                         ),
                                         downloadOption(
                                             'xlsx',
-                                            getExportUrl(params, 'xlsx'),
+                                            getExportUrl(
+                                                params,
+                                                'xlsx',
+                                                locale,
+                                            ),
                                         ),
                                         downloadOption(
                                             'parquet',

@@ -1629,6 +1629,102 @@ msgstr ""
 "Cette page appartient à un autre compte. Déconnectez-vous ou passez à ce "
 "compte pour l'ouvrir."
 
+#: iaso/api/instances/views.py
+msgid "Reference submission"
+msgstr "Soumission de référence"
+
+#: iaso/api/instances/views.py
+msgid "Form version"
+msgstr "Version du formulaire"
+
+#: iaso/api/instances/views.py
+msgid "Export ID"
+msgstr "ID d'export"
+
+#: iaso/api/instances/views.py
+msgid "Latitude"
+msgstr "Latitude"
+
+#: iaso/api/instances/views.py
+msgid "Longitude"
+msgstr "Longitude"
+
+#: iaso/api/instances/views.py
+msgid "Altitude"
+msgstr "Altitude"
+
+#: iaso/api/instances/views.py
+msgid "Accuracy"
+msgstr "Précision"
+
+#: iaso/api/instances/views.py
+msgid "Period"
+msgstr "Période"
+
+#: iaso/api/instances/views.py
+msgid "Creation date"
+msgstr "Date de création"
+
+#: iaso/api/instances/views.py
+msgid "Created in IASO"
+msgstr "Création dans IASO"
+
+#: iaso/api/instances/views.py
+msgid "Modification date"
+msgstr "Date de modification"
+
+#: iaso/api/instances/views.py
+msgid "Created by"
+msgstr "Créé par"
+
+#: iaso/api/instances/views.py
+msgid "Created by ID"
+msgstr "ID du créateur"
+
+#: iaso/api/instances/views.py
+msgid "Entity"
+msgstr "Entité"
+
+#: iaso/api/instances/views.py
+msgid "Entity ID"
+msgstr "ID de l'entité"
+
+#: iaso/api/instances/views.py
+msgid "External reference"
+msgstr "Référence externe"
+
+#: iaso/api/instances/views.py
+msgid "Org unit code"
+msgstr "Code de l'unité d'organisation"
+
+#: iaso/api/instances/views.py
+msgid "Org unit status"
+msgstr "Statut de l'unité d'organisation"
+
+#: iaso/api/instances/views.py
+msgid "Workflow"
+msgstr "Workflow"
+
+#: iaso/api/instances/views.py
+msgid "Parent 1"
+msgstr "Parent 1"
+
+#: iaso/api/instances/views.py
+msgid "Parent 2"
+msgstr "Parent 2"
+
+#: iaso/api/instances/views.py
+msgid "Parent 3"
+msgstr "Parent 3"
+
+#: iaso/api/instances/views.py
+msgid "Parent 4"
+msgstr "Parent 4"
+
+#: iaso/api/instances/views.py
+msgid "Correlation ID"
+msgstr "ID de corrélation"
+
 #, python-format
 #~ msgid "Org units not below the planning target geography: %(ids)s"
 #~ msgstr ""

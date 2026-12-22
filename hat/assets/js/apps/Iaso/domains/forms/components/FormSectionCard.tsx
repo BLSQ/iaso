@@ -13,6 +13,7 @@ type Props = {
     collapsible?: boolean;
     defaultExpanded?: boolean;
     action?: ReactNode;
+    disableContentPadding?: boolean;
     children: ReactNode;
 };
 
@@ -63,6 +64,7 @@ export const FormSectionCard: FunctionComponent<Props> = ({
     collapsible = false,
     defaultExpanded = false,
     action,
+    disableContentPadding = false,
     children,
 }) => {
     const [expanded, setExpanded] = useState(
@@ -101,9 +103,13 @@ export const FormSectionCard: FunctionComponent<Props> = ({
                 </Box>
             )}
             <Collapse in={expanded} unmountOnExit>
-                <Box px={2.5} pb={2.5} pt={1}>
-                    {children}
-                </Box>
+                {disableContentPadding ? (
+                    children
+                ) : (
+                    <Box px={2.5} pb={2.5} pt={1}>
+                        {children}
+                    </Box>
+                )}
             </Collapse>
         </Paper>
     );

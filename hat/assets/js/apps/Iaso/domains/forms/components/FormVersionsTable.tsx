@@ -1,5 +1,4 @@
 import React, { FunctionComponent } from 'react';
-import Paper from '@mui/material/Paper/Paper';
 import { TableToolbar } from 'bluesquare-components';
 import { ColumnsSelectDrawer } from '../../../components/tables/ColumnSelectDrawer';
 import { TableWithDeepLink } from '../../../components/tables/TableWithDeepLink';
@@ -43,7 +42,7 @@ export const FormVersionsTable: FunctionComponent<Props> = ({
     );
 
     return (
-        <Paper>
+        <>
             <TableToolbar
                 count={data?.count ?? 0}
                 columnsSelect={
@@ -75,6 +74,6 @@ export const FormVersionsTable: FunctionComponent<Props> = ({
                     loading,
                 }}
             />
-        </Paper>
+        </>
     );
 };

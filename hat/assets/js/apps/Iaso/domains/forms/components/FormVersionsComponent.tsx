@@ -1,7 +1,8 @@
 import React, { FunctionComponent } from 'react';
-import FileDownload from '@mui/icons-material/FileDownload';
+import Download from '@mui/icons-material/Download';
 import Box from '@mui/material/Box/Box';
 import Button from '@mui/material/Button/Button';
+import Stack from '@mui/material/Stack/Stack';
 import {
     useSafeIntl,
     AddButton as AddButtonComponent,
@@ -11,6 +12,7 @@ import { djangoStaticUrl } from 'Iaso/utils/djangoStaticUrl';
 import { baseUrls } from '../../../constants/urls';
 import { PERIOD_TYPE_DAY } from '../../periods/constants';
 import MESSAGES from '../messages';
+import { FormSectionCard } from './FormSectionCard';
 import FormVersionsDialog from './FormVersionsDialogComponent';
 import { FormVersionsFilters } from './FormVersionsFilters';
 import { FormVersionsTable } from './FormVersionsTable';
@@ -18,25 +20,13 @@ import { FormVersionsTable } from './FormVersionsTable';
 const baseUrl = baseUrls.formDetail;
 
 const styles = {
-    toolbar: {
-        mb: 2,
-        display: 'flex',
-        flexDirection: { xs: 'column', sm: 'row' },
-        alignItems: { xs: 'stretch', sm: 'center' },
-        gap: 2,
+    actions: {
+        '& .MuiButton-root': { whiteSpace: 'nowrap' },
     },
     filters: {
-        flexGrow: 1,
+        px: 2.5,
+        pt: 2,
         minWidth: 0,
-    },
-    actions: {
-        alignSelf: { xs: 'flex-end', sm: 'auto' },
-        display: 'flex',
-        flexWrap: { xs: 'wrap', sm: 'nowrap' },
-        justifyContent: 'flex-end',
-        gap: 2,
-        flexShrink: 0,
-        '& .MuiButton-root': { whiteSpace: 'nowrap' },
     },
 } satisfies SxStyles;
 
@@ -55,16 +45,15 @@ const FormVersionsComponent: FunctionComponent<Props> = ({
     if (!formId) return null;
     const templateUrl = djangoStaticUrl('templates/XLSForm_Template.xlsx');
     return (
-        <Box>
-            <Box sx={styles.toolbar}>
-                <Box sx={styles.filters}>
-                    <FormVersionsFilters baseUrl={baseUrl} params={params} />
-                </Box>
-                <Box sx={styles.actions}>
+        <FormSectionCard
+            title={formatMessage(MESSAGES.formVersions)}
+            disableContentPadding
+            action={
+                <Stack direction="row" gap={1} sx={styles.actions}>
                     <Button
                         variant="outlined"
                         size="small"
-                        startIcon={<FileDownload />}
+                        startIcon={<Download />}
                         href={templateUrl}
                         target="_blank"
                         download
@@ -84,7 +73,11 @@ const FormVersionsComponent: FunctionComponent<Props> = ({
                             />
                         )}
                     />
-                </Box>
+                </Stack>
+            }
+        >
+            <Box sx={styles.filters}>
+                <FormVersionsFilters baseUrl={baseUrl} params={params} />
             </Box>
             <FormVersionsTable
                 baseUrl={baseUrl}
@@ -92,7 +85,7 @@ const FormVersionsComponent: FunctionComponent<Props> = ({
                 formId={formId}
                 periodType={periodType}
             />
-        </Box>
+        </FormSectionCard>
     );
 };
 

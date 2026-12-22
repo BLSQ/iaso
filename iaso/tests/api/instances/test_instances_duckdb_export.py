@@ -3,6 +3,7 @@ import datetime
 import io
 import json
 
+from collections import Counter
 from pathlib import Path
 from unittest import mock
 from uuid import UUID
@@ -10,6 +11,7 @@ from uuid import UUID
 import openpyxl
 import pytz
 
+from django.conf import settings
 from django.contrib.gis.geos import Point
 from jinja2 import Template
 
@@ -249,6 +251,14 @@ class InstancesExportSpecialValuesTestCase(BaseAPITransactionTestCase):
                 self.assertEqual(header[0], "ID de soumission")
                 self.assertEqual(header[EXPECTED_HEADER.index("Période")], "Période")
                 self.assertEqual(header[QUESTIONS_START:], EXPECTED_HEADER[QUESTIONS_START:])
+
+    def test_titles_are_unique_in_each_language(self):
+        """only our columns: a question can be named like one of them (e.g. "status")"""
+        for lang in (None, *(code for code, _name in settings.LANGUAGES)):
+            with self.subTest(lang=lang):
+                titles = self.get_header("csv", {"lang": lang} if lang else None)[:QUESTIONS_START]
+                counts = Counter(title.lower() for title in titles)
+                self.assertEqual([title for title, count in counts.items() if count > 1], [], "duplicate titles")
 
     def test_unsupported_language_falls_back_to_english(self):
         self.client.defaults["HTTP_ACCEPT_LANGUAGE"] = "fr"

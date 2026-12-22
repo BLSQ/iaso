@@ -147,17 +147,23 @@ export type FormAttachment = {
     id: number;
     name: string;
     file: string;
+    file_size?: number | null;
     md5: string;
     form_id: number;
     created_at: number;
     updated_at: number;
 };
+export type AttachmentFileType = 'image' | 'document' | 'audio' | 'video';
+export type FormAttachmentsCounts = Record<AttachmentFileType | 'all', number>;
 export type FormParams = {
     formId: string;
     tab?: string;
     attachmentsOrder?: string;
     attachmentsPageSize?: string;
     attachmentsPage?: string;
+    search?: string;
+    fileType?: AttachmentFileType;
+    createdIn?: string;
     predefinedFiltersOrder?: string;
     predefinedFiltersPageSize?: string;
     predefinedFiltersPage?: string;

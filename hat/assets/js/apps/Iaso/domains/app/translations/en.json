@@ -345,7 +345,6 @@
     "iaso.exportRequest.launcher": "Exported by",
     "iaso.exportRequest.Status": "Status",
     "iaso.form.add": "Add",
-    "iaso.form.addUpdate": "Add / Update",
     "iaso.form.attachment": "Attachment",
     "iaso.form.attachments": "Attachments",
     "iaso.form.cr_mode_if_reference_form": "Create change request if form is reference form",
@@ -2600,5 +2599,15 @@
     "iaso.instance.earlierVersions": "Earlier versions",
     "iaso.instance.resubmittedAfterYourRejection": "Resubmitted after your rejection",
     "iaso.instance.roleUserCount": "{role} — {count, plural, one {# user} other {# users}}",
-    "iaso.instance.approveWithComment": "Approve with comment"
+    "iaso.instance.approveWithComment": "Approve with comment",
+    "iaso.forms.attachments.sortBy": "Sort by",
+    "iaso.forms.attachments.sortByDate": "Sort by date",
+    "iaso.forms.attachments.sortByName": "Sort by name",
+    "iaso.forms.attachments.sortAscending": "Ascending order",
+    "iaso.forms.attachments.sortDescending": "Descending order",
+    "iaso.forms.createdIn": "Created in",
+    "iaso.forms.attachments.fileType": "File type",
+    "iaso.forms.attachments.allFiles": "All files",
+    "iaso.forms.attachments.audio": "Audio",
+    "iaso.forms.attachments.noAttachments": "No attachments"
 }

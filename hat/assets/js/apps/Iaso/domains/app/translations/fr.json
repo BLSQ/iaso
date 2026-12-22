@@ -347,7 +347,6 @@
     "iaso.exportRequest.launcher": "Exporté par",
     "iaso.exportRequest.Status": "Statut",
     "iaso.form.add": "Ajouter",
-    "iaso.form.addUpdate": "Ajouter / Mettre à jour",
     "iaso.form.attachment": "Pièce jointe",
     "iaso.form.attachments": "Pièces jointes",
     "iaso.form.cr_mode_if_reference_form": "Créer une demande de changement si le formulaire est un formulaire de référence",
@@ -2598,5 +2597,15 @@
     "iaso.instance.earlierVersions": "Versions précédentes",
     "iaso.instance.resubmittedAfterYourRejection": "Resoumis après votre rejet",
     "iaso.instance.roleUserCount": "{role} — {count, plural, one {# utilisateur} other {# utilisateurs}}",
-    "iaso.instance.approveWithComment": "Approuver avec un commentaire"
+    "iaso.instance.approveWithComment": "Approuver avec un commentaire",
+    "iaso.forms.attachments.sortBy": "Trier par",
+    "iaso.forms.attachments.sortByDate": "Trier par date",
+    "iaso.forms.attachments.sortByName": "Trier par nom",
+    "iaso.forms.attachments.sortAscending": "Ordre croissant",
+    "iaso.forms.attachments.sortDescending": "Ordre décroissant",
+    "iaso.forms.createdIn": "Créée ou modifiée le",
+    "iaso.forms.attachments.fileType": "Type de fichier",
+    "iaso.forms.attachments.allFiles": "Tous les fichiers",
+    "iaso.forms.attachments.audio": "Audio",
+    "iaso.forms.attachments.noAttachments": "Aucune pièce jointe"
 }

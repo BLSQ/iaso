@@ -1,4 +1,5 @@
 import React, { FunctionComponent } from 'react';
+import FileUploadIcon from '@mui/icons-material/FileUpload';
 import Button from '@mui/material/Button/Button';
 import { useSafeIntl } from 'bluesquare-components';
 
@@ -20,8 +21,9 @@ export const AttachmentModalButton: FunctionComponent<Props> = ({
             data-test={dataTestId}
             onClick={onClick}
             variant="contained"
+            startIcon={<FileUploadIcon />}
         >
-            {formatMessage(MESSAGES.addUpdate)}
+            {formatMessage(MESSAGES.attachmentModalTitle)}
         </Button>
     );
 };

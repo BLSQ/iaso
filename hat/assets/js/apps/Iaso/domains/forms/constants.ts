@@ -9,3 +9,10 @@ export const changeRequestModeOptions = [
     value: changeRequestMode,
     label: MESSAGES[changeRequestMode.toLowerCase() as keyof typeof MESSAGES],
 }));
+
+export const ATTACHMENTS_SORT_FIELDS = {
+    date: 'updated_at',
+    name: 'name',
+} as const;
+export type AttachmentsSortField = keyof typeof ATTACHMENTS_SORT_FIELDS;
+export const ATTACHMENTS_DEFAULT_ORDER = `-${ATTACHMENTS_SORT_FIELDS.date}`;

@@ -134,6 +134,10 @@ name.
 
 `GET /api/v2/instances/{id}/` returns an instance in the shape `POST` and `PATCH` take, with `updated_at`.
 
+When the form lists its questions without personal data and you don't have the permission to see the others
+(`iaso_submissions_pii`), their answers are removed from `content` and named in `hidden_fields`. `PATCH` then answers
+`403`: only a user who sees the whole instance can change it.
+
 ## Change
 
 ```bash

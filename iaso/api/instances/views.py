@@ -86,6 +86,7 @@ from iaso.utils.pii import (
     filter_submission_files,
     filter_submission_json,
     get_allowed_fields,
+    hidden_fields,
     is_field_allowed,
     jsonlogic_vars,
     restricted_forms_for_user,
@@ -759,17 +760,7 @@ class InstancesViewSet(viewsets.ViewSet):
         if instance.entity_id:
             filter_entity_payload(response.get("entity"), instance.entity, request.user)
         response["summary_fields"] = instance.form.summary_fields
-        # questions whose answers were removed because they contain personal data, so they aren't shown as empty
-        allowed_fields = get_allowed_fields(instance.form, request.user)
-        response["hidden_fields"] = (
-            [
-                field["name"]
-                for field in instance.form.possible_fields or []
-                if not is_field_allowed(field["name"], allowed_fields)
-            ]
-            if allowed_fields is not None
-            else []
-        )
+        response["hidden_fields"] = hidden_fields(instance.form, request.user)
 
         # Logs(history) of all instance locks
         response["instance_locks"] = InstanceLockSerializer(all_instance_locks, many=True).data

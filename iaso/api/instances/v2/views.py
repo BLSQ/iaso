@@ -45,6 +45,7 @@ from iaso.api.instances.v2.serializers import (
 )
 from iaso.models import Instance
 from iaso.odk.instance_editor import InstanceEditorUnavailable
+from iaso.utils.pii import get_allowed_fields
 
 
 class DryRunSerializer(serializers.Serializer):
@@ -72,7 +73,12 @@ class InstancesV2ViewSet(viewsets.GenericViewSet):
     def get_queryset(self):
         user = self.request.user
         # without its content (a mobile upload half done), an instance has nothing to read back
-        return Instance.objects.filter_for_user(user).filter_on_user_projects(user).filter(json__isnull=False)
+        return (
+            Instance.objects.filter_for_user(user)
+            .filter_on_user_projects(user)
+            .filter(json__isnull=False)
+            .select_related("form")
+        )
 
     @extend_schema(
         responses={
@@ -85,7 +91,8 @@ class InstancesV2ViewSet(viewsets.GenericViewSet):
     )
     def retrieve(self, request: Request, pk=None) -> Response:
         """An instance in the shape `POST` and `PATCH` take: `content` is its flat content (`Instance.json`), with
-        `_version`; `updated_at`, to detect a concurrent change."""
+        `_version`; `updated_at`, to detect a concurrent change; `hidden_fields`, the questions removed from `content`
+        (personal data, without the permission to see it)."""
         return Response(self.get_serializer(self.get_object()).data)
 
     @extend_schema(
@@ -100,7 +107,10 @@ class InstancesV2ViewSet(viewsets.GenericViewSet):
             ),
             400: OpenApiResponse(InstanceV2ErrorsResponseSerializer, description="Refused: nothing was saved"),
             401: NOT_AUTHENTICATED,
-            403: OpenApiResponse(description="Without the permission to edit submissions, or the instance is locked"),
+            403: OpenApiResponse(
+                description="Without the permission to edit submissions, or to see the form's personal data, or the "
+                "instance is locked"
+            ),
             404: OpenApiResponse(description="No such instance for this user"),
         },
         examples=PATCH_EXAMPLES,
@@ -129,7 +139,7 @@ class InstancesV2ViewSet(viewsets.GenericViewSet):
             return _refused_request(_serializer_errors(body.errors)), None
 
         with transaction.atomic():
-            queryset = self.get_queryset().select_related("form", "form_version", "org_unit", "project")
+            queryset = self.get_queryset().select_related("form_version", "org_unit", "project")
             try:
                 # DRF's: an id that isn't a number is a 404 too
                 instance = get_object_or_404(queryset.select_for_update(of=("self",)), pk=pk)
@@ -140,6 +150,14 @@ class InstancesV2ViewSet(viewsets.GenericViewSet):
                     {"detail": "This instance is locked by a higher level"}, status=status.HTTP_403_FORBIDDEN
                 )
                 return locked, instance
+            if get_allowed_fields(instance.form, request.user) is not None:
+                # not only its response: the errors and warnings quote answers, and a repeat is patched by position,
+                # which `GET` shifts when it hides a whole repeat instance
+                hidden = Response(
+                    {"detail": "This form has personal data you can't see: you can't change its submissions"},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+                return hidden, instance
             try:
                 patch, errors = prepare_patch(request.user, instance, body.validated_data, files)
             except InstanceEditorUnavailable as failure:
@@ -148,7 +166,7 @@ class InstancesV2ViewSet(viewsets.GenericViewSet):
                 return _refused_request(errors), instance
             warnings = [warning.as_json() for warning in patch.warnings]
             if dry_run:
-                return Response({"instance": _preview(patch), "warnings": warnings}), instance
+                return Response({"instance": self.get_serializer(_preview(patch)).data, "warnings": warnings}), instance
             instance = save_patch(patch, request.user)
         return Response({"instance": self.get_serializer(instance).data, "warnings": warnings}), instance
 
@@ -275,7 +293,7 @@ def _refused_request(errors: Iterable[InstanceError]) -> Response:
     return Response({"errors": [error.as_json() for error in errors]}, status=status.HTTP_400_BAD_REQUEST)
 
 
-def _preview(patch: PreparedPatch) -> dict[str, Any]:
+def _preview(patch: PreparedPatch) -> Instance:
     """The instance as the patch would save it, nothing saved."""
     instance = copy(patch.instance)
     if patch.org_unit is not None:
@@ -284,7 +302,7 @@ def _preview(patch: PreparedPatch) -> dict[str, Any]:
         instance.period = patch.period
     if patch.json is not None:
         instance.json = patch.json
-    return InstanceV2Serializer(instance).data
+    return instance
 
 
 def _result(prepared_instance: PreparedInstance) -> dict[str, Any]:

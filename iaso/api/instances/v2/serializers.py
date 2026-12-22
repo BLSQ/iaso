@@ -6,6 +6,7 @@ from rest_framework import serializers
 from iaso.api.instances.v2.common import unstorable_values
 from iaso.api.instances.v2.schema import ERROR_CODE_CHOICES, ERROR_CODES
 from iaso.models import Instance
+from iaso.utils.pii import filter_submission_json, hidden_fields
 
 
 #: per request: odk_cli runs once per instance
@@ -137,10 +138,14 @@ class InstanceV2LocationSerializer(serializers.Serializer):
 
 
 class InstanceV2Serializer(serializers.ModelSerializer):
-    """An instance in the shape `POST` and `PATCH` take: what is read can be sent back as is."""
+    """An instance in the shape `POST` and `PATCH` take: what is read can be sent back as is. Without the answers the
+    user can't see (`iaso.utils.pii`): `request` is required in the context."""
 
     location = serializers.SerializerMethodField()
-    content = serializers.JSONField(source="json")
+    content = serializers.SerializerMethodField()
+    hidden_fields = serializers.SerializerMethodField(
+        help_text="The questions removed from `content`: personal data this user doesn't have the permission to see"
+    )
 
     class Meta:
         model = Instance
@@ -156,6 +161,7 @@ class InstanceV2Serializer(serializers.ModelSerializer):
             "updated_at",
             "deleted",
             "content",
+            "hidden_fields",
         ]
         read_only_fields = fields
 
@@ -164,6 +170,14 @@ class InstanceV2Serializer(serializers.ModelSerializer):
         if instance.location is None:
             return None
         return InstanceV2LocationSerializer(instance).data
+
+    @extend_schema_field(serializers.JSONField())
+    def get_content(self, instance: Instance):
+        return filter_submission_json(instance.json, instance.form, self.context["request"].user)
+
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_hidden_fields(self, instance: Instance):
+        return hidden_fields(instance.form, self.context["request"].user)
 
 
 class InstanceV2PatchSerializer(RequestBodySerializer):

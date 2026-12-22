@@ -178,6 +178,7 @@ INSTANCE_EXAMPLE = {
         "_version": "2026110801",
         "instanceID": f"uuid:{UUID}",
     },
+    "hidden_fields": [],
 }
 
 RETRIEVE_EXAMPLES = [OpenApiExample("Instance", response_only=True, status_codes=["200"], value=INSTANCE_EXAMPLE)]

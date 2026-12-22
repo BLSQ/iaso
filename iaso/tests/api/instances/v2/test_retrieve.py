@@ -34,6 +34,7 @@ class InstancesV2RetrieveTestCase(InstancesV2TestCase):
                 "location": {"latitude": 51.2, "longitude": 4.4, "altitude": 10.0, "accuracy": "5.00"},
                 "deleted": False,
                 "content": instance.json,
+                "hidden_fields": [],
             },
         )
         self.assertEqual(data["content"]["_version"], VERSION)

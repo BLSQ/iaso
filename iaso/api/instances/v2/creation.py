@@ -37,6 +37,7 @@ from iaso.models import Entity, EntityType, Form, FormVersion, Instance, OrgUnit
 from iaso.odk.flat_content import INSTANCE_ID, FlatContent, same_text, to_xml_text
 from iaso.odk.form_files import local_copy
 from iaso.odk.instance_editor import new_instance
+from iaso.utils.pii import get_allowed_fields
 
 
 @dataclass
@@ -385,7 +386,9 @@ def _existing(
         errors.append(InstanceError("UUID_NOT_AVAILABLE", "uuid", "This uuid can't be used"))
         return None
     instance = existing[0]
-    if instance.form_id != prepared.form.id or not _same_content(content, instance.json or {}):
+    # "unchanged" would confirm a guess of answers the user can't see: only said of what they sent themselves
+    hidden = instance.created_by_id != batch.user.id and get_allowed_fields(instance.form, batch.user) is not None
+    if hidden or instance.form_id != prepared.form.id or not _same_content(content, instance.json or {}):
         errors.append(
             InstanceError("CONFLICT", "uuid", f"Instance {instance.id} has this uuid: use PATCH to change it")
         )

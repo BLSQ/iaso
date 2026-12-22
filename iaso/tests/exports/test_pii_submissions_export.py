@@ -15,6 +15,10 @@ The submissions are exported in two places, both checked here with the same matr
   `allowed_fields`, the value the views compute with `get_allowed_fields(form, user)`;
 - the csv/xlsx export, whose columns come from `InstancesViewSet._file_export_columns` and whose rows come from
   `build_submissions_tabular_queryset`.
+
+Those building blocks are checked directly, and the files actually served by `GET /api/instances/?csv=true`,
+`?xlsx=true` and `?parquet=true` are checked end to end, so that a view which stops passing the requesting user to
+the PII filter fails here too.
 """
 
 import json
@@ -28,7 +32,9 @@ from iaso.exports import parquet
 from iaso.exports.submissions_tabular import build_submissions_tabular_queryset
 from iaso.models import MONTH, Form, Instance
 from iaso.permissions.core_permissions import CORE_SUBMISSIONS_PERMISSION, CORE_SUBMISSIONS_PII_PERMISSION
-from iaso.test import FastFlushTransactionTestCase, TestCase
+from iaso.test import TestCase
+from iaso.tests.api.instances.test_instances_duckdb_export import csv_rows, load_xlsx
+from iaso.tests.utils_parquet import BaseAPITransactionTestCase
 from iaso.utils.pii import get_allowed_fields
 
 from .parquet_helper import get_columns_from_parquet, get_rows_from_parquet
@@ -343,15 +349,74 @@ class SubmissionsExportPiiTest(PiiExportFixtures, TestCase):
         self.assertIn(GROUP_ANSWERS["owner_name"], cells, "`owner_name` is not, but comes back inside the group")
 
 
-class SubmissionsExportPiiValuesTest(PiiExportFixtures, FastFlushTransactionTestCase):
-    """The contents of an exported parquet file.
+class SubmissionsExportPiiValuesTest(PiiExportFixtures, BaseAPITransactionTestCase):
+    """The contents of the exported files: built directly, and served by `GET /api/instances/`.
 
     duckdb reads the database on a connection of its own, which only sees committed rows: a transaction test case,
     where each test pays a flush of the tables, hence the subtests rather than one test per case.
     """
 
     def setUp(self):
+        super().setUp()
         self.create_fixtures()
+
+    def download(self, scenario, user, file_format):
+        """The file served by the instances API to `user` for the submissions of a scenario."""
+        self.client.force_authenticate(user)
+        response = self.client.get(
+            "/api/instances/", {"form_ids": scenario.form.id, file_format: "true", "order": "id"}
+        )
+        self.assertEqual(response.status_code, 200)
+        content = b"".join(response.streaming_content)
+        response.close()
+        return content
+
+    def assert_answers(self, cells, scenario, has_perm):
+        """`cells`: every value of the file, as text. Visible flat answers are there, hidden ones nowhere."""
+        for question, value in ANSWERS.items():
+            if self.is_visible(question, scenario, has_perm):
+                self.assertIn(value, cells, question)
+        for value in self.hidden_answers(scenario, has_perm):
+            self.assertNotIn(value, cells)
+
+    def test_api_csv_export(self):
+        """`GET /api/instances/?csv=true` filters the columns and the cells with the requesting user."""
+        for scenario, has_perm, user in self.cases():
+            with self.subTest(form=scenario.key, pii_permission=has_perm):
+                content = self.download(scenario, user, "csv")
+                header, *rows = csv_rows(content)
+
+                question_columns = [title for title in header if title in QUESTIONS + GROUP_QUESTIONS]
+                self.assertEqual(question_columns, self.visible_question_names(scenario, has_perm))
+                self.assertEqual(len(rows), 1)
+                self.assert_answers(content.decode("utf-8"), scenario, has_perm)
+
+    def test_api_xlsx_export(self):
+        """`GET /api/instances/?xlsx=true` filters the columns, the labels and the cells with the requesting user."""
+        for scenario, has_perm, user in self.cases():
+            with self.subTest(form=scenario.key, pii_permission=has_perm):
+                header, labels, *rows = load_xlsx(self.download(scenario, user, "xlsx"))[0]
+
+                expected = self.visible_question_names(scenario, has_perm)
+                self.assertEqual([title for title in header if title in QUESTIONS + GROUP_QUESTIONS], expected)
+                self.assertEqual([label for label in labels if label], [name.upper() for name in expected])
+                self.assertEqual(len(rows), 1)
+                cells = json.dumps([header, labels, *rows], default=str)
+                self.assert_answers(cells, scenario, has_perm)
+
+    def test_api_parquet_export(self):
+        """`GET /api/instances/?parquet=true` filters the columns and the cells with the requesting user."""
+        for scenario, has_perm, user in self.cases():
+            with self.subTest(form=scenario.key, pii_permission=has_perm):
+                content = self.download(scenario, user, "parquet")
+                with tempfile.NamedTemporaryFile(suffix=".parquet") as tmpfile:
+                    tmpfile.write(content)
+                    tmpfile.flush()
+                    columns = get_columns_from_parquet(tmpfile)
+                    [row] = get_rows_from_parquet(tmpfile)
+
+                self.assertEqual(self.question_columns(columns), self.visible_question_paths(scenario, has_perm))
+                self.assert_answers(json.dumps(row, default=str), scenario, has_perm)
 
     def test_parquet_values(self):
         """The answers of the exported columns, and no trace of the hidden ones anywhere in the file."""

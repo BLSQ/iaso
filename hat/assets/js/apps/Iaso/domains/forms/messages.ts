@@ -22,6 +22,10 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
         defaultMessage: 'Create form',
         id: 'iaso.forms.create',
     },
+    periodDeadlineTab: {
+        defaultMessage: 'Period & Deadline',
+        id: 'iaso.forms.label.period_deadline',
+    },
     createFormVersion: {
         defaultMessage: 'Create version',
         id: 'iaso.formversions.create',
@@ -325,6 +329,10 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
     profile: {
         id: 'iaso.label.user',
         defaultMessage: 'User',
+    },
+    formVersions: {
+        id: 'iaso.instances.formVersions',
+        defaultMessage: 'Form versions',
     },
     version: {
         id: 'iaso.label.version',
@@ -734,7 +742,15 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
     },
     downloadTemplate: {
         id: 'iaso.forms.downloadTemplate',
-        defaultMessage: 'Template for a XLS form',
+        defaultMessage: 'XLSX template',
+    },
+    createdIn: {
+        id: 'iaso.forms.createdIn',
+        defaultMessage: 'Created in',
+    },
+    downloadXlsForm: {
+        id: 'iaso.forms.downloadXlsForm',
+        defaultMessage: 'Download XLSForm',
     },
     cr_mode_none: {
         id: 'iaso.form.cr_mode_none',
@@ -930,6 +946,147 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
     questionNewType: {
         id: 'iaso.formversions.questionNewType',
         defaultMessage: 'New type',
+    },
+    details: {
+        id: 'iaso.label.details',
+        defaultMessage: 'Details',
+    },
+    unsavedChanges: {
+        id: 'iaso.forms.unsavedChanges',
+        defaultMessage: 'Unsaved changes',
+    },
+    generalInformation: {
+        id: 'iaso.forms.generalInformation',
+        defaultMessage: 'General information',
+    },
+    projectsAndOrgUnits: {
+        id: 'iaso.forms.projectsAndOrgUnits',
+        defaultMessage: 'Projects & org units',
+    },
+    projectsAndOrgUnitsInfo: {
+        id: 'iaso.forms.projectsAndOrgUnitsInfo',
+        defaultMessage: 'Where this form can be collected.',
+    },
+    mapLegend: {
+        id: 'iaso.forms.mapLegend',
+        defaultMessage: 'Map legend',
+    },
+    mapLegendInfo: {
+        id: 'iaso.forms.mapLegendInfo',
+        defaultMessage: 'Colours used on the submissions map.',
+    },
+    advancedSettings: {
+        id: 'iaso.forms.advancedSettings',
+        defaultMessage: 'Advanced settings',
+    },
+    advancedSettingsInfo: {
+        id: 'iaso.forms.advancedSettingsInfo',
+        defaultMessage:
+            'Technical fields, default columns, change requests and derivation.',
+    },
+    changePeriod: {
+        id: 'iaso.forms.changePeriod',
+        defaultMessage: 'Change',
+    },
+    submissions: {
+        id: 'iaso.label.submissions',
+        defaultMessage: 'Submissions',
+    },
+    history: {
+        id: 'iaso.label.history',
+        defaultMessage: 'History',
+    },
+    fieldsSection: {
+        id: 'iaso.forms.fieldsSection',
+        defaultMessage: 'Fields',
+    },
+    fieldsSectionInfo: {
+        id: 'iaso.forms.fieldsSectionInfo',
+        defaultMessage: 'Which questions the platform uses and shows',
+    },
+    personalDataAndWorkflow: {
+        id: 'iaso.forms.personalDataAndWorkflow',
+        defaultMessage: 'Personal data (PII) and workflow',
+    },
+    personalDataAndWorkflowInfo: {
+        id: 'iaso.forms.personalDataAndWorkflowInfo',
+        defaultMessage:
+            'Who can see personal data and how submissions are processed',
+    },
+    editPeriodType: {
+        id: 'iaso.forms.editPeriodType',
+        defaultMessage: 'Edit the Period type',
+    },
+    periodSubmissionDeadline: {
+        id: 'iaso.forms.periodSubmissionDeadline',
+        defaultMessage: 'Period & submission deadline',
+    },
+    period: {
+        id: 'iaso.label.period',
+        defaultMessage: 'Period',
+    },
+    periodInfo: {
+        id: 'iaso.forms.periodInfo',
+        defaultMessage: 'How often this form is collected.',
+    },
+    singlePerPeriodInfo: {
+        id: 'iaso.forms.singlePerPeriodInfo',
+        defaultMessage: 'Only one submission allowed per org unit and period',
+    },
+    submissionDeadline: {
+        id: 'iaso.forms.submissionDeadline',
+        defaultMessage: 'Submission deadline',
+    },
+    submissionDeadlineInfo: {
+        id: 'iaso.forms.submissionDeadlineInfo',
+        defaultMessage: 'Used by promptness statistics.',
+    },
+    viewPromptness: {
+        id: 'iaso.forms.viewPromptness',
+        defaultMessage: 'View promptness',
+    },
+    trackPromptness: {
+        id: 'iaso.forms.trackPromptness',
+        defaultMessage: 'Track submission promptness',
+    },
+    trackPromptnessInfo: {
+        id: 'iaso.forms.trackPromptnessInfo',
+        defaultMessage:
+            'Submissions are expected on the server within a number of days after the end of their collection period.',
+    },
+    trackPromptnessOffInfo: {
+        id: 'iaso.forms.trackPromptnessOffInfo',
+        defaultMessage:
+            'When off, this form is excluded from promptness statistics.',
+    },
+    gracePeriodDaysInvalid: {
+        id: 'iaso.forms.gracePeriodDaysInvalid',
+        defaultMessage: 'Enter a number of days, 0 or more',
+    },
+    daysAfterPeriodEnd: {
+        id: 'iaso.forms.daysAfterPeriodEnd',
+        defaultMessage: 'Days after period end',
+    },
+    deadlineExample: {
+        id: 'iaso.forms.deadlineExample',
+        defaultMessage:
+            'A submission for {period} is on time until {onTimeUntil} and late from {lateFrom}.',
+    },
+    resultingDeadlines: {
+        id: 'iaso.forms.resultingDeadlines',
+        defaultMessage: 'Resulting deadlines',
+    },
+    periodEnd: {
+        id: 'iaso.forms.periodEnd',
+        defaultMessage: 'Period end',
+    },
+    onTimeUntil: {
+        id: 'iaso.forms.onTimeUntil',
+        defaultMessage: 'On time until',
+    },
+    lateFrom: {
+        id: 'iaso.forms.lateFrom',
+        defaultMessage: 'Late from',
     },
 });
 

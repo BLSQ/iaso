@@ -316,7 +316,7 @@
     "iaso.forms.deviceOwnership": "Propiedad del dispositivo",
     "iaso.forms.dialog.deleteFormText": "Esta operación no se puede deshacer.",
     "iaso.forms.dialog.deleteFormTitle": "¿Está seguro de que desea eliminar este formulario?",
-    "iaso.forms.downloadTemplate": "Plantilla para formulario XLSX",
+    "iaso.forms.downloadTemplate": "Plantilla XLSX",
     "iaso.forms.error.fieldRequired": "Este campo es obligatorio",
     "iaso.forms.form_id": "ID del formulario",
     "iaso.forms.geom": "Coordenadas",

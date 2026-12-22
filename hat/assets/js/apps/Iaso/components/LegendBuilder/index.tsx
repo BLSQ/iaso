@@ -39,7 +39,8 @@ type LegendBuilderProps = {
     rangeValues: RangeValue[];
     onChange: (newRangeValues: RangeValue[]) => void;
     setFieldError: (keyValue: string, message: string) => void;
-    errors?: string[];
+    // One entry per range, undefined when that range has no error
+    errors?: (string | undefined)[];
 };
 
 export const LegendBuilder: FunctionComponent<LegendBuilderProps> = ({
@@ -91,7 +92,7 @@ export const LegendBuilder: FunctionComponent<LegendBuilderProps> = ({
     );
 
     const getErrors = useCallback(
-        index => {
+        (index: number): string[] => {
             return index < errors.length && errors[index]
                 ? [errors[index]]
                 : [];

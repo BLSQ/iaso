@@ -1,24 +1,30 @@
-import React, { useMemo } from 'react';
+import React, { FunctionComponent, ReactNode, useMemo } from 'react';
+import Box from '@mui/material/Box/Box';
 import {
     Column,
     formatThousand,
-    IconButton,
     Setting,
+    textPlaceholder,
     useSafeIntl,
 } from 'bluesquare-components';
 import { PeriodTypeCell } from 'Iaso/components/Cells/PeriodTypeCell';
-import { UserCell } from 'Iaso/components/Cells/UserCell';
+import { EllipsisText } from 'Iaso/components/EllipsisText';
 import { DateTimeCell } from '../../../components/Cells/DateTimeCell';
 import { YesNoCell } from '../../../components/Cells/YesNoCell';
 import { baseUrls } from '../../../constants/urls';
-import { useCurrentUser } from '../../../utils/usersUtils';
+import getDisplayName, {
+    useCurrentUser,
+    User,
+} from '../../../utils/usersUtils';
 import { useGetOrgUnitTypeChips } from '../../orgUnits/orgUnitTypes/hooks/useGetOrgUnitTypeChips';
+import { useFormatPeriod } from '../../periods/utils';
 import { useGetProjectChips } from '../../projects/hooks/useGetProjectChips';
 import { userHasAccessToModule } from '../../users/utils';
 import { FormActions } from '../components/FormActions';
-import FormVersionsDialog from '../components/FormVersionsDialogComponent';
+import { FormVersionActions } from '../components/FormVersionActions';
 import { useDeleteForm } from '../hooks/useDeleteForm';
 import MESSAGES from '../messages';
+import { DEADLINE_DATE_FORMAT, PeriodDeadline } from '../promptnessDeadlines';
 import { Form, FormsParams } from '../types/forms';
 
 export const baseUrl = baseUrls.forms;
@@ -27,6 +33,43 @@ type FormVersionsTableColumnsProps = {
     formId: string;
     periodType: string;
 };
+
+const NoWrapCell: FunctionComponent<{ children: ReactNode }> = ({
+    children,
+}) => (
+    <Box component="span" whiteSpace="nowrap">
+        {children}
+    </Box>
+);
+
+const TruncatedCell: FunctionComponent<{ text?: string | null }> = ({
+    text,
+}) => <EllipsisText text={text || textPlaceholder} />;
+
+const FORM_VERSIONS_TRUNCATED_COLUMNS = [
+    'version_id',
+    'created_by__username',
+    'updated_by__username',
+];
+
+export const getFormVersionsCellProps = (cell: {
+    column: { id: string };
+}): Record<string, any> =>
+    FORM_VERSIONS_TRUNCATED_COLUMNS.includes(cell.column.id)
+        ? { style: { maxWidth: 0 } }
+        : {};
+
+const FormVersionDateCell = (settings: { value?: number | null }) => (
+    <NoWrapCell>{DateTimeCell(settings)}</NoWrapCell>
+);
+
+const FormVersionUserCell = ({ value }: { value?: Partial<User> | null }) => (
+    <TruncatedCell text={value ? getDisplayName(value) : undefined} />
+);
+
+const FormVersionPeriodCell = ({ value }: { value?: string | null }) => (
+    <NoWrapCell>{value || textPlaceholder}</NoWrapCell>
+);
 
 export const useFormVersionsTableColumns = ({
     formId,
@@ -37,79 +80,60 @@ export const useFormVersionsTableColumns = ({
         () => [
             {
                 Header: formatMessage(MESSAGES.version),
+                id: 'version_id',
                 accessor: 'version_id',
-            },
-            {
-                Header: formatMessage(MESSAGES.startPeriod),
-                accessor: 'start_period',
-            },
-            {
-                Header: formatMessage(MESSAGES.endPeriod),
-                accessor: 'end_period',
-            },
-            {
-                Header: formatMessage(MESSAGES.created_by),
-                id: 'created_by__username',
-                accessor: 'created_by',
-                Cell: UserCell,
+                Cell: ({ value }) => <TruncatedCell text={value} />,
             },
             {
                 Header: formatMessage(MESSAGES.created_at),
                 id: 'created_at',
                 accessor: 'created_at',
-                Cell: DateTimeCell,
+                Cell: FormVersionDateCell,
             },
             {
-                Header: formatMessage(MESSAGES.updated_by),
-                id: 'updated_by__username',
-                accessor: 'updated_by',
-                Cell: UserCell,
+                Header: formatMessage(MESSAGES.created_by),
+                id: 'created_by__username',
+                accessor: 'created_by',
+                Cell: FormVersionUserCell,
             },
             {
                 Header: formatMessage(MESSAGES.updated_at),
                 id: 'updated_at',
                 accessor: 'updated_at',
-                Cell: DateTimeCell,
+                Cell: FormVersionDateCell,
+            },
+            {
+                Header: formatMessage(MESSAGES.updated_by),
+                id: 'updated_by__username',
+                accessor: 'updated_by',
+                Cell: FormVersionUserCell,
+            },
+            {
+                Header: formatMessage(MESSAGES.startPeriod),
+                id: 'start_period',
+                accessor: 'start_period',
+                Cell: FormVersionPeriodCell,
+            },
+            {
+                Header: formatMessage(MESSAGES.endPeriod),
+                id: 'end_period',
+                accessor: 'end_period',
+                Cell: FormVersionPeriodCell,
             },
             {
                 Header: formatMessage(MESSAGES.actions),
+                id: 'actions',
                 accessor: 'actions',
                 sortable: false,
-                Cell: settings => {
-                    return (
-                        <section>
-                            {settings.row.original.xls_file && (
-                                <IconButton
-                                    url={settings.row.original.xls_file}
-                                    download
-                                    icon="xls"
-                                    tooltipMessage={MESSAGES.xls_form_file}
-                                    reloadDocument
-                                />
-                            )}
-                            <FormVersionsDialog
-                                renderTrigger={({ openDialog }) => (
-                                    <IconButton
-                                        onClick={openDialog}
-                                        icon="edit"
-                                        tooltipMessage={MESSAGES.edit}
-                                    />
-                                )}
-                                formVersion={settings.row.original}
-                                periodType={periodType}
-                                formId={parseInt(formId, 10)}
-                                titleMessage={{
-                                    ...MESSAGES.updateFormVersion,
-                                    values: {
-                                        version_id:
-                                            settings.row.original.version_id,
-                                    },
-                                }}
-                                key={settings.row.original.updated_at}
-                            />
-                        </section>
-                    );
-                },
+                Cell: settings => (
+                    <NoWrapCell>
+                        <FormVersionActions
+                            formVersion={settings.row.original}
+                            formId={parseInt(formId, 10)}
+                            periodType={periodType}
+                        />
+                    </NoWrapCell>
+                ),
             },
         ],
         [formId, formatMessage, periodType],
@@ -279,3 +303,45 @@ export const requiredFields = [
         key: 'single_per_period',
     },
 ];
+
+export const useDeadlinesTableColumns = (): Column[] => {
+    const { formatMessage } = useSafeIntl();
+    const formatPeriod = useFormatPeriod();
+    return useMemo(() => {
+        const formatDate =
+            (key: 'end' | 'onTimeUntil' | 'lateFrom') =>
+            ({ row: { original } }: Setting<PeriodDeadline>) =>
+                original[key].format(DEADLINE_DATE_FORMAT);
+        return [
+            {
+                Header: formatMessage(MESSAGES.period),
+                id: 'period',
+                sortable: false,
+                Cell: ({ row: { original } }: Setting<PeriodDeadline>) =>
+                    formatPeriod(original.period),
+            },
+            {
+                Header: formatMessage(MESSAGES.periodEnd),
+                id: 'end',
+                sortable: false,
+                Cell: (settings: Setting<PeriodDeadline>) => (
+                    <Box component="span" color="text.secondary">
+                        {formatDate('end')(settings)}
+                    </Box>
+                ),
+            },
+            {
+                Header: formatMessage(MESSAGES.onTimeUntil),
+                id: 'onTimeUntil',
+                sortable: false,
+                Cell: formatDate('onTimeUntil'),
+            },
+            {
+                Header: formatMessage(MESSAGES.lateFrom),
+                id: 'lateFrom',
+                sortable: false,
+                Cell: formatDate('lateFrom'),
+            },
+        ];
+    }, [formatMessage, formatPeriod]);
+};

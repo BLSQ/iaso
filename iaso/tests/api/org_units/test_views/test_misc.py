@@ -1234,6 +1234,30 @@ class OrgUnitAPITestCase(APITestCase):
             },
         )
 
+    def test_export_group_columns(self):
+        """one column per group: 1 for its org units, 0 for the other ones"""
+        health_centers = m.Group.objects.create(name="Health centers", source_version=self.elite_group.source_version)
+        health_centers.org_units.set([self.jedi_council_endor, self.jedi_squad_endor])
+        expected = {
+            self.jedi_council_corruscant.id: (1, 0),
+            self.jedi_council_endor.id: (0, 1),
+            self.jedi_squad_endor.id: (0, 1),
+            self.jedi_squad_endor_2.id: (0, 0),
+            self.jedi_council_brussels.id: (0, 0),
+        }
+        self.client.force_authenticate(self.yoda)
+
+        with self.subTest(file_format="csv"):
+            response = self.client.get("/api/orgunits/?order=id&csv=true")
+            header, *rows = self.assertCsvFileResponse(response, streaming=True, return_as_lists=True)
+            elite, centers = header.index(self.elite_group.name), header.index(health_centers.name)
+            self.assertEqual({int(row[0]): (int(row[elite]), int(row[centers])) for row in rows}, expected)
+
+        with self.subTest(file_format="xlsx"):
+            _columns, data = self.assertXlsxFileResponse(self.client.get("/api/orgunits/?order=id&xlsx=true"))
+            values = zip(data["ID"].values(), data[self.elite_group.name].values(), data[health_centers.name].values())
+            self.assertEqual({pk: (elite, centers) for pk, elite, centers in values}, expected)
+
     def set_up_org_unit_creation(self):
         return self.client.post(
             self.ORG_UNIT_CREATE_URL,

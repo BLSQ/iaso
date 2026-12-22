@@ -345,7 +345,8 @@ class OrgUnitViewSet(viewsets.ViewSet):
         columns.append({"title": "Total de soumissions", "width": 15})
 
         for group in groups:
-            group.org_units__ids = list(group.org_units.values_list("id", flat=True))
+            # a set: each row looks up its org unit in every group
+            group.org_units__ids = set(group.org_units.values_list("id", flat=True))
             columns.append({"title": group.name, "width": 20})
 
         parent_field_names = ["parent__" * i + "name" for i in range(1, 5)]

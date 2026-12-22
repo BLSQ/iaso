@@ -53,8 +53,9 @@ curl -X POST "$IASO/api/v2/instances/" \
 ```
 
 - 1 to 100 instances per request, **all or none**: if one is refused, nothing is saved.
-- `uuid`: sending the same instance again (a retry after a timeout) answers `"status": "unchanged"`; another
-  content with the same uuid is refused (`CONFLICT`, use `PATCH`). Generated when absent.
+- `uuid`: sending the same instance again (a retry after a timeout) answers `"status": "unchanged"`, with its
+  `entity_uuid` if any. Anything different with the same uuid - an answer more or less, another org unit, period,
+  location... - is refused (`CONFLICT`, use `PATCH`), as is the uuid of a deleted instance. Generated when absent.
 - `ref`: your own key (a row number), repeated in the results, unique in the request. Defaults to the position in
   the list.
 - Optional: `project_id` (required when the form is in several projects), `source_created_at`, `location`

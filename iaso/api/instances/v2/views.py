@@ -201,7 +201,8 @@ class InstancesV2ViewSet(viewsets.GenericViewSet):
         With files (images, documents...): multipart, the JSON in a `payload` part, one part per file; a binary
         question's answer is the name of its part.
 
-        The same `uuid` sent again with the same content answers `unchanged` (a retry after a timeout is safe).
+        The same instance sent again with its `uuid` answers `unchanged` (a retry after a timeout is safe), with anything
+        different `CONFLICT`.
         Every request is kept, refused or not, as an API import (`import_id`)."""
         dry_run, data, files, errors = _read_request(request, InstancesV2CreateMultipartSerializer)
         if errors:

@@ -61,8 +61,12 @@ class PreparedInstance:
     existing: Optional[Instance] = None
     #: (name, file): the name the answer gives it, the file's own may differ
     attachments: list[tuple[str, UploadedFile]] = field(default_factory=list)
+    #: the content odk_cli made of it: known once built
+    json: Optional[dict] = None
     #: (uuid, entity type id) of the entity it registers or follows
     entity: Optional[tuple[str, int]] = None
+    #: False: the uuid was generated
+    entity_uuid_sent: bool = False
     warnings: list[InstanceError] = field(default_factory=list)
 
     @property
@@ -131,7 +135,7 @@ def prepare_instance(batch: Batch, ref: str, data: dict[str, Any]) -> tuple[Opti
     errors += [InstanceError("INVALID", name, "Nothing to remove in a new instance") for name, _ in answers.removed]
     attachments = attachments_sent(batch, answers.attachments, errors, ref)
     instance_uuid = _uuid(batch, data.get("uuid"), answers.instance_id, errors)
-    entity = _entity(batch, form, data.get("entity"), errors)
+    entity = _entity(batch, form, data.get("entity"), instance_uuid, errors)
     if form.single_per_period and org_unit is not None and data.get("period"):
         slot = (form.id, org_unit.id, data["period"])
         taken = taken_slot(form, org_unit.id, data["period"], exclude_uuid=instance_uuid)
@@ -155,12 +159,14 @@ def prepare_instance(batch: Batch, ref: str, data: dict[str, Any]) -> tuple[Opti
         location=data.get("location"),
         attachments=attachments,
         entity=entity,
+        entity_uuid_sent=bool((data.get("entity") or {}).get("uuid")),
         content=content,
     )
-    existing = _existing(batch, prepared, content, errors)
+    existing = _existing(batch, prepared, errors)
     if errors:
         return None, errors
-    if existing:
+    if existing and existing.form_version_id != form_version.id:
+        # sent without `_version`, and the form has a new one since: only what is sent can be compared
         prepared.existing = existing
         return prepared, []
 
@@ -180,8 +186,12 @@ def prepare_instance(batch: Batch, ref: str, data: dict[str, Any]) -> tuple[Opti
     if run is None:
         return None, errors
     prepared.xml = run.xml
+    prepared.json = run.json
     prepared.warnings = run.warnings
-    return prepared, []
+    if existing:
+        # built, it also shows what it has no more
+        prepared.existing = _existing(batch, prepared, errors)
+    return (None, errors) if errors else (prepared, [])
 
 
 def recheck_under_lock(batch: Batch, prepared_instances: list[PreparedInstance]) -> dict[str, list[InstanceError]]:
@@ -203,7 +213,7 @@ def recheck_under_lock(batch: Batch, prepared_instances: list[PreparedInstance])
         if prepared.uuid not in taken:
             continue
         errors: list[InstanceError] = []
-        existing = _existing(batch, prepared, prepared.content, errors, fresh=True)
+        existing = _existing(batch, prepared, errors, fresh=True)
         if errors:
             problems[prepared.ref] = errors
         elif existing:
@@ -332,7 +342,9 @@ def _uuid(batch: Batch, sent: Optional[uuid_module.UUID], instance_id: Optional[
     return instance_uuid
 
 
-def _entity(batch: Batch, form: Form, sent: Optional[dict], errors: list) -> Optional[tuple[str, int]]:
+def _entity(
+    batch: Batch, form: Form, sent: Optional[dict], instance_uuid: str, errors: list
+) -> Optional[tuple[str, int]]:
     """The entity an instance registers - its form is the entity type's reference form - or follows (any other
     form): checked against the form instead of trusted, as the mobile upload does (an unknown uuid there creates an
     entity whatever the form)."""
@@ -353,7 +365,9 @@ def _entity(batch: Batch, form: Form, sent: Optional[dict], errors: list) -> Opt
         ).exists()
     )
     if entity_type.reference_form_id == form.id:
-        if known:
+        # by this very instance, sent again: compared with it in `_existing`
+        sent_again = any(_is_of_entity(instance, *key) for instance in batch.instances_with_uuid(instance_uuid))
+        if known and not sent_again:
             errors.append(InstanceError("CONFLICT", "entity.uuid", "This entity is already registered"))
             return None
         key = (entity_uuid or str(uuid_module.uuid4()), entity_type.id)
@@ -371,9 +385,7 @@ def _entity(batch: Batch, form: Form, sent: Optional[dict], errors: list) -> Opt
     return key
 
 
-def _existing(
-    batch: Batch, prepared: PreparedInstance, content: dict, errors: list, fresh: bool = False
-) -> Optional[Instance]:
+def _existing(batch: Batch, prepared: PreparedInstance, errors: list, fresh: bool = False) -> Optional[Instance]:
     """An instance sent again (a retry after a timeout) is `unchanged`; another one with its uuid is refused.
     `fresh`: read again, not from the request's lookups (under the lock, where a concurrent request may have saved it)."""
     if fresh:
@@ -392,24 +404,94 @@ def _existing(
         # whether in another account or out of the user's org units: nothing tells which
         errors.append(InstanceError("UUID_NOT_AVAILABLE", "uuid", "This uuid can't be used"))
         return None
-    instance = existing[0]
+    instance = next((instance for instance in existing if not instance.deleted), existing[0])
+    if instance.deleted:
+        # "unchanged" would pass for saved
+        message = f"Instance {instance.id} has this uuid and is deleted: restore it, or send another uuid"
+        errors.append(InstanceError("CONFLICT", "uuid", message))
+        return None
     # "unchanged" would confirm a guess of answers the user can't see: only said of what they sent themselves
     hidden = instance.created_by_id != batch.user.id and get_allowed_fields(instance.form, batch.user) is not None
-    if hidden or instance.form_id != prepared.form.id or not _same_content(content, instance.json or {}):
-        errors.append(
-            InstanceError("CONFLICT", "uuid", f"Instance {instance.id} has this uuid: use PATCH to change it")
-        )
+    differences = [] if hidden else _differences(prepared, instance)
+    if hidden or differences:
+        other = f" with another {', '.join(differences)}" if differences else ""
+        message = f"Instance {instance.id} has this uuid{other}: use PATCH to change it"
+        errors.append(InstanceError("CONFLICT", "uuid", message))
         return None
+    if prepared.entity and not prepared.entity_uuid_sent:
+        # the one generated the first time
+        prepared.entity = (str(instance.entity.uuid), prepared.entity[1])
     return instance
 
 
+def _differences(prepared: PreparedInstance, instance: Instance) -> list[str]:
+    """The fields sent with another value than the instance has. An optional one not sent isn't compared."""
+    same = {
+        "form_id": prepared.form.id == instance.form_id,
+        "project_id": prepared.project.id == instance.project_id,
+        "org_unit_id": prepared.org_unit.id == instance.org_unit_id,
+        "period": prepared.period == (instance.period or None),
+        "source_created_at": _same_source_created_at(prepared, instance),
+        "location": _same_location(prepared, instance),
+        "entity": _same_entity(prepared, instance),
+        "content": _same_version(prepared, instance)
+        and _same_content(prepared.content, instance.json or {})
+        and not (prepared.json is not None and _has_more_answers(instance.json or {}, prepared.json)),
+    }
+    return [name for name, is_same in same.items() if not is_same]
+
+
+def _same_source_created_at(prepared: PreparedInstance, instance: Instance) -> bool:
+    if not prepared.source_created_at:
+        return True
+    stored = instance.source_created_at
+    # saved to the second (`as_mobile_instance_data`)
+    return stored is not None and int(stored.timestamp()) == int(prepared.source_created_at.timestamp())
+
+
+def _same_location(prepared: PreparedInstance, instance: Instance) -> bool:
+    if prepared.point is None or (instance.json or {}).get(prepared.form.location_field):
+        # not sent, or replaced by the answer to the form's location question
+        return True
+    if instance.location is None or instance.location.coords != prepared.point.coords:
+        return False
+    return instance.accuracy == prepared.location.get("accuracy")
+
+
+def _same_entity(prepared: PreparedInstance, instance: Instance) -> bool:
+    if not prepared.entity:
+        return True
+    entity_uuid, entity_type_id = prepared.entity
+    if not prepared.entity_uuid_sent:
+        return instance.entity is not None and instance.entity.entity_type_id == entity_type_id
+    return _is_of_entity(instance, entity_uuid, entity_type_id)
+
+
+def _is_of_entity(instance: Instance, entity_uuid: Optional[str], entity_type_id: int) -> bool:
+    """Whether it's this entity's, or the one's it was merged into (where `import_data` puts its instances)."""
+    if instance.entity is None or entity_uuid is None:
+        return False
+    entity = Entity.objects_include_deleted.filter(
+        account_id=instance.entity.account_id, entity_type_id=entity_type_id, uuid=entity_uuid
+    ).first()
+    while entity is not None and entity.id != instance.entity_id:
+        entity = entity.merged_to if entity.deleted_at else None
+    return entity is not None
+
+
+def _same_version(prepared: PreparedInstance, instance: Instance) -> bool:
+    if prepared.content.get("_version") is None or instance.form_version_id is None:
+        return True
+    return prepared.form_version.id == instance.form_version_id
+
+
 def _same_content(sent: dict, stored: dict) -> bool:
-    """Every value sent equals the stored one (as `mismatches` compares them); computed values not sent are ignored."""
+    """Every value sent equals the stored one (as `mismatches` compares them); values not sent are ignored."""
     for name, value in sent.items():
         if name == "_version":
             continue
         stored_value = stored.get(name)
-        if isinstance(value, list) and value and all(isinstance(item, dict) for item in value):
+        if _is_repeat(value):
             if not isinstance(stored_value, list) or len(stored_value) < len(value):
                 return False
             if not all(_same_content(item, stored_item) for item, stored_item in zip(value, stored_value)):
@@ -421,3 +503,21 @@ def _same_content(sent: dict, stored: dict) -> bool:
         except ValueError:
             return False
     return True
+
+
+def _has_more_answers(stored: dict, built: dict) -> bool:
+    """Whether the instance has answers, or repeat instances, that the content sent doesn't give. Compared once built:
+    what the form fills in itself (defaults, calculations) is then in both, whatever its value (`now()`...)."""
+    for name, value in stored.items():
+        built_value = built.get(name)
+        if _is_repeat(value):
+            built_items = built_value if _is_repeat(built_value) else []
+            if len(value) > len(built_items) or any(map(_has_more_answers, value, built_items)):
+                return True
+        elif value not in (None, "", []) and built_value in (None, "", []):
+            return True
+    return False
+
+
+def _is_repeat(value: Any) -> bool:
+    return isinstance(value, list) and bool(value) and all(isinstance(item, dict) for item in value)

@@ -358,16 +358,17 @@ def _entity(
         return None
     entity_uuid = str(sent["uuid"]) if sent.get("uuid") else None
     key = (entity_uuid, entity_type.id)
-    known = entity_uuid is not None and (
-        key in batch.registered_entities
-        or Entity.objects_include_deleted.filter(
-            account=batch.account, entity_type=entity_type, uuid=entity_uuid
-        ).exists()
+    # by this very instance, sent again: compared with it in `_existing`
+    if any(_is_of_entity(instance, *key) for instance in batch.instances_with_uuid(instance_uuid)):
+        return key
+    entities = (
+        list(Entity.objects_include_deleted.filter(account=batch.account, entity_type=entity_type, uuid=entity_uuid))
+        if entity_uuid
+        else []
     )
+    known = bool(entities) or key in batch.registered_entities
     if entity_type.reference_form_id == form.id:
-        # by this very instance, sent again: compared with it in `_existing`
-        sent_again = any(_is_of_entity(instance, *key) for instance in batch.instances_with_uuid(instance_uuid))
-        if known and not sent_again:
+        if known:
             errors.append(InstanceError("CONFLICT", "entity.uuid", "This entity is already registered"))
             return None
         key = (entity_uuid or str(uuid_module.uuid4()), entity_type.id)
@@ -382,7 +383,18 @@ def _entity(
             )
         )
         return None
+    if entities and all(_is_deleted(entity) for entity in entities):
+        # `import_data` would save the instance as deleted
+        errors.append(InstanceError("CONFLICT", "entity.uuid", "This entity is deleted: restore it first"))
+        return None
     return key
+
+
+def _is_deleted(entity: Entity) -> bool:
+    """Merged into another one, it's that one's instances that go on."""
+    while entity.deleted_at and entity.merged_to:
+        entity = entity.merged_to
+    return entity.deleted_at is not None
 
 
 def _existing(batch: Batch, prepared: PreparedInstance, errors: list, fresh: bool = False) -> Optional[Instance]:

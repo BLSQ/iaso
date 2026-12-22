@@ -1,5 +1,6 @@
 import uuid
 
+from django.utils import timezone
 from rest_framework import status
 
 from iaso import models as m
@@ -118,6 +119,32 @@ class InstancesV2CreateEntitiesTestCase(InstancesV2TestCase):
             with self.subTest(payload=payload):
                 self.assertEqual(self.errors(self.post(payload)), errors)
         self.assertEqual(m.Entity.objects_include_deleted.count(), 2)
+
+    def test_follow_up_of_a_deleted_entity(self):
+        deleted = m.Entity.objects.create(entity_type=self.child, account=self.account, deleted_at=timezone.now())
+        merged = m.Entity.objects.create(
+            entity_type=self.child, account=self.account, deleted_at=timezone.now(), merged_to=deleted
+        )
+        for name, entity in (("deleted", deleted), ("merged into a deleted one", merged)):
+            with self.subTest(name):
+                self.assertEqual(
+                    self.errors(self.post(self.following(str(entity.uuid)))), [("CONFLICT", "entity.uuid")]
+                )
+        self.assertFalse(m.Instance.objects.exists())
+
+    def test_follow_up_of_a_merged_entity_is_the_other_ones(self):
+        active = m.Entity.objects.create(entity_type=self.child, account=self.account)
+        between = m.Entity.objects.create(
+            entity_type=self.child, account=self.account, deleted_at=timezone.now(), merged_to=active
+        )
+        merged = m.Entity.objects.create(
+            entity_type=self.child, account=self.account, deleted_at=timezone.now(), merged_to=between
+        )
+
+        self.assertJSONResponse(self.post(self.following(str(merged.uuid))), status.HTTP_201_CREATED)
+
+        instance = m.Instance.objects.get()
+        self.assertEqual((instance.entity, instance.deleted), (active, False))
 
     def test_registered_twice_in_one_request(self):
         entity_uuid = str(uuid.uuid4())

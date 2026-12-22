@@ -129,7 +129,8 @@ name.
 
 - with the entity type's registration form (its reference form), the instance registers a new entity (the uuid is
   generated if absent, and returned as `entity_uuid`);
-- with another form, it follows an existing entity, or one registered earlier in the same request.
+- with another form, it follows an existing entity, or one registered earlier in the same request. A deleted
+  entity is refused (`CONFLICT`), unless it was merged into another one: the instance is then that one's.
 
 ## Read
 

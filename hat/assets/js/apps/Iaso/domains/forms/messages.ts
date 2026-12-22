@@ -1108,10 +1108,6 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
         id: 'iaso.forms.attachments.sortDescending',
         defaultMessage: 'Descending order',
     },
-    createdIn: {
-        id: 'iaso.forms.createdIn',
-        defaultMessage: 'Created in',
-    },
     fileType: {
         id: 'iaso.forms.attachments.fileType',
         defaultMessage: 'File type',

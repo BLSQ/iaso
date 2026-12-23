@@ -8,7 +8,7 @@ import django_filters
 from django.core.files.uploadedfile import UploadedFile
 from django.db.models import Count, Q, QuerySet
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
-from rest_framework import parsers, serializers, status
+from rest_framework import parsers, serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
 from rest_framework.fields import Field
@@ -266,11 +266,3 @@ class FormAttachmentsViewSet(ModelViewSet):
             },
         )
         return Response(FormAttachmentsCountsSerializer(counts).data)
-
-    def delete(self, request, pk=None):
-        attachment: FormAttachment = FormAttachment.objects.get(id=pk)
-        if attachment is None:
-            raise NotFound("Form attachment not found")
-        attachment.file.delete()
-        attachment.delete()
-        return Response(status=status.HTTP_204_NO_CONTENT)

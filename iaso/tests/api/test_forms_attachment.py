@@ -368,9 +368,26 @@ class FormAttachmentsAPITestCase(SwaggerTestCaseMixin, APITestCase):
         self.assertEqual(["second attachment", "first attachment"], names)
 
     def test_attachment_list_order_by_several_fields(self):
-        self.client.force_authenticate(self.yoda)
-        response = self.client.get(BASE_URL, data={"form_id": self.form_2.id, "order": "-created_at,name"})
-        self.assertJSONResponse(response, status.HTTP_200_OK)
+        self._create_form_1_attachments("b.png", "a.png", "c.png")
+        self.form_1.attachments.filter(name="c.png").update(md5="y")
+
+        for order, names in {
+            "md5,name": ["a.png", "b.png", "c.png"],
+            "md5,-name": ["b.png", "a.png", "c.png"],
+            "-md5,name": ["c.png", "a.png", "b.png"],
+        }.items():
+            with self.subTest(order=order):
+                results = self.assertJSONResponse(self._list_form_1(order=order), status.HTTP_200_OK)["results"]
+                self.assertEqual(names, [a["name"] for a in results])
+
+    def test_attachment_list_default_order_is_the_least_recently_updated_first(self):
+        self._create_form_1_attachments("a.png", "b.png", "c.png")
+        for day, name in enumerate(["b.png", "c.png", "a.png"], start=1):
+            updated_at = datetime.datetime(2026, 10, day, tzinfo=datetime.timezone.utc)
+            self.form_1.attachments.filter(name=name).update(updated_at=updated_at)
+
+        results = self.assertJSONResponse(self._list_form_1(order=""), status.HTTP_200_OK)["results"]
+        self.assertEqual(["b.png", "c.png", "a.png"], [a["name"] for a in results])
 
     def test_attachment_list_order_by_unknown_field(self):
         self.client.force_authenticate(self.yoda)
@@ -443,6 +460,16 @@ class FormAttachmentsAPITestCase(SwaggerTestCaseMixin, APITestCase):
             response = self._list_form_1(file_type=file_type)
             results = self.assertJSONResponse(response, status.HTTP_200_OK)["results"]
             self.assertEqual(names, [a["name"] for a in results], file_type)
+
+    def test_attachment_file_type_needs_the_dot_of_the_extension(self):
+        self._create_form_1_attachments("report.pdf", "notapdf")
+
+        results = self.assertJSONResponse(self._list_form_1(file_type="document"), status.HTTP_200_OK)["results"]
+        self.assertEqual(["report.pdf"], [a["name"] for a in results])
+        self.assertEqual(
+            {"all": 2, "image": 0, "document": 1, "audio": 0, "video": 0},
+            self._form_1_counts(),
+        )
 
     def test_attachment_list_filtered_by_several_file_types(self):
         self._create_form_1_attachments("chart.PNG", "report.pdf", "jingle.mp3", "clip.mov", "data.xml")

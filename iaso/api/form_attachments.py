@@ -8,7 +8,7 @@ import django_filters
 from django.core.files.uploadedfile import UploadedFile
 from django.db.models import Count, Q, QuerySet
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
-from rest_framework import parsers, permissions, serializers
+from rest_framework import parsers, serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
 from rest_framework.fields import Field
@@ -24,7 +24,7 @@ from iaso.utils.file_utils import AUDIO_EXTENSIONS, DOCUMENT_EXTENSIONS, IMAGE_E
 from iaso.utils.virus_scan.clamav import scan_uploaded_file_for_virus
 
 from ..utils.doc import format_doc
-from .common import ChoiceInFilter, ModelViewSet, TimestampField
+from .common import ChoiceInFilter, HasAccountAndProfile, ModelViewSet, TimestampField
 from .forms.permissions import HasFormPermission
 from .query_params import APP_ID
 
@@ -253,23 +253,19 @@ class FormAttachmentsViewSet(ModelViewSet):
             ATTACHMENT_DEFAULT_ORDER
         )
 
-    @extend_schema(
-        filters=True,
-        parameters=[OpenApiParameter(APP_ID, description="Only the attachments of this project")],
-        responses={200: FormAttachmentsCountsSerializer},
-    )
+    @extend_schema(filters=True, responses={200: FormAttachmentsCountsSerializer})
     @action(
         detail=False,
         methods=["get"],
         filterset_class=FormAttachmentCountsFilter,
-        permission_classes=[AuthenticationEnforcedPermission, permissions.IsAuthenticated, HasFormAttachmentPermission],
+        permission_classes=[HasAccountAndProfile],
     )
     def counts(self, request):
         """Number of attachments in total and per file type, in one query. Used by the file type tiles.
 
-        Unlike the list, not accessible to anonymous users.
+        Unlike the list, not accessible to anonymous users, and without `app_id`.
         """
-        queryset = self.filter_queryset(self.get_queryset())
+        queryset = self.filter_queryset(FormAttachment.objects.filter_for_user_and_app_id(request.user))
         counts = queryset.aggregate(
             all=Count("id"),
             **{

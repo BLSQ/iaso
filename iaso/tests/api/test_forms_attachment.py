@@ -504,10 +504,10 @@ class FormAttachmentsAPITestCase(SwaggerTestCaseMixin, APITestCase):
         list_params = {p["name"]: p for p in paths[BASE_URL]["get"]["parameters"]}
         counts_params = {p["name"]: p for p in paths[f"{BASE_URL}counts/"]["get"]["parameters"]}
 
-        filters = {"app_id", "form_id", "search", "created_in", "file_type"}
-        self.assertEqual(set(), (filters | {"order"}) - set(list_params), "missing in the list")
+        filters = {"form_id", "search", "created_in", "file_type"}
+        self.assertEqual(set(), (filters | {"app_id", "order"}) - set(list_params), "missing in the list")
         self.assertEqual(set(), filters - set(counts_params), "missing in the counts")
-        self.assertNotIn("order", counts_params)
+        self.assertEqual(set(), {"app_id", "order"} & set(counts_params), "only for the list")
         for params in [list_params, counts_params]:
             file_type = params["file_type"]
             self.assertCountEqual(ATTACHMENT_FILE_TYPE_EXTENSIONS, file_type["schema"]["items"]["enum"])
@@ -892,31 +892,30 @@ class FormAttachmentsAccessAPITestCase(APITestCase):
 
         for user in [None, self.french_user]:
             self.client.force_authenticate(user)
-            for url in [BASE_URL, f"{BASE_URL}counts/"]:
-                with self.subTest(user=user, url=url):
-                    response = self.client.get(url, data={"app_id": self.belgian_project.app_id})
-                    self.assertJSONResponse(response, status.HTTP_401_UNAUTHORIZED)
+            with self.subTest(user=user):
+                response = self.client.get(BASE_URL, data={"app_id": self.belgian_project.app_id})
+                self.assertJSONResponse(response, status.HTTP_401_UNAUTHORIZED)
 
     def test_attachments_of_a_form_in_several_projects_are_returned_once(self):
         other_belgian_project = m.Project.objects.create(name="Belgium 2", app_id="be2", account=self.belgium)
         self.belgian_form.projects.add(other_belgian_project, self.french_project)
 
         self.assertVisibleAttachments(self.belgian_user, ["belgium.png"])
-        self.assertVisibleAttachments(self.belgian_user, ["belgium.png"], app_id=other_belgian_project.app_id)
+        self.assertListedAttachments(self.belgian_user, ["belgium.png"], app_id=other_belgian_project.app_id)
         self.assertVisibleAttachments(self.french_user, ["belgium.png", "france.png"])
 
     def test_attachments_of_deleted_forms_are_hidden(self):
         self.belgian_form.delete()
 
         self.assertVisibleAttachments(self.belgian_user, [])
-        self.assertVisibleAttachments(self.belgian_user, [], app_id=self.belgian_project.app_id)
+        self.assertListedAttachments(self.belgian_user, [], app_id=self.belgian_project.app_id)
 
     def test_attachments_of_derived_forms_are_hidden_with_app_id(self):
         """Like the derived forms themselves, which aren't sent to the mobile app"""
         self._create_form_with_attachment("derived.png", self.belgian_project, derived=True)
 
         self.assertVisibleAttachments(self.belgian_user, ["belgium.png", "derived.png"])
-        self.assertVisibleAttachments(self.belgian_user, ["belgium.png"], app_id=self.belgian_project.app_id)
+        self.assertListedAttachments(self.belgian_user, ["belgium.png"], app_id=self.belgian_project.app_id)
 
     def test_anonymous_user_only_sees_the_attachments_of_the_project(self):
         self.assertListedAttachments(None, [])
@@ -927,6 +926,15 @@ class FormAttachmentsAccessAPITestCase(APITestCase):
             with self.subTest(params=params):
                 response = self.client.get(f"{BASE_URL}counts/", data=params)
                 self.assertJSONResponse(response, status.HTTP_401_UNAUTHORIZED)
+
+    def test_counts_ignore_app_id(self):
+        other_belgian_project = m.Project.objects.create(name="Belgium 2", app_id="be2", account=self.belgium)
+        self.client.force_authenticate(self.belgian_user)
+
+        for app_id in [other_belgian_project.app_id, self.french_project.app_id]:
+            with self.subTest(app_id=app_id):
+                response = self.client.get(f"{BASE_URL}counts/", data={"app_id": app_id})
+                self.assertEqual(1, self.assertJSONResponse(response, status.HTTP_200_OK)["all"])
 
     def _post_attachment(self, form):
         file = ContentFile(b"new", name="new.png")

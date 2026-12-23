@@ -1,4 +1,4 @@
-from django.db.models import BooleanField, CharField, Count, Exists, F, OuterRef, Q, TextField, Value
+from django.db.models import BooleanField, CharField, Count, Exists, F, OuterRef, TextField, Value
 from django.db.models.expressions import Case, When
 from django.db.models.functions import Concat
 from django_filters.rest_framework import DjangoFilterBackend
@@ -20,7 +20,7 @@ from iaso.api.query_params import APP_ID
 from iaso.api.serializers import AppIdSerializer
 from iaso.models import FeatureFlag, FormVersion, Project
 from iaso.odk.diff import compute_form_version_diff
-from iaso.utils.dates import get_beginning_of_day, get_end_of_day
+from iaso.utils.dates import created_or_updated_on_day
 from iaso.utils.doc import format_doc
 
 
@@ -135,11 +135,7 @@ class FormVersionsViewSet(ModelViewSet):
 
         created_in = query_params.get("created_in")
         if created_in:
-            day_start = get_beginning_of_day(created_in, "created_in")
-            day_end = get_end_of_day(created_in, "created_in")
-            queryset = queryset.filter(
-                Q(created_at__range=(day_start, day_end)) | Q(updated_at__range=(day_start, day_end))
-            )
+            queryset = queryset.filter(created_or_updated_on_day(created_in, "created_in"))
         return queryset
 
     @extend_schema(responses={200: FormVersionDiffSerializer})

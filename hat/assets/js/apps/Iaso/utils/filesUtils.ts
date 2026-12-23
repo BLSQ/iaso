@@ -10,6 +10,8 @@ export const imgExtensions: string[] = [
     'webp',
 ];
 export const videoExtensions: string[] = ['mp4', 'mov'];
+
+export const audioExtensions: string[] = ['mp3', 'wav', 'ogg', 'm4a'];
 export const documentExtensions: string[] = [
     'pdf',
     'doc',
@@ -19,6 +21,21 @@ export const documentExtensions: string[] = [
     'csv',
     'txt',
 ];
+
+const FILE_SIZE_UNITS = ['B', 'KB', 'MB', 'GB'];
+
+export const formatFileSize = (bytes?: number | null): string => {
+    if (bytes === undefined || bytes === null || bytes < 0) return '';
+    let size = bytes;
+    let unitIndex = 0;
+    while (size >= 1024 && unitIndex < FILE_SIZE_UNITS.length - 1) {
+        size /= 1024;
+        unitIndex += 1;
+    }
+    const rounded =
+        unitIndex < 2 ? Math.round(size) : Math.round(size * 10) / 10;
+    return `${rounded} ${FILE_SIZE_UNITS[unitIndex]}`;
+};
 
 export type FileName = {
     name: string;

@@ -659,10 +659,6 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
         id: 'iaso.form.add',
         defaultMessage: 'Add',
     },
-    addUpdate: {
-        id: 'iaso.form.addUpdate',
-        defaultMessage: 'Add / Update',
-    },
     attachmentModalTitle: {
         id: 'iaso.attachments.attachmentModalTitle',
         defaultMessage: 'Upload file',
@@ -1091,6 +1087,54 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
     lateFrom: {
         id: 'iaso.forms.lateFrom',
         defaultMessage: 'Late from',
+    },
+    sortBy: {
+        id: 'iaso.forms.attachments.sortBy',
+        defaultMessage: 'Sort by',
+    },
+    sortByDate: {
+        id: 'iaso.forms.attachments.sortByDate',
+        defaultMessage: 'Sort by date',
+    },
+    sortByName: {
+        id: 'iaso.forms.attachments.sortByName',
+        defaultMessage: 'Sort by name',
+    },
+    sortAscending: {
+        id: 'iaso.forms.attachments.sortAscending',
+        defaultMessage: 'Ascending order',
+    },
+    sortDescending: {
+        id: 'iaso.forms.attachments.sortDescending',
+        defaultMessage: 'Descending order',
+    },
+    fileType: {
+        id: 'iaso.forms.attachments.fileType',
+        defaultMessage: 'File type',
+    },
+    allFiles: {
+        id: 'iaso.forms.attachments.allFiles',
+        defaultMessage: 'All files',
+    },
+    images: {
+        id: 'iaso.label.images',
+        defaultMessage: 'Images',
+    },
+    documents: {
+        id: 'iaso.label.documents',
+        defaultMessage: 'Documents',
+    },
+    audio: {
+        id: 'iaso.forms.attachments.audio',
+        defaultMessage: 'Audio',
+    },
+    videos: {
+        id: 'iaso.label.videos',
+        defaultMessage: 'Videos',
+    },
+    noAttachments: {
+        id: 'iaso.forms.attachments.noAttachments',
+        defaultMessage: 'No attachments',
     },
 });
 

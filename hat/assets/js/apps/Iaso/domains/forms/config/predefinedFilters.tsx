@@ -1,5 +1,10 @@
 import React, { CSSProperties, ReactElement, ReactNode, useMemo } from 'react';
-import { Column, textPlaceholder, useSafeIntl } from 'bluesquare-components';
+import {
+    Column,
+    Setting,
+    textPlaceholder,
+    useSafeIntl,
+} from 'bluesquare-components';
 
 import { DateTimeCell } from 'Iaso/components/Cells/DateTimeCell';
 import { EllipsisText } from 'Iaso/components/EllipsisText';
@@ -89,7 +94,9 @@ export const useGetActionColumns = (
                 Header: formatMessage(MESSAGES.actions),
                 accessor: 'actions',
                 sortable: false,
-                Cell: (settings: any): ReactElement => (
+                Cell: (
+                    settings: Setting<FormPredefinedFilter>,
+                ): ReactElement => (
                     <PredefinedFilterActions
                         predefinedFilter={settings.row.original}
                         formId={Number(params.formId)}

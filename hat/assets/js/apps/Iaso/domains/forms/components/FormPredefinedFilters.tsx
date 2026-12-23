@@ -1,8 +1,8 @@
 import React, { FunctionComponent, useMemo } from 'react';
-import Box from '@mui/material/Box/Box';
-import Paper from '@mui/material/Paper/Paper';
-import Stack from '@mui/material/Stack/Stack';
-import Typography from '@mui/material/Typography/Typography';
+import Box from '@mui/material/Box';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 import { Count, useSafeIntl } from 'bluesquare-components';
 import { TableWithDeepLink } from 'Iaso/components/tables/TableWithDeepLink';
 import { baseUrls } from 'Iaso/constants/urls';
@@ -105,6 +105,7 @@ export const FormPredefinedFilters: FunctionComponent<Props> = ({ params }) => {
                 params={params}
                 paramsPrefix="predefinedFilters"
                 extraProps={{
+                    defaultPageSize: predefinedFilters?.limit ?? 20,
                     loading: isFetchingPredefinedFilters,
                     getHumanReadableJsonLogic,
                 }}

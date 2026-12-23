@@ -2606,7 +2606,6 @@
     "iaso.forms.attachments.sortByName": "Trier par nom",
     "iaso.forms.attachments.sortAscending": "Ordre croissant",
     "iaso.forms.attachments.sortDescending": "Ordre décroissant",
-    "iaso.forms.createdIn": "Créée ou modifiée le",
     "iaso.forms.attachments.fileType": "Type de fichier",
     "iaso.forms.attachments.allFiles": "Tous les fichiers",
     "iaso.forms.attachments.audio": "Audio",

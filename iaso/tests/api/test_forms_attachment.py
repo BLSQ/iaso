@@ -27,6 +27,7 @@ from iaso.enketo.enketo_url import generate_signed_url
 from iaso.models.forms import form_attachment_upload_to
 from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION
 from iaso.test import APITestCase, MockClamavScanResults, SwaggerTestCaseMixin
+from iaso.tests.utils.query_profiler import QueryProfiler
 from iaso.utils.virus_scan.model import VirusScanStatus
 
 
@@ -546,6 +547,18 @@ class FormAttachmentsAPITestCase(SwaggerTestCaseMixin, APITestCase):
             self._form_1_counts(),
         )
         self.assertEqual(1, len(self.assertJSONResponse(self._list_form_1(file_type="image"), 200)["results"]))
+
+    def test_attachment_list_query_count(self):
+        self._create_form_1_attachments("a.png", "b.png", "c.png", "d.png", "e.png")
+        self.client.force_authenticate(self.yoda)
+
+        with QueryProfiler() as profiler:
+            response = self.client.get(BASE_URL, data={"form_id": self.form_1.id, "limit": 20, "page": 1})
+
+        self.assertEqual(5, len(self.assertJSONResponse(response, status.HTTP_200_OK)["results"]))
+        with profiler.report_on_failure():
+            # 3 queries: the form exists, the count and the page (both with the accessible forms as a subquery)
+            profiler.assertLessEqualQueryCount({"iaso_form": 3, "iaso_formattachment": 2, "iaso_project": 2})
 
     def test_attachment_counts_query_count(self):
         self._create_form_1_attachments("chart.png", "photo.jpg", "report.pdf", "jingle.mp3")

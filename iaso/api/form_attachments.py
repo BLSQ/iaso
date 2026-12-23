@@ -1,11 +1,16 @@
+import datetime
 import typing
 
+from decimal import Decimal
+
+import django_filters
+
 from django.core.files.uploadedfile import UploadedFile
-from django.db.models import Count, Q
-from drf_spectacular.utils import extend_schema
+from django.db.models import Count, Q, QuerySet
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import parsers, serializers, status
 from rest_framework.decorators import action
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import NotFound
 from rest_framework.fields import Field
 from rest_framework.response import Response
 
@@ -19,7 +24,7 @@ from iaso.utils.file_utils import AUDIO_EXTENSIONS, DOCUMENT_EXTENSIONS, IMAGE_E
 from iaso.utils.virus_scan.clamav import scan_uploaded_file_for_virus
 
 from ..utils.doc import format_doc
-from .common import ModelViewSet, TimestampField
+from .common import ChoiceInFilter, ModelViewSet, TimestampField
 from .forms.permissions import HasFormPermission
 from .query_params import APP_ID
 
@@ -138,6 +143,65 @@ class FormAttachmentsCountsSerializer(serializers.Serializer):
     video = serializers.IntegerField()
 
 
+class FormAttachmentFilter(django_filters.FilterSet):
+    form_id = django_filters.NumberFilter(method="filter_form_id", help_text="404 if the form doesn't exist")
+    search = django_filters.CharFilter(
+        field_name="name", lookup_expr="icontains", help_text="Text contained in the name, case insensitive"
+    )
+    created_in = django_filters.DateFilter(
+        method="filter_created_in",
+        input_formats=["%Y-%m-%d"],
+        help_text="Attachments created or updated on that day (yyyy-MM-dd, UTC)",
+    )
+    file_type = ChoiceInFilter(
+        method="filter_file_type",
+        choices=[(file_type, file_type) for file_type in ATTACHMENT_FILE_TYPE_EXTENSIONS],
+        help_text="One or several file types, separated by commas",
+    )
+    order = django_filters.OrderingFilter(
+        fields=[(field, field) for field in ATTACHMENT_ORDER_FIELDS],
+        help_text=f'Fields to sort on, separated by commas, "-" for descending. Default: {ATTACHMENT_DEFAULT_ORDER}',
+    )
+
+    class Meta:
+        model = FormAttachment
+        fields = []
+
+    @staticmethod
+    def filter_form_id(queryset: QuerySet, _: str, form_id: Decimal) -> QuerySet:
+        if not Form.objects.filter(id=form_id).exists():
+            raise NotFound(f"Form not found for {form_id}")
+        return queryset.filter(form_id=form_id)
+
+    @staticmethod
+    def filter_created_in(queryset: QuerySet, name: str, day: datetime.date) -> QuerySet:
+        return queryset.filter(created_or_updated_on_day(day.isoformat(), name))
+
+    @staticmethod
+    def filter_file_type(queryset: QuerySet, _: str, file_types: list[str]) -> QuerySet:
+        query = Q()
+        for file_type in filter(None, file_types):  # "image," gives an empty value
+            query |= file_type_filter(file_type)
+        return queryset.filter(query)
+
+
+class FormAttachmentCountsFilter(FormAttachmentFilter):
+    """Same filters as the list, but `file_type` is only validated: each file type is counted, whichever is selected."""
+
+    order = None
+
+    @staticmethod
+    def filter_file_type(queryset: QuerySet, _: str, file_types: list[str]) -> QuerySet:
+        return queryset
+
+
+APP_ID_PARAMETER = OpenApiParameter(
+    APP_ID,
+    location=OpenApiParameter.QUERY,
+    description="Only the attachments of this project. Without it, anonymous users don't get any attachment.",
+)
+
+
 class HasFormAttachmentPermission(HasFormPermission):
     def has_object_permission(self, request, view, obj) -> bool:
         if not self.has_permission(request, view):
@@ -151,6 +215,7 @@ class HasFormAttachmentPermission(HasFormPermission):
 
 
 @extend_schema(tags=["Form attachments"])
+@extend_schema_view(list=extend_schema(parameters=[APP_ID_PARAMETER]))
 @format_doc(CORE_FORMS_PERMISSION=CORE_FORMS_PERMISSION)
 class FormAttachmentsViewSet(ModelViewSet):
     """Form Attachments API
@@ -161,8 +226,8 @@ class FormAttachmentsViewSet(ModelViewSet):
     GET /api/formattachments/?form_id=<form_id>
     GET /api/formattachments/?form_id=<form_id>&created_in=<yyyy-MM-dd>
     GET /api/formattachments/?form_id=<form_id>&search=<text>
-    GET /api/formattachments/?form_id=<form_id>&file_type=<image|document|audio|video>
-    GET /api/formattachments/?form_id=<form_id>&order=<-updated_at|name|...>
+    GET /api/formattachments/?form_id=<form_id>&file_type=<image,document,audio,video>
+    GET /api/formattachments/?form_id=<form_id>&order=<-updated_at,name,...>
     GET /api/formattachments/counts/?form_id=<form_id>
     GET /api/formattachments/<id>/
     POST /api/formattachments/
@@ -171,40 +236,28 @@ class FormAttachmentsViewSet(ModelViewSet):
 
     permission_classes = [AuthenticationEnforcedPermission, HasFormAttachmentPermission]
     serializer_class = FormAttachmentSerializer
+    filterset_class = FormAttachmentFilter
     queryset = FormAttachment.objects.all()
     parser_classes = (parsers.MultiPartParser, parsers.JSONParser)
     http_method_names = ["get", "post", "head", "delete", "options", "trace"]
 
     def get_queryset(self):
-        queryset = self._get_filtered_queryset()
+        app_id = self.request.query_params.get(APP_ID)
+        if self.request.user.is_anonymous and app_id is not None:
+            try:
+                Project.objects.get_for_user_and_app_id(self.request.user, app_id)
+            except Project.DoesNotExist:
+                raise NotFound(f"Project not found for {app_id}") from None
 
-        file_type = self.request.query_params.get("file_type")
-        if file_type:
-            if file_type not in ATTACHMENT_FILE_TYPE_EXTENSIONS:
-                raise ValidationError(
-                    f"Parameter 'file_type' must be one of {', '.join(ATTACHMENT_FILE_TYPE_EXTENSIONS)}, received '{file_type}'"
-                )
-            queryset = queryset.filter(file_type_filter(file_type))
+        return FormAttachment.objects.filter_for_user_and_app_id(self.request.user, app_id).order_by(
+            ATTACHMENT_DEFAULT_ORDER
+        )
 
-        return queryset.order_by(*self._get_order())
-
-    def _get_order(self) -> list[str]:
-        """The `order` param as a list of fields, restricted to ATTACHMENT_ORDER_FIELDS (400 otherwise)."""
-        order_param = self.request.query_params.get("order") or ATTACHMENT_DEFAULT_ORDER
-        orders = [order.strip() for order in order_param.split(",") if order.strip()]
-        invalid_orders = [order for order in orders if order.removeprefix("-") not in ATTACHMENT_ORDER_FIELDS]
-        if invalid_orders:
-            raise ValidationError(
-                f"Parameter 'order' must use the fields {', '.join(ATTACHMENT_ORDER_FIELDS)}, "
-                f"received '{', '.join(invalid_orders)}'"
-            )
-        return orders or [ATTACHMENT_DEFAULT_ORDER]
-
-    @extend_schema(responses={200: FormAttachmentsCountsSerializer})
-    @action(detail=False, methods=["get"])
+    @extend_schema(filters=True, parameters=[APP_ID_PARAMETER], responses={200: FormAttachmentsCountsSerializer})
+    @action(detail=False, methods=["get"], filterset_class=FormAttachmentCountsFilter)
     def counts(self, request):
         """Number of attachments in total and per file type, in one query. Used by the file type tiles."""
-        queryset = self._get_filtered_queryset()
+        queryset = self.filter_queryset(self.get_queryset())
         counts = queryset.aggregate(
             all=Count("id"),
             **{
@@ -213,38 +266,6 @@ class FormAttachmentsViewSet(ModelViewSet):
             },
         )
         return Response(FormAttachmentsCountsSerializer(counts).data)
-
-    def _get_filtered_queryset(self):
-        """The user's attachments, with every filter but `file_type` (form, search, created_in).
-
-        `file_type` is left out because `counts` needs it: each file type tile counts its own
-        type, whichever type is selected. `get_queryset` adds the `file_type` filter on top.
-        """
-        app_id = self.request.query_params.get(APP_ID)
-        if self.request.user.is_anonymous and app_id is not None:
-            try:
-                Project.objects.get_for_user_and_app_id(self.request.user, app_id)
-            except Project.DoesNotExist:
-                raise NotFound(f"Project not found for {app_id}") from None
-
-        queryset = FormAttachment.objects.filter_for_user_and_app_id(self.request.user, app_id)
-
-        form_id = self.request.query_params.get("form_id", None)
-        if form_id:
-            try:
-                Form.objects.get(id=form_id)
-                queryset = queryset.filter(form__id=form_id)
-            except Form.DoesNotExist:
-                raise NotFound(f"Form not found for {form_id}") from None
-
-        search = self.request.query_params.get("search")
-        if search:
-            queryset = queryset.filter(name__icontains=search)
-
-        created_in = self.request.query_params.get("created_in")
-        if created_in:
-            queryset = queryset.filter(created_or_updated_on_day(created_in, "created_in"))
-        return queryset
 
     def delete(self, request, pk=None):
         attachment: FormAttachment = FormAttachment.objects.get(id=pk)

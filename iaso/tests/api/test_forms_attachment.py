@@ -26,7 +26,7 @@ from iaso.api.query_params import APP_ID
 from iaso.enketo.enketo_url import generate_signed_url
 from iaso.models.forms import form_attachment_upload_to
 from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION
-from iaso.test import APITestCase, MockClamavScanResults
+from iaso.test import APITestCase, MockClamavScanResults, SwaggerTestCaseMixin
 from iaso.utils.virus_scan.model import VirusScanStatus
 
 
@@ -52,7 +52,7 @@ enketo_test_settings = {
 
 
 @override_settings(ENKETO=enketo_test_settings)
-class FormAttachmentsAPITestCase(APITestCase):
+class FormAttachmentsAPITestCase(SwaggerTestCaseMixin, APITestCase):
     project_1: m.Project
     DT = datetime.datetime(2024, 10, 9, 16, 45, 27, tzinfo=datetime.timezone.utc)
     PATH_TO_FIXTURES = "iaso/tests/fixtures/form_attachments/"
@@ -369,7 +369,7 @@ class FormAttachmentsAPITestCase(APITestCase):
 
     def test_attachment_list_order_by_several_fields(self):
         self.client.force_authenticate(self.yoda)
-        response = self.client.get(BASE_URL, data={"form_id": self.form_2.id, "order": "-created_at, name"})
+        response = self.client.get(BASE_URL, data={"form_id": self.form_2.id, "order": "-created_at,name"})
         self.assertJSONResponse(response, status.HTTP_200_OK)
 
     def test_attachment_list_order_by_unknown_field(self):
@@ -377,8 +377,7 @@ class FormAttachmentsAPITestCase(APITestCase):
         for order in ["unknown", "name,-unknown", "form__projects__account__name", "file_scan_status"]:
             with self.subTest(order=order):
                 response = self.client.get(BASE_URL, data={"form_id": self.form_2.id, "order": order})
-                self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
-                self.assertIn("Parameter 'order' must use the fields", response.content.decode())
+                self.assertHasError(self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST), "order")
 
     def _list_form_2_attachment_names(self, **params):
         self.client.force_authenticate(self.yoda)
@@ -414,7 +413,9 @@ class FormAttachmentsAPITestCase(APITestCase):
     def test_attachment_list_filtered_by_invalid_created_in(self):
         self.client.force_authenticate(self.yoda)
         response = self.client.get(BASE_URL, data={"form_id": self.form_2.id, "created_in": "14-10-2026"})
-        self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertHasError(
+            self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST), "created_in", "Enter a valid date."
+        )
 
     def _create_form_1_attachments(self, *names):
         for name in names:
@@ -443,9 +444,46 @@ class FormAttachmentsAPITestCase(APITestCase):
             results = self.assertJSONResponse(response, status.HTTP_200_OK)["results"]
             self.assertEqual(names, [a["name"] for a in results], file_type)
 
-    def test_attachment_list_filtered_by_invalid_file_type(self):
-        response = self._list_form_1(file_type="spreadsheet")
-        self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+    def test_attachment_list_filtered_by_several_file_types(self):
+        self._create_form_1_attachments("chart.PNG", "report.pdf", "jingle.mp3", "clip.mov", "data.xml")
+
+        for file_type, names in {
+            "image,video": ["chart.PNG", "clip.mov"],
+            "image,": ["chart.PNG"],
+            "": ["chart.PNG", "clip.mov", "data.xml", "jingle.mp3", "report.pdf"],
+        }.items():
+            with self.subTest(file_type=file_type):
+                response = self._list_form_1(file_type=file_type)
+                results = self.assertJSONResponse(response, status.HTTP_200_OK)["results"]
+                self.assertEqual(names, [a["name"] for a in results])
+
+    def test_invalid_params_are_rejected_by_the_list_and_the_counts(self):
+        self.client.force_authenticate(self.yoda)
+        invalid_choice = "Select a valid choice. spreadsheet is not one of the available choices."
+        for url in [BASE_URL, f"{BASE_URL}counts/"]:
+            for name, value, message in [
+                ("file_type", "spreadsheet", invalid_choice),
+                ("file_type", "image,spreadsheet", invalid_choice),
+                ("form_id", "abc", "Enter a number."),
+            ]:
+                with self.subTest(url=url, name=name, value=value):
+                    response = self.client.get(url, data={name: value})
+                    self.assertHasError(self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST), name, message)
+
+    def test_params_are_documented_in_the_openapi_schema(self):
+        self.client.force_authenticate(self.yoda)
+        paths = self.get_openapi_schema()["paths"]
+        list_params = {p["name"]: p for p in paths[BASE_URL]["get"]["parameters"]}
+        counts_params = {p["name"]: p for p in paths[f"{BASE_URL}counts/"]["get"]["parameters"]}
+
+        filters = {"app_id", "form_id", "search", "created_in", "file_type"}
+        self.assertEqual(set(), (filters | {"order"}) - set(list_params), "missing in the list")
+        self.assertEqual(set(), filters - set(counts_params), "missing in the counts")
+        self.assertNotIn("order", counts_params)
+        for params in [list_params, counts_params]:
+            file_type = params["file_type"]
+            self.assertCountEqual(ATTACHMENT_FILE_TYPE_EXTENSIONS, file_type["schema"]["items"]["enum"])
+            self.assertFalse(file_type["explode"], "the values are separated by commas, in only one parameter")
 
     def test_attachment_counts(self):
         self._create_form_1_attachments("chart.png", "photo.jpg", "report.pdf", "jingle.mp3", "clip.mp4", "data.xml")

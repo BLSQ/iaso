@@ -2,7 +2,7 @@ from .constants import CONTENT_TYPE_CSV, CONTENT_TYPE_XLSX, EXPORTS_DATETIME_FOR
 from .enums import ChoiceEnum, FileFormatEnum
 from .exceptions import Custom403Exception
 from .filter_backends import DeletionFilterBackend
-from .filters import CharInFilter, NumberInFilter
+from .filters import CharInFilter, ChoiceInFilter, NumberInFilter
 from .mixin import CSVExportMixin
 from .pagination import CursorPaginatorSchemaMixin, EtlPaginator, Paginator
 from .permissions import (
@@ -31,6 +31,7 @@ __all__ = [
     "CSVExportMixin",
     "CharInFilter",
     "ChoiceEnum",
+    "ChoiceInFilter",
     "CursorPaginatorSchemaMixin",
     "Custom403Exception",
     "DateTimestampField",

@@ -858,6 +858,9 @@ class FormAttachmentsAccessAPITestCase(APITestCase):
         cls.france = m.Account.objects.create(name="France")
         cls.belgian_user = cls.create_user_with_profile(username="belgian_user", account=cls.belgium)
         cls.french_user = cls.create_user_with_profile(username="french_user", account=cls.france)
+        cls.belgian_editor = cls.create_user_with_profile(
+            username="belgian_editor", account=cls.belgium, permissions=[CORE_FORMS_PERMISSION]
+        )
         cls.belgian_project = m.Project.objects.create(name="Belgium", app_id="be", account=cls.belgium)
         cls.french_project = m.Project.objects.create(name="France", app_id="fr", account=cls.france)
         cls.belgian_form = cls._create_form_with_attachment("belgium.png", cls.belgian_project)
@@ -923,3 +926,45 @@ class FormAttachmentsAccessAPITestCase(APITestCase):
     def test_anonymous_user_only_sees_the_attachments_of_the_project(self):
         self.assertVisibleAttachments(None, [])
         self.assertVisibleAttachments(None, ["belgium.png"], app_id=self.belgian_project.app_id)
+
+    def _post_attachment(self, form):
+        file = ContentFile(b"new", name="new.png")
+        return self.client.post(BASE_URL, data={"form_id": form.id, "file": file}, format="multipart")
+
+    def assertAttachmentsUnchanged(self):
+        names = m.FormAttachment.objects.values_list("name", flat=True)
+        self.assertCountEqual(names, ["belgium.png", "france.png"])
+
+    def test_other_methods_are_rejected(self):
+        self.client.force_authenticate(self.belgian_editor)
+        detail_url = f"{BASE_URL}{self.belgian_form.attachments.get().id}/"
+        counts_url = f"{BASE_URL}counts/"
+
+        for url, methods in {
+            BASE_URL: ["put", "patch", "delete"],
+            detail_url: ["post", "put", "patch"],
+            counts_url: ["post", "put", "patch", "delete"],
+        }.items():
+            for method in methods:
+                with self.subTest(method=method, url=url):
+                    response = getattr(self.client, method)(url, data={"form_id": self.belgian_form.id})
+                    self.assertJSONResponse(response, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.assertAttachmentsUnchanged()
+
+    def test_writes_need_the_forms_permission(self):
+        self.client.force_authenticate(self.belgian_user)
+        detail_url = f"{BASE_URL}{self.belgian_form.attachments.get().id}/"
+
+        self.assertJSONResponse(self._post_attachment(self.belgian_form), status.HTTP_403_FORBIDDEN)
+        self.assertJSONResponse(self.client.delete(detail_url), status.HTTP_403_FORBIDDEN)
+        self.assertAttachmentsUnchanged()
+
+    def test_attachments_of_another_account_cannot_be_read_created_or_deleted(self):
+        self.client.force_authenticate(self.belgian_editor)
+        detail_url = f"{BASE_URL}{self.french_form.attachments.get().id}/"
+
+        self.assertJSONResponse(self.client.get(detail_url), status.HTTP_404_NOT_FOUND)
+        self.assertJSONResponse(self.client.delete(detail_url), status.HTTP_404_NOT_FOUND)
+        errors = self.assertJSONResponse(self._post_attachment(self.french_form), status.HTTP_400_BAD_REQUEST)
+        self.assertHasError(errors, "form_id", "Invalid form id")
+        self.assertAttachmentsUnchanged()

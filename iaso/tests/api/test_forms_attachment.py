@@ -181,6 +181,12 @@ class FormAttachmentsAPITestCase(SwaggerTestCaseMixin, APITestCase):
         self.client.force_authenticate(self.yoda)
         response = self.client.delete(f"{BASE_URL}{self.attachment1.id}/")
         self.assertJSONResponse(response, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(
+            m.FormAttachment.objects.filter(id=self.attachment1.id).exists(), "The attachment is still in the database"
+        )
+        self.assertTrue(
+            m.FormAttachment.objects.filter(id=self.attachment2.id).exists(), "Another attachment was deleted"
+        )
 
     def test_form_attachments_create_unauthenticated(self):
         f"""POST {BASE_URL}: is not allowed"""

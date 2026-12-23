@@ -1,15 +1,34 @@
-import React, { ReactElement, ReactNode, useMemo } from 'react';
-import { Column, useSafeIntl } from 'bluesquare-components';
+import React, { CSSProperties, ReactElement, ReactNode, useMemo } from 'react';
+import { Column, textPlaceholder, useSafeIntl } from 'bluesquare-components';
 
 import { DateTimeCell } from 'Iaso/components/Cells/DateTimeCell';
-import { EditPredefinedFilterModal } from 'Iaso/domains/forms/components/PredefinedFilterModal';
+import { EllipsisText } from 'Iaso/components/EllipsisText';
+import { PredefinedFilterActions } from 'Iaso/domains/forms/components/PredefinedFilterActions';
 import { useDeletePredefinedFilter } from 'Iaso/domains/forms/hooks/useDeletePredefinedFilter';
 import {
     FormParams,
     FormPredefinedFilter,
 } from 'Iaso/domains/forms/types/forms';
-import DeleteDialog from '../../../components/dialogs/DeleteDialogComponent';
 import MESSAGES from '../messages';
+
+const EllipsisCell = ({ value }: { value?: string | null }) => (
+    <EllipsisText text={value || textPlaceholder} />
+);
+
+const PREDEFINED_FILTERS_CELL_STYLES: Record<string, CSSProperties> = {
+    name: { maxWidth: 0 },
+    short_name: { maxWidth: 0 },
+    json_logic: { width: '40%' },
+    created_at: { width: 1 },
+    updated_at: { width: 1 },
+};
+
+export const getPredefinedFiltersCellProps = (cell: {
+    column: { id: string };
+}): Record<string, any> => {
+    const style = PREDEFINED_FILTERS_CELL_STYLES[cell.column.id];
+    return style ? { style } : {};
+};
 
 export const useGetMainColumns = (
     getHumanReadableJsonLogic: (
@@ -22,10 +41,12 @@ export const useGetMainColumns = (
             {
                 Header: formatMessage(MESSAGES.name),
                 accessor: 'name',
+                Cell: EllipsisCell,
             },
             {
                 Header: formatMessage(MESSAGES.short_name),
                 accessor: 'short_name',
+                Cell: EllipsisCell,
             },
             {
                 Header: formatMessage(MESSAGES.json_logic),
@@ -68,39 +89,15 @@ export const useGetActionColumns = (
                 Header: formatMessage(MESSAGES.actions),
                 accessor: 'actions',
                 sortable: false,
-                Cell: (settings: any): ReactElement => {
-                    return (
-                        <>
-                            <EditPredefinedFilterModal
-                                iconProps={{}}
-                                save={save}
-                                isSaving={isSaving}
-                                form_id={Number(params.formId)}
-                                id={settings.row.original.id}
-                                predefinedFilter={settings.row.original}
-                            />
-                            <DeleteDialog
-                                titleMessage={{
-                                    ...MESSAGES.deletePredefinedFilter,
-                                    values: {
-                                        name: settings.row.original.name,
-                                    },
-                                }}
-                                message={{
-                                    ...MESSAGES.deleteWarning,
-                                    values: {
-                                        name: settings.row.original.name,
-                                    },
-                                }}
-                                onConfirm={() =>
-                                    deletePredefinedFilter(
-                                        settings.row.original.id,
-                                    )
-                                }
-                            />
-                        </>
-                    );
-                },
+                Cell: (settings: any): ReactElement => (
+                    <PredefinedFilterActions
+                        predefinedFilter={settings.row.original}
+                        formId={Number(params.formId)}
+                        save={save}
+                        isSaving={isSaving}
+                        onDelete={deletePredefinedFilter}
+                    />
+                ),
             },
         ],
         [deletePredefinedFilter, formatMessage, isSaving, params.formId, save],

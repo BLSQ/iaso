@@ -769,3 +769,79 @@ class FormAttachmentsAPITestCase(APITestCase):
                 str(serializer.errors),
                 f"Unexpected error message: {serializer.errors}",
             )
+
+
+class FormAttachmentsAccessAPITestCase(APITestCase):
+    """The attachments returned by the list and counted by `counts`, depending on the user and the `app_id`."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.belgium = m.Account.objects.create(name="Belgium")
+        cls.france = m.Account.objects.create(name="France")
+        cls.belgian_user = cls.create_user_with_profile(username="belgian_user", account=cls.belgium)
+        cls.french_user = cls.create_user_with_profile(username="french_user", account=cls.france)
+        cls.belgian_project = m.Project.objects.create(name="Belgium", app_id="be", account=cls.belgium)
+        cls.french_project = m.Project.objects.create(name="France", app_id="fr", account=cls.france)
+        cls.belgian_form = cls._create_form_with_attachment("belgium.png", cls.belgian_project)
+        cls.french_form = cls._create_form_with_attachment("france.png", cls.french_project)
+
+    @staticmethod
+    def _create_form_with_attachment(attachment_name, *projects, **form_fields):
+        form = m.Form.objects.create(name=f"Form of {attachment_name}", **form_fields)
+        form.projects.set(projects)
+        form.attachments.create(name=attachment_name, file=ContentFile(b"x", name=attachment_name), md5="x")
+        return form
+
+    def assertVisibleAttachments(self, user, expected_names, **params):
+        """Checks both the names in the list and the number of attachments in `counts`"""
+        self.client.force_authenticate(user)
+        attachments = self.assertJSONResponse(self.client.get(BASE_URL, data=params), status.HTTP_200_OK)["results"]
+        self.assertCountEqual([a["name"] for a in attachments], expected_names, f"list with {params}")
+        counts = self.assertJSONResponse(self.client.get(f"{BASE_URL}counts/", data=params), status.HTTP_200_OK)
+        self.assertEqual(
+            {"all": counts["all"], "image": counts["image"]},
+            {"all": len(expected_names), "image": len(expected_names)},
+            f"counts with {params}",
+        )
+
+    def test_attachments_of_another_account_are_hidden(self):
+        self.assertVisibleAttachments(self.belgian_user, ["belgium.png"])
+        self.assertVisibleAttachments(self.belgian_user, ["belgium.png"], form_id=self.belgian_form.id)
+        self.assertVisibleAttachments(self.belgian_user, [], form_id=self.french_form.id)
+        self.assertVisibleAttachments(self.french_user, ["france.png"])
+
+    def test_app_id_not_accessible_to_the_user_is_rejected(self):
+        self.belgian_project.needs_authentication = True
+        self.belgian_project.save()
+
+        for user in [None, self.french_user]:
+            self.client.force_authenticate(user)
+            for url in [BASE_URL, f"{BASE_URL}counts/"]:
+                with self.subTest(user=user, url=url):
+                    response = self.client.get(url, data={"app_id": self.belgian_project.app_id})
+                    self.assertJSONResponse(response, status.HTTP_401_UNAUTHORIZED)
+
+    def test_attachments_of_a_form_in_several_projects_are_returned_once(self):
+        other_belgian_project = m.Project.objects.create(name="Belgium 2", app_id="be2", account=self.belgium)
+        self.belgian_form.projects.add(other_belgian_project, self.french_project)
+
+        self.assertVisibleAttachments(self.belgian_user, ["belgium.png"])
+        self.assertVisibleAttachments(self.belgian_user, ["belgium.png"], app_id=other_belgian_project.app_id)
+        self.assertVisibleAttachments(self.french_user, ["belgium.png", "france.png"])
+
+    def test_attachments_of_deleted_forms_are_hidden(self):
+        self.belgian_form.delete()
+
+        self.assertVisibleAttachments(self.belgian_user, [])
+        self.assertVisibleAttachments(self.belgian_user, [], app_id=self.belgian_project.app_id)
+
+    def test_attachments_of_derived_forms_are_hidden_with_app_id(self):
+        """Like the derived forms themselves, which aren't sent to the mobile app"""
+        self._create_form_with_attachment("derived.png", self.belgian_project, derived=True)
+
+        self.assertVisibleAttachments(self.belgian_user, ["belgium.png", "derived.png"])
+        self.assertVisibleAttachments(self.belgian_user, ["belgium.png"], app_id=self.belgian_project.app_id)
+
+    def test_anonymous_user_only_sees_the_attachments_of_the_project(self):
+        self.assertVisibleAttachments(None, [])
+        self.assertVisibleAttachments(None, ["belgium.png"], app_id=self.belgian_project.app_id)

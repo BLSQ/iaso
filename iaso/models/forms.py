@@ -457,6 +457,14 @@ class FormPredefinedFilter(models.Model):
         return f"{self.form} - {self.name}"
 
 
+class FormAttachmentQuerySet(models.QuerySet):
+    def filter_for_user_and_app_id(
+        self, user: typing.Union[User, AnonymousUser], app_id: typing.Optional[str] = None
+    ) -> "FormAttachmentQuerySet":
+        """The attachments of the (not deleted) forms accessible to the user, see `Form`'s method of the same name."""
+        return self.filter(form__in=Form.objects.filter_for_user_and_app_id(user, app_id))
+
+
 class FormAttachment(models.Model):
     """ODK supports attaching files to form in order to display/play media or attach external data sources.
 
@@ -471,6 +479,8 @@ class FormAttachment(models.Model):
     md5 = models.CharField(null=False, blank=False, max_length=32)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = models.Manager.from_queryset(FormAttachmentQuerySet)()
 
     class Meta:
         unique_together = [["form", "name"]]

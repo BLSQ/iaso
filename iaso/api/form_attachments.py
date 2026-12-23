@@ -186,8 +186,7 @@ class FormAttachmentsViewSet(ModelViewSet):
                 )
             queryset = queryset.filter(file_type_filter(file_type))
 
-        queryset = queryset.order_by(*self._get_order())
-        return queryset.distinct()
+        return queryset.order_by(*self._get_order())
 
     def _get_order(self) -> list[str]:
         """The `order` param as a list of fields, restricted to ATTACHMENT_ORDER_FIELDS (400 otherwise)."""
@@ -207,9 +206,9 @@ class FormAttachmentsViewSet(ModelViewSet):
         """Number of attachments in total and per file type, in one query. Used by the file type tiles."""
         queryset = self._get_filtered_queryset()
         counts = queryset.aggregate(
-            all=Count("id", distinct=True),
+            all=Count("id"),
             **{
-                file_type: Count("id", distinct=True, filter=file_type_filter(file_type))
+                file_type: Count("id", filter=file_type_filter(file_type))
                 for file_type in ATTACHMENT_FILE_TYPE_EXTENSIONS
             },
         )
@@ -222,24 +221,14 @@ class FormAttachmentsViewSet(ModelViewSet):
         type, whichever type is selected. `get_queryset` adds the `file_type` filter on top.
         """
         app_id = self.request.query_params.get(APP_ID)
-        if self.request.user.is_anonymous:
-            if app_id is not None:
-                try:
-                    Project.objects.get_for_user_and_app_id(self.request.user, app_id)
-                    queryset = FormAttachment.objects.filter(form__projects__app_id=app_id)
-                except Project.DoesNotExist:
-                    raise NotFound(f"Project not found for {app_id}") from None
-            else:
-                queryset = FormAttachment.objects.none()
+        if self.request.user.is_anonymous and app_id is not None:
+            try:
+                Project.objects.get_for_user_and_app_id(self.request.user, app_id)
+            except Project.DoesNotExist:
+                raise NotFound(f"Project not found for {app_id}") from None
 
-        else:
-            profile = self.request.user.iaso_profile
-            queryset = FormAttachment.objects.filter(form__projects__account=profile.account)
-            if app_id is not None:
-                queryset = queryset.filter(form__projects__app_id=app_id)
+        queryset = FormAttachment.objects.filter_for_user_and_app_id(self.request.user, app_id)
 
-        # We don't send attachments for deleted forms
-        queryset = queryset.filter(form__deleted_at=None)
         form_id = self.request.query_params.get("form_id", None)
         if form_id:
             try:

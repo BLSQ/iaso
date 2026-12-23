@@ -8,7 +8,7 @@ import django_filters
 from django.core.files.uploadedfile import UploadedFile
 from django.db.models import Count, Q, QuerySet
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
-from rest_framework import parsers, serializers
+from rest_framework import parsers, permissions, serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
 from rest_framework.fields import Field
@@ -198,7 +198,7 @@ class FormAttachmentCountsFilter(FormAttachmentFilter):
 APP_ID_PARAMETER = OpenApiParameter(
     APP_ID,
     location=OpenApiParameter.QUERY,
-    description="Only the attachments of this project. Without it, anonymous users don't get any attachment.",
+    description="Only the attachments of this project. Required for anonymous users, who get an empty list without it.",
 )
 
 
@@ -253,10 +253,22 @@ class FormAttachmentsViewSet(ModelViewSet):
             ATTACHMENT_DEFAULT_ORDER
         )
 
-    @extend_schema(filters=True, parameters=[APP_ID_PARAMETER], responses={200: FormAttachmentsCountsSerializer})
-    @action(detail=False, methods=["get"], filterset_class=FormAttachmentCountsFilter)
+    @extend_schema(
+        filters=True,
+        parameters=[OpenApiParameter(APP_ID, description="Only the attachments of this project")],
+        responses={200: FormAttachmentsCountsSerializer},
+    )
+    @action(
+        detail=False,
+        methods=["get"],
+        filterset_class=FormAttachmentCountsFilter,
+        permission_classes=[AuthenticationEnforcedPermission, permissions.IsAuthenticated, HasFormAttachmentPermission],
+    )
     def counts(self, request):
-        """Number of attachments in total and per file type, in one query. Used by the file type tiles."""
+        """Number of attachments in total and per file type, in one query. Used by the file type tiles.
+
+        Unlike the list, not accessible to anonymous users.
+        """
         queryset = self.filter_queryset(self.get_queryset())
         counts = queryset.aggregate(
             all=Count("id"),

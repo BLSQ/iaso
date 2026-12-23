@@ -573,14 +573,6 @@ class FormAttachmentsAPITestCase(SwaggerTestCaseMixin, APITestCase):
             {"all", *ATTACHMENT_FILE_TYPE_EXTENSIONS},
         )
 
-    def test_attachment_counts_without_auth(self):
-        self._create_form_1_attachments("chart.png")
-        response = self.client.get(f"{BASE_URL}counts/", data={"form_id": self.form_1.id})
-        self.assertEqual(
-            {"all": 0, "image": 0, "document": 0, "audio": 0, "video": 0},
-            self.assertJSONResponse(response, status.HTTP_200_OK),
-        )
-
     def test_manifest_without_auth(self):
         f"""GET {BASE_URL} without auth: 0 result"""
         response = self.client.get(MANIFEST_MOBILE_URL.format(form_id=self.form_2.id))
@@ -873,11 +865,14 @@ class FormAttachmentsAccessAPITestCase(APITestCase):
         form.attachments.create(name=attachment_name, file=ContentFile(b"x", name=attachment_name), md5="x")
         return form
 
-    def assertVisibleAttachments(self, user, expected_names, **params):
-        """Checks both the names in the list and the number of attachments in `counts`"""
+    def assertListedAttachments(self, user, expected_names, **params):
         self.client.force_authenticate(user)
         attachments = self.assertJSONResponse(self.client.get(BASE_URL, data=params), status.HTTP_200_OK)["results"]
         self.assertCountEqual([a["name"] for a in attachments], expected_names, f"list with {params}")
+
+    def assertVisibleAttachments(self, user, expected_names, **params):
+        """Checks both the names in the list and the number of attachments in `counts`"""
+        self.assertListedAttachments(user, expected_names, **params)
         counts = self.assertJSONResponse(self.client.get(f"{BASE_URL}counts/", data=params), status.HTTP_200_OK)
         self.assertEqual(
             {"all": counts["all"], "image": counts["image"]},
@@ -924,8 +919,14 @@ class FormAttachmentsAccessAPITestCase(APITestCase):
         self.assertVisibleAttachments(self.belgian_user, ["belgium.png"], app_id=self.belgian_project.app_id)
 
     def test_anonymous_user_only_sees_the_attachments_of_the_project(self):
-        self.assertVisibleAttachments(None, [])
-        self.assertVisibleAttachments(None, ["belgium.png"], app_id=self.belgian_project.app_id)
+        self.assertListedAttachments(None, [])
+        self.assertListedAttachments(None, ["belgium.png"], app_id=self.belgian_project.app_id)
+
+    def test_counts_are_not_accessible_to_anonymous_users(self):
+        for params in [{}, {"app_id": self.belgian_project.app_id}, {"form_id": self.belgian_form.id}]:
+            with self.subTest(params=params):
+                response = self.client.get(f"{BASE_URL}counts/", data=params)
+                self.assertJSONResponse(response, status.HTTP_401_UNAUTHORIZED)
 
     def _post_attachment(self, form):
         file = ContentFile(b"new", name="new.png")

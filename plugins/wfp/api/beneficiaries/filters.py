@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ValidationError
 
+from iaso.api.common import ChoiceInFilter
 from iaso.models import OrgUnit
 from plugins.wfp.api.beneficiaries.outcomes import NOTHING, account_statuses, in_period, statuses_criteria, with_is_last
 from plugins.wfp.models import HOME_VISIT, NUTRITION_PROGRAMMES, REFERRAL, Beneficiary, Journey, Visit
@@ -33,10 +34,6 @@ class IdFilter(django_filters.NumberFilter):
     def __init__(self, *args, **kwargs):
         kwargs.setdefault("min_value", 1)
         super().__init__(*args, **kwargs)
-
-
-class ChoiceInFilter(django_filters.BaseInFilter, django_filters.ChoiceFilter):
-    """Several choices, separated by commas (e.g. "new_admissions,existing_followups"), each one validated."""
 
 
 class BeneficiaryFilter(django_filters.FilterSet):

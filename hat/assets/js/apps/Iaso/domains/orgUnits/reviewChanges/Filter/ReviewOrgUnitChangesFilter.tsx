@@ -142,7 +142,9 @@ export const ReviewOrgUnitChangesFilter: FunctionComponent<Props> = ({
 
     const { data: groupOptions, isLoading: isLoadingGroups } =
         useGetGroupDropdown(
-            selectedVersionId ? { defaultVersion: selectedVersionId } : {},
+            selectedVersionId
+                ? { sourceVersionId: parseInt(selectedVersionId, 10) }
+                : {},
         );
 
     // Change the selected dataSource

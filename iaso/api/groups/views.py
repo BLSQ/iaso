@@ -78,7 +78,8 @@ class GroupsViewSet(ModelViewSet):
 
     def filter_queryset(self, queryset, allow_anon=False):
         light = self.request.GET.get("light", False)
-        if not light:
+        # The dropdown doesn't return the count, which reads every group membership: slow on big pyramids
+        if not light and self.action != "dropdown":
             queryset = queryset.annotate(org_unit_count=Count("org_units", distinct=True))
 
         version = self.request.query_params.get("version", None)

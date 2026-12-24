@@ -57,7 +57,12 @@ def _create_account(name: str, source_version: SourceVersion, template_account: 
 
 
 def _create_project(account: Account, source_version: SourceVersion) -> Project:
-    project = Project.objects.create(name="Main Project", account=account, app_id=str(uuid.uuid4()))
+    project = Project.objects.create(
+        name="Main Project",
+        account=account,
+        app_id=str(uuid.uuid4()),
+        needs_authentication=True,
+    )
     ProjectFeatureFlags.objects.bulk_create(
         ProjectFeatureFlags(project=project, featureflag=feature_flag)
         for feature_flag in FeatureFlag.objects.filter(code__in=DEFAULT_PROJECT_FEATURE_FLAGS)

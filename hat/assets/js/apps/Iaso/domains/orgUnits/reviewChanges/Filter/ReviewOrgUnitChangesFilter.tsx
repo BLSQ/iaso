@@ -107,6 +107,13 @@ export const ReviewOrgUnitChangesFilter: FunctionComponent<Props> = ({
         }
     }, [selectedVersionId, redirectToReplace, params]);
 
+    // Follow the version of the url like the filters do, e.g. on browser back
+    useEffect(() => {
+        if (params.source_version_id) {
+            setSelectedVersionId(params.source_version_id);
+        }
+    }, [params]);
+
     // Get the source when the source_version_id exists
     const sourceParam = useMemo(
         () =>

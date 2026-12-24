@@ -36,6 +36,7 @@ vi.mock('../../hooks/requests/useGetDataSources', () => ({
 }));
 vi.mock('bluesquare-components', async importOriginal => ({
     ...(await importOriginal<typeof import('bluesquare-components')>()),
+    useRedirectTo: () => vi.fn(),
     useRedirectToReplace: () => vi.fn(),
     AsyncSelect: () => null,
     InputWithInfos: () => null,
@@ -52,18 +53,6 @@ vi.mock('../../../dataSources/utils', () => ({
 }));
 vi.mock('../../../projects/hooks/requests', () => ({
     useGetProjectsDropdownOptions: () => ({ data: [], isFetching: false }),
-}));
-vi.mock('Iaso/hooks/useFilterState', () => ({
-    useFilterState: ({ params }: { params: ApproveOrgUnitParams }) => ({
-        filters: params,
-        handleSearch: vi.fn(),
-        handleChange: vi.fn(),
-        filtersUpdated: false,
-    }),
-    useCheckBoxFilter: () => ({
-        checkBoxValue: false,
-        handleChangeCheckBox: vi.fn(),
-    }),
 }));
 vi.mock('Iaso/components/DisplayIfUserHasPerm', () => ({
     DisplayIfUserHasPerm: () => null,
@@ -90,10 +79,12 @@ const groupsRequests = () =>
         .mock.calls.map(([url]) => url)
         .filter(url => url.startsWith('/api/groups/dropdown/'));
 
+const filter = (params: Partial<ApproveOrgUnitParams>) => (
+    <ReviewOrgUnitChangesFilter params={params as ApproveOrgUnitParams} />
+);
+
 const renderFilter = (params: Partial<ApproveOrgUnitParams>) =>
-    renderWithThemeAndIntlProvider(
-        <ReviewOrgUnitChangesFilter params={params as ApproveOrgUnitParams} />,
-    );
+    renderWithThemeAndIntlProvider(filter(params));
 
 describe('ReviewOrgUnitChangesFilter groups', () => {
     beforeEach(() => {
@@ -116,6 +107,20 @@ describe('ReviewOrgUnitChangesFilter groups', () => {
 
         await waitFor(() =>
             expect(groupsRequests()).toEqual([
+                '/api/groups/dropdown/?version=99',
+            ]),
+        );
+    });
+
+    it('requests the groups of the new version when the url changes', async () => {
+        const { rerender } = renderFilter({ source_version_id: '735' });
+
+        // Browser back to a search on another version
+        rerender(filter({ source_version_id: '99' }));
+
+        await waitFor(() =>
+            expect(groupsRequests()).toEqual([
+                '/api/groups/dropdown/?version=735',
                 '/api/groups/dropdown/?version=99',
             ]),
         );

@@ -112,7 +112,8 @@ export const OrgUnitFilters: FunctionComponent<Props> = ({
     const { data: projects, isFetching: isFetchingProjects } =
         useGetProjectsDropDown();
     const { data: groups, isFetching: isFetchingGroups } = useGetGroupDropdown({
-        dataSourceId,
+        // The API ignores the data source when there is a version: leave it out to not fetch the same groups twice
+        dataSourceId: sourceVersionId ? undefined : dataSourceId,
         sourceVersionId,
     });
     const { data: orgUnitTypes, isFetching: isFetchingOrgUnitTypes } =

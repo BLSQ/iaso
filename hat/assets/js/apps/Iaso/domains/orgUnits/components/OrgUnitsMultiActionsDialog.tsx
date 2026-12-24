@@ -117,10 +117,13 @@ export const OrgUnitsMultiActionsDialog: FunctionComponent<Props> = ({
         : undefined;
     const sourceVersionIds = useSourceVersionIds(searches, defaultVersion);
     const { data: groups = [], isFetching: isFetchingGroups } =
-        useGetGroupDropdown({
-            dataSourceIds: sourceVersionIds ? undefined : dataSourceIds,
-            sourceVersionIds,
-        });
+        useGetGroupDropdown(
+            {
+                dataSourceIds: sourceVersionIds ? undefined : dataSourceIds,
+                sourceVersionIds,
+            },
+            open,
+        );
     const isSaveDisabled = () =>
         ((editGroups &&
             groupsAdded.length === 0 &&

@@ -1,5 +1,7 @@
 import typing
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils.timezone import now
 from rest_framework import status
 
@@ -491,6 +493,34 @@ class GroupsAPITestCase(APITestCase):
         # Check label format: "name (datasource - version)"
         self.assertIn("(", first_item["label"])
         self.assertIn(")", first_item["label"])
+
+    def test_dropdown_does_not_read_group_memberships(self):
+        """GET /groups/dropdown/ doesn't count the org units of the groups: too slow on big pyramids"""
+        self.group_2.org_units.set([self.org_unit_1, self.org_unit_2])
+        self.client.force_authenticate(self.core_permission_user)
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(f"/api/groups/dropdown/?versionIds={self.source_version_2.id}")
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual(
+            response.json(),
+            [{"id": self.group_2.id, "name": "Assemblies", "label": "Assemblies (Default source - 2)"}],
+        )
+        membership_table = m.Group.org_units.through._meta.db_table
+        membership_queries = [query["sql"] for query in queries if membership_table in query["sql"]]
+        self.assertEqual(membership_queries, [], f"The groups dropdown should not read {membership_table}")
+
+    def test_groups_list_counts_org_units(self):
+        """GET /groups/ returns the number of org units of each group"""
+        self.group_2.org_units.set([self.org_unit_1, self.org_unit_2])
+        self.client.force_authenticate(self.core_permission_user)
+
+        response = self.client.get("/api/groups/")
+
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        counts = {group["name"]: group["org_unit_count"] for group in response.json()["groups"]}
+        self.assertEqual(counts, {"Assemblies": 2, "Councils": 0})
 
     def test_dropdown_anonymous_user_with_app_id_ok(self):
         """GET /groups/dropdown/ with anonymous user and valid app_id - happy path"""

@@ -25,6 +25,7 @@ import {
 import TopBar from '../../components/nav/TopBarComponent';
 import { baseUrls } from '../../constants/urls';
 import { useParamsObject } from '../../routing/hooks/useParamsObject';
+import { useLocale } from '../app/contexts/LocaleContext';
 import { OrgUnitFiltersContainer } from './components/OrgUnitFiltersContainer';
 import { OrgUnitsMap } from './components/OrgUnitsMap';
 import { TableList } from './components/TableList';
@@ -34,6 +35,7 @@ import {
     useGetOrgUnitsLocations,
 } from './hooks/requests/useGetOrgUnits';
 import { useGetApiParams } from './hooks/useGetApiParams';
+import { useParquetDownloadOption } from './hooks/useParquetDownloadOption';
 import MESSAGES from './messages';
 import { OrgUnitParams } from './types/orgUnit';
 import { Search } from './types/search';
@@ -67,31 +69,13 @@ const useStyles = makeStyles(theme => ({
 
 const baseUrl = baseUrls.orgUnits;
 
-// variants of the parquet export, in a sub menu of the download button
-const PARQUET_VARIANTS = [
-    { key: 'parquet_basic', message: MESSAGES.parquetBasic, extraFields: [] },
-    {
-        key: 'parquet_groups',
-        message: MESSAGES.parquetWithGroups,
-        extraFields: ['groups_exploded'],
-    },
-    {
-        key: 'parquet_simplified_geom',
-        message: MESSAGES.parquetWithSimplifiedGeom,
-        extraFields: ['simplified_geom_geojson'],
-    },
-    {
-        key: 'parquet_groups_simplified_geom',
-        message: MESSAGES.parquetWithGroupsAndSimplifiedGeom,
-        extraFields: ['groups_exploded', 'simplified_geom_geojson'],
-    },
-];
 export const OrgUnits: FunctionComponent = () => {
     // HOOKS
     const params = useParamsObject(baseUrl) as unknown as OrgUnitParams;
     const navigate = useNavigate();
     const classes: Record<string, string> = useStyles();
     const { formatMessage } = useSafeIntl();
+    const { locale } = useLocale();
     const downloadOption = useDownloadOption();
     // HOOKS
 
@@ -118,13 +102,7 @@ export const OrgUnits: FunctionComponent = () => {
     );
     // CUSTOM HOOKS
 
-    // getParquetUrl changes at each render: no memo
-    const parquetSubOptions = PARQUET_VARIANTS.map(variant => ({
-        key: variant.key,
-        label: formatMessage(variant.message),
-        url: getParquetUrl(variant.extraFields),
-        extension: 'parquet',
-    }));
+    const parquetOption = useParquetDownloadOption(getParquetUrl);
 
     // REQUESTS HOOKS
     const { mutateAsync: saveMulti, isLoading: isSavingMulti } =
@@ -216,10 +194,13 @@ export const OrgUnits: FunctionComponent = () => {
                         >
                             <DownloadMenuButton
                                 options={[
-                                    downloadOption('csv', getUrl(true, 'csv')),
+                                    downloadOption(
+                                        'csv',
+                                        `${getUrl(true, 'csv')}&lang=${locale}`,
+                                    ),
                                     downloadOption(
                                         'xlsx',
-                                        getUrl(true, 'xlsx'),
+                                        `${getUrl(true, 'xlsx')}&lang=${locale}`,
                                     ),
                                     downloadOption(
                                         'gpkg',
@@ -227,15 +208,7 @@ export const OrgUnits: FunctionComponent = () => {
                                     ),
                                     // the parquet export doesn't support multiple searches
                                     ...(canExportParquet
-                                        ? [
-                                              {
-                                                  ...downloadOption(
-                                                      'parquet',
-                                                      getParquetUrl(),
-                                                  ),
-                                                  subOptions: parquetSubOptions,
-                                              },
-                                          ]
+                                        ? [parquetOption]
                                         : []),
                                 ]}
                             />

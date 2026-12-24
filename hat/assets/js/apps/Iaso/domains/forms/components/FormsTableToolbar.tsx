@@ -10,6 +10,7 @@ import {
     Option,
 } from 'Iaso/components/tables/ColumnSelectDrawer';
 import { cleanupParams } from 'Iaso/utils/requests';
+import { useLocale } from '../../app/contexts/LocaleContext';
 import { DEFAULT_VISIBLE_COLUMNS, tableDefaults } from '../hooks/useGetForms';
 import { FormsParams } from '../types/forms';
 
@@ -39,6 +40,7 @@ export const FormsTableToolbar: FunctionComponent<Props> = ({
     displayColumnsSelectDrawer = true,
     hasForms = false,
 }) => {
+    const { locale } = useLocale();
     const downloadOption = useDownloadOption();
 
     const downloadOptions: DownloadOption[] = useMemo(() => {
@@ -63,14 +65,14 @@ export const FormsTableToolbar: FunctionComponent<Props> = ({
         return [
             downloadOption(
                 'csv',
-                `${downloadBaseUrl}/?${downloadQueryString}&csv=true`,
+                `${downloadBaseUrl}/?${downloadQueryString}&csv=true&lang=${locale}`,
             ),
             downloadOption(
                 'xlsx',
-                `${downloadBaseUrl}/?${downloadQueryString}&xlsx=true`,
+                `${downloadBaseUrl}/?${downloadQueryString}&xlsx=true&lang=${locale}`,
             ),
         ];
-    }, [downloadOption, params]);
+    }, [downloadOption, locale, params]);
 
     return (
         <TableToolbar

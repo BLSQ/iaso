@@ -8,8 +8,10 @@ import os
 import tempfile
 import typing
 
+from collections import Counter
 from urllib.parse import urlencode
 
+from django.conf import settings
 from django.contrib.gis.geos import GEOSGeometry, MultiPolygon, Point, Polygon
 from django.db import connection
 from django.test import SimpleTestCase
@@ -1174,6 +1176,76 @@ class OrgUnitAPITestCase(APITestCase):
 
         first_row_code = first_row[5]
         self.assertEqual(first_row_code, self.jedi_council_corruscant.code)
+
+    def get_export_titles(self, file_format, lang=None):
+        self.client.force_authenticate(self.yoda)
+        params = {"order": "id", file_format: "true", **({"lang": lang} if lang else {})}
+        response = self.client.get("/api/orgunits/", params)
+        if file_format == "xlsx":
+            return self.assertXlsxFileResponse(response)[0]
+        return self.assertCsvFileResponse(response, streaming=True, return_as_lists=True)[0]
+
+    def create_form(self, name):
+        """the export has a submissions count column per form"""
+        form = m.Form.objects.create(name=name)
+        form.projects.add(self.project)
+
+    def test_export_translated_titles(self):
+        # braces: the form name must not be read as a placeholder
+        self.create_form("Household {Namur}")
+        expected = [
+            "ID",
+            "Name",
+            "Type",
+            "Latitude",
+            "Longitude",
+            "Code",
+            "Opening date",
+            "Closing date",
+            "Creation date",
+            "Modification date",
+            "Created by",
+            "Source",
+            "Validation status",
+            "External reference",
+            "Parent 1",
+            "Parent 2",
+            "Parent 3",
+            "Parent 4",
+            "Parent 1 external reference",
+            "Parent 2 external reference",
+            "Parent 3 external reference",
+            "Parent 4 external reference",
+            "Total submissions Household {Namur}",
+            "Total submissions",
+            self.elite_group.name,
+        ]
+        for file_format in ("csv", "xlsx"):
+            with self.subTest(file_format=file_format):
+                self.assertEqual(self.get_export_titles(file_format, "en"), expected)
+
+        with self.subTest(lang="fr"):
+            titles = self.get_export_titles("csv", "fr")
+            self.assertEqual(titles[1], "Nom")
+            self.assertEqual(
+                titles[-3:], ["Total de soumissions Household {Namur}", "Total de soumissions", self.elite_group.name]
+            )
+
+    def test_export_default_titles_ignore_the_browser_language(self):
+        """API clients (OpenHEXA pipelines...) read the columns by title: only ?lang= can change them"""
+        self.create_form("Household")
+        for language in ("en", "fr"):
+            with self.subTest(accept_language=language):
+                self.client.defaults["HTTP_ACCEPT_LANGUAGE"] = language
+                titles = self.get_export_titles("csv")
+                self.assertEqual(titles[1], "Nom")
+                self.assertEqual(titles[-3:-1], ["Total de soumissions Household", "Total de soumissions"])
+
+    def test_export_titles_are_unique_in_each_language(self):
+        for lang in (None, *(code for code, _name in settings.LANGUAGES)):
+            with self.subTest(lang=lang):
+                counts = Counter(title.lower() for title in self.get_export_titles("csv", lang))
+                self.assertEqual([title for title, count in counts.items() if count > 1], [], "duplicate titles")
 
     def test_can_retrieve_org_units_list_in_xlsx_format(self):
         self.client.force_authenticate(self.yoda)

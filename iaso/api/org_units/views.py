@@ -16,7 +16,8 @@ from django.db import IntegrityError
 from django.db.models import Count, IntegerField, OuterRef, Q, Subquery, Value
 from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404
-from django.utils.translation import gettext as _
+from django.utils.text import format_lazy
+from django.utils.translation import gettext as _, gettext_lazy
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, status, viewsets
@@ -27,6 +28,7 @@ from dynamic_fields.filter_backends import DynamicFieldsFilterBackendBackwardCom
 from hat.api.export_utils import Echo, generate_xlsx, iter_items
 from hat.audit import models as audit_models
 from iaso.api.common import CONTENT_TYPE_CSV, CONTENT_TYPE_XLSX, is_field_referenced, safe_api_import
+from iaso.api.common.utils import translate_export_columns
 from iaso.api.org_unit_search import annotate_query, build_org_units_queryset
 from iaso.api.permission_checks import AuthenticationEnforcedPermission
 from iaso.api.serializers import OrgUnitSearchSerializer, OrgUnitSmallSearchSerializer, OrgUnitTreeSearchSerializer
@@ -315,39 +317,49 @@ class OrgUnitViewSet(viewsets.ViewSet):
         groups = Group.objects.filter(org_units__id__in=set(org_ids)).only("id", "name").distinct("id")
 
         columns = [
-            {"title": "ID", "width": 10},
-            {"title": "Nom", "width": 25},
-            {"title": "Type", "width": 15},
-            {"title": "Latitude", "width": 15},
-            {"title": "Longitude", "width": 15},
-            {"title": "Code", "width": 15},
-            {"title": "Date d'ouverture", "width": 20},
-            {"title": "Date de fermeture", "width": 20},
-            {"title": "Date de création", "width": 20},
-            {"title": "Date de modification", "width": 20},
-            {"title": "Créé par", "width": 20},
-            {"title": "Source", "width": 20},
-            {"title": "Validé", "width": 15},
-            {"title": "Référence externe", "width": 17},
-            {"title": "parent 1", "width": 20},
-            {"title": "parent 2", "width": 20},
-            {"title": "parent 3", "width": 20},
-            {"title": "parent 4", "width": 20},
-            {"title": "Ref Ext parent 1", "width": 20},
-            {"title": "Ref Ext parent 2", "width": 20},
-            {"title": "Ref Ext parent 3", "width": 20},
-            {"title": "Ref Ext parent 4", "width": 20},
+            {"title": "ID", "translated_title": gettext_lazy("ID"), "width": 10},
+            {"title": "Nom", "translated_title": gettext_lazy("Name"), "width": 25},
+            {"title": "Type", "translated_title": gettext_lazy("Type"), "width": 15},
+            {"title": "Latitude", "translated_title": gettext_lazy("Latitude"), "width": 15},
+            {"title": "Longitude", "translated_title": gettext_lazy("Longitude"), "width": 15},
+            {"title": "Code", "translated_title": gettext_lazy("Code"), "width": 15},
+            {"title": "Date d'ouverture", "translated_title": gettext_lazy("Opening date"), "width": 20},
+            {"title": "Date de fermeture", "translated_title": gettext_lazy("Closing date"), "width": 20},
+            {"title": "Date de création", "translated_title": gettext_lazy("Creation date"), "width": 20},
+            {"title": "Date de modification", "translated_title": gettext_lazy("Modification date"), "width": 20},
+            {"title": "Créé par", "translated_title": gettext_lazy("Created by"), "width": 20},
+            {"title": "Source", "translated_title": gettext_lazy("Source"), "width": 20},
+            {"title": "Validé", "translated_title": gettext_lazy("Validation status"), "width": 15},
+            {"title": "Référence externe", "translated_title": gettext_lazy("External reference"), "width": 17},
+            {"title": "parent 1", "translated_title": gettext_lazy("Parent 1"), "width": 20},
+            {"title": "parent 2", "translated_title": gettext_lazy("Parent 2"), "width": 20},
+            {"title": "parent 3", "translated_title": gettext_lazy("Parent 3"), "width": 20},
+            {"title": "parent 4", "translated_title": gettext_lazy("Parent 4"), "width": 20},
+            {"title": "Ref Ext parent 1", "translated_title": gettext_lazy("Parent 1 external reference"), "width": 20},
+            {"title": "Ref Ext parent 2", "translated_title": gettext_lazy("Parent 2 external reference"), "width": 20},
+            {"title": "Ref Ext parent 3", "translated_title": gettext_lazy("Parent 3 external reference"), "width": 20},
+            {"title": "Ref Ext parent 4", "translated_title": gettext_lazy("Parent 4 external reference"), "width": 20},
         ]
         counts_by_forms = []
         for frm in forms:
-            columns.append({"title": "Total de soumissions " + frm.name, "width": 15})
+            columns.append(
+                {
+                    "title": "Total de soumissions " + frm.name,
+                    "translated_title": format_lazy(gettext_lazy("Total submissions {form_name}"), form_name=frm.name),
+                    "width": 15,
+                }
+            )
             counts_by_forms.append("form_" + str(frm.id) + "_instances")
-        columns.append({"title": "Total de soumissions", "width": 15})
+        columns.append(
+            {"title": "Total de soumissions", "translated_title": gettext_lazy("Total submissions"), "width": 15}
+        )
 
         for group in groups:
             # a set: each row looks up its org unit in every group
             group.org_units__ids = set(group.org_units.values_list("id", flat=True))
             columns.append({"title": group.name, "width": 20})
+
+        columns = translate_export_columns(columns, request.GET.get("lang"))
 
         parent_field_names = ["parent__" * i + "name" for i in range(1, 5)]
         parent_source_ref_name = ["parent__" * i + "source_ref" for i in range(1, 5)]

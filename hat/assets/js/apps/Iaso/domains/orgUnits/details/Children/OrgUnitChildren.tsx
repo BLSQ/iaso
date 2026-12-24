@@ -4,14 +4,20 @@ import Box from '@mui/material/Box/Box';
 import Button from '@mui/material/Button/Button';
 import { useSafeIntl } from 'bluesquare-components';
 import { baseUrls } from 'Iaso/constants/urls';
-import DownloadButtonsComponent from '../../../../components/DownloadButtonsComponent';
+import {
+    DownloadMenuButton,
+    useDownloadOption,
+} from '../../../../components/DownloadMenuButton';
 import { OU_CHILDREN_PREFIX } from '../../../../constants/urls';
+import { useLocale } from '../../../app/contexts/LocaleContext';
 import { GroupDropdownOption } from '../../configuration/types';
 import { useGetOrgUnitChildren } from '../../hooks/requests/useGetOrgUnitChildren';
+import { useParquetDownloadOption } from '../../hooks/useParquetDownloadOption';
 import MESSAGES from '../../messages';
 import { OrgUnitChildrenFilters } from './OrgUnitChildrenFilters';
 import { OrgUnitChildrenTable } from './OrgUnitChildrenTable';
 import { useOrgUnitChildrenQueryString } from './useOrgUnitChildrenQueryString';
+import { getChildrenParquetUrl } from './utils';
 
 const apiUrl = '/api/orgunits';
 
@@ -27,6 +33,7 @@ export const OrgUnitChildren: FunctionComponent<Props> = ({
     groups,
 }) => {
     const { formatMessage } = useSafeIntl();
+    const { locale } = useLocale();
     // Add deafult value "all" for validation status
     const paramsWithDefaultValue = useMemo(() => {
         const copy = { ...params };
@@ -38,9 +45,13 @@ export const OrgUnitChildren: FunctionComponent<Props> = ({
     // Generate the queryString here so it can be used for the download urls
     const queryString = useOrgUnitChildrenQueryString(paramsWithDefaultValue);
     const { data, isFetching: loading } = useGetOrgUnitChildren(queryString);
-    const csvUrl = `${apiUrl}/?${queryString}&csv=true`;
-    const xlsxUrl = `${apiUrl}/?${queryString}&xlsx=true`;
+    const csvUrl = `${apiUrl}/?${queryString}&csv=true&lang=${locale}`;
+    const xlsxUrl = `${apiUrl}/?${queryString}&xlsx=true&lang=${locale}`;
     const gpkgUrl = `${apiUrl}/?${queryString}&gpkg=true`;
+    const downloadOption = useDownloadOption();
+    const parquetOption = useParquetDownloadOption(extraFields =>
+        getChildrenParquetUrl(queryString, extraFields),
+    );
 
     return (
         <>
@@ -56,10 +67,13 @@ export const OrgUnitChildren: FunctionComponent<Props> = ({
                 style={{ width: '100%' }}
             >
                 {Boolean(data?.orgunits?.length) && (
-                    <DownloadButtonsComponent
-                        csvUrl={csvUrl}
-                        xlsxUrl={xlsxUrl}
-                        gpkgUrl={gpkgUrl}
+                    <DownloadMenuButton
+                        options={[
+                            downloadOption('csv', csvUrl),
+                            downloadOption('xlsx', xlsxUrl),
+                            downloadOption('gpkg', gpkgUrl),
+                            parquetOption,
+                        ]}
                         disabled={loading}
                     />
                 )}

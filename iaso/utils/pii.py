@@ -106,6 +106,14 @@ def is_field_allowed(name: str, allowed: typing.Optional[frozenset[str]]) -> boo
     return allowed is None or str(name).lower() in allowed
 
 
+def hidden_fields(form, user) -> list[str]:
+    """The form's questions whose answers are removed for this user, so that they aren't taken for empty ones."""
+    allowed = get_allowed_fields(form, user)
+    if allowed is None:
+        return []
+    return [field["name"] for field in form.possible_fields or [] if not is_field_allowed(field["name"], allowed)]
+
+
 def filter_instance_payload(payload: dict, form, user) -> dict:
     """Filter a serialized submission (`Instance.as_dict()` / `as_full_model()` output) in place.
 

@@ -10,13 +10,14 @@ from iaso.api.common import TimestampField
 from iaso.api.common.serializer import ModelSerializer
 from iaso.api.serializers import OrgUnitSerializer
 from iaso.models import Instance, InstanceLock, OrgUnit
+from iaso.models.instances import MAX_ACCURACY
 from iaso.utils.file_utils import get_file_type
 from iaso.utils.serializer.rounded_decimal_field import RoundedDecimalField
 
 
 class InstanceImportAccuracySerializer(serializers.Serializer):
     accuracy = RoundedDecimalField(
-        coerce_max_value=99999,
+        coerce_max_value=MAX_ACCURACY,
         max_digits=None,
         decimal_places=2,
         rounding=decimal.ROUND_HALF_UP,

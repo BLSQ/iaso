@@ -270,6 +270,8 @@ class SwaggerTestCaseMixin(BaseAPITestCase):
     # whole API), so we cache it once for the whole process instead of regenerating it on every
     # `validate_openapi_response` call. See IA-5186.
     _openapi_schema_cache = None
+    # The same as JSON Schema (`normalize_schema`): converting the whole API takes longer than most of the requests tested
+    _json_schema_cache = None
 
     def get_openapi_schema(self):
         if SwaggerTestCaseMixin._openapi_schema_cache is None:
@@ -277,6 +279,15 @@ class SwaggerTestCaseMixin(BaseAPITestCase):
             self.assertEqual(res.status_code, 200)
             SwaggerTestCaseMixin._openapi_schema_cache = res.json()
         return SwaggerTestCaseMixin._openapi_schema_cache
+
+    def get_json_schema(self):
+        if SwaggerTestCaseMixin._json_schema_cache is None:
+            # A copy: `normalize_schema` changes the schema in place
+            openapi = copy.deepcopy(self.get_openapi_schema())
+            for component_schema in openapi["components"]["schemas"].values():
+                self.normalize_schema(component_schema)
+            SwaggerTestCaseMixin._json_schema_cache = openapi
+        return SwaggerTestCaseMixin._json_schema_cache
 
     # def resolve_refs(self, schema):
     #     return jsonref.replace_refs(schema)
@@ -325,18 +336,8 @@ class SwaggerTestCaseMixin(BaseAPITestCase):
         return openapi_schema["components"]["schemas"][name]
 
     def validate_openapi_response(self, data, schema_name: str, as_array: bool = False):
-        # Deep-copy the cached schema: `normalize_schema` mutates the schema in place, so we must not
-        # touch the shared cache (it is reused across every test of the run).
-        openapi = copy.deepcopy(self.get_openapi_schema())
-
-        for component_schema in openapi["components"]["schemas"].values():
-            self.normalize_schema(component_schema)
-
-        # extract schema AFTER resolution
+        openapi = self.get_json_schema()
         schema = self.get_component_schema(openapi, schema_name)
-
-        # normalize OpenAPI quirks
-        schema = self.normalize_schema(schema)
 
         # validate
         if as_array:

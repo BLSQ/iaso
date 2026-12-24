@@ -86,6 +86,7 @@ from iaso.utils.pii import (
     filter_submission_files,
     filter_submission_json,
     get_allowed_fields,
+    hidden_fields,
     is_field_allowed,
     jsonlogic_vars,
     restricted_forms_for_user,
@@ -759,17 +760,7 @@ class InstancesViewSet(viewsets.ViewSet):
         if instance.entity_id:
             filter_entity_payload(response.get("entity"), instance.entity, request.user)
         response["summary_fields"] = instance.form.summary_fields
-        # questions whose answers were removed because they contain personal data, so they aren't shown as empty
-        allowed_fields = get_allowed_fields(instance.form, request.user)
-        response["hidden_fields"] = (
-            [
-                field["name"]
-                for field in instance.form.possible_fields or []
-                if not is_field_allowed(field["name"], allowed_fields)
-            ]
-            if allowed_fields is not None
-            else []
-        )
+        response["hidden_fields"] = hidden_fields(instance.form, request.user)
 
         # Logs(history) of all instance locks
         response["instance_locks"] = InstanceLockSerializer(all_instance_locks, many=True).data
@@ -1319,24 +1310,27 @@ def import_data(instances, user, app_id, api_import=None, cache: Optional[Instan
         rtn_instances.append(instance)
 
     for instance in rtn_instances:
-        validation_workflow = getattr(instance.form, "validation_workflow", None)
-        if (
-            validation_workflow
-            and not validation_workflow.deleted_at
-            and getattr(validation_workflow, "node_templates", None)
-        ):
-            try:
-                ValidationWorkflowEngine.start(
-                    instance.form.validation_workflow, user if user.is_authenticated else None, instance
-                )
-            except Exception as e:
-                # so we avoid the whole instance creation crashing
-                logger.error(e)
-                # `start()` may have set the status before failing: rolled back in the database, but not on this
-                # in-memory instance, which callers keep using and saving (see `InstanceImportCache`).
-                instance.refresh_from_db(fields=["general_validation_status"])
+        start_validation_workflow(instance, user)
 
     return rtn_instances
+
+
+def start_validation_workflow(instance, user):
+    """Starts the validation workflow of the instance's form, if it has one, or starts it again: its answers changed."""
+    validation_workflow = getattr(instance.form, "validation_workflow", None)
+    if (
+        validation_workflow
+        and not validation_workflow.deleted_at
+        and getattr(validation_workflow, "node_templates", None)
+    ):
+        try:
+            ValidationWorkflowEngine.start(validation_workflow, user if user.is_authenticated else None, instance)
+        except Exception as e:
+            # so we avoid the whole instance creation crashing
+            logger.error(e)
+            # `start()` may have set the status before failing: rolled back in the database, but not on this
+            # in-memory instance, which callers keep using and saving (see `InstanceImportCache`).
+            instance.refresh_from_db(fields=["general_validation_status"])
 
 
 def _entity_correctness_score(entity):

@@ -27,12 +27,6 @@ class ExpectedPage:
 class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
     BASE_URL = "/api/mobile/entities/"
 
-    @classmethod
-    def setUpTestData(cls):
-        super().setUpTestData()
-        # the mobile serializer only returns instances of a form version it knows
-        cls.form_1_version_1 = m.FormVersion.objects.create(form=cls.form_1, version_id="1")
-
     def test_list_entities_empty_does_not_issue_extra_query_for_queryset_truthiness(self):
         self.client.force_authenticate(self.yoda)
 
@@ -796,23 +790,6 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
         response = self.client.get(url, {"app_id": self.project.app_id, "json_content": json_content_filter_1})
         response_json = self.assertJSONResponse(response, status.HTTP_200_OK)
         self.assertEqual(response_json["count"], 0)
-
-    def create_person(self, name):
-        registration = self.create_form_instance(
-            project=self.project, org_unit=self.ou_country, form=self.form_1, json={"_version": "1", "name": name}
-        )
-        entity = m.Entity.objects.create(
-            name=name, entity_type=self.entity_type, attributes=registration, account=self.account
-        )
-        registration.entity = entity
-        registration.save()
-        return entity
-
-    def get_entities_of_type(self, **params):
-        response = self.client.get(
-            f"/api/mobile/entitytypes/{self.entity_type.pk}/entities/", {"app_id": self.project.app_id, **params}
-        )
-        return self.assertJSONResponse(response, status.HTTP_200_OK)
 
     def test_search_entities_by_type_ignores_another_account(self):
         """Online search through another account's project that doesn't need authentication: nothing found.

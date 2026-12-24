@@ -1,6 +1,7 @@
 import uuid
 
 from django.contrib.auth.models import AnonymousUser
+from rest_framework import status
 
 from iaso import models as m
 from iaso.permissions.core_permissions import (
@@ -66,3 +67,28 @@ class EntityAPITestCase(APITestCase):
         cls.form_1.projects.add(cls.project)
 
         cls.entity_type = m.EntityType.objects.create(name="Type 1", reference_form=cls.form_1, account=cls.account)
+        # the mobile serializer only returns instances of a form version it knows
+        cls.form_1_version_1 = m.FormVersion.objects.create(form=cls.form_1, version_id="1")
+
+    @classmethod
+    def create_person(cls, name):
+        """An entity of `entity_type` whose registration (`attributes`) holds `name`."""
+        registration = cls.create_form_instance(
+            project=cls.project,
+            org_unit=cls.ou_country,
+            form=cls.form_1,
+            uuid=uuid.uuid4(),
+            json={"_version": "1", "name": name},
+        )
+        entity = m.Entity.objects.create(
+            name=name, entity_type=cls.entity_type, attributes=registration, account=cls.account
+        )
+        registration.entity = entity
+        registration.save()
+        return entity
+
+    def get_entities_of_type(self, **params):
+        response = self.client.get(
+            f"/api/mobile/entitytypes/{self.entity_type.pk}/entities/", {"app_id": self.project.app_id, **params}
+        )
+        return self.assertJSONResponse(response, status.HTTP_200_OK)

@@ -129,24 +129,27 @@ def inject_instance_id_in_form(xml_str, instance_id):
         instance_id_tag.text = str(instance_id)
         data.set("iasoInstance", str(instance_id))
 
+    remove_constant_calculations_of_injectables(root)
+
+    instance_xml = etree.tostring(root, pretty_print=False, encoding="UTF-8")
+    return instance_xml.decode("utf-8")
+
+
+def remove_constant_calculations_of_injectables(form_root):
+    """Injectables behave like hidden questions: drop a constant "calculate" so it doesn't overwrite the injected value"""
     # Get the default namespace
-    default_ns = root.nsmap[None]  # None gives the default namespace URI
+    default_ns = form_root.nsmap[None]  # None gives the default namespace URI
 
     # Find all <bind> nodes in the default namespace
-    bind_nodes = root.findall(f".//{{{default_ns}}}bind")
+    bind_nodes = form_root.findall(f".//{{{default_ns}}}bind")
 
     for bind in bind_nodes:
         question_name = bind.get("nodeset").split("/")[-1]
-        # modify only "injectables" to have the same behavior as an hidden, avoid "calculation" to overwrite the injected values
         if question_name in ORG_UNIT_INJECTABLE_QUESTION_NAMES:
             calculate_expression = bind.get("calculate", "") or ""
             # if trivial expression like a constant no reference to another variable or function call
             if "$" not in calculate_expression and "(" not in calculate_expression:
-                # print("deleting ", question_name, bind.get("calculate"))
-                del bind.attrib["calculate"]
-
-    instance_xml = etree.tostring(root, pretty_print=False, encoding="UTF-8")
-    return instance_xml.decode("utf-8")
+                bind.attrib.pop("calculate", None)
 
 
 def to_xforms_xml(form, download_url, manifest_url, version, md5checksum, new_form_id=None):

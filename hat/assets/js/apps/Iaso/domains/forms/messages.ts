@@ -631,6 +631,11 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
         id: 'iaso.form.predefinedFilters',
         defaultMessage: 'Predefined filters',
     },
+    predefinedFiltersDescription: {
+        id: 'iaso.form.predefinedFiltersDescription',
+        defaultMessage:
+            "Filters used to narrow this form's submissions in one click.",
+    },
     file: {
         id: 'iaso.instance.file',
         defaultMessage: 'File',

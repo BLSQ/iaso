@@ -1,5 +1,7 @@
 import math
 
+from collections import defaultdict
+
 from django.db.models import Count, Window
 from django.utils.functional import cached_property
 from django_filters.rest_framework import DjangoFilterBackend  # type: ignore
@@ -21,7 +23,13 @@ from iaso.api.common import (
 from iaso.api.query_params import CURSOR, LIMIT, PAGE, encode_cursor, get_cursor_id
 from iaso.api.serializers import AppIdSerializer
 from iaso.models import Entity, FormVersion, Instance
-from iaso.models.entity import InvalidJsonContentError, InvalidLimitDateError, ProjectNotFoundError, UserNotAuthError
+from iaso.models.entity import (
+    InvalidJsonContentError,
+    InvalidLimitDateError,
+    ProjectNotFoundError,
+    UserNotAuthError,
+    mobile_instances,
+)
 from iaso.permissions.core_permissions import CORE_ENTITIES_PERMISSION
 from iaso.utils.doc import format_doc
 
@@ -119,6 +127,58 @@ class MobileEntityAttributesSerializer(serializers.ModelSerializer):
         return possible_form_versions.get(key)
 
 
+def get_instances_by_entity_id(entities, possible_form_versions):
+    """The `instances` of each entity, same output as MobileEntityAttributesSerializer, from plain rows.
+
+    A page has thousands of instances: building the model objects and running the serializer on each of them
+    was most of the response time of the entities sync.
+    """
+    rows = (
+        mobile_instances()
+        .filter(entity_id__in=[entity.id for entity in entities])
+        .values_list(
+            "entity_id",
+            "uuid",
+            "form_id",
+            "org_unit_id",
+            "json",
+            "created_at",
+            "updated_at",
+            "source_created_at",
+            "source_updated_at",
+        )
+    )
+    instances_by_entity_id = defaultdict(list)
+    for (
+        entity_id,
+        uuid,
+        form_id,
+        org_unit_id,
+        json,
+        created_at,
+        updated_at,
+        source_created_at,
+        source_updated_at,
+    ) in rows:
+        if not json:
+            continue
+        form_version_id = possible_form_versions.get(f"{json.get('_version')}|{form_id}")
+        if form_version_id is None:
+            continue
+        instances_by_entity_id[entity_id].append(
+            {
+                "id": uuid,
+                "form_id": form_id,
+                "form_version_id": form_version_id,
+                "created_at": (source_created_at or created_at).timestamp(),
+                "updated_at": (source_updated_at or updated_at).timestamp(),
+                "org_unit_id": str(org_unit_id),
+                "json": json,
+            }
+        )
+    return instances_by_entity_id
+
+
 class MobileEntitySerializer(serializers.ModelSerializer):
     class Meta:
         model = Entity
@@ -147,6 +207,10 @@ class MobileEntitySerializer(serializers.ModelSerializer):
 
     @extend_schema_field(MobileEntityAttributesSerializer(many=True))
     def get_instances(self, entity):
+        instances_by_entity_id = self.context.get("instances_by_entity_id")
+        if instances_by_entity_id is not None:
+            return instances_by_entity_id.get(entity.id, [])
+
         possible_form_versions = self.context.get("possible_form_versions")
         ok_instances = []
 
@@ -348,6 +412,15 @@ class MobileEntityViewSet(ModelViewSet):
         )
 
         return queryset.order_by("id")
+
+    def list(self, request, *args, **kwargs):
+        # The instances are read as plain rows instead of prefetched, see get_instances_by_entity_id
+        queryset = self.filter_queryset(self.get_queryset()).prefetch_related(None)
+        page = self.paginate_queryset(queryset)
+        context = self.get_serializer_context()
+        context["instances_by_entity_id"] = get_instances_by_entity_id(page, context["possible_form_versions"])
+        serializer = self.get_serializer_class()(page, many=True, context=context)
+        return self.get_paginated_response(serializer.data)
 
 
 class DeletedMobileEntitySerializer(serializers.ModelSerializer):

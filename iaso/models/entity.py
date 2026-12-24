@@ -142,6 +142,18 @@ class ProjectNotFoundError(ValidationError):
     pass
 
 
+def mobile_instances():
+    """Instances sent to the mobile app with their entity."""
+    return (
+        Instance.objects.filter(deleted=False, org_unit__validation_status=OrgUnit.VALIDATION_VALID)
+        .exclude(file="")
+        # Instance has no Meta.ordering, so without this Postgres is free to return these rows in a different
+        # order on each execution -- same instances, but a different order in the mobile serializer's
+        # `instances` array every sync (see MobileEntitySerializer.get_instances).
+        .order_by("id")
+    )
+
+
 class EntityQuerySet(models.QuerySet):
     def _filter_entities_with_instances(self, *, limit_date=None, org_units_qs=None, after_id=None):
         """AND-combine, as *independent* conditions, an org-unit-scope check and a limit_date check
@@ -265,15 +277,7 @@ class EntityQuerySet(models.QuerySet):
             except ValidationError as e:
                 raise InvalidJsonContentError(f"Invalid Json Content {json_content}") from e
 
-        p = Prefetch(
-            "instances",
-            # order_by("id"): Instance has no Meta.ordering, so without this Postgres is free to return
-            # these rows in a different order on each execution -- same instances, but a different order
-            # in the mobile serializer's `instances` array every sync (see MobileEntitySerializer.get_instances).
-            queryset=Instance.objects.filter(deleted=False, org_unit__validation_status=OrgUnit.VALIDATION_VALID)
-            .exclude(file="")
-            .order_by("id"),
-        )
+        p = Prefetch("instances", queryset=mobile_instances())
 
         queryset = queryset.filter(attributes_id__isnull=False, attributes__deleted=False)
 

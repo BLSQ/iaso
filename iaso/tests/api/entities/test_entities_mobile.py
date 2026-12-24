@@ -512,9 +512,9 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
             "json": instance.json,
         }
 
-    def test_list_entities_builds_the_instance_serializer_once_per_response(self):
+    def test_entities_do_not_build_an_instance_serializer_per_entity(self):
         """Building a serializer (its fields) costs far more than serializing an instance: it must not be built
-        again for every entity of the page."""
+        again for every entity of the page. The list doesn't use it at all: it reads the instances as plain rows."""
         created_at = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
         for name in ("Belgium", "France", "Luxembourg"):
             registration = self.create_instance_for_serialization(None, {"_version": "1"}, created_at)
@@ -525,22 +525,30 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
             registration.save()
         self.client.force_authenticate(self.yoda)
 
-        with mock.patch.object(
-            MobileEntityAttributesSerializer,
-            "__init__",
-            autospec=True,
-            side_effect=MobileEntityAttributesSerializer.__init__,
-        ) as serializer_init:
-            response = self.client.get(self.BASE_URL, {"app_id": self.project.app_id})
+        for url, expected_builds in (
+            (self.BASE_URL, 0),
+            (f"/api/mobile/entitytypes/{self.entity_type.pk}/entities/", 1),
+        ):
+            with self.subTest(url=url):
+                with mock.patch.object(
+                    MobileEntityAttributesSerializer,
+                    "__init__",
+                    autospec=True,
+                    side_effect=MobileEntityAttributesSerializer.__init__,
+                ) as serializer_init:
+                    response = self.client.get(url, {"app_id": self.project.app_id})
 
-        response_json = self.assertJSONResponse(response, status.HTTP_200_OK)
-        self.assertEqual([len(result["instances"]) for result in response_json["results"]], [1, 1, 1])
-        self.assertEqual(serializer_init.call_count, 1, "expected a single instance serializer for the whole page")
+                response_json = self.assertJSONResponse(response, status.HTTP_200_OK)
+                self.assertEqual([len(result["instances"]) for result in response_json["results"]], [1, 1, 1])
+                self.assertEqual(
+                    serializer_init.call_count, expected_builds, "unexpected number of instance serializers for a page"
+                )
 
     def test_list_entities_serializes_only_instances_of_a_known_form_version(self):
         """Pins the whole entity payload on the 3 endpoints sharing MobileEntitySerializer (list, detail, by entity
-        type). Deleted instances, instances without json and instances of a form version unknown to the account are
-        left out of `instances`; `form_version_id` matches each instance's version."""
+        type). Deleted instances, instances without json or file, instances of a form version unknown to the account
+        and instances of an org unit that isn't valid are left out of `instances`; `form_version_id` matches each
+        instance's version. Without dates from the device, the dates are the ones of the server."""
         self.maxDiff = None
         version_1 = self.form_1_version_1
         version_2 = m.FormVersion.objects.create(form=self.form_1, version_id="2")
@@ -558,6 +566,12 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
         self.create_instance_for_serialization(belgium, {"_version": "2"}, created_at, deleted=True)
         self.create_instance_for_serialization(belgium, None, created_at)
         self.create_instance_for_serialization(belgium, {"_version": "unknown"}, created_at)
+        without_file = self.create_instance_for_serialization(belgium, {"_version": "1"}, created_at)
+        m.Instance.objects.filter(pk=without_file.pk).update(file="")
+        in_unvalidated_org_unit = self.create_instance_for_serialization(belgium, {"_version": "1"}, created_at)
+        m.Instance.objects.filter(pk=in_unvalidated_org_unit.pk).update(org_unit=self.ou_country_unvalidated)
+        without_device_dates = self.create_instance_for_serialization(belgium, {"_version": "1"}, created_at)
+        m.Instance.objects.filter(pk=without_device_dates.pk).update(source_created_at=None, source_updated_at=None)
 
         registration_france = self.create_instance_for_serialization(None, {"_version": "2"}, created_at)
         france = m.Entity.objects.create(
@@ -571,6 +585,11 @@ class MobileEntityAPITestCase(SwaggerTestCaseMixin, EntityAPITestCase):
             [
                 self.expected_instance(registration_belgium, version_1),
                 self.expected_instance(followup_belgium, version_2),
+                {
+                    **self.expected_instance(without_device_dates, version_1),
+                    "created_at": without_device_dates.created_at.timestamp(),
+                    "updated_at": without_device_dates.updated_at.timestamp(),
+                },
             ],
         )
         expected_france = self.expected_entity(france, [self.expected_instance(registration_france, version_2)])

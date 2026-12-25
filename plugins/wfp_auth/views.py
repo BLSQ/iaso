@@ -10,6 +10,7 @@ from allauth.socialaccount.helpers import render_authentication_error
 from allauth.socialaccount.models import SocialAccount
 from allauth.socialaccount.providers.auth0.views import Auth0OAuth2Adapter
 from allauth.socialaccount.providers.base import AuthError, ProviderException
+from allauth.socialaccount.providers.oauth2.client import OAuth2Error
 from allauth.socialaccount.providers.oauth2.views import (
     OAuth2LoginView,
     OAuth2View,
@@ -22,7 +23,6 @@ from django.http import HttpRequest, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.template import loader
 from django.views.decorators.csrf import csrf_exempt
-from oauthlib.oauth2 import OAuth2Error
 from requests import HTTPError, RequestException
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework_simplejwt.tokens import RefreshToken  # type: ignore
@@ -67,11 +67,10 @@ class WFP2Adapter(Auth0OAuth2Adapter):
     supports_state = True
 
     settings = app_settings.PROVIDERS.get(provider_id, {})
-    provider_base_url = settings.get("AUTH0_URL")
 
-    access_token_url = f"{provider_base_url}/token"
-    authorize_url = f"{provider_base_url}/authorize"
-    profile_url = f"{provider_base_url}/userinfo"
+    access_token_url = settings.get("TOKEN_URL")
+    authorize_url = settings.get("AUTHORIZE_URL")
+    profile_url = settings.get("USERINFO_URL")
 
     def send_new_account_email(self, request: HttpRequest, user):
         to_email = self.settings.get("EMAIL_RECIPIENTS_NEW_ACCOUNT")
@@ -157,6 +156,7 @@ class WFP2Adapter(Auth0OAuth2Adapter):
                 )
                 user = new_user or tenant_account_user
                 user.set_unusable_password()
+                user.save(update_fields=["password"])
                 Profile.objects.create(account=account, user=user)
                 self.send_new_account_email(request, user)
 

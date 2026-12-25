@@ -733,8 +733,7 @@ class AuthTokenTestCaseMixin:
     """Sign and decode JWTs with any key, e.g. to build tokens signed with an old `SECRET_KEY`."""
 
     def sign(self, token, key: str) -> str:
-        raw = jwt.encode(token.payload, key, algorithm="HS256")
-        return raw.decode() if isinstance(raw, bytes) else raw  # PyJWT < 2 returns bytes
+        return jwt.encode(token.payload, key, algorithm="HS256")
 
     def decode_with(self, raw_token: str, key: str) -> dict:
         return jwt.decode(raw_token, key, algorithms=["HS256"])

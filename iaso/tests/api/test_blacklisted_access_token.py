@@ -11,9 +11,9 @@ from iaso import models as m
 from iaso.test import APITestCase, AuthTokenTestCaseMixin
 
 
-OLD_KEY = "old-secret-key-for-tests"
-OLDER_KEY = "older-secret-key-for-tests"
-UNKNOWN_KEY = "unknown-secret-key-for-tests"
+OLD_KEY = "old-secret-key-for-tests-0123456789abcdef0123456789abcdef0123456789"
+OLDER_KEY = "older-secret-key-for-tests-0123456789abcdef0123456789abcdef0123456789"
+UNKNOWN_KEY = "unknown-secret-key-for-tests-0123456789abcdef0123456789abcdef0123456789"
 ME_URL = "/api/profiles/me/"
 REFRESH_URL = "/api/token/refresh/"
 

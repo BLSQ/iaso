@@ -6,8 +6,11 @@ from unittest.mock import patch
 
 from allauth.socialaccount.models import SocialAccount
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.test import override_settings
 from django.urls import reverse
+from rest_framework import status
+from rest_framework_simplejwt.tokens import AccessToken
 
 from hat.sso_views import ExtraData, SSOBaseAdapter, SSOCallbackView
 from iaso import models as m
@@ -88,7 +91,7 @@ class SSOAuthTestCase(APITestCase):
             format="json",
             data={"token": make_test_token()},
         )
-        self.assertEqual(response.status_code, 200)
+        self.assertJSONResponse(response, status.HTTP_200_OK)
 
         self.assertEqual(User.objects.count(), 1)
         new_user = User.objects.get(email="jane@who.int")
@@ -125,7 +128,7 @@ class SSOAuthTestCase(APITestCase):
             format="json",
             data={"token": make_test_token()},
         )
-        self.assertEqual(response.status_code, 200)
+        self.assertJSONResponse(response, status.HTTP_200_OK)
 
         # Should not create a new user, but link the social account to the existing one
         social_account = SocialAccount.objects.get(uid="abc-123-def")
@@ -138,8 +141,8 @@ class SSOAuthTestCase(APITestCase):
             format="json",
             data={},
         )
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.json()["message"], "missing token")
+        data = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(data["message"], "missing token")
 
     @patch("requests.get")
     def test_complete_login_wrong_app_id(self, mock_get):
@@ -157,9 +160,9 @@ class SSOAuthTestCase(APITestCase):
             format="json",
             data={"token": make_test_token()},
         )
-        self.assertEqual(response.status_code, 400)
+        data = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(
-            response.json(),
+            data,
             {"details": "Invalid app id", "message": "Invalid app id", "result": "error"},
         )
         # Nothing should be provisioned for an invalid app id.
@@ -201,9 +204,9 @@ class SSOAuthTestCase(APITestCase):
             format="json",
             data={"token": make_test_token()},
         )
-        self.assertEqual(response.status_code, 400)
+        data = self.assertJSONResponse(response, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(
-            response.json(),
+            data,
             {
                 "details": "Invalid configuration. Please contact the administrator",
                 "message": "Invalid configuration. Please contact the administrator",
@@ -232,8 +235,8 @@ class SSOAuthTestCase(APITestCase):
             format="json",
             data={"token": make_test_token(app_id="some-other-app")},
         )
-        self.assertEqual(response.status_code, 401)
-        self.assertEqual(response.json()["message"], "Token was not issued for this application")
+        data = self.assertJSONResponse(response, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(data["message"], "Token was not issued for this application")
         # Nothing is provisioned for a token that was not issued for our app.
         self.assertEqual(User.objects.count(), 0)
         self.assertEqual(SocialAccount.objects.count(), 0)
@@ -259,8 +262,8 @@ class SSOAuthTestCase(APITestCase):
             format="json",
             data={"token": make_test_token(app_id="test-client-id", tenant_id="attacker-tenant")},
         )
-        self.assertEqual(response.status_code, 401)
-        self.assertEqual(response.json()["message"], "Token was not issued for this application")
+        data = self.assertJSONResponse(response, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(data["message"], "Token was not issued for this application")
         self.assertEqual(User.objects.count(), 0)
         self.assertEqual(SocialAccount.objects.count(), 0)
 
@@ -272,8 +275,8 @@ class SSOAuthTestCase(APITestCase):
             format="json",
             data={"token": "not-a-jwt"},
         )
-        self.assertEqual(response.status_code, 401)
-        self.assertEqual(response.json()["message"], "Token was not issued for this application")
+        data = self.assertJSONResponse(response, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(data["message"], "Token was not issued for this application")
         self.assertEqual(SocialAccount.objects.count(), 0)
 
     @patch("requests.get")
@@ -296,8 +299,8 @@ class SSOAuthTestCase(APITestCase):
             format="json",
             data={"token": make_test_token()},
         )
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json()["message"], "Could not log you in. Please contact the administrator")
+        data = self.assertJSONResponse(response, status.HTTP_409_CONFLICT)
+        self.assertEqual(data["message"], "Could not log you in. Please contact the administrator")
         # Ambiguous match must not create a social account or log anyone in.
         self.assertEqual(SocialAccount.objects.count(), 0)
 
@@ -324,8 +327,8 @@ class SSOAuthTestCase(APITestCase):
             format="json",
             data={"token": make_test_token()},
         )
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json()["message"], "Could not log you in. Please contact the administrator")
+        data = self.assertJSONResponse(response, status.HTTP_409_CONFLICT)
+        self.assertEqual(data["message"], "Could not log you in. Please contact the administrator")
         self.assertEqual(SocialAccount.objects.count(), 0)
 
     @patch("requests.get")
@@ -363,7 +366,7 @@ class SSOAuthTestCase(APITestCase):
             format="json",
             data={"token": make_test_token()},
         )
-        self.assertEqual(response.status_code, 200)
+        self.assertJSONResponse(response, status.HTTP_200_OK)
         # The social account links to the tenant main_user, not one of the account users.
         social_account = SocialAccount.objects.get(uid="abc-123-def")
         self.assertEqual(social_account.user, main_user)
@@ -451,7 +454,7 @@ class SSOAuthTestCase(APITestCase):
         # the full app (e.g. no /login), so we only assert on the first redirect hop
         # here rather than following the chain all the way to the login page.
         response = self.client.get("/polio/login/callback/?error=access_denied")
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, status.HTTP_302_FOUND)
         self.assertEqual(response.url, reverse("socialaccount_login_cancelled"))
 
     def test_web_callback_error_page_renders_without_crashing(self):
@@ -466,7 +469,143 @@ class SSOAuthTestCase(APITestCase):
         token exchange.
         """
         response = self.client.get("/polio/login/callback/?error=server_error")
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    @patch("requests.get")
+    def test_complete_login_returning_user(self, mock_get):
+        """A user who already has a social account gets a JWT for that user, and its `extra_data` is refreshed."""
+        existing_user = self.create_user_with_profile(
+            username="jane@who.int", email="jane@who.int", account=self.account
+        )
+        SocialAccount.objects.create(
+            provider="who", uid="abc-123-def", user=existing_user, extra_data={"email": "old@who.int"}
+        )
+        extra_data: ExtraData = {
+            "email": "jane@who.int",
+            "sub": "abc-123-def",
+            "given_name": "Jane",
+            "family_name": "Doe",
+        }
+        mock_response = mock_get.return_value
+        mock_response.json.return_value = extra_data
+
+        response = self.client.post(
+            f"/polio/token/?app_id={self.project.app_id}&app_version=2501",
+            format="json",
+            data={"token": make_test_token()},
+        )
+        data = self.assertJSONResponse(response, status.HTTP_200_OK)
+
+        self.assertEqual(User.objects.count(), 1)
+        self.assertEqual(SocialAccount.objects.count(), 1)
+        social_account = SocialAccount.objects.get(uid="abc-123-def")
+        self.assertEqual(social_account.extra_data, extra_data)
+        access_token = AccessToken(data["access"])
+        self.assertEqual(access_token["user_id"], existing_user.id)
+
+    @patch("requests.get")
+    def test_complete_login_username_taken_in_another_account(self, mock_get):
+        """The email is the username of a user of another account: it becomes a tenant user (multi-account)."""
+        other_account = m.Account.objects.create(name="Other account")
+        self.create_user_with_profile(username="jane@who.int", email="foo@bar.com", account=other_account)
+        extra_data: ExtraData = {
+            "email": "jane@who.int",
+            "sub": "abc-123-def",
+            "given_name": "Jane",
+            "family_name": "Doe",
+        }
+        mock_response = mock_get.return_value
+        mock_response.json.return_value = extra_data
+
+        response = self.client.post(
+            f"/polio/token/?app_id={self.project.app_id}&app_version=2501",
+            format="json",
+            data={"token": make_test_token()},
+        )
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+
+        self.assertEqual(User.objects.count(), 3)
+        main_user = User.objects.get(username="jane@who.int")
+        other_account_user = User.objects.get(username="jane@who.int_other_account")
+        account_user = User.objects.get(username="jane@who.int_account")
+        self.assertFalse(hasattr(main_user, "iaso_profile"))
+        self.assertEqual(other_account_user.iaso_profile.account, other_account)
+        self.assertEqual(account_user.iaso_profile.account, self.account)
+        self.assertEqual(m.TenantUser.objects.filter(main_user=main_user).count(), 2)
+
+        social_account = SocialAccount.objects.get(uid="abc-123-def")
+        self.assertEqual(social_account.user, account_user)
+
+    @patch("requests.get")
+    def test_complete_login_username_taken_in_same_account(self, mock_get):
+        """The email is the username of another user (other email) of the same account: the login fails."""
+        self.create_user_with_profile(username="jane@who.int", email="foo@bar.com", account=self.account)
+        extra_data: ExtraData = {
+            "email": "jane@who.int",
+            "sub": "abc-123-def",
+            "given_name": "Jane",
+            "family_name": "Doe",
+        }
+        mock_response = mock_get.return_value
+        mock_response.json.return_value = extra_data
+
+        response = self.client.post(
+            f"/polio/token/?app_id={self.project.app_id}&app_version=2501",
+            format="json",
+            data={"token": make_test_token()},
+        )
+        data = self.assertJSONResponse(response, status.HTTP_409_CONFLICT)
+        self.assertEqual(data["message"], "Username already exists for this account.")
+        self.assertEqual(SocialAccount.objects.count(), 0)
+
+    @patch("requests.get")
+    def test_complete_login_new_user_notifies_recipients(self, mock_get):
+        """A new user triggers one email per configured recipient (blank entries are skipped)."""
+        config = copy.deepcopy(SSO_TEST_CONFIG)
+        config["who"]["account_id"] = self.account.id
+        config["who"]["email_recipients_new_account"] = ["admin1@example.com", " admin2@example.com ", ""]
+        extra_data: ExtraData = {
+            "email": "jane@who.int",
+            "sub": "abc-123-def",
+            "given_name": "Jane",
+            "family_name": "Doe",
+        }
+        mock_response = mock_get.return_value
+        mock_response.json.return_value = extra_data
+
+        with override_settings(SSO_PROVIDERS=config):
+            response = self.client.post(
+                f"/polio/token/?app_id={self.project.app_id}&app_version=2501",
+                format="json",
+                data={"token": make_test_token()},
+            )
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+
+        recipients = [email.to for email in mail.outbox]
+        self.assertEqual(recipients, [["admin1@example.com"], ["admin2@example.com"]])
+        self.assertIn("jane@who.int", mail.outbox[0].subject)
+        self.assertIn("jane@who.int", mail.outbox[0].body)
+
+    @patch("requests.get")
+    def test_complete_login_new_user_without_recipients(self, mock_get):
+        """Without recipients, no email is sent."""
+        extra_data: ExtraData = {
+            "email": "jane@who.int",
+            "sub": "abc-123-def",
+            "given_name": "Jane",
+            "family_name": "Doe",
+        }
+        mock_response = mock_get.return_value
+        mock_response.json.return_value = extra_data
+
+        response = self.client.post(
+            f"/polio/token/?app_id={self.project.app_id}&app_version=2501",
+            format="json",
+            data={"token": make_test_token()},
+        )
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+
+        self.assertEqual(mail.outbox, [])
 
 
 @override_settings(SSO_PROVIDERS={})

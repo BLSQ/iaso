@@ -11,6 +11,7 @@ from allauth.account.utils import perform_login
 from allauth.socialaccount.helpers import render_authentication_error
 from allauth.socialaccount.models import SocialAccount
 from allauth.socialaccount.providers.base import AuthError, ProviderException
+from allauth.socialaccount.providers.oauth2.client import OAuth2Error
 from allauth.socialaccount.providers.oauth2.views import (
     OAuth2Adapter,
     OAuth2LoginView,
@@ -25,7 +26,6 @@ from django.http import HttpRequest, JsonResponse
 from django.template import loader
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.csrf import csrf_exempt
-from oauthlib.oauth2 import OAuth2Error
 from requests import HTTPError, RequestException
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework_simplejwt.tokens import RefreshToken  # type: ignore
@@ -227,6 +227,7 @@ class SSOBaseAdapter(OAuth2Adapter):
                 )
                 user = new_user or tenant_account_user
                 user.set_unusable_password()
+                user.save(update_fields=["password"])
                 Profile.objects.create(account=account, user=user)
                 self.send_new_account_email(request, user)
 

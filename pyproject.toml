@@ -75,7 +75,7 @@ dependencies = [
     "psycopg2-binary==2.9.9", # https://github.com/psycopg/psycopg2/tags
     "pycryptodome==3.20.0", # https://github.com/Legrandin/pycryptodome/
     "pydantic==2.11.3", # https://github.com/pydantic/pydantic/tags
-    "pyjwt==1.7.1", # https://github.com/jpadilla/pyjwt/tags
+    "pyjwt==2.15.1", # https://github.com/jpadilla/pyjwt/tags
     "python-dateutil==2.9.0", # https://github.com/dateutil/dateutil
     "python-magic==0.4.27", # https://github.com/ahupp/python-magic
     "pyxform==2.0.3", # https://github.com/XLSForm/pyxform/tags

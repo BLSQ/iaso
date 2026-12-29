@@ -403,6 +403,16 @@ class NestedPlanningAssignmentTeamAPITestCase(SwaggerTestCaseMixin, APITestCase)
             [self.team_2_1.pk, self.team_2.pk],
         )
 
+    def test_ordering_ties_are_sorted_by_id(self):
+        # PostgreSQL moves an updated row: without a tiebreaker, team_2_1_1 comes after team_2_1_2
+        Team.objects.filter(pk=self.team_2_1_1.pk).update(manager=self.user_read_perm)
+        self.client.force_authenticate(self.superuser)
+
+        ties = [self.team_2_1_1.pk, self.team_2_1_2.pk]
+        for order in ["team_depth", "-team_depth", "total", "-total", "assigned", "-assigned"]:
+            team_ids = self.get_team_ids(4, order=order)
+            self.assertEqual([team_id for team_id in team_ids if team_id in ties], ties, order)
+
     def test_filters_is_assigned(self):
         self.client.force_authenticate(self.superuser)
 

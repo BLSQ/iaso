@@ -78,9 +78,6 @@ class FrontendBundleLoader:
             "awsaccesskeyid",
             "expires",
             "signature",
-            # Version added by `StaticStorage`. The bundles already have a hash in their name and import each other
-            # without the version: with it, the browser would load the same module twice.
-            "v",
         }
         filtered_qs = ((key, val) for key, val in qs if key.lower() not in blacklist)
         joined_qs = ("=".join(keyval) for keyval in filtered_qs)

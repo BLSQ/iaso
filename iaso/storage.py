@@ -1,16 +1,51 @@
 import gzip
+import hashlib
+import os
 import re
 
+from functools import cache
 from io import BytesIO
+from typing import Optional
 
+from django.contrib.staticfiles import finders
+from django.core.exceptions import SuspiciousFileOperation
 from django.core.files.base import ContentFile
 from storages.backends.azure_storage import AzureStorage  # type: ignore
 from storages.backends.s3boto3 import S3Boto3Storage  # type: ignore
 
 
+@cache
+def get_static_file_version(name: str) -> Optional[str]:
+    """Short hash of the content of a static file, None if `name` is not a static file."""
+    try:
+        path = finders.find(name)
+    except SuspiciousFileOperation:
+        return None
+    if not path or not os.path.isfile(path):
+        return None
+    with open(path, "rb") as static_file:
+        return hashlib.sha256(static_file.read()).hexdigest()[:12]
+
+
 class StaticStorage(S3Boto3Storage):
+    """
+    Static files only: they are public, so their URL is not signed. A signed URL changes on each page load, which
+    prevents the browser from using its cache.
+
+    Never disable the signature with the `AWS_QUERYSTRING_AUTH` setting: it would also apply to the media files
+    (submissions, photos...), that must stay private.
+    """
+
     location = "iasostatics"
     default_acl = "public-read"
+    querystring_auth = False
+
+    def url(self, name, *args, **kwargs):
+        # S3 lets the browser cache the files for a day (see AWS_S3_OBJECT_PARAMETERS): the version makes sure that
+        # a file changed by a deployment is downloaded again.
+        url = super().url(name, *args, **kwargs)
+        version = get_static_file_version(name)
+        return f"{url}?v={version}" if version else url
 
 
 # Azure Blob Storage never compresses responses on the fly (unlike S3 behind CloudFront),

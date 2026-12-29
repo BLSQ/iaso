@@ -297,6 +297,7 @@
     "iaso.form.label.summaryFieldsHelp": "Preguntas mostradas por defecto en el detalle de los envíos. Las demás preguntas se muestran a pedido.",
     "iaso.form.predefinedFilters": "Filtros predefinidos",
     "iaso.form.predefinedFiltersAddModalTitle": "Añadir filtro predefinido",
+    "iaso.form.predefinedFiltersDescription": "Filtros utilizados para acotar los envíos de este formulario en un clic.",
     "iaso.form.predefinedFiltersEditModalTitle": "Editar filtro predefinido",
     "iaso.form.stats.allSubmissionsTitle": "Todos los envíos",
     "iaso.form.stats.submissionsPerMonthTitle": "Nuevos envíos por mes",

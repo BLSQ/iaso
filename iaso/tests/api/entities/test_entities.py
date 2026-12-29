@@ -1041,6 +1041,76 @@ class WebEntityAPITestCase(EntityAPITestCase):
             }
         )
 
+    def _create_entity_with_answers(self, form, *answers):
+        attributes = Instance.objects.create(org_unit=self.ou_country, form=self.form_1, json={})
+        entity = Entity.objects.create(entity_type=self.entity_type, attributes=attributes, account=self.account)
+        for json_answers in answers:
+            Instance.objects.create(org_unit=self.ou_country, form=form, json=json_answers, entity=entity)
+        return entity
+
+    def _search_entity_ids(self, logic):
+        response = self.client.get("/api/entities/", {"fields_search": json.dumps(logic), "cursor": "null"})
+        data = self.assertJSONResponse(response, status.HTTP_200_OK)
+        return [entity["id"] for entity in data["result"]]
+
+    @tag("trypelim")
+    def test_list_entities_fields_search_or_of_some(self):
+        """An OR of `some` conditions reads the submissions once, and matches each condition within one submission."""
+        self.client.force_authenticate(self.yoda)
+        form_a = m.Form.objects.create(name="Form A", form_id="form_a")
+        form_b = m.Form.objects.create(name="Form B", form_id="form_b")
+
+        in_a = self._create_entity_with_answers(form_a, {"result": "positive"}, {"result": "positive"})
+        in_b = self._create_entity_with_answers(form_b, {"result": "positive"})
+        self._create_entity_with_answers(form_a, {"result": "negative"})
+        without_submission = self._create_entity_with_answers(form_a)
+        # Another form with the same question must not match.
+        self._create_entity_with_answers(self.form_1, {"result": "positive"})
+
+        positive = {"and": [{"==": [{"var": "result"}, "positive"]}]}
+        any_positive = {"or": [{"some": [{"var": "form_a"}, positive]}, {"some": [{"var": "form_b"}, positive]}]}
+
+        with CaptureQueriesContext(connection) as queries:
+            ids = self._search_entity_ids(any_positive)
+        self.assertCountEqual(ids, [in_a.id, in_b.id])
+        search_queries = [q["sql"] for q in queries if "positive" in q["sql"]]
+        self.assertEqual(len(search_queries), 1)
+        # Both conditions are in the same subquery, so the OR isn't between two EXISTS.
+        self.assertNotIn("OR EXISTS", search_queries[0])
+
+        # An entity without submissions doesn't match, so it is in the negated results.
+        negated_ids = self._search_entity_ids({"!": any_positive})
+        self.assertIn(without_submission.id, negated_ids)
+        self.assertNotIn(in_a.id, negated_ids)
+        self.assertNotIn(in_b.id, negated_ids)
+
+        # Submissions of a deleted form still count.
+        form_b.delete()
+        self.assertCountEqual(self._search_entity_ids(any_positive), [in_a.id, in_b.id])
+
+        # An unknown form matches nothing instead of failing.
+        unknown = {"or": [{"some": [{"var": "nope"}, positive]}, {"some": [{"var": "form_a"}, positive]}]}
+        self.assertEqual(self._search_entity_ids(unknown), [in_a.id])
+
+    @tag("trypelim")
+    def test_list_entities_fields_search_or_of_some_with_double_underscores(self):
+        """Questions with `__` in their name go through annotations, which must not mix up the conditions."""
+        self.client.force_authenticate(self.yoda)
+        form_a = m.Form.objects.create(name="Form A", form_id="form_a")
+        form_b = m.Form.objects.create(name="Form B", form_id="form_b")
+
+        in_a = self._create_entity_with_answers(form_a, {"age__int__": "10", "size__int__": "20"})
+        in_b = self._create_entity_with_answers(form_b, {"weight__int__": "30"})
+        self._create_entity_with_answers(form_a, {"age__int__": "20", "size__int__": "10"})
+        self._create_entity_with_answers(form_a, {"age__int__": "30", "size__int__": "30"})
+
+        both_in_a = {"and": [{"==": [{"var": "age__int__"}, "10"]}, {"==": [{"var": "size__int__"}, "20"]}]}
+        some_a = {"some": [{"var": "form_a"}, both_in_a]}
+        some_b = {"some": [{"var": "form_b"}, {"==": [{"var": "weight__int__"}, "30"]}]}
+
+        self.assertEqual(self._search_entity_ids(some_a), [in_a.id])
+        self.assertCountEqual(self._search_entity_ids({"or": [some_a, some_b]}), [in_a.id, in_b.id])
+
     @tag("trypelim")
     def test_list_entities_fields_search_soft_deleted_instances(self):
         self.client.force_authenticate(self.yoda)

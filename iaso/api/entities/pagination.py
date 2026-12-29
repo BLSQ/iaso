@@ -191,7 +191,7 @@ class EntityCursorPagination(CursorPagination):
             # Custom behaviour to support mulitple field ordering and null field handling
             queryset = self._apply_cursor_filter(queryset, current_position, reverse)
 
-        results = list(queryset[offset : offset + self.page_size + 1])
+        results = self._load_rows(queryset[offset : offset + self.page_size + 1], view)
         self.page = list(results[: self.page_size])
 
         has_following_position = len(results) > len(self.page)
@@ -221,6 +221,17 @@ class EntityCursorPagination(CursorPagination):
             self.previous_offset = 0 if reverse else (offset + self.page_size)
 
         return self.page
+
+    def _load_rows(self, page_queryset, view):
+        """
+        Pick the ids of the page first, then load the related data of those rows only.
+
+        With the joins for the related data in the same query as the filters, Postgres has too many tables to
+        compare every join order, and can end up applying the most selective filter last.
+        """
+        ids = list(page_queryset.prefetch_related(None).values_list("id", flat=True))
+        rows = {entity.id: entity for entity in view.get_page_queryset(ids)}
+        return [rows[id_] for id_ in ids if id_ in rows]
 
     def _apply_cursor_filter(self, queryset, cursor, direction_reverse):
         """

@@ -153,7 +153,14 @@ class EntityViewSet(ModelViewSet):
         queryset = manager.filter_for_user(self.request.user)
         if self.action == "count":
             return queryset
+        return self._with_related_data(queryset)
 
+    def get_page_queryset(self, ids):
+        """Load the entities of a page whose ids come from the filtered queryset, so permissions already apply."""
+        return self._with_related_data(Entity.objects_include_deleted.filter(id__in=ids))
+
+    def _with_related_data(self, queryset):
+        """Add the annotations and relations that the serializers of the current action read."""
         is_export = self.action == "list" and self.request.accepted_renderer.format in ("csv", "xlsx")
 
         if self.action == "list":

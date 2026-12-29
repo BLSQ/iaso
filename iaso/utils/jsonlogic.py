@@ -5,6 +5,7 @@ from __future__ import annotations
 import operator
 import re
 
+from collections import defaultdict
 from collections.abc import Iterator
 from typing import Any, Callable
 
@@ -620,6 +621,38 @@ def jsonlogic_to_exists_q_clauses(
     return q
 
 
+def _is_or_of_some(jsonlogic: dict[str, Any]) -> bool:
+    branches = jsonlogic.get("or")
+    return bool(branches) and all("some" in branch for branch in branches)
+
+
+def _any_instance_matches(some_blocks: list[dict[str, Any]], field_prefix: str, index: int) -> tuple[Exists, int]:
+    """Match the entities with an instance that satisfies at least one of the `some` blocks.
+
+    Postgres can turn a single EXISTS into a join and start from the matching instances. It can't do that with
+    several EXISTS combined with OR: it then checks each of them for every entity, which is very slow on large
+    accounts.
+    """
+    from iaso.models import Form, Instance
+
+    # We look up the form ids first because Postgres can't use the indexes on iaso_instance when the OR also
+    # reads a column of iaso_form. Several forms can share a form_id, and deleted forms still have instances.
+    form_names = {block["some"][0]["var"] for block in some_blocks}
+    form_pks = defaultdict(list)
+    for pk, name in Form.objects_include_deleted.filter(form_id__in=form_names).values_list("pk", "form_id"):
+        form_pks[name].append(pk)
+
+    queryset = Instance.non_deleted_objects.filter(entity_id=OuterRef("id"))
+    any_block = Q()
+    for block in some_blocks:
+        form_var, conditions = block["some"]
+        queryset, _ = annotate_suffixed_json_fields(queryset, conditions, "json", index)
+        q, index = entities_jsonlogic_to_q(conditions, field_prefix, index)
+        any_block |= Q(form_id__in=form_pks[form_var["var"]]) & q
+
+    return Exists(queryset.filter(any_block)), index
+
+
 def entities_jsonlogic_to_q(
     jsonlogic: dict[str, Any],
     field_prefix: str = "",
@@ -680,13 +713,15 @@ def entities_jsonlogic_to_q(
         q, index = entities_jsonlogic_to_q(conditions, field_prefix, index)
         return ~Exists(queryset.filter(form_id_filter & q)), index
 
-    queryset, _ = jsonlogic_to_q(
+    if _is_or_of_some(jsonlogic):
+        return _any_instance_matches(jsonlogic["or"], field_prefix, index)
+
+    return jsonlogic_to_q(
         jsonlogic,
         field_prefix="json__",
         index=index,
         recursion_func=entities_jsonlogic_to_q,
     )
-    return queryset, index
 
 
 def matches_all(field_value, expected_list):

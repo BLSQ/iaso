@@ -1,6 +1,8 @@
 from datetime import timedelta
 
+from django.db import connection
 from django.test import tag
+from django.test.utils import CaptureQueriesContext
 from django.utils.timezone import now
 from rest_framework import status
 
@@ -292,6 +294,23 @@ class WebEntityCursorPaginationAPITestCase(EntityAPITestCase):
         p1_ids = {e["id"] for e in data_p1["result"]}
         p2_ids = {e["id"] for e in data_p2["result"]}
         self.assertEqual(len(p1_ids.intersection(p2_ids)), 0, "Pages should not overlap.")
+
+    @tag("trypelim")
+    def test_cursor_picks_ids_before_loading_related_data(self):
+        """The query that applies the filters must stay free of the joins for the related data."""
+        self.client.force_authenticate(self.yoda)
+
+        params = {"cursor": "null", "limit": 2, "entity_type_ids": self.entity_type_2.id, "order": "-id"}
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get("/api/entities/", data=params, format="json")
+        data = self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.assertEqual([e["id"] for e in data["result"]], [self.entity_3.id, self.entity_1.id])
+
+        filter_queries = [
+            q["sql"] for q in queries if '"iaso_entity"."entity_type_id" IN' in q["sql"] and "LIMIT 3" in q["sql"]
+        ]
+        self.assertEqual(len(filter_queries), 1)
+        self.assertNotIn("iaso_orgunit", filter_queries[0])
 
     @tag("trypelim")
     def test_cursor_empty_queryset(self):

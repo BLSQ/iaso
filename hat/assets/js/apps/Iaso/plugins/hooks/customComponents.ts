@@ -49,3 +49,11 @@ export const useFindCustomComponent = (
         [components, key],
     );
 };
+
+// Lets a plugin choose how the answer to one question is displayed, for example
+// to turn an id into a link. The question name is part of the key, so the host
+// doesn't need to know which questions each plugin cares about.
+export const useFieldValueComponent = (
+    questionName: string,
+): ElementType | undefined =>
+    useFindCustomComponent(`instances.fieldValue.${questionName}`);

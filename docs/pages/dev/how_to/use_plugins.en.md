@@ -216,8 +216,9 @@ A key that no host screen asks for is never rendered. Adding a slot means render
 | `topbar.disclaimer` | `useFindCustomComponent` | `components/nav/TopBarComponent.tsx` | none |
 | `tasks.rowAction` | `useCustomComponentsByKey` | `domains/tasks/components/ActionCell.tsx` | `task` |
 | `groups.dialogField` | `useCustomComponentsByKey` | `domains/orgUnits/groups/components/GroupsDialog.tsx` | `values`, `onChange` |
+| `instances.fieldValue.<question name>` | `useFieldValueComponent` | `domains/instances/components/SubmissionValue/index.tsx`, `domains/instances/components/InstanceFileContentRich.tsx` | `value` |
 
-`tasks.rowAction` is an extra control on a task row. `groups.dialogField` is an extra field in the org-unit group create/edit dialog. `topbar.disclaimer` is a single line in the top bar; a later plugin replaces an earlier one.
+`tasks.rowAction` is an extra control on a task row. `groups.dialogField` is an extra field in the org-unit group create/edit dialog. `topbar.disclaimer` is a single line in the top bar; a later plugin replaces an earlier one. `instances.fieldValue.<question name>` replaces how the answer to that question is displayed in a submission, for example to show an id as a link. `useFieldValueComponent(questionName)` builds the key and calls `useFindCustomComponent`. Unanswered questions keep the default display.
 
 ## Development vs Production
 

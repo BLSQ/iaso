@@ -3,6 +3,7 @@ import Box from '@mui/material/Box/Box';
 import Chip from '@mui/material/Chip/Chip';
 import { alpha, Theme } from '@mui/material/styles';
 import Typography from '@mui/material/Typography/Typography';
+import { useFieldValueComponent } from 'Iaso/plugins/hooks/customComponents';
 import { SxStyles } from 'Iaso/types/general';
 import { parseGeoPoint } from 'Iaso/utils/map/mapUtils';
 import { formatFieldDate } from '../../utils/formatDate';
@@ -56,10 +57,15 @@ const tintedChipSx = (fontSize: number) => (theme: Theme) => ({
 
 export const SubmissionValue: FunctionComponent<Props> = ({ field, files }) => {
     const { kind, value, empty } = field;
+    const PluginValue = useFieldValueComponent(field.id);
 
     // photo, file and gps carry their own empty state
     if (empty && kind !== 'photo' && kind !== 'file' && kind !== 'gps') {
         return <EmptyValue />;
+    }
+
+    if (PluginValue && !empty) {
+        return <PluginValue value={value} />;
     }
 
     switch (kind) {

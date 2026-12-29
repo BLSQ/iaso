@@ -1,7 +1,10 @@
 import React from 'react';
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { PluginsContext } from 'Iaso/plugins/context';
+import { Plugin } from 'Iaso/plugins/types';
 import { renderWithThemeAndIntlProvider } from '../../../../../../tests/helpers';
+import { SubmissionField } from '../SubmissionContent/types';
 import { makeField } from './testUtils';
 import { SubmissionValue } from './index';
 
@@ -200,5 +203,60 @@ describe('SubmissionValue', () => {
         expect(
             screen.getByRole('link', { name: 'document' }),
         ).toBeInTheDocument();
+    });
+
+    describe('with a plugin component for the question', () => {
+        const renderWithPlugin = (field: SubmissionField) =>
+            renderWithThemeAndIntlProvider(
+                <PluginsContext.Provider
+                    value={{
+                        plugins: [
+                            {
+                                customComponents: [
+                                    {
+                                        key: 'instances.fieldValue.village_id',
+                                        component: ({
+                                            value,
+                                        }: {
+                                            value: string;
+                                        }) => (
+                                            <a href={`/villages/${value}`}>
+                                                Village {value}
+                                            </a>
+                                        ),
+                                    },
+                                ],
+                            } as unknown as Plugin,
+                        ],
+                    }}
+                >
+                    <SubmissionValue field={field} files={[]} />
+                </PluginsContext.Provider>,
+            );
+
+        it('lets the plugin display the answer', () => {
+            renderWithPlugin(
+                makeField({ kind: 'calculated', id: 'village_id', value: '7' }),
+            );
+            expect(
+                screen.getByRole('link', { name: 'Village 7' }),
+            ).toHaveAttribute('href', '/villages/7');
+        });
+
+        it('keeps the default display for the other questions', () => {
+            renderWithPlugin(
+                makeField({ kind: 'text', id: 'other', value: '7' }),
+            );
+            expect(screen.getByText('7')).toBeInTheDocument();
+            expect(screen.queryByRole('link')).not.toBeInTheDocument();
+        });
+
+        it('keeps the placeholder for an unanswered question', () => {
+            renderWithPlugin(
+                makeField({ kind: 'text', id: 'village_id', empty: true }),
+            );
+            expect(screen.getByText('--')).toBeInTheDocument();
+            expect(screen.queryByRole('link')).not.toBeInTheDocument();
+        });
     });
 });

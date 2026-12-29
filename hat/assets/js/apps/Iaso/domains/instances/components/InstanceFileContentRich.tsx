@@ -16,6 +16,7 @@ import {
     slugifyValue,
     translateLabel,
 } from 'Iaso/domains/instances/utils/questions';
+import { useFieldValueComponent } from 'Iaso/plugins/hooks/customComponents';
 import { getFileName, getFileType } from 'Iaso/utils/filesUtils';
 import { useLocale } from '../../app/contexts/LocaleContext';
 import { InstanceImagePreview } from './InstanceImagePreview';
@@ -441,13 +442,26 @@ const FormGroup: FunctionComponent<FormGroupProps> = ({
     );
 };
 
+const FieldValue: FunctionComponent<{ descriptor: Descriptor; data: Data }> = ({
+    descriptor,
+    data,
+}) => {
+    const { locale: activeLocale } = useLocale();
+    const PluginValue = useFieldValueComponent(descriptor.name);
+    const value = getDisplayedValue(descriptor, data, activeLocale);
+
+    if (PluginValue && value && value !== textPlaceholder) {
+        return <PluginValue value={value} />;
+    }
+    return <>{value}</>;
+};
+
 const FormField: FunctionComponent<FormFieldProps> = ({
     descriptor,
     data,
     showQuestionKey = true,
 }) => {
     const classes = useStyles();
-    const { locale: activeLocale } = useLocale();
 
     return (
         <TableRow>
@@ -462,7 +476,7 @@ const FormField: FunctionComponent<FormFieldProps> = ({
                 align="right"
                 title={getRawValue(descriptor, data)}
             >
-                {getDisplayedValue(descriptor, data, activeLocale)}
+                <FieldValue descriptor={descriptor} data={data} />
             </TableCell>
         </TableRow>
     );
@@ -474,7 +488,6 @@ const FormCalculatedField: FunctionComponent<FormCalculatedFieldProps> = ({
     showQuestionKey = true,
 }) => {
     const classes = useStyles();
-    const { locale: activeLocale } = useLocale();
 
     return (
         <TableRow>
@@ -492,7 +505,7 @@ const FormCalculatedField: FunctionComponent<FormCalculatedFieldProps> = ({
                 </div>
             </TableCell>
             <TableCell className={classes.tableCell} align="right">
-                {getDisplayedValue(descriptor, data, activeLocale)}
+                <FieldValue descriptor={descriptor} data={data} />
             </TableCell>
         </TableRow>
     );

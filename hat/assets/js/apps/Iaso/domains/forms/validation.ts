@@ -2,14 +2,11 @@ import { useMemo } from 'react';
 import { array, boolean, mixed, number, object, string } from 'yup';
 import { useAPIErrorValidator } from 'Iaso/libs/validation';
 import { ValidationError } from 'Iaso/types/utils';
-import { NO_PERIOD } from '../periods/constants';
 import { FormValues } from './types/forms';
+import { hasPeriod } from './utils';
 
 const REQUIRED = 'requiredField';
 const GRACE_PERIOD_DAYS_INVALID = 'gracePeriodDaysInvalid';
-
-const hasPeriod = (periodType?: string | null): boolean =>
-    Boolean(periodType) && periodType !== NO_PERIOD;
 
 export const useFormDetailValidation = (
     errors: ValidationError = {},

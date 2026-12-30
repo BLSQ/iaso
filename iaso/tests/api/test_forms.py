@@ -960,6 +960,23 @@ class FormsAPITestCase(APITestCase):
             "Should not be set when period type is not specified", response_data["promptness_grace_period_days"]
         )
 
+    def test_forms_update_without_period_type_clears_promptness_grace_period_days(self):
+        """PATCH /forms/<form_id>: removing the period type removes the grace period"""
+        self.form_1.period_type = "MONTH"
+        self.form_1.promptness_grace_period_days = 5
+        self.form_1.save()
+
+        self.client.force_authenticate(self.yoda)
+        response = self.client.patch(
+            f"/api/forms/{self.form_1.id}/",
+            data={"period_type": None, "periods_before_allowed": 0, "periods_after_allowed": 0},
+            format="json",
+        )
+        self.assertJSONResponse(response, status.HTTP_200_OK)
+        self.form_1.refresh_from_db()
+        self.assertIsNone(self.form_1.period_type)
+        self.assertIsNone(self.form_1.promptness_grace_period_days)
+
     def test_forms_patch_promptness_grace_period_days_to_null(self):
         """PATCH /forms/<form_id>: the grace period can be removed"""
         self.form_1.promptness_grace_period_days = 5

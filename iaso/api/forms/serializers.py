@@ -209,10 +209,11 @@ class FormSerializer(DynamicFieldsModelSerializerBackwardCompatible):
                     tracker_errors["periods_before_allowed"] = "Should be 0 when period type is not specified"
                 if data["periods_after_allowed"] != 0:
                     tracker_errors["periods_after_allowed"] = "Should be 0 when period type is not specified"
-                if "promptness_grace_period_days" in data:
+                if data.get("promptness_grace_period_days") is not None:
                     tracker_errors["promptness_grace_period_days"] = (
                         "Should not be set when period type is not specified"
                     )
+                data["promptness_grace_period_days"] = None
             else:
                 before = data.get("periods_before_allowed", 0)
                 after = data.get("periods_after_allowed", 0)

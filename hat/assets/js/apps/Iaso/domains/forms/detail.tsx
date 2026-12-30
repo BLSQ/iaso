@@ -2,6 +2,7 @@ import React, {
     FunctionComponent,
     SyntheticEvent,
     useCallback,
+    useEffect,
     useMemo,
     useState,
 } from 'react';
@@ -41,13 +42,14 @@ import {
     FormDetailHeaderTitle,
 } from './components/FormDetailHeader';
 import FormForm from './components/FormFormComponent';
-import { FormPeriodDeadline } from './components/FormPeriodDeadline';
+import { FormSubmissionDeadline } from './components/FormSubmissionDeadline';
 import FormVersions from './components/FormVersionsComponent';
 import { CR_MODE_NONE } from './constants';
 import { useSaveForm } from './hooks/useSaveForm';
 import MESSAGES from './messages';
 import { useGetForm } from './requests';
 import { Form, FormParams, FormValues } from './types/forms';
+import { hasPeriod } from './utils';
 import { useFormDetailValidation } from './validation';
 
 const styles = {
@@ -66,8 +68,8 @@ const styles = {
 
 type Tab =
     | 'details'
-    | 'period_deadline'
     | 'versions'
+    | 'submission_deadline'
     | 'attachments'
     | 'filters';
 
@@ -75,29 +77,45 @@ type TabConfig = {
     value: Tab;
     label: IntlMessage;
     Icon: typeof TuneIcon;
+    needsSavedForm?: boolean;
+    needsPeriod?: boolean;
 };
 
-const DETAILS_TAB: TabConfig = {
-    value: 'details',
-    label: MESSAGES.details,
-    Icon: TuneIcon,
-};
+const DEFAULT_TAB: Tab = 'details';
 
-// These tabs need a saved form to be attached to.
-const SAVED_FORM_TABS: TabConfig[] = [
+const TABS: TabConfig[] = [
+    { value: 'details', label: MESSAGES.details, Icon: TuneIcon },
     {
-        value: 'period_deadline',
-        label: MESSAGES.periodDeadlineTab,
-        Icon: EventNoteOutlinedIcon,
+        value: 'versions',
+        label: MESSAGES.versions,
+        Icon: LayersOutlinedIcon,
+        needsSavedForm: true,
     },
-    { value: 'versions', label: MESSAGES.versions, Icon: LayersOutlinedIcon },
-    { value: 'attachments', label: MESSAGES.attachments, Icon: AttachFileIcon },
+    {
+        value: 'submission_deadline',
+        label: MESSAGES.submissionDeadline,
+        Icon: EventNoteOutlinedIcon,
+        needsPeriod: true,
+    },
+    {
+        value: 'attachments',
+        label: MESSAGES.attachments,
+        Icon: AttachFileIcon,
+        needsSavedForm: true,
+    },
     {
         value: 'filters',
         label: MESSAGES.predefinedFilters,
         Icon: FilterListIcon,
+        needsSavedForm: true,
     },
 ];
+
+const getVisibleTabs = (isNew: boolean, formHasPeriod: boolean): TabConfig[] =>
+    TABS.filter(
+        ({ needsSavedForm, needsPeriod }) =>
+            (!needsSavedForm || !isNew) && (!needsPeriod || formHasPeriod),
+    );
 
 const defaultForm = {
     id: null,
@@ -192,7 +210,7 @@ const FormDetail: FunctionComponent = () => {
             'validation_workflow',
         ].join(','),
     );
-    const [tab, setTab] = useState<Tab>((params.tab as Tab) || 'details');
+    const [tab, setTab] = useState<Tab>((params.tab as Tab) || DEFAULT_TAB);
     const redirectToReplace = useRedirectToReplace();
     const redirectTo = useRedirectTo();
     const { formatMessage } = useSafeIntl();
@@ -227,8 +245,10 @@ const FormDetail: FunctionComponent = () => {
             const savedForm = await mutation(submittedValues, helpers);
             if (!savedForm) return;
             if (isNew) {
+                setTab('versions');
                 redirectToReplace(baseUrls.formDetail, {
                     formId: String(savedForm.id),
+                    tab: 'versions',
                 });
             } else {
                 helpers.resetForm({ values: submittedValues });
@@ -266,12 +286,24 @@ const FormDetail: FunctionComponent = () => {
         (_event: SyntheticEvent, newTab: Tab) => handleChangeTab(newTab),
         [handleChangeTab],
     );
-    const goToPeriodDeadline = useCallback(
-        () => handleChangeTab('period_deadline'),
-        [handleChangeTab],
-    );
 
-    const tabs = isNew ? [DETAILS_TAB] : [DETAILS_TAB, ...SAVED_FORM_TABS];
+    const formHasPeriod = hasPeriod(values.period_type);
+    const tabs = useMemo(
+        () => getVisibleTabs(isNew, formHasPeriod),
+        [isNew, formHasPeriod],
+    );
+    const activeTab = tabs.some(({ value }) => value === tab)
+        ? tab
+        : DEFAULT_TAB;
+    const isFormReady =
+        !isFormLoading &&
+        !isSubmitting &&
+        savedValues.id === (form?.id ?? null);
+    useEffect(() => {
+        if (isFormReady && activeTab !== tab) {
+            handleChangeTab(activeTab);
+        }
+    }, [isFormReady, activeTab, tab, handleChangeTab]);
     const formId = parseInt(params.formId, 10);
     return (
         <>
@@ -301,7 +333,11 @@ const FormDetail: FunctionComponent = () => {
                     />
                 }
             >
-                <Tabs value={tab} onChange={handleTabsChange} sx={styles.tabs}>
+                <Tabs
+                    value={activeTab}
+                    onChange={handleTabsChange}
+                    sx={styles.tabs}
+                >
                     {tabs.map(({ value, label, Icon }) => (
                         <Tab
                             key={value}
@@ -312,45 +348,41 @@ const FormDetail: FunctionComponent = () => {
                         />
                     ))}
                 </Tabs>
-                {tab === 'details' && (
+                {activeTab === 'details' && (
                     <FormForm
                         values={values}
                         setFieldValue={onChange}
                         getErrors={getErrors}
-                        onEditPeriodType={
-                            isNew ? undefined : goToPeriodDeadline
+                        savedValues={savedValues}
+                    />
+                )}
+                {activeTab === 'submission_deadline' && (
+                    <FormSubmissionDeadline
+                        values={values}
+                        setFieldValue={onChange}
+                        getErrors={getErrors}
+                        formId={isNew ? undefined : formId}
+                        hasPeriod={formHasPeriod}
+                        savedPromptnessPeriodType={
+                            savedValues.track_promptness
+                                ? savedValues.period_type
+                                : undefined
                         }
                     />
                 )}
                 {!isNew && (
                     <>
-                        {tab === 'period_deadline' && (
-                            <FormPeriodDeadline
-                                values={values}
-                                setFieldValue={onChange}
-                                getErrors={getErrors}
-                                originalSinglePerPeriod={Boolean(
-                                    initialValues.single_per_period,
-                                )}
-                                formId={formId}
-                                savedPromptnessPeriodType={
-                                    savedValues.track_promptness
-                                        ? savedValues.period_type
-                                        : undefined
-                                }
-                            />
-                        )}
-                        {tab === 'versions' && (
+                        {activeTab === 'versions' && (
                             <FormVersions
                                 periodType={values.period_type || undefined}
                                 formId={formId}
                                 params={params}
                             />
                         )}
-                        {tab === 'attachments' && (
+                        {activeTab === 'attachments' && (
                             <FormAttachments params={params} />
                         )}
-                        {tab === 'filters' && (
+                        {activeTab === 'filters' && (
                             <FormPredefinedFilters params={params} />
                         )}
                     </>

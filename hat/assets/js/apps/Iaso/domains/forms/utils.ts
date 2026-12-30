@@ -1,5 +1,9 @@
 import { OrgUnitTypeHierarchyDropdownValues } from '../orgUnits/orgUnitTypes/hooks/useGetOrgUnitTypesHierarchy';
+import { NO_PERIOD } from '../periods/constants';
 import { FormsDropdownOptions } from './hooks/useGetFormsDropdownOptions';
+
+export const hasPeriod = (periodType?: string | null): boolean =>
+    Boolean(periodType) && periodType !== NO_PERIOD;
 
 /**
  * Filter org unit types by forms

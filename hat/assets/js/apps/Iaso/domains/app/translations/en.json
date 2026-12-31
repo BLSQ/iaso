@@ -373,6 +373,7 @@
     "iaso.form.label.summaryFieldsHelp": "Questions shown by default in the submission details. The other questions are shown on demand.",
     "iaso.form.predefinedFilters": "Predefined Filters",
     "iaso.form.predefinedFiltersAddModalTitle": "Add predefined filter",
+    "iaso.form.predefinedFiltersDescription": "Filters used to narrow this form's submissions in one click.",
     "iaso.form.predefinedFiltersEditModalTitle": "Edit predefined filter",
     "iaso.form.stats.allSubmissionsTitle": "All Submissions",
     "iaso.form.stats.submissionsPerMonthTitle": "New submissions per month",

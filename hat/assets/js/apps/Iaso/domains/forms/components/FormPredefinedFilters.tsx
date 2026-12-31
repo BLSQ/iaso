@@ -1,19 +1,44 @@
 import React, { FunctionComponent, useMemo } from 'react';
-import { useSafeIntl } from 'bluesquare-components';
+import Box from '@mui/material/Box';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import { Count, useSafeIntl } from 'bluesquare-components';
 import { TableWithDeepLink } from 'Iaso/components/tables/TableWithDeepLink';
 import { baseUrls } from 'Iaso/constants/urls';
 import { PredefinedFilterModal } from 'Iaso/domains/forms/components/PredefinedFilterModal';
 import { useGetPredefinedFilters } from 'Iaso/domains/forms/hooks/useGetPredefinedFilters';
 import { useSaveFormPredefinedFilter } from 'Iaso/domains/forms/hooks/useSaveFormPredefinedFilter';
 import { useHumanReadableJsonLogicForForm } from 'Iaso/domains/workflows/hooks/useHumanReadableJsonLogicForForm';
+import { SxStyles } from 'Iaso/types/general';
 import {
+    getPredefinedFiltersCellProps,
     useGetMainColumns,
     useGetActionColumns,
 } from '../config/predefinedFilters';
 
 import MESSAGES from '../messages';
 import { FormParams } from '../types/forms';
-import { FormSectionCard } from './FormSectionCard';
+
+const styles = {
+    root: {
+        mb: 2,
+    },
+    header: {
+        px: 2.5,
+        py: 1.5,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 2,
+        borderBottom: 1,
+        borderColor: 'divider',
+    },
+    actions: {
+        flexShrink: 0,
+        '& .MuiButton-root': { whiteSpace: 'nowrap' },
+    },
+} satisfies SxStyles;
 
 export const defaultSorted = [{ id: 'updated_at', desc: false }];
 
@@ -44,18 +69,28 @@ export const FormPredefinedFilters: FunctionComponent<Props> = ({ params }) => {
     );
     const { formatMessage } = useSafeIntl();
     return (
-        <FormSectionCard
-            title={formatMessage(MESSAGES.predefinedFilters)}
-            disableContentPadding
-            action={
-                <PredefinedFilterModal
-                    iconProps={{}}
-                    save={save}
-                    isSaving={isSaving}
-                    form_id={Number(params.formId)}
-                />
-            }
-        >
+        <Paper sx={styles.root}>
+            <Box sx={styles.header}>
+                <Typography variant="body2" color="text.secondary">
+                    {formatMessage(MESSAGES.predefinedFiltersDescription)}
+                </Typography>
+                <Stack
+                    direction="row"
+                    alignItems="center"
+                    gap={2}
+                    sx={styles.actions}
+                >
+                    {predefinedFilters && (
+                        <Count count={predefinedFilters.count} />
+                    )}
+                    <PredefinedFilterModal
+                        iconProps={{}}
+                        save={save}
+                        isSaving={isSaving}
+                        form_id={Number(params.formId)}
+                    />
+                </Stack>
+            </Box>
             <TableWithDeepLink
                 marginTop={false}
                 elevation={0}
@@ -63,15 +98,18 @@ export const FormPredefinedFilters: FunctionComponent<Props> = ({ params }) => {
                 pages={predefinedFilters?.pages ?? 1}
                 defaultSorted={defaultSorted}
                 columns={columns}
+                cellProps={getPredefinedFiltersCellProps}
                 count={predefinedFilters?.count ?? 0}
+                showCount={false}
                 baseUrl={baseUrls.formDetail}
                 params={params}
                 paramsPrefix="predefinedFilters"
                 extraProps={{
+                    defaultPageSize: predefinedFilters?.limit ?? 20,
                     loading: isFetchingPredefinedFilters,
                     getHumanReadableJsonLogic,
                 }}
             />
-        </FormSectionCard>
+        </Paper>
     );
 };

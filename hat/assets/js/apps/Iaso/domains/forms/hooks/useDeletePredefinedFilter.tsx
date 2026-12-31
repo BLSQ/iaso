@@ -13,8 +13,8 @@ export const useDeletePredefinedFilter = (
 ): UseMutationResult => {
     const onSuccess = useDeleteTableRow({
         params,
-        pageKey: 'formPredefinedFiltersPage',
-        pageSizeKey: 'formPredefinedFiltersPageSize',
+        pageKey: 'predefinedFiltersPage',
+        pageSizeKey: 'predefinedFiltersPageSize',
         count,
         invalidateQueries: ['formPredefinedFilters'],
         baseUrl: baseUrls.formDetail,

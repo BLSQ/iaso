@@ -375,6 +375,7 @@
     "iaso.form.label.summaryFieldsHelp": "Questions affichées par défaut dans le détail des soumissions. Les autres questions sont affichées à la demande.",
     "iaso.form.predefinedFilters": "Filtres prédéfinis",
     "iaso.form.predefinedFiltersAddModalTitle": "Add predefined filter",
+    "iaso.form.predefinedFiltersDescription": "Filtres utilisés pour affiner les soumissions de ce formulaire en un clic.",
     "iaso.form.predefinedFiltersEditModalTitle": "Edit predefined filter",
     "iaso.form.stats.allSubmissionsTitle": "Nombre total de soumissions",
     "iaso.form.stats.submissionsPerMonthTitle": "Nouvelles soumissions par mois",

@@ -16,7 +16,6 @@ import {
 import { useFormik } from 'formik';
 import { isEqual } from 'lodash';
 import * as yup from 'yup';
-import { EditIconButton } from 'Iaso/components/Buttons/EditIconButton';
 import InputComponent from 'Iaso/components/forms/InputComponent';
 import { PredefinedFilterModalButton } from 'Iaso/domains/forms/components/PredefinedFilterModalButton';
 import {
@@ -210,9 +209,10 @@ const modalWithButton = makeFullModal(
     PredefinedfilterModal,
     PredefinedFilterModalButton,
 );
-const modalWithIcon = makeFullModal(PredefinedfilterModal, EditIconButton);
+export const NoTrigger: FunctionComponent<{ onClick: () => void }> = () => null;
+const modalWithoutButton = makeFullModal(PredefinedfilterModal, NoTrigger);
 
 export {
     modalWithButton as PredefinedFilterModal,
-    modalWithIcon as EditPredefinedFilterModal,
+    modalWithoutButton as EditPredefinedFilterModal,
 };

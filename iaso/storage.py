@@ -11,6 +11,11 @@ from storages.backends.s3boto3 import S3Boto3Storage  # type: ignore
 class StaticStorage(S3Boto3Storage):
     location = "iasostatics"
     default_acl = "public-read"
+    # The files are public. A signed URL changes on each page load, so the browser would never use its cache.
+    # Don't use the `AWS_QUERYSTRING_AUTH` setting for this: the media files must stay signed.
+    querystring_auth = False
+    # Short, because the URL stays the same when a deployment changes the file.
+    object_parameters = {"CacheControl": "max-age=300"}
 
 
 # Azure Blob Storage never compresses responses on the fly (unlike S3 behind CloudFront),

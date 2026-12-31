@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import socket
-
 import requests
 
 from dhis2 import Api
@@ -38,7 +36,7 @@ class _PinnedConnectionMixin:
             return checked_create_connection((self._dns_host, self.port), self.timeout, **extra_kw)
         except Dhis2UrlRejected as exc:
             raise NewConnectionError(self, "DHIS2 URL is not allowed") from exc
-        except socket.timeout as exc:
+        except TimeoutError as exc:
             raise ConnectTimeoutError(
                 self,
                 f"Connection to {self.host} timed out. (connect timeout={self.timeout})",

@@ -1,11 +1,10 @@
 # TODO: need better type annotations in this file
 import csv
-import uuid
 import datetime as dt
+import uuid
 
 from datetime import datetime
 from io import StringIO
-from typing import Optional
 from unittest import mock
 
 from django.http import StreamingHttpResponse
@@ -2050,7 +2049,7 @@ class StorageAPITestCase(APITestCase):
                 self._create_log(
                     "FIRST",
                     self.entity.uuid,
-                    performed_at=datetime(year=2026, month=12, day=14, tzinfo=timezone.get_current_timezone()),
+                    performed_at=datetime(year=2026, month=12, day=14, tzinfo=dt.UTC),
                 )
             ],
             user=self.yoda,
@@ -2060,7 +2059,7 @@ class StorageAPITestCase(APITestCase):
                 self._create_log(
                     "SECOND",
                     self.entity.uuid,
-                    performed_at=datetime(year=2026, month=11, day=12, tzinfo=timezone.get_current_timezone()),
+                    performed_at=datetime(year=2026, month=11, day=12, tzinfo=dt.UTC),
                 )
             ],
             user=self.yoda,
@@ -2071,10 +2070,12 @@ class StorageAPITestCase(APITestCase):
     def _create_log(
         self,
         storage_id: str,
-        entity_id: Optional[str] = None,
+        entity_id: str | None = None,
         type: str = "WRITE_PROFILE",
-        performed_at: datetime = datetime.now(tz=timezone.get_current_timezone()),  # noqa: B008
+        performed_at: datetime | None = None,
     ):
+        if performed_at:
+            performed_at = datetime.now(tz=dt.UTC)
         return {
             "id": uuid.uuid4().__str__(),
             "storage_id": storage_id,

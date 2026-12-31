@@ -1255,7 +1255,12 @@ class OrgUnitAPITestCase(APITestCase):
 
         with self.subTest(file_format="xlsx"):
             _columns, data = self.assertXlsxFileResponse(self.client.get("/api/orgunits/?order=id&xlsx=true"))
-            values = zip(data["ID"].values(), data[self.elite_group.name].values(), data[health_centers.name].values())
+            values = zip(
+                data["ID"].values(),
+                data[self.elite_group.name].values(),
+                data[health_centers.name].values(),
+                strict=False,
+            )
             self.assertEqual({pk: (elite, centers) for pk, elite, centers in values}, expected)
 
     def set_up_org_unit_creation(self):

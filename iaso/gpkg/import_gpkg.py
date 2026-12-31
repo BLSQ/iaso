@@ -131,7 +131,7 @@ def create_or_update_orgunit(
     source_version: SourceVersion,
     validation_status: str,
     task=None,
-    parent: Optional[OrgUnit] = None,
+    parent: OrgUnit | None = None,
 ) -> OrgUnit:
     props = data["properties"]
     geometry = data["geometry"]
@@ -177,7 +177,7 @@ def create_or_update_orgunit(
     return orgunit
 
 
-def get_groups(props: dict[str, str], ref_group: dict[str, Group], orgunit: OrgUnit) -> Optional[list[Group]]:
+def get_groups(props: dict[str, str], ref_group: dict[str, Group], orgunit: OrgUnit) -> list[Group] | None:
     """The groups the org unit should be in, or None if the gpkg has no group_refs column (groups left untouched)"""
     if "group_refs" not in props:
         return None
@@ -227,12 +227,12 @@ def update_paths(version: SourceVersion, orgunits: list[OrgUnit]):
     """
     version_orgunits = OrgUnit.objects.filter(version=version)
     # streamed: the rows of a large version don't all stay in memory
-    parent_ids: dict[int, Optional[int]] = dict(
+    parent_ids: dict[int, int | None] = dict(
         version_orgunits.values_list("id", "parent_id").iterator(chunk_size=STREAM_CHUNK_SIZE)
     )
     # parents in another version keep their path
     outside_parent_ids = {parent_id for parent_id in parent_ids.values() if parent_id and parent_id not in parent_ids}
-    paths: dict[Optional[int], str] = {
+    paths: dict[int | None, str] = {
         orgunit_id: str(path)
         for orgunit_id, path in OrgUnit.objects.filter(id__in=outside_parent_ids).values_list("id", "path")
         if path is not None

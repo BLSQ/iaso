@@ -172,8 +172,8 @@ class ValidationWorkflowInstanceViewSet(RetrieveModelMixin, CustomPaginationList
             .values("created_at")[:1]
         )
 
-            # get all validation nodes waiting for user action aka nodes in unknown status and created after last new version
-            fallback_date = datetime.datetime(1970, 1, 1, tzinfo=datetime.UTC)
+        # get all validation nodes waiting for user action aka nodes in unknown status and created after last new version
+        fallback_date = datetime.datetime(1970, 1, 1, tzinfo=datetime.UTC)
 
         cutoff = Coalesce(
             latest_new_version_create_at_query,

@@ -41,7 +41,7 @@ class SubmissionsFilterData:
         def submission(org_unit, year, day, **fields):
             fields = {"project": project, "file": "visit.xml", **fields}
             instance = m.Instance.objects.create(form=form, org_unit=org_unit, **fields)
-            created_at = datetime.datetime(year, 6, day, tzinfo=datetime.timezone.utc)
+            created_at = datetime.datetime(year, 6, day, tzinfo=datetime.UTC)
             m.Instance.objects.filter(pk=instance.pk).update(created_at=created_at)
 
         brussels, antwerp, liege = org_unit("Brussels"), org_unit("Antwerp"), org_unit("Liège")

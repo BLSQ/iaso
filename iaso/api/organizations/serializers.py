@@ -1,5 +1,3 @@
-from typing import Optional
-
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
@@ -18,7 +16,7 @@ class OrganizationAccountCreateSerializer(serializers.Serializer):
     )
 
     def __init__(
-        self, *args, organization: Optional[Organization] = None, template_account: Optional[Account] = None, **kwargs
+        self, *args, organization: Organization | None = None, template_account: Account | None = None, **kwargs
     ):
         super().__init__(*args, **kwargs)
         self.template_account = template_account

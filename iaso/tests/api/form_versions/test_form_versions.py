@@ -210,12 +210,12 @@ class FormsVersionAPITestCase(APITestCase):
             file=ContentFile(b"<xml></xml>", name="march.xml"), version_id="2025031501", created_by=vader
         )
         m.FormVersion.objects.filter(pk=january.pk).update(
-            created_at=datetime.datetime(2025, 1, 15, 10, tzinfo=datetime.timezone.utc),
-            updated_at=datetime.datetime(2025, 1, 15, 10, tzinfo=datetime.timezone.utc),
+            created_at=datetime.datetime(2025, 1, 15, 10, tzinfo=datetime.UTC),
+            updated_at=datetime.datetime(2025, 1, 15, 10, tzinfo=datetime.UTC),
         )
         m.FormVersion.objects.filter(pk=march.pk).update(
-            created_at=datetime.datetime(2025, 3, 15, 23, 59, tzinfo=datetime.timezone.utc),
-            updated_at=datetime.datetime(2025, 5, 1, 8, tzinfo=datetime.timezone.utc),
+            created_at=datetime.datetime(2025, 3, 15, 23, 59, tzinfo=datetime.UTC),
+            updated_at=datetime.datetime(2025, 5, 1, 8, tzinfo=datetime.UTC),
         )
         return january, march, vader
 

@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from typing import Optional
 
 from django.conf import settings
 from django.core.validators import MinLengthValidator
@@ -140,7 +139,7 @@ class Account(CreatedAndUpdatedModel):
 
 @dataclass(frozen=True)
 class AccountConfig:
-    anthropic_api_key: Optional[str]
+    anthropic_api_key: str | None
     enforce_password_validation: bool
     user_manual_path: str
     forum_path: str

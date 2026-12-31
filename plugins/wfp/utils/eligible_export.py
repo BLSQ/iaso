@@ -281,7 +281,7 @@ def visit_colour(visit: Visit, journey: Journey, answers: dict | None = None) ->
     return next(colour for threshold, colour in MUAC_COLOURS[_kind(journey)] if muac >= threshold)
 
 
-def nutritional_status(visit: Visit, journey: Journey, answers: dict | None = None) -> typing.Optional[str]:
+def nutritional_status(visit: Visit, journey: Journey, answers: dict | None = None) -> str | None:
     """The colour of the beneficiary at the visit of the journey when it is the one of the eligible beneficiaries of
     its programme (see `ELIGIBLE_COLOURS`), None otherwise (and for the other programmes)."""
     colour = visit_colour(visit, journey, answers)
@@ -387,9 +387,9 @@ def iter_rows(
     beneficiaries,
     user,
     org_units=None,
-    start_date: typing.Optional[datetime.date] = None,
-    end_date: typing.Optional[datetime.date] = None,
-    today: typing.Optional[datetime.date] = None,
+    start_date: datetime.date | None = None,
+    end_date: datetime.date | None = None,
+    today: datetime.date | None = None,
 ) -> typing.Iterator[tuple[str, str, Row]]:
     """(programme, kind, row) of each eligible journey of the queryset of `Beneficiary` (see `eligible_journeys`)."""
     for eligible in eligible_journeys(beneficiaries, org_units, start_date, end_date, today):

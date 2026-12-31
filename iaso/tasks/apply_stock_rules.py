@@ -1,7 +1,7 @@
 from collections import defaultdict
 from decimal import Decimal, InvalidOperation
 from logging import getLogger
-from typing import Any, Optional
+from typing import Any
 
 from django.db import transaction
 from django.db.models import Exists, OuterRef
@@ -28,7 +28,7 @@ BATCH_SIZE = 500
 PROGRESS_REPORT_INTERVAL = 100
 
 
-def _parse_question_value(raw_value: Any) -> Optional[int]:
+def _parse_question_value(raw_value: Any) -> int | None:
     """
     Parse an Instance.json question value into a non-zero integer.
 
@@ -50,7 +50,7 @@ def _parse_question_value(raw_value: Any) -> Optional[int]:
             decimal_value = Decimal(stripped)
         except InvalidOperation as exc:
             raise ValueError(f"Non-numeric value: {raw_value!r}") from exc
-    elif isinstance(raw_value, (float, Decimal)):
+    elif isinstance(raw_value, float | Decimal):
         try:
             decimal_value = Decimal(str(raw_value))
         except InvalidOperation as exc:
@@ -86,8 +86,8 @@ def _sku_key(task, sku_id=None, **kwargs):
 )
 def apply_stock_rules(
     sku_id: int,
-    start_date: Optional[str] = None,
-    end_date: Optional[str] = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
     *,
     task: Task,
 ):

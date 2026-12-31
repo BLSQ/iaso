@@ -2,7 +2,6 @@ import sqlite3
 import tempfile
 
 from pathlib import Path
-from typing import Optional
 
 import fiona
 
@@ -37,7 +36,7 @@ def ref_of_group(group: Group) -> str:
     return group.source_ref or f"iaso:{group.id}"
 
 
-def write_gpkg(path: str, layers: dict[str, list[dict]], groups: Optional[list[tuple[str, str]]] = None) -> str:
+def write_gpkg(path: str, layers: dict[str, list[dict]], groups: list[tuple[str, str]] | None = None) -> str:
     """Write a GeoPackage like the export does: one layer per org unit type, plus the `groups` table.
 
     Each row is a dict of the columns (ref, name, parent_ref, group_refs, code, opening_date, closed_date)
@@ -131,7 +130,7 @@ class GPKGIncrementalImport(TestCase):
         self.addCleanup(tmp_dir.cleanup)
         self.gpkg_path = str(Path(tmp_dir.name) / "import.gpkg")
 
-    def import_gpkg(self, layers: dict[str, list[dict]], groups: Optional[list[tuple[str, str]]] = None) -> int:
+    def import_gpkg(self, layers: dict[str, list[dict]], groups: list[tuple[str, str]] | None = None) -> int:
         write_gpkg(self.gpkg_path, layers, groups)
         return import_gpkg_file2(
             self.gpkg_path,
@@ -187,7 +186,7 @@ class GPKGIncrementalImport(TestCase):
             **fields,
         }
 
-    def assertPyramidChanges(self, before: dict[str, dict], changes: dict[str, Optional[dict]]):
+    def assertPyramidChanges(self, before: dict[str, dict], changes: dict[str, dict | None]):
         """The pyramid is `before` with only `changes` applied: changed fields, new org units, None for a renamed one"""
         expected = {name: dict(state) for name, state in before.items()}
         for name, changed_fields in changes.items():
@@ -201,7 +200,7 @@ class GPKGIncrementalImport(TestCase):
         """A gpkg row describing the org unit as it is, like the export does (without geometry):
         `overrides` applied and the `drop` columns left out"""
 
-        def ref(unit: Optional[OrgUnit]) -> str:
+        def ref(unit: OrgUnit | None) -> str:
             return (unit.source_ref or f"iaso:{unit.id}") if unit else ""
 
         row = {

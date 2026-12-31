@@ -244,7 +244,7 @@ class IasoTestCaseMixin:
     @staticmethod
     def _can_be_soft_deleted(instance: models.Model) -> bool:
         # SoftDeletableModel sets `deleted_at`, older models like Instance set `deleted`.
-        return isinstance(instance, (SoftDeletableModel, m.Instance))
+        return isinstance(instance, SoftDeletableModel | m.Instance)
 
     @staticmethod
     def _is_soft_deleted(row: models.Model) -> bool:

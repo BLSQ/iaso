@@ -13,4 +13,4 @@ def get_rows_from_parquet(tmpfile):
     with duckdb.connect() as con:
         cursor = con.execute(f"SELECT * FROM '{tmpfile.name}'")
         column_names = [c[0] for c in cursor.description]
-        return [dict(zip(column_names, row)) for row in cursor.fetchall()]
+        return [dict(zip(column_names, row, strict=False)) for row in cursor.fetchall()]

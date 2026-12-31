@@ -1,6 +1,6 @@
 import uuid
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from django.core.exceptions import ValidationError
 from django.db.models import F
@@ -148,7 +148,7 @@ class BeneficiaryFilterTestCase(BeneficiariesTestData, APITestCase):
         )
         Visit.objects.create(
             journey=lettered_journey,
-            date=datetime(2026, 5, 1, tzinfo=timezone.utc),
+            date=datetime(2026, 5, 1, tzinfo=UTC),
             number=1,
             org_unit=self.facility,
         )
@@ -234,9 +234,7 @@ class CategoryFilterTestCase(BeneficiariesTestData, APITestCase):
         journey = Journey.objects.create(
             beneficiary=Beneficiary.objects.get(entity=self.entity), nutrition_programme="BSFP"
         )
-        Visit.objects.create(
-            journey=journey, date=datetime(2026, 5, 18, tzinfo=timezone.utc), number=1, org_unit=self.facility
-        )
+        Visit.objects.create(journey=journey, date=datetime(2026, 5, 18, tzinfo=UTC), number=1, org_unit=self.facility)
         params = {**self.MAY_10_TO_20, "category": "new_admissions"}
         self.assertEqual(self._entity_ids(self.user, params), [self.entity.id, self.rubkona_entity.id])
         params = {**self.MAY_10_TO_20, "category": "existing_followups"}
@@ -278,9 +276,7 @@ class CategoryFilterTestCase(BeneficiariesTestData, APITestCase):
         journey = Journey.objects.create(
             beneficiary=Beneficiary.objects.get(entity=self.entity), nutrition_programme="BSFP"
         )
-        Visit.objects.create(
-            journey=journey, date=datetime(2026, 5, 18, tzinfo=timezone.utc), number=1, org_unit=self.facility
-        )
+        Visit.objects.create(journey=journey, date=datetime(2026, 5, 18, tzinfo=UTC), number=1, org_unit=self.facility)
         self.assertEqual(self._entity_ids(self.user, {**self.MAY_10_TO_20, "category": "exited"}), [])
         # still a new admission
         params = {**self.MAY_10_TO_20, "category": "new_admissions"}

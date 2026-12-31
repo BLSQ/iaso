@@ -501,7 +501,7 @@ class SSOAuthTestCase(APITestCase):
         social_account = SocialAccount.objects.get(uid="abc-123-def")
         self.assertEqual(social_account.extra_data, extra_data)
         access_token = AccessToken(data["access"])
-        self.assertEqual(access_token["user_id"], existing_user.id)
+        self.assertEqual(access_token["user_id"], str(existing_user.id))
 
     @patch("requests.get")
     def test_complete_login_username_taken_in_another_account(self, mock_get):

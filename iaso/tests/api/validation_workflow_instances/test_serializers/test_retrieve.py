@@ -20,7 +20,7 @@ from iaso.test import APITestCase
 
 
 def at(day):
-    return datetime.datetime(2026, 12, day, tzinfo=datetime.timezone.utc)
+    return datetime.datetime(2026, 12, day, tzinfo=datetime.UTC)
 
 
 class RolesQuerySet(list):

@@ -1,5 +1,4 @@
 from logging import getLogger
-from typing import Optional
 
 from django.db import models
 from django.db.models import Exists, F, Func, OuterRef, QuerySet
@@ -22,8 +21,8 @@ class UnknownQuestionNamesError(ValueError):
 
 def select_questions(
     possible_fields: list[dict],
-    only_question_names: Optional[list[str]] = None,
-    exclude_question_names: Optional[list[str]] = None,
+    only_question_names: list[str] | None = None,
+    exclude_question_names: list[str] | None = None,
 ) -> list[dict]:
     """Keep the questions listed in `only_question_names`, or drop the ones in `exclude_question_names`.
 
@@ -42,9 +41,9 @@ def select_questions(
 def build_submissions_queryset(
     qs: QuerySet[m.Instance],
     form_id: str,
-    allowed_fields: Optional[frozenset[str]] = None,
-    only_question_names: Optional[list[str]] = None,
-    exclude_question_names: Optional[list[str]] = None,
+    allowed_fields: frozenset[str] | None = None,
+    only_question_names: list[str] | None = None,
+    exclude_question_names: list[str] | None = None,
 ) -> QuerySet[m.Instance]:
     """`allowed_fields`: when set, only these questions are exported (see `iaso.utils.pii.get_allowed_fields`).
 

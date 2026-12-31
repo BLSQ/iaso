@@ -1,5 +1,3 @@
-from typing import Optional
-
 from django.core.management.base import CommandError
 
 from iaso.models import DataSource, Organization
@@ -14,7 +12,7 @@ def add_organization_argument(parser):
     )
 
 
-def get_or_create_data_source(name: str, organization_id: Optional[int]) -> DataSource:
+def get_or_create_data_source(name: str, organization_id: int | None) -> DataSource:
     try:
         return DataSource.objects.get(name=name)
     except DataSource.DoesNotExist:

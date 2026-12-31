@@ -1,7 +1,7 @@
 import hashlib
 import io
 
-from typing import BinaryIO, Optional
+from typing import BinaryIO
 
 from Crypto.Cipher import AES
 from Crypto.Hash import SHA1
@@ -28,7 +28,7 @@ def calculate_md5(file_obj: File, chunk_size: int = 8192) -> str:
     return hasher.hexdigest()
 
 
-def file_content_changed(old_md5: Optional[str], new_file: File) -> bool:
+def file_content_changed(old_md5: str | None, new_file: File) -> bool:
     """Return True if new_file content differs from the previously stored md5."""
     if not old_md5:
         return True
@@ -54,7 +54,7 @@ class PasswordCipher:
     BLOCK_SIZE = AES.block_size
     HEADER_SIZE = SALT_SIZE + BLOCK_SIZE
 
-    def __init__(self, password: str, salt: Optional[bytes] = None, iv: Optional[bytes] = None):
+    def __init__(self, password: str, salt: bytes | None = None, iv: bytes | None = None):
         """To encrypt, leave out `salt` and `iv` so that random ones are picked."""
         self.salt = get_random_bytes(self.SALT_SIZE) if salt is None else salt
         key = PBKDF2(password, self.salt, dkLen=self.KEY_SIZE, count=self.PBKDF2_ITERATIONS, hmac_hash_module=SHA1)

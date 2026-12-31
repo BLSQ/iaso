@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 from logging import getLogger
 
 from django.contrib import auth
@@ -323,8 +321,8 @@ GroupSetManager = models.Manager.from_queryset(GroupSetQuerySet)
 
 class GroupSet(models.Model):
     class GroupBelonging(models.TextChoices):
-        SINGLE = _("SINGLE")
-        MULTIPLE = _("MULTIPLE")
+        SINGLE = "SINGLE", _("SINGLE")
+        MULTIPLE = "MULTIPLE", _("MULTIPLE")
 
     name = models.TextField()
     source_ref = models.TextField(null=True, blank=True)
@@ -455,12 +453,16 @@ class ProfileQuerySet(models.QuerySet):
         qs = self
         return qs.annotate(
             annotated_editable_org_unit_types_ids=ArrayAgg(
-                "editable_org_unit_types__id", distinct=True, filter=Q(editable_org_unit_types__isnull=False)
+                "editable_org_unit_types__id",
+                distinct=True,
+                filter=Q(editable_org_unit_types__isnull=False),
+                default=models.Value([]),
             ),
             annotated_user_roles_editable_org_unit_type_ids=ArrayAgg(
                 "user_roles__editable_org_unit_types__id",
                 distinct=True,
                 filter=Q(user_roles__editable_org_unit_types__isnull=False),
+                default=models.Value([]),
             ),
         )
 

@@ -1,12 +1,12 @@
 import json
 
-from typing import NamedTuple, Optional
+from typing import NamedTuple
 
 from django.contrib.gis.geos import GEOSGeometry, MultiPolygon, Point, Polygon
 
 
 class ParsedGeom(NamedTuple):
-    geom: Optional[GEOSGeometry]
+    geom: GEOSGeometry | None
     is_valid: bool
 
 

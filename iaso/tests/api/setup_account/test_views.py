@@ -85,6 +85,11 @@ class SetupAccountApiTestCase(APITestCase):
         self.assertEqual(project.app_id, "initial_project_account.test.appid")
         # Check if the project is linked to the correct account
         self.assertEqual(project.account, created_account)
+        self.assertTrue(project.needs_authentication)
+        self.client.force_authenticate(None)
+        anonymous_forms = self.client.get("/api/forms/", {"app_id": project.app_id})
+        self.assertJSONResponse(anonymous_forms, status.HTTP_401_UNAUTHORIZED)
+        self.client.force_authenticate(self.admin)
         # Check if the project is linked to the correct data source
         self.assertTrue(created_data_source.exists())
         data_source = created_data_source.first()

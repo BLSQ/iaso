@@ -3,6 +3,7 @@ import React, {
     useCallback,
     useEffect,
     useMemo,
+    useRef,
     useState,
 } from 'react';
 import Tab from '@mui/material/Tab/Tab';
@@ -25,6 +26,7 @@ import { useGetFeatureFlags } from '../hooks/requests';
 import MESSAGES from '../messages';
 import { FeatureFlag } from '../types/featureFlag';
 import { Project, ProjectSavePayload } from '../types/project';
+import { defaultNewProjectFeatureFlags } from '../utils';
 import { ProjectFeatureFlags } from './ProjectFeatureFlags';
 import { ProjectInfos, ProjectForm } from './ProjectInfos';
 import { ProjectMobileReport } from './ProjectMobileReport';
@@ -130,6 +132,7 @@ export const CreateEditProjectDialog: FunctionComponent<Props> = ({
     );
     const [project, setProject] = useState<ProjectForm>(emptyProject);
     const [tab, setTab] = useState<Tab>('infos');
+    const defaultFlagsApplied = useRef(false);
     const appIdError = formatMessage(MESSAGES.appIdError);
 
     const setFieldValue = useCallback(
@@ -213,6 +216,24 @@ export const CreateEditProjectDialog: FunctionComponent<Props> = ({
     useEffect(() => {
         setProject(initialProject(initialData));
     }, [initialData, initialProject]);
+
+    useEffect(() => {
+        if (!isOpen || dialogType !== 'create') {
+            defaultFlagsApplied.current = false;
+            return;
+        }
+        if (defaultFlagsApplied.current || featureFlags === undefined) {
+            return;
+        }
+        defaultFlagsApplied.current = true;
+        setProject(currentProject => ({
+            ...currentProject,
+            feature_flags: {
+                value: defaultNewProjectFeatureFlags(featureFlags),
+                errors: [],
+            },
+        }));
+    }, [dialogType, featureFlags, isOpen]);
 
     const validateFeatureFlagsConfiguration = useCallback(() => {
         return (project.feature_flags.value ?? []).every(pff => {

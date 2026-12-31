@@ -556,6 +556,25 @@ class ProjectsAPITestCase(APITestCase):
         self.assertEqual("#123456", project.color)
         self.assertFalse(project.needs_authentication)
 
+    def test_projects_create_with_require_authentication_sets_needs_authentication(self):
+        """POST /projects/ with REQUIRE_AUTHENTICATION sets needs_authentication."""
+        self.client.force_authenticate(self.project_admin)
+        payload = {
+            "name": "Auth Project",
+            "app_id": "org.ghi.auth",
+            "feature_flags": [
+                {
+                    "id": self.flag_require_auth.id,
+                    "name": self.flag_require_auth.name,
+                    "code": self.flag_require_auth.code,
+                }
+            ],
+        }
+        response = self.client.post("/api/projects/", data=payload, format="json")
+        self.assertJSONResponse(response, status.HTTP_201_CREATED)
+        self.assertTrue(response.json()["needs_authentication"])
+        self.assertTrue(m.Project.objects.get(app_id="org.ghi.auth").needs_authentication)
+
     def test_projects_create_duplicate_app_id(self):
         """POST /projects/ with an app_id already in use is rejected"""
         self.client.force_authenticate(self.project_admin)

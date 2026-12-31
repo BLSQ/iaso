@@ -188,7 +188,12 @@ class SetupAccountSerializer(serializers.Serializer):
         # Create a setup_account project with an app_id represented by the account name
         app_id = validated_data["account_name"].replace(" ", ".").replace("-", ".")
 
-        initial_project = Project.objects.create(name="Main Project", account=account, app_id=app_id)
+        initial_project = Project.objects.create(
+            name="Main Project",
+            account=account,
+            app_id=app_id,
+            needs_authentication=True,
+        )
 
         # Add project feature flags
         feature_flags = FeatureFlag.objects.filter(code__in=DEFAULT_PROJECT_FEATURE_FLAGS)

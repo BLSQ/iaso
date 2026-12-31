@@ -274,6 +274,8 @@ class PlanningNestedAssignmentViews(NestedParentLookupMixin, AuditMixin, Generic
     @action(detail=False, methods=["GET"])
     def teams(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         queryset = self.filter_queryset(self.get_queryset())
+        # many teams share the same depth or totals: without the id, the pages could overlap or skip teams
+        queryset = queryset.order_by(*queryset.query.order_by, "id")
         page = self.paginate_queryset(queryset)
         if page is not None:
             serializer = self.get_serializer(page, many=True)

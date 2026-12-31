@@ -683,6 +683,8 @@ const defaultOrder = 'updated_at';
 export const getExportUrl = (
     params: Record<string, string>,
     exportType = 'csv',
+    // translates the column titles, csv and xlsx only
+    lang?: string,
 ): string => {
     const baseUrl = `/api/instances`;
     const queryParams = { ...getFilters(params) };
@@ -694,6 +696,9 @@ export const getExportUrl = (
         }
     });
     urlParams.append(exportType, 'true');
+    if (lang) {
+        urlParams.append('lang', lang);
+    }
     const queryString = urlParams.toString();
     return `${baseUrl}/?${queryString}`;
 };

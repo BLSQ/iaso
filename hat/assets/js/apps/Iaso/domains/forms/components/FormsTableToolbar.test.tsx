@@ -100,6 +100,8 @@ describe('FormsTableToolbar', () => {
         expect(csvUrl).toContain('search=malaria');
         expect(csvUrl).toContain('show_deleted=1');
         expect(csvUrl).toContain('only_deleted=1');
+        // translated column titles
+        expect(csvUrl).toContain('lang=en');
         expect(csvUrl).not.toContain('page=');
         expect(csvUrl).not.toContain('created_at');
         expect(screen.getByTestId('download-options')).toHaveAttribute(

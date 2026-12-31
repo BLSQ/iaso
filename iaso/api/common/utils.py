@@ -1,10 +1,14 @@
 import logging
 
+from collections.abc import Iterable
 from functools import wraps
 from traceback import format_exc
 from typing import Optional
 
+from django.conf import settings
 from django.db import transaction
+from django.utils import translation
+from django.utils.translation import get_supported_language_variant
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
@@ -54,6 +58,30 @@ def safe_api_import(key: str, fallback_status=200):
         return inner
 
     return decorator
+
+
+def get_export_language(language_code: Optional[str]) -> Optional[str]:
+    """Language of an export asked with `?lang=`: None when not asked, the default language when not supported"""
+    if not language_code:
+        return None
+    try:
+        return get_supported_language_variant(language_code)
+    except LookupError:
+        return settings.LANGUAGE_CODE
+
+
+def translate_export_columns(columns: Iterable[dict], language_code: Optional[str]) -> list[dict]:
+    """
+    Copies of the csv/xlsx export columns, with their (lazy) "translated_title" as title when `?lang=` is given.
+
+    Without it the titles must never change: API clients (OpenHEXA pipelines, scripts...) read the columns by title.
+    The columns without "translated_title" (named after user data: questions, groups...) keep their title.
+    """
+    language = get_export_language(language_code)
+    if not language:
+        return [dict(column) for column in columns]
+    with translation.override(language):
+        return [{**column, "title": str(column.get("translated_title", column["title"]))} for column in columns]
 
 
 def parse_comma_separated_numeric_values(value: str, field_name: str) -> list:

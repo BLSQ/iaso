@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.db.models import Count, Exists, OuterRef, Prefetch, Q, Subquery
 from django.http import HttpResponse, StreamingHttpResponse
 from django.utils.dateparse import parse_date
+from django.utils.translation import gettext_lazy as _
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
@@ -15,6 +16,7 @@ from dynamic_fields.filter_backends import DynamicFieldsFilterBackendBackwardCom
 from hat.api.export_utils import Echo, generate_xlsx, iter_items
 from hat.audit.models import FORM_API, log_modification
 from iaso.api.common import CONTENT_TYPE_CSV, CONTENT_TYPE_XLSX, ModelViewSet, is_field_referenced
+from iaso.api.common.utils import translate_export_columns
 from iaso.api.forms.utils import generate_manifest_for_form
 from iaso.api.permission_checks import AuthenticationEnforcedPermission, ReadOnly
 from iaso.api.serializers import AppIdSerializer
@@ -50,20 +52,35 @@ class FormsViewSet(ModelViewSet):
 
     # always exported, whatever the visible columns of the forms list
     EXPORT_BASE_COLUMNS = (
-        {"field": "form_id", "title": "ID du formulaire", "width": 20},
-        {"field": "name", "title": "Nom", "width": 40},
-        {"field": "org_unit_types", "title": "Type", "width": 20},
-        {"field": "org_unit_groups", "title": "Groupes", "width": 20},
-        {"field": "period_type", "title": "Périodicité", "width": 20},
-        {"field": "single_per_period", "title": "Une seule réponse par période", "width": 20},
-        {"field": "created_at", "title": "Date de création", "width": 20},
-        {"field": "updated_at", "title": "Date de modification", "width": 20},
-        {"field": "projects", "title": "Projets", "width": 20},
+        {"field": "form_id", "title": "ID du formulaire", "translated_title": _("Form ID"), "width": 20},
+        {"field": "name", "title": "Nom", "translated_title": _("Name"), "width": 40},
+        {"field": "org_unit_types", "title": "Type", "translated_title": _("Org unit types"), "width": 20},
+        {"field": "org_unit_groups", "title": "Groupes", "translated_title": _("Org unit groups"), "width": 20},
+        {"field": "period_type", "title": "Périodicité", "translated_title": _("Period type"), "width": 20},
+        {
+            "field": "single_per_period",
+            "title": "Une seule réponse par période",
+            "translated_title": _("Single response per period"),
+            "width": 20,
+        },
+        {"field": "created_at", "title": "Date de création", "translated_title": _("Creation date"), "width": 20},
+        {
+            "field": "updated_at",
+            "title": "Date de modification",
+            "translated_title": _("Modification date"),
+            "width": 20,
+        },
+        {"field": "projects", "title": "Projets", "translated_title": _("Projects"), "width": 20},
     )
     # only exported when requested in `fields` (i.e. visible in the forms list), as some are costly to compute
     EXPORT_OPTIONAL_COLUMNS = (
-        {"field": "instances_count", "title": "Enregistrement(s)", "width": 20},
-        {"field": "instance_updated_at", "title": "Dernière soumission", "width": 20},
+        {"field": "instances_count", "title": "Enregistrement(s)", "translated_title": _("Submissions"), "width": 20},
+        {
+            "field": "instance_updated_at",
+            "title": "Dernière soumission",
+            "translated_title": _("Last submission"),
+            "width": 20,
+        },
     )
     EXPORT_FILE_NAME = "forms"
     filter_backends = [DjangoFilterBackend, DynamicFieldsFilterBackendBackwardCompatible]
@@ -275,7 +292,9 @@ class FormsViewSet(ModelViewSet):
             for column in self.EXPORT_OPTIONAL_COLUMNS
             if is_field_referenced(column["field"], requested_fields, order)
         ]
-        return [*self.EXPORT_BASE_COLUMNS, *optional_columns]
+        return translate_export_columns(
+            [*self.EXPORT_BASE_COLUMNS, *optional_columns], self.request.query_params.get("lang")
+        )
 
     def list_to_csv(self):
         columns = self._get_export_columns()

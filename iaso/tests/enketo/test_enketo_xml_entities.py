@@ -16,6 +16,8 @@ from iaso.enketo.enketo_xml import (
     inject_xml_find_uuid,
     parse_to_structured_dict,
 )
+from iaso.webforms.submissions import _xml_values, instance_uuid_from_xml
+from iaso.webforms.xml import prefill_instance_xml, prepare_form_xml
 
 
 LOCAL_FILE_CONTENT = "LOCAL_FILE_CONTENT_d41d8cd98f00"
@@ -92,6 +94,17 @@ class XmlEntitiesTests(SimpleTestCase):
             # the form has no instance uuid: "demo" is added so the "rest is still parsed" check holds
             "inject_instance_id_in_form": (
                 lambda xml: inject_instance_id_in_form(xml, 42) + "demo",
+                self.form_definition,
+            ),
+            # ODK web-forms page
+            "web-forms instance_uuid_from_xml": (instance_uuid_from_xml, self.submission),
+            "web-forms _xml_values": (_xml_values, self.submission),
+            "web-forms prefill_instance_xml": (
+                lambda xml: prefill_instance_xml(xml, "2", org_unit=None),
+                self.submission,
+            ),
+            "web-forms prepare_form_xml": (
+                lambda xml: prepare_form_xml(xml, org_unit=None).xml + "demo",
                 self.form_definition,
             ),
         }

@@ -1430,6 +1430,10 @@ msgid "Editer soumissions"
 msgstr "Editer soumissions"
 
 #: iaso/permissions/core_permissions.py
+msgid "ODK web-forms instead of Enketo"
+msgstr "ODK web-forms au lieu d'Enketo"
+
+#: iaso/permissions/core_permissions.py
 msgid "Equipes"
 msgstr "Equipes"
 

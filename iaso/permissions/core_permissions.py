@@ -343,6 +343,12 @@ CORE_SUBMISSIONS_UPDATE_PERMISSION = CorePermission(
     ui_type_in_category="write",
     ui_order_in_category=2,
 )
+CORE_WEBFORMS_PERMISSION = CorePermission(
+    codename="iaso_webforms",
+    label=_("ODK web-forms instead of Enketo"),
+    module=MODULE_DATA_COLLECTION,
+    ui_group=PERMISSION_GROUP_FORMS,
+)
 CORE_TEAMS_PERMISSION = CorePermission(
     codename="iaso_teams", label=_("Equipes"), module=MODULE_DEFAULT, ui_group=PERMISSION_GROUP_ADMIN
 )

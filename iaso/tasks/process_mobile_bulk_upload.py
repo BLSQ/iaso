@@ -13,7 +13,6 @@ import logging
 import ntpath
 import os
 import time
-import uuid
 import zipfile
 
 from collections import defaultdict
@@ -38,7 +37,7 @@ from iaso.api.org_unit_change_requests.serializers import OrgUnitChangeRequestWr
 from iaso.api.org_units.utils import import_org_units
 from iaso.api.stocks.utils import import_stock_ledger_items
 from iaso.api.storage import import_storage_logs
-from iaso.models import Entity, Form, Instance, OrgUnit, Project, Task
+from iaso.models import Entity, Instance, OrgUnit, Project, Task
 from iaso.plugins import is_trypelim_plugin_active
 
 
@@ -131,7 +130,9 @@ def process_mobile_bulk_upload(api_import_id, project_id, task=None):
                     stats["new_instance_files"] = len(new_instance_files) + duplicated_count
                     if is_trypelim_plugin_active():
                         # Trypelim-specific
-                        process_population_instances(instances_data)
+                        from plugins.trypelim.import_export.bulk_upload import process_village_submissions
+
+                        process_village_submissions(created_objects_ids["instance"])
                 else:
                     log_progress(the_task, 20, f"The file {INSTANCES_JSON} does not exist in the zip file.")
 
@@ -384,43 +385,6 @@ def duplicate_instance_files(new_instance_files):
                 count += 1
 
     return count
-
-
-# Trypelim-specific
-# For all the new "Population" form instances: update the extra_fields on the
-# org unit for the **newest** population form instance.
-def process_population_instances(instances_data):
-    from plugins.trypelim.common.form_utils import get_population_form, get_population_instances
-
-    try:
-        pop_form = get_population_form()
-    except Form.DoesNotExist:
-        return
-    for instance_metadata in instances_data:
-        if instance_metadata["formId"] == str(pop_form.id):
-            org_unit_id = instance_metadata["orgUnitId"]
-            if is_uuid(org_unit_id):
-                org_unit = OrgUnit.objects.get(uuid=org_unit_id)
-            else:
-                org_unit = OrgUnit.objects.get(pk=org_unit_id)
-
-            newest_population_instance = (
-                get_population_instances().filter(org_unit=org_unit).order_by("-source_created_at").first()
-            )
-            if newest_population_instance:
-                new_pop = int(newest_population_instance.json["population"])
-                org_unit.set_extra_fields({"population": new_pop})
-                logger.info(f"\tSet population on {org_unit.name} ({org_unit.id}) to {new_pop}")
-            else:
-                logger.warning(f"No population form instance found for org unit {org_unit_id}")
-
-
-def is_uuid(string):
-    try:
-        uuid.UUID(string)
-    except ValueError:
-        return False
-    return True
 
 
 def result_message(user, project, start_date, start_time, stats):

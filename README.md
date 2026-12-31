@@ -619,6 +619,49 @@ To start scanning files, you'll need to set two environment variables in Iaso:
 Iaso and ClamAV will communicate over the default ClamAV port, `3310`, through a TCP socket.
 If you need to use another port, you'll need to edit the `docker/docker-compose-clamav.yml` file and provide the new port to Iaso through the `CLAMAV_PORT` environment variable.
 
+## Local SSO
+
+Iaso can log users in through the WHO (Microsoft Entra ID) and WFP (CIAM) identity providers. To try these logins locally without the real providers, `docker/docker-compose-sso.yml` runs a mock OAuth2 / OpenID Connect server ([mock-oauth2-server](https://github.com/navikt/mock-oauth2-server)) on http://localhost:8090. It plays both providers: `/who/...` for WHO and `/wfp/...` for WFP.
+
+1. Start the mock server:
+
+   ```bash
+   # Iaso running in docker compose
+   docker compose -f docker-compose.yml -f docker/docker-compose-sso.yml up
+   # Iaso running outside docker
+   docker compose -f docker/docker-compose-sso.yml up
+   ```
+
+2. Configure Iaso in your `.env` and restart it. The browser goes to the login page through `localhost`, while Iaso calls the token and userinfo endpoints itself: from inside docker compose, replace `localhost:8090` by `mock-oidc:8080` in the `*_TOKEN_URL` and `*_USERINFO_URL` variables.
+
+   ```bash
+   # WHO
+   SSO_WHO_CLIENT_ID=iaso-local-who
+   SSO_WHO_TENANT_ID=local-tenant
+   SSO_WHO_CLIENT_SECRET=local-secret
+   SSO_WHO_ACCOUNT=1  # id of the account in which the WHO users are created
+   SSO_WHO_AUTHORIZE_URL=http://localhost:8090/who/authorize
+   SSO_WHO_TOKEN_URL=http://localhost:8090/who/token
+   SSO_WHO_USERINFO_URL=http://localhost:8090/who/userinfo
+
+   # WFP
+   WFP_AUTH_CLIENT_ID=iaso-local-wfp # if you enable this with PLUGINS=wfp_auth, you'll get an error, don't enable the plugin
+   WFP_AUTH_ACCOUNT=my_account  # name of the account in which the WFP users are created
+   WFP_AUTH_AUTHORIZE_URL=http://localhost:8090/wfp/authorize
+   WFP_AUTH_TOKEN_URL=http://localhost:8090/wfp/token
+   WFP_AUTH_USERINFO_URL=http://localhost:8090/wfp/userinfo
+   ```
+
+3. Open http://localhost:8081/login/ and click one of the SSO buttons. On the mock's login form, the username is the user id at the provider (`sub`), and the claims are what the provider returns about the user. Iaso matches existing users by email. For WHO, `tid` must be the `SSO_WHO_TENANT_ID`:
+
+   ```json
+   {"email": "jane.doe@example.com", "given_name": "Jane", "family_name": "Doe", "tid": "local-tenant"}
+   ```
+
+   To log in again with another user, log out of Iaso: the mock keeps no session.
+
+The mock accepts any client id and secret, and it doesn't check the claims you type. It also accepts a token request without the PKCE verifier, which the real providers reject: the unit tests check that Iaso sends it.
+
 ## Ngrok
 
 Install from [ngrok.com](https://ngrok.com/), then tunnel Django:
@@ -951,7 +994,9 @@ use `SECRET_KEY_FALLBACKS`, which lists old keys Django still uses to *verify* (
 
 1. Move the current `SECRET_KEY` value into `SECRET_KEY_FALLBACKS` (comma separated if
    several old keys are kept).
-2. Set `SECRET_KEY` to the new value.
+2. Set `SECRET_KEY` to the new value. It should be:
+  - randomly generated
+  - at least 32 characters long, but preferably at least 64 characters (< 32 characters will raise warnings)
 3. Deploy. Existing sessions and tokens keep working because they are validated against
    the fallback key, while new data is signed with the new key.
 4. Once the oldest signed data has expired (e.g. past `SESSION_COOKIE_AGE` /

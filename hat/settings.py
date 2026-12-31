@@ -881,8 +881,11 @@ if WFP_AUTH_CLIENT_ID:
     iaso_account = env.str("WFP_AUTH_ACCOUNT", default="")
     if not iaso_account:
         raise ImproperlyConfigured("need a WFP_AUTH_ACCOUNT to associate a tenant to the auth server")
+    wfp_auth_url = "https://ciam.auth.wfp.org/oauth2"
     SOCIALACCOUNT_PROVIDERS["wfp"] = {
-        "AUTH0_URL": "https://ciam.auth.wfp.org/oauth2",
+        "AUTHORIZE_URL": env.str("WFP_AUTH_AUTHORIZE_URL", default=f"{wfp_auth_url}/authorize"),
+        "TOKEN_URL": env.str("WFP_AUTH_TOKEN_URL", default=f"{wfp_auth_url}/token"),
+        "USERINFO_URL": env.str("WFP_AUTH_USERINFO_URL", default=f"{wfp_auth_url}/userinfo"),
         "APP": {
             "client_id": WFP_AUTH_CLIENT_ID,
             "secret": None,  # Secret is not accepted since we use PKCE
@@ -913,9 +916,15 @@ if SSO_WHO_CLIENT_ID:
         "client_secret": env.str("SSO_WHO_CLIENT_SECRET", default=""),
         "pkce_enabled": True,
         "scope": ["openid", "profile", "email"],
-        "authorize_url": f"https://login.microsoftonline.com/{SSO_WHO_TENANT_ID}/oauth2/v2.0/authorize",
-        "token_url": f"https://login.microsoftonline.com/{SSO_WHO_TENANT_ID}/oauth2/v2.0/token",
-        "userinfo_url": "https://graph.microsoft.com/oidc/userinfo",
+        "authorize_url": env.str(
+            "SSO_WHO_AUTHORIZE_URL",
+            default=f"https://login.microsoftonline.com/{SSO_WHO_TENANT_ID}/oauth2/v2.0/authorize",
+        ),
+        "token_url": env.str(
+            "SSO_WHO_TOKEN_URL",
+            default=f"https://login.microsoftonline.com/{SSO_WHO_TENANT_ID}/oauth2/v2.0/token",
+        ),
+        "userinfo_url": env.str("SSO_WHO_USERINFO_URL", default="https://graph.microsoft.com/oidc/userinfo"),
         "login_path": "polio/login/",
         "callback_path": "polio/login/callback",
         "token_path": "polio/token/",

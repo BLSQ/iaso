@@ -19,21 +19,21 @@ import { CR_MODE_NONE, changeRequestModeOptions } from '../constants';
 import MESSAGES from '../messages';
 import { FormValues } from '../types/forms';
 import { FormLegendInput } from './FormLegendInput';
-import { FormPeriodTypeField } from './FormPeriodTypeField';
+import { FormPeriodFields } from './FormPeriodFields';
 import { FormSectionCard, FormSubsection } from './FormSectionCard';
 
 type FormFormProps = {
     values: FormValues;
     setFieldValue: (key: string, value: any) => void;
     getErrors: (key: string) => string[];
-    onEditPeriodType?: () => void;
+    savedValues: FormValues;
 };
 
 const FormForm: FunctionComponent<FormFormProps> = ({
     values,
     setFieldValue,
     getErrors,
-    onEditPeriodType,
+    savedValues,
 }) => {
     const { formatMessage } = useSafeIntl();
     const { data: allProjects, isFetching: isFetchingProjects } =
@@ -90,12 +90,12 @@ const FormForm: FunctionComponent<FormFormProps> = ({
                             required
                         />
                     </Grid>
-                    <Grid xs={12} md={6} item>
-                        <FormPeriodTypeField
-                            periodType={values.period_type}
-                            onEditPeriodType={onEditPeriodType}
-                        />
-                    </Grid>
+                    <FormPeriodFields
+                        values={values}
+                        setFieldValue={setFieldValue}
+                        getErrors={getErrors}
+                        savedValues={savedValues}
+                    />
                 </Grid>
             </FormSectionCard>
 

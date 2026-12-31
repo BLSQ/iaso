@@ -8,20 +8,10 @@ import {
     PERIOD_TYPE_WEEK,
 } from '../../periods/constants';
 import { FormValues } from '../types/forms';
-import { FormPeriodDeadline } from './FormPeriodDeadline';
-
-vi.mock('./FormSubmissionDeadline', () => ({
-    FormSubmissionDeadline: () => null,
-}));
+import { FormPeriodFields } from './FormPeriodFields';
 
 vi.mock('../../../components/forms/InputComponent', () => ({
-    default: ({
-        keyValue,
-        onChange,
-        value,
-        disabled,
-        helperText,
-    }: Record<string, any>) => (
+    default: ({ keyValue, onChange, value, disabled }: Record<string, any>) => (
         <div>
             <input
                 data-testid={`input-field-${keyValue}`}
@@ -29,7 +19,6 @@ vi.mock('../../../components/forms/InputComponent', () => ({
                 value={value ?? ''}
                 onChange={event => onChange(keyValue, event.target.value)}
             />
-            {helperText && <span>{helperText}</span>}
         </div>
     ),
 }));
@@ -44,17 +33,17 @@ const makeValues = (overrides: Partial<FormValues> = {}): FormValues =>
         ...overrides,
     }) as FormValues;
 
-const renderPeriodDeadline = (
+const renderPeriodFields = (
     values: FormValues,
     setFieldValue = vi.fn(),
-    originalSinglePerPeriod = true,
+    savedValues = makeValues({ period_type: null }),
 ) => {
     renderWithThemeAndIntlProvider(
-        <FormPeriodDeadline
+        <FormPeriodFields
             values={values}
             setFieldValue={setFieldValue}
             getErrors={() => []}
-            originalSinglePerPeriod={originalSinglePerPeriod}
+            savedValues={savedValues}
         />,
     );
     return setFieldValue;
@@ -65,20 +54,15 @@ const changeInput = (keyValue: string, value: string) =>
         target: { value },
     });
 
-describe('FormPeriodDeadline', () => {
-    it('renders the period card with its fields', () => {
-        renderPeriodDeadline(makeValues());
-        expect(screen.getByText('Period')).toBeInTheDocument();
-        expect(
-            screen.getByText('How often this form is collected.'),
-        ).toBeInTheDocument();
+describe('FormPeriodFields', () => {
+    it('renders the period fields with the single per period info tooltip', () => {
+        renderPeriodFields(makeValues());
         expect(screen.getByTestId('input-field-period_type')).toHaveValue(
             PERIOD_TYPE_MONTH,
         );
         expect(screen.getByTestId('input-field-single_per_period')).toHaveValue(
             'true',
         );
-
         expect(
             screen.getByLabelText(
                 'Only one submission allowed per org unit and period',
@@ -86,20 +70,31 @@ describe('FormPeriodDeadline', () => {
         ).toBeInTheDocument();
     });
 
-    it('disables single per period when the form has no period type', () => {
-        renderPeriodDeadline(
-            makeValues({ period_type: null, single_per_period: false }),
+    it('shows only the periodicity when the form has no period type', () => {
+        renderPeriodFields(
+            makeValues({
+                period_type: null,
+                single_per_period: false,
+                periods_before_allowed: 0,
+                periods_after_allowed: 0,
+            }),
         );
         expect(screen.getByTestId('input-field-period_type')).toHaveValue(
             NO_PERIOD,
         );
-        expect(
-            screen.getByTestId('input-field-single_per_period'),
-        ).toBeDisabled();
+        [
+            'single_per_period',
+            'periods_before_allowed',
+            'periods_after_allowed',
+        ].forEach(keyValue =>
+            expect(
+                screen.queryByTestId(`input-field-${keyValue}`),
+            ).not.toBeInTheDocument(),
+        );
     });
 
     it('displays the periods before and after', () => {
-        renderPeriodDeadline(makeValues());
+        renderPeriodFields(makeValues());
         expect(
             screen.getByTestId('input-field-periods_before_allowed'),
         ).toHaveValue('2');
@@ -108,24 +103,8 @@ describe('FormPeriodDeadline', () => {
         ).toHaveValue('1');
     });
 
-    it('disables the periods before and after when the form has no period type', () => {
-        renderPeriodDeadline(
-            makeValues({
-                period_type: null,
-                periods_before_allowed: 0,
-                periods_after_allowed: 0,
-            }),
-        );
-        expect(
-            screen.getByTestId('input-field-periods_before_allowed'),
-        ).toBeDisabled();
-        expect(
-            screen.getByTestId('input-field-periods_after_allowed'),
-        ).toBeDisabled();
-    });
-
     it('sets the periods before and after', () => {
-        const setFieldValue = renderPeriodDeadline(makeValues());
+        const setFieldValue = renderPeriodFields(makeValues());
         changeInput('periods_before_allowed', '4');
         expect(setFieldValue).toHaveBeenCalledWith(
             'periods_before_allowed',
@@ -139,13 +118,13 @@ describe('FormPeriodDeadline', () => {
     });
 
     it('sets single per period as a boolean', () => {
-        const setFieldValue = renderPeriodDeadline(makeValues());
+        const setFieldValue = renderPeriodFields(makeValues());
         changeInput('single_per_period', 'false');
         expect(setFieldValue).toHaveBeenCalledWith('single_per_period', false);
     });
 
     it('resets the period settings when removing the period type', () => {
-        const setFieldValue = renderPeriodDeadline(makeValues());
+        const setFieldValue = renderPeriodFields(makeValues());
         changeInput('period_type', NO_PERIOD);
         expect(setFieldValue).toHaveBeenCalledWith('period_type', null);
         expect(setFieldValue).toHaveBeenCalledWith('single_per_period', false);
@@ -159,7 +138,7 @@ describe('FormPeriodDeadline', () => {
     });
 
     it('sets the default period settings when adding a period type', () => {
-        const setFieldValue = renderPeriodDeadline(
+        const setFieldValue = renderPeriodFields(
             makeValues({ period_type: null, single_per_period: false }),
         );
         changeInput('period_type', PERIOD_TYPE_MONTH);
@@ -172,8 +151,36 @@ describe('FormPeriodDeadline', () => {
         expect(setFieldValue).toHaveBeenCalledWith('periods_after_allowed', 3);
     });
 
+    it('restores the saved period settings when adding back a period type', () => {
+        const setFieldValue = renderPeriodFields(
+            makeValues({
+                period_type: null,
+                single_per_period: false,
+                periods_before_allowed: 0,
+                periods_after_allowed: 0,
+                promptness_grace_period_days: null,
+                track_promptness: false,
+            }),
+            vi.fn(),
+            makeValues({ track_promptness: true }),
+        );
+        changeInput('period_type', PERIOD_TYPE_WEEK);
+        expect(setFieldValue).toHaveBeenCalledWith(
+            'period_type',
+            PERIOD_TYPE_WEEK,
+        );
+        expect(setFieldValue).toHaveBeenCalledWith('single_per_period', true);
+        expect(setFieldValue).toHaveBeenCalledWith('periods_before_allowed', 2);
+        expect(setFieldValue).toHaveBeenCalledWith('periods_after_allowed', 1);
+        expect(setFieldValue).toHaveBeenCalledWith('track_promptness', true);
+        expect(setFieldValue).toHaveBeenCalledWith(
+            'promptness_grace_period_days',
+            10,
+        );
+    });
+
     it('keeps the period settings when changing the period type', () => {
-        const setFieldValue = renderPeriodDeadline(makeValues());
+        const setFieldValue = renderPeriodFields(makeValues());
         changeInput('period_type', PERIOD_TYPE_WEEK);
         expect(setFieldValue).toHaveBeenCalledTimes(1);
         expect(setFieldValue).toHaveBeenCalledWith(

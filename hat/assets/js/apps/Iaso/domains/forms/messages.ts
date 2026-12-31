@@ -26,10 +26,6 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
         defaultMessage: 'New form',
         id: 'iaso.forms.newForm',
     },
-    periodDeadlineTab: {
-        defaultMessage: 'Period & Deadline',
-        id: 'iaso.forms.label.period_deadline',
-    },
     createFormVersion: {
         defaultMessage: 'Create version',
         id: 'iaso.formversions.create',
@@ -1017,21 +1013,9 @@ const MESSAGES: Record<string, IntlMessage> = defineMessages({
         defaultMessage:
             'Who can see personal data and how submissions are processed',
     },
-    editPeriodType: {
-        id: 'iaso.forms.editPeriodType',
-        defaultMessage: 'Edit the Period type',
-    },
-    periodSubmissionDeadline: {
-        id: 'iaso.forms.periodSubmissionDeadline',
-        defaultMessage: 'Period & submission deadline',
-    },
     period: {
         id: 'iaso.label.period',
         defaultMessage: 'Period',
-    },
-    periodInfo: {
-        id: 'iaso.forms.periodInfo',
-        defaultMessage: 'How often this form is collected.',
     },
     singlePerPeriodInfo: {
         id: 'iaso.forms.singlePerPeriodInfo',

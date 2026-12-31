@@ -139,6 +139,7 @@ describe('FormFormComponent - org unit groups', () => {
     it('renders the org unit groups field', () => {
         renderWithThemeAndIntlProvider(
             <FormForm
+                savedValues={makeForm()}
                 values={makeForm()}
                 setFieldValue={vi.fn()}
                 getErrors={noErrors}
@@ -152,6 +153,7 @@ describe('FormFormComponent - org unit groups', () => {
     it('disables the org unit groups field when no project is selected', () => {
         renderWithThemeAndIntlProvider(
             <FormForm
+                savedValues={makeForm()}
                 values={makeForm()}
                 setFieldValue={vi.fn()}
                 getErrors={noErrors}
@@ -165,6 +167,7 @@ describe('FormFormComponent - org unit groups', () => {
     it('enables the org unit groups field and shows options when a project is selected', () => {
         renderWithThemeAndIntlProvider(
             <FormForm
+                savedValues={makeForm()}
                 values={makeForm({ project_ids: [1] })}
                 setFieldValue={vi.fn()}
                 getErrors={noErrors}
@@ -181,6 +184,7 @@ describe('FormFormComponent - org unit groups', () => {
     it('only fetches the groups of the selected projects', () => {
         renderWithThemeAndIntlProvider(
             <FormForm
+                savedValues={makeForm()}
                 values={makeForm({ project_ids: [1, 2] })}
                 setFieldValue={vi.fn()}
                 getErrors={noErrors}
@@ -195,6 +199,7 @@ describe('FormFormComponent - org unit groups', () => {
     it('displays the selected org unit groups', () => {
         renderWithThemeAndIntlProvider(
             <FormForm
+                savedValues={makeForm()}
                 values={makeForm({
                     project_ids: [1],
                     org_unit_group_ids: [1, 2],
@@ -212,6 +217,7 @@ describe('FormFormComponent - org unit groups', () => {
         const setFieldValue = vi.fn();
         renderWithThemeAndIntlProvider(
             <FormForm
+                savedValues={makeForm()}
                 values={makeForm({ project_ids: [1] })}
                 setFieldValue={setFieldValue}
                 getErrors={noErrors}
@@ -232,6 +238,7 @@ describe('FormFormComponent - show advanced settings', () => {
         vi.mocked(userHasAccessToModule).mockReturnValue(true);
         renderWithThemeAndIntlProvider(
             <FormForm
+                savedValues={makeForm()}
                 values={makeForm()}
                 setFieldValue={vi.fn()}
                 getErrors={noErrors}
@@ -249,6 +256,7 @@ describe('FormFormComponent - show advanced settings', () => {
         vi.mocked(userHasAccessToModule).mockReturnValue(false);
         renderWithThemeAndIntlProvider(
             <FormForm
+                savedValues={makeForm()}
                 values={makeForm()}
                 setFieldValue={vi.fn()}
                 getErrors={noErrors}
@@ -270,6 +278,7 @@ describe('FormFormComponent - promptness grace period days', () => {
     ) =>
         renderWithThemeAndIntlProvider(
             <FormForm
+                savedValues={makeForm()}
                 values={makeForm({
                     period_type: PERIOD_TYPE_MONTH,
                     ...overrides,

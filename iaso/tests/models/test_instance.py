@@ -685,6 +685,14 @@ class InstanceModelTestCase(TestCase, InstanceBase):
         self.assertEqual(instance.location, "SRID=4326;POINT Z (-3.339844 11.716788 0)")
         self.assertEqual(instance.accuracy, None)
 
+        # An accuracy too large for its column.
+        for accuracy, saved in (("99999", 99999), ("99999.999", 99999), ("123456", 99999), ("-123456", -99999)):
+            with self.subTest(accuracy=accuracy):
+                instance.json = {"gps": f"11.716788 -3.339844 0.0 {accuracy}"}
+                instance.convert_location_from_field()
+                instance.refresh_from_db()
+                self.assertEqual(instance.accuracy, saved)
+
 
 class InstanceAPITestCase(APITestCase, InstanceBase):
     @classmethod

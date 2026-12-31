@@ -45,6 +45,9 @@ from .project import Project
 
 logger = getLogger(__name__)
 
+#: the largest whole number `Instance.accuracy` can hold, in metres
+MAX_ACCURACY = 99999
+
 
 def instance_upload_to(instance: "Instance", filename: str):
     today = timezone.now().date()
@@ -633,7 +636,8 @@ class Instance(MissionArtefact, ValidationWorkflowArtefact):
                 coords = [float(x) for x in location.split(" ")]
                 latitude, longitude, altitude = coords[:3]
                 self.location = Point(x=longitude, y=latitude, z=altitude, srid=4326)
-                self.accuracy = coords[3] if len(coords) > 3 else None
+                # capped as in POST /api/instances/: the column takes no more, and it means "unknown" anyway
+                self.accuracy = max(-MAX_ACCURACY, min(coords[3], MAX_ACCURACY)) if len(coords) > 3 else None
                 if save:
                     self.save()
 

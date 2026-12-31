@@ -201,7 +201,7 @@ class IasoTokenRefreshSerializerTestCase(TestCase, AuthTokenTestCaseMixin):
 
         access = self.decode_with(serializer.validated_data["access"], api_settings.SIGNING_KEY)
         new_refresh = self.decode_with(serializer.validated_data["refresh"], api_settings.SIGNING_KEY)
-        expected = {"access_user_id": self.user.id, "refresh_user_id": self.user.id}
+        expected = {"access_user_id": str(self.user.id), "refresh_user_id": str(self.user.id)}
         result = {"access_user_id": access["user_id"], "refresh_user_id": new_refresh["user_id"]}
         self.assertEqual(expected, result)
         self.assertNotEqual(refresh["jti"], new_refresh["jti"])

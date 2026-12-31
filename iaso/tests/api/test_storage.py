@@ -2074,7 +2074,7 @@ class StorageAPITestCase(APITestCase):
         type: str = "WRITE_PROFILE",
         performed_at: datetime | None = None,
     ):
-        if performed_at:
+        if performed_at is None:
             performed_at = datetime.now(tz=dt.UTC)
         return {
             "id": uuid.uuid4().__str__(),

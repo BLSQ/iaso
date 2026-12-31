@@ -143,7 +143,7 @@ class RefreshTokenWithFallbackKeysAPITestCase(APITestCase, AuthTokenTestCaseMixi
         data = self.assertJSONResponse(response, status.HTTP_200_OK)
         access = self.decode_with(data["access"], api_settings.SIGNING_KEY)
         new_refresh = self.decode_with(data["refresh"], api_settings.SIGNING_KEY)
-        expected = {"access_user_id": self.user.id, "refresh_user_id": self.user.id}
+        expected = {"access_user_id": str(self.user.id), "refresh_user_id": str(self.user.id)}
         result = {"access_user_id": access["user_id"], "refresh_user_id": new_refresh["user_id"]}
         self.assertEqual(expected, result)
 
@@ -156,8 +156,8 @@ class RefreshTokenWithFallbackKeysAPITestCase(APITestCase, AuthTokenTestCaseMixi
         access = self.assert_signed_with_current_key_only(data["access"])
         new_refresh = self.assert_signed_with_current_key_only(data["refresh"])
         expected = {
-            "access": {"user_id": self.user.id, "token_type": "access"},
-            "refresh": {"user_id": self.user.id, "token_type": "refresh"},
+            "access": {"user_id": str(self.user.id), "token_type": "access"},
+            "refresh": {"user_id": str(self.user.id), "token_type": "refresh"},
         }
         result = {
             "access": {"user_id": access["user_id"], "token_type": access["token_type"]},

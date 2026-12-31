@@ -1,7 +1,7 @@
-from rest_framework import pagination
+from rest_framework import pagination, serializers
 from rest_framework.response import Response
 
-from iaso.api.query_params import CURSOR
+from iaso.api.query_params import CURSOR, WITH_COUNT
 
 
 class Paginator(pagination.PageNumberPagination):
@@ -89,6 +89,35 @@ class CursorPaginatorSchemaMixin:
             "description": "Pass it as `cursor` to get the next page, null on the last page.",
         }
         return response_schema
+
+
+class WithCountQueryParamsSerializer(serializers.Serializer):
+    with_count = serializers.BooleanField(
+        required=False,
+        default=True,
+        help_text="`false` skips the count: `count` and `pages` are then null. Empty means the default.",
+    )
+
+
+class WithCountPaginatorMixin:
+    """Paginator that skips the count when `with_count=false` (`count` and `pages` are then null)."""
+
+    def get_with_count(self, request):
+        params = WithCountQueryParamsSerializer(data=request.query_params)
+        params.is_valid(raise_exception=True)
+        return params.validated_data[WITH_COUNT]
+
+    def get_schema_operation_parameters(self, view):
+        return [
+            *super().get_schema_operation_parameters(view),
+            {
+                "name": WITH_COUNT,
+                "required": False,
+                "in": "query",
+                "description": WithCountQueryParamsSerializer().fields[WITH_COUNT].help_text,
+                "schema": {"type": "boolean", "default": True},
+            },
+        ]
 
 
 class EtlPaginator(Paginator):
